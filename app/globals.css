@@ -257,16 +257,12 @@ h3 {
 }
 
 /*
- * En mobile, `backdrop-filter: blur()` animado a pantalla completa es
- * carísimo (repinta cada frame en CPUs/GPUs chicas). Ahí dejamos el fondo
- * quieto y sin blur — sigue viéndose la textura verde, pero no cuesta nada.
+ * En mobile el fondo animado (backdrop-filter: blur() a pantalla completa,
+ * en loop) es carísimo y, sin el blur, el patrón de puntos se ve crudo y
+ * feo. Se muestra solo en desktop.
  */
 @media (max-width: 767px) {
   .rain-bg {
-    animation: none;
-  }
-
-  .rain-bg::after {
-    backdrop-filter: none;
+    display: none;
   }
 }
