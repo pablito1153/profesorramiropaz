@@ -151,7 +151,7 @@ Sin sombras. La profundidad se transmite por capas de oscuridad (bg #060d19 → 
 - **Error:** texto y anillo en `danger` (#ff5c5c), fondo se mantiene.
 
 ### Navigation
-- No hay nav persistente: el flujo público es lineal (día → hora → datos → éxito) y el admin es un panel único, accesible directo por `/admin` (sin link visible desde el flujo del paciente). El único link cruzado dentro del flujo público es "¿Ya tenés un turno? Gestionalo acá", texto `muted` de tamaño label, deliberadamente discreto.
+- No hay nav persistente. La home (`/`) es una pantalla de decisión con dos opciones —"Nuevo turno" (card lima, primaria) y "Gestionar turno" (card ghost, borde `surface-high`)— y de ahí en más cada flujo es lineal (día → hora → datos → éxito, o buscar → encontrado → reprogramar/cancelar). El admin es un panel único, accesible directo por `/admin` (sin link visible desde el flujo del paciente). Dentro de cada flujo, un link "Inicio" (texto `muted`, tamaño label) vuelve a la home; el cruce directo entre flujos ("¿Ya tenés un turno? Gestionalo acá") se mantiene como atajo discreto.
 
 ### Calendario admin (componente de marca)
 Grilla 7 columnas sobre `surface`. Celdas de día: `surface-high` en reposo, lima sólido + texto `bg` cuando están seleccionadas para carga, punto lima chico cuando ya tienen turnos cargados. El botón de borrar por día es un badge rojo diminuto, nunca protagonista.
