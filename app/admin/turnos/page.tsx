@@ -1,0 +1,452 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import {
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2,
+  Loader2,
+  Lock,
+  RefreshCw,
+  Trash2,
+  UserX,
+  Users,
+} from "lucide-react";
+import { isDemo } from "@/lib/supabase";
+import {
+  crearTurnosParaDias,
+  DIAS_SEMANA,
+  eliminarTurnosDia,
+  fechaLegible,
+  getTurnosAdmin,
+  hoyISO,
+  liberarTurno,
+  partesFecha,
+  type Turno,
+} from "@/lib/turnos";
+
+const PIN = process.env.NEXT_PUBLIC_ADMIN_PIN ?? "1234";
+
+export default function AdminTurnosPage() {
+  const [autorizado, setAutorizado] = useState(false);
+
+  return (
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12">
+      {autorizado ? <Panel /> : <PuertaPin onOk={() => setAutorizado(true)} />}
+    </main>
+  );
+}
+
+/**
+ * Candado visual del MVP: NO es seguridad real (el PIN viaja al navegador).
+ * Reemplazar por Supabase Auth antes de lanzar (ver SUPABASE_SETUP.md).
+ */
+function PuertaPin({ onOk }: { onOk: () => void }) {
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState(false);
+
+  function verificar() {
+    if (pin === PIN) onOk();
+    else setError(true);
+  }
+
+  return (
+    <div className="mx-auto flex max-w-sm flex-col items-center gap-5 pt-16 text-center">
+      <div className="glow-lime flex h-14 w-14 items-center justify-center rounded-lg bg-lime text-night">
+        <Lock className="h-6 w-6" />
+      </div>
+      <div>
+        <h1 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">
+          Panel de turnos
+        </h1>
+        <p className="mt-2 text-body">Ingresá el PIN de administrador.</p>
+      </div>
+      <input
+        type="password"
+        inputMode="numeric"
+        value={pin}
+        onChange={(e) => {
+          setPin(e.target.value);
+          setError(false);
+        }}
+        onKeyDown={(e) => e.key === "Enter" && verificar()}
+        placeholder="••••"
+        className={`w-full rounded-md bg-surface px-4 py-3.5 text-center text-2xl tracking-[0.5em] text-ink outline-none transition-shadow focus:ring-2 ${
+          error ? "ring-2 ring-danger" : "focus:ring-blue"
+        }`}
+      />
+      {error && <p className="text-sm text-danger">PIN incorrecto.</p>}
+      <button
+        onClick={verificar}
+        className="glow-lime w-full rounded-full bg-lime py-3.5 font-extrabold text-night transition-transform hover:-translate-y-0.5"
+      >
+        Entrar
+      </button>
+    </div>
+  );
+}
+
+function Panel() {
+  const [turnos, setTurnos] = useState<Turno[]>([]);
+  const [cargando, setCargando] = useState(true);
+
+  // Calendario de días de atención
+  const [mesActual, setMesActual] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const [diasSeleccionados, setDiasSeleccionados] = useState<Set<string>>(new Set());
+  const [horaInicio, setHoraInicio] = useState("14:00");
+  const [horaFin, setHoraFin] = useState("17:00");
+  const [duracion, setDuracion] = useState(30);
+  const [generando, setGenerando] = useState(false);
+  const [quitando, setQuitando] = useState<string | null>(null);
+  const [liberando, setLiberando] = useState<string | null>(null);
+  const [mensaje, setMensaje] = useState<string | null>(null);
+
+  async function cargar() {
+    setCargando(true);
+    try {
+      setTurnos(await getTurnosAdmin());
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  useEffect(() => {
+    cargar();
+  }, []);
+
+  const reservados = useMemo(
+    () => turnos.filter((t) => t.estado === "reservado"),
+    [turnos],
+  );
+  const disponibles = useMemo(
+    () => turnos.filter((t) => t.estado === "disponible").length,
+    [turnos],
+  );
+
+  // Días (fecha ISO) que ya tienen al menos un turno cargado
+  const diasConTurnos = useMemo(() => new Set(turnos.map((t) => t.fecha)), [turnos]);
+
+  const hoy = hoyISO();
+
+  // Grilla del mes mostrado: null = celda de relleno, string = fecha ISO
+  const grilla = useMemo(() => {
+    const anio = mesActual.getFullYear();
+    const mesIdx = mesActual.getMonth();
+    const offset = new Date(anio, mesIdx, 1).getDay();
+    const diasEnMes = new Date(anio, mesIdx + 1, 0).getDate();
+    const celdas: (string | null)[] = Array(offset).fill(null);
+    for (let d = 1; d <= diasEnMes; d++) {
+      celdas.push(
+        `${anio}-${String(mesIdx + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`,
+      );
+    }
+    return celdas;
+  }, [mesActual]);
+
+  const nombreMes = `${partesFecha(
+    `${mesActual.getFullYear()}-${String(mesActual.getMonth() + 1).padStart(2, "0")}-01`,
+  ).mes} ${mesActual.getFullYear()}`;
+
+  function cambiarMes(delta: number) {
+    setMesActual((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1));
+  }
+
+  function toggleDia(fecha: string) {
+    if (fecha < hoy) return;
+    setDiasSeleccionados((prev) => {
+      const next = new Set(prev);
+      if (next.has(fecha)) next.delete(fecha);
+      else next.add(fecha);
+      return next;
+    });
+  }
+
+  async function generarBloque() {
+    if (diasSeleccionados.size === 0) return;
+    setGenerando(true);
+    setMensaje(null);
+    try {
+      const fechas = [...diasSeleccionados].sort();
+      const creados = await crearTurnosParaDias(fechas, horaInicio, horaFin, duracion);
+      setMensaje(
+        creados > 0
+          ? `Se crearon ${creados} turnos en ${fechas.length} día${fechas.length > 1 ? "s" : ""}.`
+          : "No se creó ningún turno (revisá el rango o ya existían).",
+      );
+      setDiasSeleccionados(new Set());
+      await cargar();
+    } catch {
+      setMensaje("Error al crear los turnos. Probá de nuevo.");
+    } finally {
+      setGenerando(false);
+    }
+  }
+
+  async function quitarDia(fecha: string) {
+    if (!confirm(`¿Quitar los turnos disponibles del ${fechaLegible(fecha)}?`)) return;
+    setQuitando(fecha);
+    try {
+      await eliminarTurnosDia(fecha);
+      await cargar();
+    } catch {
+      setMensaje("Error al quitar los turnos de ese día.");
+    } finally {
+      setQuitando(null);
+    }
+  }
+
+  async function liberarReserva(t: Turno) {
+    if (
+      !confirm(
+        `¿Liberar el turno de ${t.paciente_nombre} (${fechaLegible(t.fecha)} ${t.hora} hs)? Usalo si te avisaron que cancelan por privado.`,
+      )
+    )
+      return;
+    setLiberando(t.id);
+    try {
+      await liberarTurno(t.id);
+      await cargar();
+    } catch {
+      setMensaje("Error al liberar el turno.");
+    } finally {
+      setLiberando(null);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      <header className="flex items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-lime">Admin</p>
+          <h1 className="font-display text-4xl uppercase leading-none tracking-tight text-ink">
+            Turnos
+          </h1>
+          {isDemo && <p className="mt-1 text-sm text-muted">Modo demo (sin Supabase).</p>}
+        </div>
+        <button
+          onClick={cargar}
+          className="flex items-center gap-2 rounded-full bg-surface px-4 py-2.5 text-sm font-bold text-body transition-colors hover:text-lime"
+        >
+          <RefreshCw className={`h-4 w-4 ${cargando ? "animate-spin" : ""}`} />
+          Actualizar
+        </button>
+      </header>
+
+      {/* Resumen */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-lg bg-surface p-5">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">Reservados</p>
+          <p className="font-display text-4xl text-ink">{reservados.length}</p>
+        </div>
+        <div className="rounded-lg bg-surface p-5">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">Disponibles</p>
+          <p className="font-display text-4xl text-lime">{disponibles}</p>
+        </div>
+      </div>
+
+      {/* Días de atención */}
+      <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+          <CalendarPlus className="h-5 w-5 text-lime" />
+          Días de atención
+        </h2>
+        <p className="text-sm text-muted">
+          Tocá los días en los que vas a atender, elegí el horario y generá los turnos.
+          Los días con punto verde ya tienen turnos cargados.
+        </p>
+
+        {/* Navegación de mes */}
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => cambiarMes(-1)}
+            className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-lime"
+            aria-label="Mes anterior"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <span className="font-bold uppercase tracking-wide text-ink">{nombreMes}</span>
+          <button
+            type="button"
+            onClick={() => cambiarMes(1)}
+            className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-lime"
+            aria-label="Mes siguiente"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Grilla del calendario */}
+        <div className="grid grid-cols-7 gap-1.5">
+          {DIAS_SEMANA.map((d) => (
+            <span
+              key={d}
+              className="pb-1 text-center text-xs font-bold uppercase text-muted"
+            >
+              {d}
+            </span>
+          ))}
+          {grilla.map((fecha, i) => {
+            if (!fecha) return <span key={`vacio-${i}`} />;
+            const pasado = fecha < hoy;
+            const esHoy = fecha === hoy;
+            const seleccionado = diasSeleccionados.has(fecha);
+            const tieneTurnos = diasConTurnos.has(fecha);
+            const dia = Number(fecha.slice(-2));
+            return (
+              <div key={fecha} className="relative">
+                <button
+                  type="button"
+                  disabled={pasado}
+                  onClick={() => toggleDia(fecha)}
+                  className={`flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md text-sm font-bold transition-colors ${
+                    pasado
+                      ? "cursor-not-allowed text-surface-high"
+                      : seleccionado
+                        ? "glow-lime bg-lime text-night"
+                        : `bg-surface-high text-body hover:bg-blue/20 ${esHoy ? "ring-2 ring-blue" : ""}`
+                  }`}
+                >
+                  {dia}
+                  {tieneTurnos && (
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        seleccionado ? "bg-night" : "bg-lime"
+                      }`}
+                    />
+                  )}
+                </button>
+                {tieneTurnos && !pasado && (
+                  <button
+                    type="button"
+                    onClick={() => quitarDia(fecha)}
+                    disabled={quitando === fecha}
+                    aria-label={`Quitar turnos del ${fecha}`}
+                    className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-night transition-transform hover:scale-110"
+                  >
+                    <Trash2 className="h-2.5 w-2.5" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Horario a aplicar */}
+        <div className="grid grid-cols-3 gap-3 border-t border-surface-high pt-4">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Desde</span>
+            <input
+              type="time"
+              value={horaInicio}
+              onChange={(e) => setHoraInicio(e.target.value)}
+              className="rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue [color-scheme:dark]"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Hasta</span>
+            <input
+              type="time"
+              value={horaFin}
+              onChange={(e) => setHoraFin(e.target.value)}
+              className="rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue [color-scheme:dark]"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">
+              Duración
+            </span>
+            <select
+              value={duracion}
+              onChange={(e) => setDuracion(Number(e.target.value))}
+              className="rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue [color-scheme:dark]"
+            >
+              <option value={15}>15 min</option>
+              <option value={20}>20 min</option>
+              <option value={30}>30 min</option>
+              <option value={60}>60 min</option>
+            </select>
+          </label>
+        </div>
+
+        <motion.button
+          whileTap={{ scale: 0.98 }}
+          onClick={generarBloque}
+          disabled={generando || diasSeleccionados.size === 0}
+          className="flex items-center justify-center gap-2 rounded-full bg-lime py-3 font-extrabold text-night transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-lime enabled:hover:-translate-y-0.5"
+        >
+          {generando ? (
+            <Loader2 className="h-5 w-5 animate-spin" />
+          ) : (
+            <CalendarPlus className="h-5 w-5" />
+          )}
+          {diasSeleccionados.size > 0
+            ? `Generar turnos para ${diasSeleccionados.size} día${diasSeleccionados.size > 1 ? "s" : ""}`
+            : "Elegí al menos un día"}
+        </motion.button>
+        {mensaje && (
+          <p className="flex items-center gap-2 rounded-md bg-surface-high px-4 py-3 text-sm text-body">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-lime" />
+            {mensaje}
+          </p>
+        )}
+      </section>
+
+      {/* Lista de reservados */}
+      <section className="flex flex-col gap-4">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+          <Users className="h-5 w-5 text-lime" />
+          Turnos reservados
+        </h2>
+        {cargando ? (
+          <div className="flex items-center justify-center gap-3 py-12 text-muted">
+            <Loader2 className="h-5 w-5 animate-spin text-lime" />
+            Cargando…
+          </div>
+        ) : reservados.length === 0 ? (
+          <div className="rounded-lg bg-surface p-8 text-center text-muted">
+            Todavía no hay turnos reservados.
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {reservados.map((t) => (
+              <li
+                key={t.id}
+                className="flex items-center justify-between gap-4 rounded-lg bg-surface p-4"
+              >
+                <div className="flex flex-col">
+                  <span className="font-bold text-ink">{t.paciente_nombre}</span>
+                  <span className="text-sm text-muted">DNI {t.paciente_dni}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <span className="block font-bold text-lime">{fechaLegible(t.fecha)}</span>
+                    <span className="text-sm text-muted">{t.hora} hs</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => liberarReserva(t)}
+                    disabled={liberando === t.id}
+                    aria-label={`Liberar turno de ${t.paciente_nombre}`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high text-danger transition-colors hover:bg-danger hover:text-night disabled:opacity-60"
+                  >
+                    {liberando === t.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <UserX className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

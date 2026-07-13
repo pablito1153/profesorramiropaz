@@ -1,0 +1,466 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  Search,
+  XCircle,
+} from "lucide-react";
+import {
+  buscarTurnoPorDni,
+  fechaLegible,
+  getTurnosDisponibles,
+  liberarTurno,
+  partesFecha,
+  reservarTurno,
+  type Turno,
+} from "@/lib/turnos";
+
+const MAX_DIAS = 7;
+
+type Vista = "buscar" | "encontrado" | "reprogramando" | "cancelado" | "reprogramado";
+
+function Paso({ numero, texto }: { numero: number; texto: string }) {
+  return (
+    <h2 className="flex items-center gap-3 text-lg font-bold text-ink">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-extrabold text-night">
+        {numero}
+      </span>
+      {texto}
+    </h2>
+  );
+}
+
+export default function MiTurnoPage() {
+  const [vista, setVista] = useState<Vista>("buscar");
+
+  const [dni, setDni] = useState("");
+  const [buscando, setBuscando] = useState(false);
+  const [errorBusqueda, setErrorBusqueda] = useState<string | null>(null);
+  const [turno, setTurno] = useState<Turno | null>(null);
+
+  const [cancelando, setCancelando] = useState(false);
+  const [errorAccion, setErrorAccion] = useState<string | null>(null);
+
+  // Reprogramación
+  const [disponibles, setDisponibles] = useState<Turno[]>([]);
+  const [cargandoDisponibles, setCargandoDisponibles] = useState(false);
+  const [fechaSel, setFechaSel] = useState<string | null>(null);
+  const [nuevoSel, setNuevoSel] = useState<Turno | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
+
+  const dniValido = /^\d{7,8}$/.test(dni.trim());
+
+  async function buscar() {
+    if (!dniValido || buscando) return;
+    setBuscando(true);
+    setErrorBusqueda(null);
+    try {
+      const encontrado = await buscarTurnoPorDni(dni.trim());
+      if (encontrado) {
+        setTurno(encontrado);
+        setVista("encontrado");
+      } else {
+        setErrorBusqueda("No encontramos ningún turno reservado con ese DNI.");
+      }
+    } catch {
+      setErrorBusqueda("No pudimos buscar tu turno. Probá de nuevo en un rato.");
+    } finally {
+      setBuscando(false);
+    }
+  }
+
+  async function cancelar() {
+    if (!turno) return;
+    if (!confirm(`¿Cancelar tu turno del ${fechaLegible(turno.fecha)} a las ${turno.hora} hs?`))
+      return;
+    setCancelando(true);
+    setErrorAccion(null);
+    try {
+      const ok = await liberarTurno(turno.id, dni.trim());
+      if (ok) setVista("cancelado");
+      else setErrorAccion("No pudimos cancelar el turno. Probá de nuevo.");
+    } catch {
+      setErrorAccion("No pudimos cancelar el turno. Probá de nuevo.");
+    } finally {
+      setCancelando(false);
+    }
+  }
+
+  async function empezarReprogramacion() {
+    setVista("reprogramando");
+    setFechaSel(null);
+    setNuevoSel(null);
+    setErrorAccion(null);
+    setCargandoDisponibles(true);
+    try {
+      setDisponibles(await getTurnosDisponibles());
+    } catch {
+      setErrorAccion("No pudimos cargar los horarios disponibles.");
+    } finally {
+      setCargandoDisponibles(false);
+    }
+  }
+
+  const dias = useMemo(() => {
+    const porFecha = new Map<string, Turno[]>();
+    for (const t of disponibles) {
+      if (!porFecha.has(t.fecha)) porFecha.set(t.fecha, []);
+      porFecha.get(t.fecha)!.push(t);
+    }
+    return [...porFecha.entries()].slice(0, MAX_DIAS);
+  }, [disponibles]);
+
+  const horariosDelDia = useMemo(
+    () => dias.find(([fecha]) => fecha === fechaSel)?.[1] ?? [],
+    [dias, fechaSel],
+  );
+
+  async function confirmarReprogramacion() {
+    if (!turno || !nuevoSel) return;
+    setConfirmando(true);
+    setErrorAccion(null);
+    try {
+      const liberado = await liberarTurno(turno.id, dni.trim());
+      if (!liberado) {
+        setErrorAccion("No pudimos liberar tu turno actual. Probá de nuevo.");
+        return;
+      }
+      const ok = await reservarTurno(
+        nuevoSel.id,
+        turno.paciente_nombre ?? "",
+        dni.trim(),
+      );
+      if (ok) {
+        setTurno(nuevoSel);
+        setVista("reprogramado");
+      } else {
+        setErrorAccion(
+          "Tu turno anterior ya se liberó, pero ese nuevo horario se acaba de ocupar. Elegí otro.",
+        );
+        setNuevoSel(null);
+        setDisponibles(await getTurnosDisponibles());
+      }
+    } catch {
+      setErrorAccion("Algo salió mal al reprogramar. Probá de nuevo.");
+    } finally {
+      setConfirmando(false);
+    }
+  }
+
+  function reiniciar() {
+    setVista("buscar");
+    setDni("");
+    setTurno(null);
+    setErrorBusqueda(null);
+    setErrorAccion(null);
+    setFechaSel(null);
+    setNuevoSel(null);
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-lg flex-1 px-4 py-8 sm:py-12">
+      <header className="mb-8 flex flex-col gap-2">
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-lime">
+          Profesor Ramiro Paz
+        </p>
+        <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
+          Gestioná tu turno
+        </h1>
+        <p className="text-body">
+          Buscalo con tu DNI para cancelarlo o cambiarlo de horario.
+        </p>
+      </header>
+
+      <AnimatePresence mode="wait">
+        {vista === "buscar" && (
+          <motion.section
+            key="buscar"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="flex flex-col gap-4"
+          >
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted">
+                DNI (sin puntos)
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={dni}
+                onChange={(e) => {
+                  setDni(e.target.value.replace(/\D/g, ""));
+                  setErrorBusqueda(null);
+                }}
+                onKeyDown={(e) => e.key === "Enter" && buscar()}
+                placeholder="Ej: 40123456"
+                maxLength={8}
+                className="rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue"
+              />
+            </label>
+
+            {errorBusqueda && (
+              <div className="flex items-center gap-3 rounded-lg bg-surface p-4 text-sm text-danger">
+                <AlertCircle className="h-5 w-5 shrink-0" />
+                {errorBusqueda}
+              </div>
+            )}
+
+            <motion.button
+              whileTap={{ scale: dniValido ? 0.97 : 1 }}
+              onClick={buscar}
+              disabled={!dniValido || buscando}
+              className="flex items-center justify-center gap-2 rounded-full bg-lime py-4 text-lg font-extrabold text-night transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-lime enabled:hover:-translate-y-0.5"
+            >
+              {buscando ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <Search className="h-5 w-5" />
+              )}
+              Buscar mi turno
+            </motion.button>
+          </motion.section>
+        )}
+
+        {vista === "encontrado" && turno && (
+          <motion.section
+            key="encontrado"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="flex flex-col gap-4"
+          >
+            <div className="flex flex-col gap-3 rounded-lg bg-surface p-5">
+              <div className="flex items-center gap-2 text-ink">
+                <CalendarDays className="h-5 w-5 text-lime" />
+                <span className="text-lg font-bold">{fechaLegible(turno.fecha)}</span>
+              </div>
+              <div className="flex items-center gap-2 text-ink">
+                <Clock className="h-5 w-5 text-lime" />
+                <span className="text-lg font-bold">{turno.hora} hs · Presencial</span>
+              </div>
+            </div>
+
+            {errorAccion && (
+              <div className="flex items-center gap-3 rounded-lg bg-surface p-4 text-sm text-danger">
+                <AlertCircle className="h-5 w-5 shrink-0" />
+                {errorAccion}
+              </div>
+            )}
+
+            <button
+              onClick={empezarReprogramacion}
+              className="rounded-full border border-blue bg-transparent py-3.5 font-bold text-ink transition-colors hover:bg-blue"
+            >
+              Reprogramar horario
+            </button>
+            <button
+              onClick={cancelar}
+              disabled={cancelando}
+              className="flex items-center justify-center gap-2 rounded-full border border-danger bg-transparent py-3.5 font-bold text-danger transition-colors hover:bg-danger hover:text-night disabled:opacity-60"
+            >
+              {cancelando && <Loader2 className="h-4 w-4 animate-spin" />}
+              Cancelar turno
+            </button>
+            <button
+              onClick={reiniciar}
+              className="text-center text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-lime"
+            >
+              Buscar otro DNI
+            </button>
+          </motion.section>
+        )}
+
+        {vista === "reprogramando" && turno && (
+          <motion.section
+            key="reprogramando"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="flex flex-col gap-6"
+          >
+            <button
+              onClick={() => setVista("encontrado")}
+              className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-lime"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Volver
+            </button>
+
+            {cargandoDisponibles ? (
+              <div className="flex items-center justify-center gap-3 py-16 text-muted">
+                <Loader2 className="h-6 w-6 animate-spin text-lime" />
+                Buscando horarios…
+              </div>
+            ) : dias.length === 0 ? (
+              <div className="rounded-lg bg-surface p-8 text-center text-muted">
+                No hay otros turnos disponibles por ahora.
+              </div>
+            ) : (
+              <>
+                <section className="flex flex-col gap-4">
+                  <Paso numero={1} texto="Elegí el nuevo día" />
+                  <div className="scroll-lime -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3">
+                    {dias.map(([fecha]) => {
+                      const { diaSemana, diaNumero, mes } = partesFecha(fecha);
+                      const activo = fecha === fechaSel;
+                      return (
+                        <motion.button
+                          key={fecha}
+                          whileTap={{ scale: 0.94 }}
+                          onClick={() => {
+                            setFechaSel(fecha);
+                            setNuevoSel(null);
+                          }}
+                          className={`w-28 shrink-0 snap-start rounded-lg p-4 text-center transition-colors ${
+                            activo
+                              ? "glow-lime bg-lime text-night"
+                              : "bg-surface text-body hover:bg-surface-high"
+                          }`}
+                        >
+                          <span
+                            className={`block text-xs font-bold uppercase tracking-wide ${
+                              activo ? "text-night/70" : "text-muted"
+                            }`}
+                          >
+                            {diaSemana}
+                          </span>
+                          <span className="font-display block text-3xl">{diaNumero}</span>
+                          <span
+                            className={`block text-sm ${
+                              activo ? "text-night/70" : "text-muted"
+                            }`}
+                          >
+                            {mes}
+                          </span>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                <AnimatePresence>
+                  {fechaSel && horariosDelDia.length > 0 && (
+                    <motion.section
+                      key={`horarios-${fechaSel}`}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      className="flex flex-col gap-4"
+                    >
+                      <Paso numero={2} texto="Elegí el nuevo horario" />
+                      <div className="grid grid-cols-3 gap-3">
+                        {horariosDelDia.map((h) => {
+                          const activo = nuevoSel?.id === h.id;
+                          return (
+                            <motion.button
+                              key={h.id}
+                              whileTap={{ scale: 0.94 }}
+                              onClick={() => setNuevoSel(h)}
+                              className={`rounded-md py-4 text-lg font-bold transition-colors ${
+                                activo
+                                  ? "glow-lime bg-lime text-night"
+                                  : "bg-surface text-body hover:bg-surface-high"
+                              }`}
+                            >
+                              {h.hora}
+                            </motion.button>
+                          );
+                        })}
+                      </div>
+                    </motion.section>
+                  )}
+                </AnimatePresence>
+
+                {errorAccion && (
+                  <div className="flex items-center gap-3 rounded-lg bg-surface p-4 text-sm text-danger">
+                    <AlertCircle className="h-5 w-5 shrink-0" />
+                    {errorAccion}
+                  </div>
+                )}
+
+                {nuevoSel && (
+                  <motion.button
+                    whileTap={{ scale: 0.97 }}
+                    onClick={confirmarReprogramacion}
+                    disabled={confirmando}
+                    className="flex items-center justify-center gap-2 rounded-full bg-lime py-4 text-lg font-extrabold text-night transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-lime enabled:hover:-translate-y-0.5"
+                  >
+                    {confirmando && <Loader2 className="h-5 w-5 animate-spin" />}
+                    Confirmar nuevo horario
+                  </motion.button>
+                )}
+              </>
+            )}
+          </motion.section>
+        )}
+
+        {vista === "cancelado" && turno && (
+          <motion.section
+            key="cancelado"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="flex flex-col items-center gap-4 py-10 text-center"
+          >
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-surface text-danger">
+              <XCircle className="h-8 w-8" />
+            </div>
+            <h2 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">
+              Turno cancelado
+            </h2>
+            <p className="text-body">
+              Liberamos tu horario del {fechaLegible(turno.fecha)} a las {turno.hora} hs.
+            </p>
+            <Link
+              href="/turnos"
+              className="glow-lime mt-2 w-full max-w-xs rounded-full bg-lime py-4 text-center text-lg font-extrabold text-night transition-transform hover:-translate-y-0.5"
+            >
+              Reservar un turno nuevo
+            </Link>
+          </motion.section>
+        )}
+
+        {vista === "reprogramado" && turno && (
+          <motion.section
+            key="reprogramado"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="flex flex-col items-center gap-4 py-10 text-center"
+          >
+            <div className="glow-lime flex h-16 w-16 items-center justify-center rounded-full bg-lime text-night">
+              <CheckCircle2 className="h-8 w-8" />
+            </div>
+            <h2 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">
+              Turno reprogramado
+            </h2>
+            <p className="text-body">
+              Tu nuevo turno es el <span className="font-bold text-ink">{fechaLegible(turno.fecha)}</span> a
+              las <span className="font-bold text-ink">{turno.hora} hs</span>.
+            </p>
+            <Link
+              href="/turnos"
+              className="mt-2 w-full max-w-xs rounded-full border border-surface-high py-4 text-center font-bold text-body transition-colors hover:border-lime hover:text-lime"
+            >
+              Volver al inicio
+            </Link>
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      <Link
+        href="/turnos"
+        className="mt-10 block text-center text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-lime"
+      >
+        Volver a reservar
+      </Link>
+    </main>
+  );
+}

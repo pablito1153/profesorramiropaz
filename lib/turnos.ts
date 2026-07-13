@@ -1,0 +1,326 @@
+import { supabase } from "./supabase";
+
+export type EstadoTurno = "disponible" | "reservado" | "cancelado";
+
+export type Turno = {
+  id: string;
+  fecha: string; // "YYYY-MM-DD"
+  hora: string; // "HH:MM"
+  estado: EstadoTurno;
+  paciente_nombre: string | null;
+  paciente_dni: string | null;
+};
+
+const TABLA = "turnos_antropometria";
+
+/** Fecha de hoy en horario local, formato YYYY-MM-DD. */
+export function hoyISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;
+}
+
+/** Normaliza "14:00:00" (Postgres time) a "14:00". */
+function horaCorta(hora: string): string {
+  return hora.slice(0, 5);
+}
+
+// ---------------------------------------------------------------------------
+// Modo demo: datos en memoria cuando no hay Supabase configurado
+// ---------------------------------------------------------------------------
+
+let mockTurnos: Turno[] | null = null;
+
+function seedMock(): Turno[] {
+  if (mockTurnos) return mockTurnos;
+  mockTurnos = [];
+  const horas = ["14:00", "14:30", "15:00", "15:30", "16:00", "16:30"];
+  const d = new Date();
+  let diasAgregados = 0;
+  while (diasAgregados < 6) {
+    d.setDate(d.getDate() + 1);
+    if (d.getDay() === 0 || d.getDay() === 6) continue; // saltear fin de semana
+    const fecha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+      d.getDate(),
+    ).padStart(2, "0")}`;
+    for (const hora of horas) {
+      mockTurnos.push({
+        id: `demo-${fecha}-${hora}`,
+        fecha,
+        hora,
+        estado: "disponible",
+        paciente_nombre: null,
+        paciente_dni: null,
+      });
+    }
+    diasAgregados++;
+  }
+  return mockTurnos;
+}
+
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------------------------------------------------------------------
+// API pública del módulo
+// ---------------------------------------------------------------------------
+
+/** Turnos disponibles desde hoy, ordenados por fecha y hora. */
+export async function getTurnosDisponibles(): Promise<Turno[]> {
+  if (!supabase) {
+    await esperar(400);
+    return seedMock().filter((t) => t.estado === "disponible");
+  }
+
+  const { data, error } = await supabase
+    .from(TABLA)
+    .select("id, fecha, hora, estado, paciente_nombre, paciente_dni")
+    .eq("estado", "disponible")
+    .gte("fecha", hoyISO())
+    .order("fecha", { ascending: true })
+    .order("hora", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((t) => ({ ...t, hora: horaCorta(t.hora) }));
+}
+
+/**
+ * Reserva un turno de forma atómica: el UPDATE solo aplica si el turno
+ * todavía está en estado "disponible". Devuelve false si alguien lo
+ * reservó primero. Tira "DNI_DUPLICADO" si ese DNI ya tiene un turno
+ * reservado a futuro (un paciente no puede tener dos a la vez).
+ */
+export async function reservarTurno(
+  id: string,
+  nombre: string,
+  dni: string,
+): Promise<boolean> {
+  if (!supabase) {
+    await esperar(700);
+    const yaTiene = seedMock().some(
+      (t) => t.estado === "reservado" && t.paciente_dni === dni,
+    );
+    if (yaTiene) throw new Error("DNI_DUPLICADO");
+    const turno = seedMock().find((t) => t.id === id);
+    if (!turno || turno.estado !== "disponible") return false;
+    turno.estado = "reservado";
+    turno.paciente_nombre = nombre;
+    turno.paciente_dni = dni;
+    return true;
+  }
+
+  const yaTiene = await buscarTurnoPorDni(dni);
+  if (yaTiene) throw new Error("DNI_DUPLICADO");
+
+  const { data, error } = await supabase
+    .from(TABLA)
+    .update({ estado: "reservado", paciente_nombre: nombre, paciente_dni: dni })
+    .eq("id", id)
+    .eq("estado", "disponible")
+    .select("id");
+
+  if (error) {
+    // Respaldo a nivel base (índice único parcial): si dos reservas con el
+    // mismo DNI llegan a la vez, el pre-chequeo de arriba puede no alcanzar.
+    if (error.code === "23505") throw new Error("DNI_DUPLICADO");
+    throw new Error(error.message);
+  }
+  return (data ?? []).length > 0;
+}
+
+/** Todos los turnos desde hoy (para el panel de admin). */
+export async function getTurnosAdmin(): Promise<Turno[]> {
+  if (!supabase) {
+    await esperar(400);
+    return [...seedMock()];
+  }
+
+  const { data, error } = await supabase
+    .from(TABLA)
+    .select("id, fecha, hora, estado, paciente_nombre, paciente_dni")
+    .gte("fecha", hoyISO())
+    .order("fecha", { ascending: true })
+    .order("hora", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((t) => ({ ...t, hora: horaCorta(t.hora) }));
+}
+
+/**
+ * Genera un bloque de turnos: desde horaInicio, cada duracionMin minutos,
+ * mientras el turno entre completo antes de horaFin. Los slots que ya
+ * existen (misma fecha y hora) se ignoran. Devuelve cuántos se crearon.
+ */
+export async function crearBloqueTurnos(
+  fecha: string,
+  horaInicio: string,
+  horaFin: string,
+  duracionMin: number,
+): Promise<number> {
+  const aMinutos = (h: string) => {
+    const [hh, mm] = h.split(":").map(Number);
+    return hh * 60 + mm;
+  };
+  const aHora = (min: number) =>
+    `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+  const slots: string[] = [];
+  for (let t = aMinutos(horaInicio); t + duracionMin <= aMinutos(horaFin); t += duracionMin) {
+    slots.push(aHora(t));
+  }
+  if (slots.length === 0) return 0;
+
+  if (!supabase) {
+    await esperar(500);
+    const existentes = new Set(
+      seedMock()
+        .filter((t) => t.fecha === fecha)
+        .map((t) => t.hora),
+    );
+    let creados = 0;
+    for (const hora of slots) {
+      if (existentes.has(hora)) continue;
+      seedMock().push({
+        id: `demo-${fecha}-${hora}`,
+        fecha,
+        hora,
+        estado: "disponible",
+        paciente_nombre: null,
+        paciente_dni: null,
+      });
+      creados++;
+    }
+    mockTurnos!.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+    return creados;
+  }
+
+  const { data, error } = await supabase
+    .from(TABLA)
+    .upsert(
+      slots.map((hora) => ({ fecha, hora, estado: "disponible" })),
+      { onConflict: "fecha,hora", ignoreDuplicates: true },
+    )
+    .select("id");
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).length;
+}
+
+/** Genera el mismo bloque horario para varios días a la vez. Devuelve el total creado. */
+export async function crearTurnosParaDias(
+  fechas: string[],
+  horaInicio: string,
+  horaFin: string,
+  duracionMin: number,
+): Promise<number> {
+  let total = 0;
+  for (const fecha of fechas) {
+    total += await crearBloqueTurnos(fecha, horaInicio, horaFin, duracionMin);
+  }
+  return total;
+}
+
+/**
+ * Quita los turnos todavía "disponible" de un día (para deshacer un día
+ * cargado por error). Los turnos ya reservados no se tocan.
+ */
+export async function eliminarTurnosDia(fecha: string): Promise<number> {
+  if (!supabase) {
+    await esperar(300);
+    const antes = seedMock().length;
+    mockTurnos = seedMock().filter(
+      (t) => !(t.fecha === fecha && t.estado === "disponible"),
+    );
+    return antes - mockTurnos.length;
+  }
+
+  const { data, error } = await supabase
+    .from(TABLA)
+    .delete()
+    .eq("fecha", fecha)
+    .eq("estado", "disponible")
+    .select("id");
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).length;
+}
+
+/** Busca el turno reservado (a futuro) asociado a un DNI. Null si no hay ninguno. */
+export async function buscarTurnoPorDni(dni: string): Promise<Turno | null> {
+  if (!supabase) {
+    await esperar(400);
+    const turno = seedMock().find(
+      (t) => t.estado === "reservado" && t.paciente_dni === dni && t.fecha >= hoyISO(),
+    );
+    return turno ? { ...turno } : null;
+  }
+
+  const { data, error } = await supabase
+    .from(TABLA)
+    .select("id, fecha, hora, estado, paciente_nombre, paciente_dni")
+    .eq("estado", "reservado")
+    .eq("paciente_dni", dni)
+    .gte("fecha", hoyISO())
+    .order("fecha", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return data ? { ...data, hora: horaCorta(data.hora) } : null;
+}
+
+/**
+ * Libera un turno reservado: vuelve a "disponible" y borra los datos del
+ * paciente. Con `dniEsperado`, solo libera si coincide (el paciente
+ * cancelando su propio turno); sin él, lo libera igual (el admin dando de
+ * baja una reserva que le avisaron por privado).
+ */
+export async function liberarTurno(id: string, dniEsperado?: string): Promise<boolean> {
+  if (!supabase) {
+    await esperar(400);
+    const turno = seedMock().find((t) => t.id === id);
+    if (!turno || turno.estado !== "reservado") return false;
+    if (dniEsperado && turno.paciente_dni !== dniEsperado) return false;
+    turno.estado = "disponible";
+    turno.paciente_nombre = null;
+    turno.paciente_dni = null;
+    return true;
+  }
+
+  let query = supabase
+    .from(TABLA)
+    .update({ estado: "disponible", paciente_nombre: null, paciente_dni: null })
+    .eq("id", id)
+    .eq("estado", "reservado");
+
+  if (dniEsperado) query = query.eq("paciente_dni", dniEsperado);
+
+  const { data, error } = await query.select("id");
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers de presentación
+// ---------------------------------------------------------------------------
+
+export const DIAS_SEMANA = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const DIAS = DIAS_SEMANA;
+const MESES = [
+  "Ene", "Feb", "Mar", "Abr", "May", "Jun",
+  "Jul", "Ago", "Sep", "Oct", "Nov", "Dic",
+];
+
+/** Partes legibles de una fecha "YYYY-MM-DD" (sin problemas de timezone). */
+export function partesFecha(fecha: string) {
+  const [y, m, d] = fecha.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  return { diaSemana: DIAS[date.getDay()], diaNumero: d, mes: MESES[m - 1] };
+}
+
+/** "Lun 15 Jul" */
+export function fechaLegible(fecha: string): string {
+  const { diaSemana, diaNumero, mes } = partesFecha(fecha);
+  return `${diaSemana} ${diaNumero} ${mes}`;
+}
