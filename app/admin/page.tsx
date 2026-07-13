@@ -3,13 +3,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
+  AlertCircle,
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
+  History,
   Loader2,
   Lock,
   RefreshCw,
+  Search,
   Trash2,
   UserX,
   Users,
@@ -21,6 +24,7 @@ import {
   eliminarTurnosDia,
   fechaLegible,
   getTurnosAdmin,
+  getTurnosPorRango,
   hoyISO,
   liberarTurno,
   partesFecha,
@@ -29,6 +33,99 @@ import {
 import { HelpButton } from "@/components/HelpButton";
 
 const PIN = process.env.NEXT_PUBLIC_ADMIN_PIN ?? "1234";
+const LIMITE_RESERVADOS = 5;
+
+/** "YYYY-MM-DD" en horario local, para inputs type="date". */
+function fechaAISO(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;
+}
+
+const WHATSAPP_ICON_PATHS = [
+  "M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z",
+  "M12.004 2c-5.514 0-9.997 4.483-9.997 9.997 0 1.762.462 3.484 1.34 5.002L2 22l5.11-1.34a9.96 9.96 0 0 0 4.894 1.281h.004c5.514 0 9.997-4.483 9.997-9.997C21.998 6.483 17.518 2 12.004 2zm5.858 15.855a8.28 8.28 0 0 1-5.858 2.428h-.003a8.29 8.29 0 0 1-4.223-1.156l-.303-.18-3.03.795.808-2.954-.198-.305a8.264 8.264 0 0 1-1.267-4.408c0-4.582 3.73-8.312 8.316-8.312a8.26 8.26 0 0 1 5.877 2.436 8.26 8.26 0 0 1 2.435 5.876 8.29 8.29 0 0 1-2.554 5.78z",
+];
+
+function WhatsappIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      {WHATSAPP_ICON_PATHS.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+/** Fila de un turno reservado: datos del paciente + WhatsApp + liberar. */
+function ReservaItem({
+  turno,
+  onLiberar,
+  liberando,
+}: {
+  turno: Turno;
+  onLiberar: (t: Turno) => void;
+  liberando: boolean;
+}) {
+  return (
+    <li className="flex items-center justify-between gap-4 rounded-lg bg-surface p-4">
+      <div className="flex flex-col">
+        <span className="font-bold text-ink">{turno.paciente_nombre}</span>
+        <span className="text-sm text-muted">{turno.paciente_telefono}</span>
+        {turno.paciente_email && (
+          <span className="text-sm text-muted">{turno.paciente_email}</span>
+        )}
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="text-right">
+          <span className="block font-bold text-lime">{fechaLegible(turno.fecha)}</span>
+          <span className="text-sm text-muted">{turno.hora} hs</span>
+        </div>
+        {turno.paciente_telefono && (
+          <a
+            href={`https://wa.me/549${turno.paciente_telefono}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Abrir WhatsApp con ${turno.paciente_nombre}`}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-night transition-transform hover:scale-110"
+          >
+            <WhatsappIcon className="h-4 w-4" />
+          </a>
+        )}
+        <button
+          type="button"
+          onClick={() => onLiberar(turno)}
+          disabled={liberando}
+          aria-label={`Liberar turno de ${turno.paciente_nombre}`}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high text-danger transition-colors hover:bg-danger hover:text-night disabled:opacity-60"
+        >
+          {liberando ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <UserX className="h-4 w-4" />
+          )}
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/** Fila de historial: de solo lectura, cubre cualquier estado (no solo reservado). */
+/** Fila de historial: solo turnos reservados (los disponibles no interesan acá). */
+function HistorialItem({ turno }: { turno: Turno }) {
+  return (
+    <li className="flex items-center justify-between gap-4 rounded-lg bg-surface p-4">
+      <div className="flex flex-col">
+        <span className="font-bold text-ink">{turno.paciente_nombre}</span>
+        <span className="text-sm text-muted">{turno.paciente_telefono}</span>
+      </div>
+      <div className="text-right">
+        <span className="block font-bold text-lime">{fechaLegible(turno.fecha)}</span>
+        <span className="text-sm text-muted">{turno.hora} hs</span>
+      </div>
+    </li>
+  );
+}
 
 export default function AdminTurnosPage() {
   const [autorizado, setAutorizado] = useState(false);
@@ -107,6 +204,19 @@ function Panel() {
   const [liberando, setLiberando] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
 
+  // Buscador de la lista de reservados
+  const [busqueda, setBusqueda] = useState("");
+
+  // Historial (rango de fechas, pasado o futuro)
+  const [historialDesde, setHistorialDesde] = useState(() =>
+    fechaAISO(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
+  );
+  const [historialHasta, setHistorialHasta] = useState(() => hoyISO());
+  const [historialResultados, setHistorialResultados] = useState<Turno[]>([]);
+  const [cargandoHistorial, setCargandoHistorial] = useState(false);
+  const [errorHistorial, setErrorHistorial] = useState<string | null>(null);
+  const [historialBuscado, setHistorialBuscado] = useState(false);
+
   async function cargar() {
     setCargando(true);
     try {
@@ -128,6 +238,43 @@ function Panel() {
     () => turnos.filter((t) => t.estado === "disponible").length,
     [turnos],
   );
+
+  // Sin búsqueda, solo los próximos 5 (los más cercanos ya vienen primero,
+  // ordenados por fecha/hora); para ver más, buscar por nombre/teléfono o
+  // consultar el historial con un rango de fechas.
+  const reservadosFiltrados = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    if (!q) return reservados.slice(0, LIMITE_RESERVADOS);
+    return reservados.filter(
+      (t) =>
+        t.paciente_nombre?.toLowerCase().includes(q) || t.paciente_telefono?.includes(q),
+    );
+  }, [reservados, busqueda]);
+
+  async function buscarHistorial(desde = historialDesde, hasta = historialHasta) {
+    setCargandoHistorial(true);
+    setErrorHistorial(null);
+    try {
+      const resultados = await getTurnosPorRango(desde, hasta);
+      setHistorialResultados(resultados.filter((t) => t.estado === "reservado"));
+      setHistorialBuscado(true);
+    } catch {
+      setErrorHistorial("No pudimos cargar el historial. Probá de nuevo.");
+    } finally {
+      setCargandoHistorial(false);
+    }
+  }
+
+  function ultimosTreintaDias() {
+    const hastaDate = new Date();
+    const desdeDate = new Date(hastaDate);
+    desdeDate.setDate(desdeDate.getDate() - 30);
+    const desde = fechaAISO(desdeDate);
+    const hasta = fechaAISO(hastaDate);
+    setHistorialDesde(desde);
+    setHistorialHasta(hasta);
+    buscarHistorial(desde, hasta);
+  }
 
   // Días (fecha ISO) que ya tienen al menos un turno cargado
   const diasConTurnos = useMemo(() => new Set(turnos.map((t) => t.fecha)), [turnos]);
@@ -228,7 +375,8 @@ function Panel() {
           "Elegí el horario (desde/hasta) y la duración de cada turno.",
           "Apretá \"Generar turnos\". Esos horarios aparecen para que la gente los reserve.",
           "El punto verde en un día indica que ya tiene turnos cargados; el tacho rojo te deja borrar los que sigan disponibles.",
-          "En \"Turnos reservados\" ves quién se anotó. Si alguien te avisa que cancela por privado, usá el botón para liberar ese turno.",
+          "En \"Turnos reservados\" ves quién se anotó, le escribís por WhatsApp o buscás por nombre/teléfono si la lista es larga.",
+          "En \"Historial\" consultás cualquier fecha pasada o futura: un día puntual, un rango, o \"Últimos 30 días\".",
         ]}
       />
 
@@ -415,6 +563,20 @@ function Panel() {
           <Users className="h-5 w-5 text-lime" />
           Turnos reservados
         </h2>
+
+        {reservados.length > 0 && (
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar por nombre o teléfono"
+              className="hover-field w-full rounded-md bg-surface-high py-2.5 pl-10 pr-4 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-lime"
+            />
+          </div>
+        )}
+
         {cargando ? (
           <div className="flex items-center justify-center gap-3 py-12 text-muted">
             <Loader2 className="h-5 w-5 animate-spin text-lime" />
@@ -424,57 +586,107 @@ function Panel() {
           <div className="rounded-lg bg-surface p-8 text-center text-muted">
             Todavía no hay turnos reservados.
           </div>
+        ) : reservadosFiltrados.length === 0 ? (
+          <div className="rounded-lg bg-surface p-8 text-center text-muted">
+            Ningún reservado coincide con “{busqueda}”.
+          </div>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {reservados.map((t) => (
-              <li
-                key={t.id}
-                className="flex items-center justify-between gap-4 rounded-lg bg-surface p-4"
-              >
-                <div className="flex flex-col">
-                  <span className="font-bold text-ink">{t.paciente_nombre}</span>
-                  <span className="text-sm text-muted">{t.paciente_telefono}</span>
-                  {t.paciente_email && (
-                    <span className="text-sm text-muted">{t.paciente_email}</span>
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-right">
-                    <span className="block font-bold text-lime">{fechaLegible(t.fecha)}</span>
-                    <span className="text-sm text-muted">{t.hora} hs</span>
-                  </div>
-                  {t.paciente_telefono && (
-                    <a
-                      href={`https://wa.me/549${t.paciente_telefono}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Abrir WhatsApp con ${t.paciente_nombre}`}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-night transition-transform hover:scale-110"
-                    >
-                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-                        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
-                        <path d="M12.004 2c-5.514 0-9.997 4.483-9.997 9.997 0 1.762.462 3.484 1.34 5.002L2 22l5.11-1.34a9.96 9.96 0 0 0 4.894 1.281h.004c5.514 0 9.997-4.483 9.997-9.997C21.998 6.483 17.518 2 12.004 2zm5.858 15.855a8.28 8.28 0 0 1-5.858 2.428h-.003a8.29 8.29 0 0 1-4.223-1.156l-.303-.18-3.03.795.808-2.954-.198-.305a8.264 8.264 0 0 1-1.267-4.408c0-4.582 3.73-8.312 8.316-8.312a8.26 8.26 0 0 1 5.877 2.436 8.26 8.26 0 0 1 2.435 5.876 8.29 8.29 0 0 1-2.554 5.78z" />
-                      </svg>
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => liberarReserva(t)}
-                    disabled={liberando === t.id}
-                    aria-label={`Liberar turno de ${t.paciente_nombre}`}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high text-danger transition-colors hover:bg-danger hover:text-night disabled:opacity-60"
-                  >
-                    {liberando === t.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <UserX className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="flex flex-col gap-2">
+              {reservadosFiltrados.map((t) => (
+                <ReservaItem
+                  key={t.id}
+                  turno={t}
+                  onLiberar={liberarReserva}
+                  liberando={liberando === t.id}
+                />
+              ))}
+            </ul>
+            {!busqueda && reservados.length > LIMITE_RESERVADOS && (
+              <p className="text-center text-xs text-muted">
+                Mostrando los próximos {LIMITE_RESERVADOS} de {reservados.length}. Buscá por
+                nombre/teléfono acá arriba, o consultá un rango de fechas en el historial.
+              </p>
+            )}
+          </>
         )}
+      </section>
+
+      {/* Historial */}
+      <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+          <History className="h-5 w-5 text-lime" />
+          Historial
+        </h2>
+        <p className="text-sm text-muted">
+          Consultá turnos de cualquier fecha, pasada o futura. Para un día puntual, poné la
+          misma fecha en desde y hasta.
+        </p>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Desde</span>
+            <input
+              type="date"
+              value={historialDesde}
+              onChange={(e) => setHistorialDesde(e.target.value)}
+              className="hover-field rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-lime [color-scheme:dark]"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Hasta</span>
+            <input
+              type="date"
+              value={historialHasta}
+              onChange={(e) => setHistorialHasta(e.target.value)}
+              className="hover-field rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-lime [color-scheme:dark]"
+            />
+          </label>
+        </div>
+
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={ultimosTreintaDias}
+            className="hover-field flex-1 rounded-full bg-surface-high py-2.5 text-sm font-bold text-body transition-colors hover:text-lime"
+          >
+            Últimos 30 días
+          </button>
+          <motion.button
+            whileTap={{ scale: 0.98 }}
+            onClick={() => buscarHistorial()}
+            disabled={cargandoHistorial || !historialDesde || !historialHasta}
+            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-lime py-2.5 text-sm font-extrabold text-night transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-lime"
+          >
+            {cargandoHistorial ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Search className="h-4 w-4" />
+            )}
+            Buscar
+          </motion.button>
+        </div>
+
+        {errorHistorial && (
+          <div className="flex items-center gap-3 rounded-md bg-surface-high p-4 text-sm text-danger">
+            <AlertCircle className="h-5 w-5 shrink-0" />
+            {errorHistorial}
+          </div>
+        )}
+
+        {historialBuscado &&
+          !cargandoHistorial &&
+          (historialResultados.length === 0 ? (
+            <div className="rounded-md bg-surface-high p-6 text-center text-sm text-muted">
+              No hay turnos reservados en ese rango.
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {historialResultados.map((t) => (
+                <HistorialItem key={t.id} turno={t} />
+              ))}
+            </ul>
+          ))}
       </section>
     </div>
   );

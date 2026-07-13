@@ -157,6 +157,29 @@ export async function getTurnosAdmin(): Promise<Turno[]> {
 }
 
 /**
+ * Todos los turnos entre dos fechas (inclusive), pasadas o futuras — para
+ * el historial del admin. A diferencia de `getTurnosAdmin`, no está
+ * acotado a "desde hoy".
+ */
+export async function getTurnosPorRango(desde: string, hasta: string): Promise<Turno[]> {
+  if (!supabase) {
+    await esperar(400);
+    return seedMock().filter((t) => t.fecha >= desde && t.fecha <= hasta);
+  }
+
+  const { data, error } = await supabase
+    .from(TABLA)
+    .select(COLUMNAS)
+    .gte("fecha", desde)
+    .lte("fecha", hasta)
+    .order("fecha", { ascending: true })
+    .order("hora", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((t) => ({ ...t, hora: horaCorta(t.hora) }));
+}
+
+/**
  * Genera un bloque de turnos: desde horaInicio, cada duracionMin minutos,
  * mientras el turno entre completo antes de horaFin. Los slots que ya
  * existen (misma fecha y hora) se ignoran. Devuelve cuántos se crearon.
