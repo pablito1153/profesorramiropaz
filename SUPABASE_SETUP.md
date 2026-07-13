@@ -41,7 +41,7 @@ create index idx_turnos_estado_fecha
 alter table public.turnos_antropometria enable row level security;
 
 -- Cualquiera puede LEER los turnos (necesario para mostrar
--- disponibilidad en /turnos y el listado en /admin/turnos)
+-- disponibilidad en /turnos y el listado en /admin)
 create policy "lectura publica"
   on public.turnos_antropometria
   for select
@@ -122,7 +122,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...tu-clave-anon...
 1. `npm run dev` → abrí `http://localhost:3000/turnos`.
 2. Deberían aparecer los días con turnos disponibles.
 3. Reservá uno → en Supabase, **Table Editor → turnos_antropometria**: la fila debe quedar con `estado = 'reservado'` y los datos del paciente.
-4. Abrí `/admin/turnos` → el turno reservado aparece en la lista.
+4. Abrí `/admin` → el turno reservado aparece en la lista.
 
 ---
 
