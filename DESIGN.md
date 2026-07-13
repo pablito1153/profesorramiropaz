@@ -13,9 +13,9 @@ colors:
   danger: "#ff5c5c"
 typography:
   display:
-    fontFamily: "'Archivo Black', 'Archivo', system-ui, sans-serif"
+    fontFamily: "'Bebas Neue', Impact, system-ui, sans-serif"
     fontSize: "clamp(2.25rem, 6vw, 3.75rem)"
-    fontWeight: 900
+    fontWeight: 400
     lineHeight: 0.95
     letterSpacing: "-0.02em"
   title:
@@ -76,8 +76,8 @@ Rechaza explícitamente cualquier cosa que huela a wellness/spa genérico: nada 
 
 **Key Characteristics:**
 - Fondo casi negro (#060d19) en todo el sitio, no solo en secciones "de impacto".
-- Verde lima (#b7ff2c) para toda acción primaria y estado activo; azul eléctrico (#1e64ef) para superficies secundarias y estados de foco/selección.
-- Titulares en Archivo Black, todo mayúsculas, tracking negativo, line-height apretado — el mismo peso visual que "TU CUERPO NO FUE HECHO PARA ESTAR SENTADO".
+- Verde lima (#b7ff2c) para toda acción primaria, estado activo y estados de hover/foco interactivos; azul eléctrico (#1e64ef) para superficies secundarias con carga semántica puntual (día de hoy, franja del panel admin).
+- Titulares en Bebas Neue, todo mayúsculas, tracking negativo, line-height apretado — el mismo peso visual que "TU CUERPO NO FUE HECHO PARA ESTAR SENTADO".
 - Cuerpo de texto e inputs en Inter: legible, sin decoración, la marca no compite ahí.
 - Bordes casi inexistentes; la separación de superficies se hace con capas de oscuridad (bg → surface → surface-high), no con líneas.
 
@@ -89,7 +89,7 @@ Paleta Committed: el fondo oscuro y los dos acentos neón cubren la mayoría de 
 - **Lima ácido** (#b7ff2c / oklch(0.92 0.23 128)): acción primaria (botón "Confirmar turno", "Generar turnos"), estado seleccionado, indicadores de "hay turnos cargados". Es el color que dice "tocá acá".
 
 ### Secondary
-- **Azul eléctrico** (#1e64ef / oklch(0.55 0.22 262)): superficies secundarias con carga semántica (día de hoy, focus ring de inputs, franja del panel admin). No compite con el lima como acción primaria; es apoyo, nunca el CTA principal.
+- **Azul eléctrico** (#1e64ef / oklch(0.55 0.22 262)): superficies secundarias con carga semántica puntual (día de hoy en el calendario admin, franja del panel admin). No compite con el lima como acción primaria; es apoyo, nunca el CTA principal.
 
 ### Neutral
 - **Fondo** (#060d19): color de página en todo el sitio, público y admin.
@@ -104,19 +104,19 @@ Paleta Committed: el fondo oscuro y los dos acentos neón cubren la mayoría de 
 
 ## 3. Typography
 
-**Display Font:** Archivo Black (con Archivo 700 como escalón intermedio, system-ui como fallback)
+**Display Font:** Bebas Neue (system-ui como fallback)
 **Body Font:** Inter (system-ui como fallback)
 
 **Character:** Un contraste de peso extremo a propósito — titulares que pesan como un golpe, cuerpo que se lee sin esfuerzo. La marca vive en los títulos; el producto vive en el cuerpo.
 
 ### Hierarchy
-- **Display** (Archivo Black 900, `clamp(2.25rem, 6vw, 3.75rem)`, line-height 0.95, letter-spacing -0.02em, MAYÚSCULAS): H1 de cada página ("RESERVÁ TU ANTROPOMETRÍA", "TURNOS").
+- **Display** (Bebas Neue 400, `clamp(2.25rem, 6vw, 3.75rem)`, line-height 0.95, letter-spacing -0.02em, MAYÚSCULAS): H1 de cada página ("RESERVÁ TU ANTROPOMETRÍA", "TURNOS").
 - **Title** (Inter 700, 1.125rem, line-height 1.2): títulos de paso/sección dentro del flujo ("1 Elegí el día").
 - **Body** (Inter 400, 1rem, line-height 1.5): texto de párrafo, valores de input, listas.
 - **Label** (Inter 700, 0.75rem, letter-spacing 0.08em, MAYÚSCULAS): eyebrows de marca ("PROFESOR RAMIRO PAZ"), labels de formulario, badges de estado.
 
 ### Named Rules
-**La regla del grito único.** Solo el H1 de cada pantalla usa Archivo Black. Si todo grita, nada grita — subtítulos y botones usan Inter en peso alto, no la display font.
+**La regla del grito único.** Solo el H1 de cada pantalla usa Bebas Neue. Si todo grita, nada grita — subtítulos y botones usan Inter en peso alto, no la display font.
 
 ## 4. Elevation
 
@@ -146,11 +146,12 @@ Sin sombras. La profundidad se transmite por capas de oscuridad (bg #060d19 → 
 
 ### Inputs / Fields
 - **Style:** fondo `surface-high`, texto `ink`, sin borde en reposo, radius 16px.
-- **Focus:** anillo de 2px en azul eléctrico (`box-shadow: 0 0 0 2px var(--blue)`), no cambia el fondo.
+- **Hover** (solo desktop, `hover: hover` + `pointer: fine`): borde interno de 1.5px en lima al 45%, vía `box-shadow` inset — no mueve layout.
+- **Focus:** anillo de 2px en lima (`box-shadow: 0 0 0 2px var(--lime)`), no cambia el fondo. Mismo verde que el resto de los estados interactivos del sitio.
 - **Error:** texto y anillo en `danger` (#ff5c5c), fondo se mantiene.
 
 ### Navigation
-- No hay nav persistente: el flujo público es lineal (día → hora → datos → éxito) y el admin es un panel único. El único link cruzado ("Panel admin") es texto `muted` de tamaño label, deliberadamente discreto para no competir con el flujo del paciente.
+- No hay nav persistente: el flujo público es lineal (día → hora → datos → éxito) y el admin es un panel único, accesible directo por `/admin` (sin link visible desde el flujo del paciente). El único link cruzado dentro del flujo público es "¿Ya tenés un turno? Gestionalo acá", texto `muted` de tamaño label, deliberadamente discreto.
 
 ### Calendario admin (componente de marca)
 Grilla 7 columnas sobre `surface`. Celdas de día: `surface-high` en reposo, lima sólido + texto `bg` cuando están seleccionadas para carga, anillo azul fino en el día de hoy, punto lima chico cuando ya tienen turnos cargados. El botón de borrar por día es un badge rojo diminuto, nunca protagonista.
@@ -159,7 +160,7 @@ Grilla 7 columnas sobre `surface`. Celdas de día: `surface-high` en reposo, lim
 
 ### Do:
 - **Do** usar fondo casi negro (#060d19) en toda página, pública y admin, sin excepciones "más suaves" para el admin.
-- **Do** reservar Archivo Black exclusivamente para el H1 de cada pantalla; todo lo demás en Inter.
+- **Do** reservar Bebas Neue exclusivamente para el H1 de cada pantalla; todo lo demás en Inter.
 - **Do** usar lima (#b7ff2c) solo para la acción primaria y estados seleccionados — si aparece en más de un elemento por pantalla fuera de esos casos, es demasiado.
 - **Do** verificar 4.5:1 en cualquier texto nuevo sobre `bg` o `surface` antes de shippear.
 
@@ -167,4 +168,4 @@ Grilla 7 columnas sobre `surface`. Celdas de día: `surface-high` en reposo, lim
 - **Don't** usar pasteles, celestes o verdes suaves, ni tipografía redondeada tipo salud/wellness genérico — es la marca que este proyecto explícitamente rechaza.
 - **Don't** poner texto de cuerpo en azul eléctrico directo sobre el fondo (falla contraste); el azul es relleno o texto grande/bold únicamente.
 - **Don't** usar `box-shadow` gris para elevar algo; en este sistema la profundidad es color o capa, no sombra neutra.
-- **Don't** meter una tercera familia tipográfica “para variar” — Archivo Black + Inter es el sistema completo.
+- **Don't** meter una tercera familia tipográfica “para variar” — Bebas Neue + Inter es el sistema completo.

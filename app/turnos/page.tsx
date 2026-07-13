@@ -19,6 +19,7 @@ import {
   type Turno,
 } from "@/lib/turnos";
 import { SuccessToast } from "@/components/SuccessToast";
+import { HelpButton } from "@/components/HelpButton";
 
 const MAX_DIAS = 7;
 
@@ -137,6 +138,17 @@ export default function TurnosPage() {
 
   return (
     <main className="mx-auto w-full max-w-lg flex-1 px-4 py-8 sm:py-12">
+      <HelpButton
+        titulo="Cómo reservar"
+        pasos={[
+          "Elegí el día en el que querés hacerte la antropometría.",
+          "Elegí el horario disponible que más te convenga.",
+          "Completá tu nombre y tu DNI.",
+          "Confirmá — listo, tu turno queda reservado al toque.",
+          "¿Ya tenés uno reservado? Usá el link de abajo para cancelarlo o cambiarlo de horario.",
+        ]}
+      />
+
       <AnimatePresence>
         {mostrarToast && reserva && (
           <SuccessToast
@@ -215,7 +227,7 @@ export default function TurnosPage() {
                         className={`w-28 shrink-0 snap-start rounded-lg p-4 text-center transition-colors ${
                           activo
                             ? "glow-lime bg-lime text-night"
-                            : "bg-surface text-body hover:bg-surface-high"
+                            : "hover-select bg-surface text-body hover:bg-surface-high"
                         }`}
                       >
                         <span
@@ -264,7 +276,7 @@ export default function TurnosPage() {
                           className={`rounded-md py-4 text-lg font-bold transition-colors ${
                             activo
                               ? "glow-lime bg-lime text-night"
-                              : "bg-surface text-body hover:bg-surface-high"
+                              : "hover-select bg-surface text-body hover:bg-surface-high"
                           }`}
                         >
                           {turno.hora}
@@ -297,7 +309,7 @@ export default function TurnosPage() {
                         onChange={(e) => setNombre(e.target.value)}
                         placeholder="Ej: Juan Pérez"
                         autoComplete="name"
-                        className="rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue"
+                        className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-lime"
                       />
                     </label>
                     <label className="flex flex-col gap-1.5">
@@ -311,7 +323,7 @@ export default function TurnosPage() {
                         onChange={(e) => setDni(e.target.value.replace(/\D/g, ""))}
                         placeholder="Ej: 40123456"
                         maxLength={8}
-                        className="rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue"
+                        className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-lime"
                       />
                     </label>
 
@@ -360,9 +372,6 @@ export default function TurnosPage() {
           className="text-muted transition-colors hover:text-lime"
         >
           ¿Ya tenés un turno? Gestionalo acá
-        </Link>
-        <Link href="/admin/turnos" className="text-muted transition-colors hover:text-lime">
-          Panel admin
         </Link>
       </div>
     </main>

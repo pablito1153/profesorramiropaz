@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Archivo_Black, Inter } from "next/font/google";
+import { Bebas_Neue, Inter } from "next/font/google";
+import { DotBackground } from "@/components/DotBackground";
 import "./globals.css";
 
-const archivoBlack = Archivo_Black({
-  variable: "--font-archivo-black",
+const bebasNeue = Bebas_Neue({
+  variable: "--font-bebas-neue",
   weight: "400",
   subsets: ["latin"],
 });
@@ -27,10 +28,10 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${archivoBlack.variable} ${inter.variable} h-full antialiased`}
+      className={`${bebasNeue.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <div className="rain-bg" aria-hidden="true" />
+        <DotBackground />
         {children}
       </body>
     </html>

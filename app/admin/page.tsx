@@ -26,6 +26,7 @@ import {
   partesFecha,
   type Turno,
 } from "@/lib/turnos";
+import { HelpButton } from "@/components/HelpButton";
 
 const PIN = process.env.NEXT_PUBLIC_ADMIN_PIN ?? "1234";
 
@@ -74,7 +75,7 @@ function PuertaPin({ onOk }: { onOk: () => void }) {
         onKeyDown={(e) => e.key === "Enter" && verificar()}
         placeholder="••••"
         className={`w-full rounded-md bg-surface px-4 py-3.5 text-center text-2xl tracking-[0.5em] text-ink outline-none transition-shadow focus:ring-2 ${
-          error ? "ring-2 ring-danger" : "focus:ring-blue"
+          error ? "ring-2 ring-danger" : "hover-field focus:ring-lime"
         }`}
       />
       {error && <p className="text-sm text-danger">PIN incorrecto.</p>}
@@ -220,6 +221,17 @@ function Panel() {
 
   return (
     <div className="flex flex-col gap-8">
+      <HelpButton
+        titulo="Cómo usar el panel"
+        pasos={[
+          "Tocá los días en el calendario en los que vas a atender.",
+          "Elegí el horario (desde/hasta) y la duración de cada turno.",
+          "Apretá \"Generar turnos\" — esos horarios aparecen para que la gente los reserve.",
+          "El punto verde en un día indica que ya tiene turnos cargados; el tacho rojo te deja borrar los que sigan disponibles.",
+          "En \"Turnos reservados\" ves quién se anotó. Si alguien te avisa que cancela por privado, usá el botón para liberar ese turno.",
+        ]}
+      />
+
       <header className="flex items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.08em] text-lime">Admin</p>
@@ -345,7 +357,7 @@ function Panel() {
               type="time"
               value={horaInicio}
               onChange={(e) => setHoraInicio(e.target.value)}
-              className="rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue [color-scheme:dark]"
+              className="hover-field rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-lime [color-scheme:dark]"
             />
           </label>
           <label className="flex flex-col gap-1.5">
@@ -354,7 +366,7 @@ function Panel() {
               type="time"
               value={horaFin}
               onChange={(e) => setHoraFin(e.target.value)}
-              className="rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue [color-scheme:dark]"
+              className="hover-field rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-lime [color-scheme:dark]"
             />
           </label>
           <label className="flex flex-col gap-1.5">
@@ -364,7 +376,7 @@ function Panel() {
             <select
               value={duracion}
               onChange={(e) => setDuracion(Number(e.target.value))}
-              className="rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue [color-scheme:dark]"
+              className="hover-field rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-lime [color-scheme:dark]"
             >
               <option value={15}>15 min</option>
               <option value={20}>20 min</option>

@@ -22,6 +22,7 @@ import {
   reservarTurno,
   type Turno,
 } from "@/lib/turnos";
+import { HelpButton } from "@/components/HelpButton";
 
 const MAX_DIAS = 7;
 
@@ -167,6 +168,15 @@ export default function MiTurnoPage() {
 
   return (
     <main className="mx-auto w-full max-w-lg flex-1 px-4 py-8 sm:py-12">
+      <HelpButton
+        titulo="Cómo gestionar tu turno"
+        pasos={[
+          "Ingresá el mismo DNI con el que reservaste el turno.",
+          "Si lo encontramos, vas a ver la opción de reprogramarlo (elegir otro día/horario) o cancelarlo.",
+          "Si lo cancelás, el horario queda libre para que otra persona lo reserve.",
+        ]}
+      />
+
       <header className="mb-8 flex flex-col gap-2">
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-lime">
           Profesor Ramiro Paz
@@ -203,7 +213,7 @@ export default function MiTurnoPage() {
                 onKeyDown={(e) => e.key === "Enter" && buscar()}
                 placeholder="Ej: 40123456"
                 maxLength={8}
-                className="rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue"
+                className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-lime"
               />
             </label>
 
@@ -323,7 +333,7 @@ export default function MiTurnoPage() {
                           className={`w-28 shrink-0 snap-start rounded-lg p-4 text-center transition-colors ${
                             activo
                               ? "glow-lime bg-lime text-night"
-                              : "bg-surface text-body hover:bg-surface-high"
+                              : "hover-select bg-surface text-body hover:bg-surface-high"
                           }`}
                         >
                           <span
@@ -368,7 +378,7 @@ export default function MiTurnoPage() {
                               className={`rounded-md py-4 text-lg font-bold transition-colors ${
                                 activo
                                   ? "glow-lime bg-lime text-night"
-                                  : "bg-surface text-body hover:bg-surface-high"
+                                  : "hover-select bg-surface text-body hover:bg-surface-high"
                               }`}
                             >
                               {h.hora}
