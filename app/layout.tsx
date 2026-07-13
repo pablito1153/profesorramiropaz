@@ -33,6 +33,17 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <DotBackground />
         {children}
+        <footer className="py-6 text-center text-xs text-muted">
+          Desarrollado por{" "}
+          <a
+            href="https://www.trioni.net"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-bold text-muted underline underline-offset-2 transition-colors hover:text-lime"
+          >
+            Trioni
+          </a>
+        </footer>
       </body>
     </html>
   );

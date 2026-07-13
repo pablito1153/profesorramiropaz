@@ -154,7 +154,9 @@ Sin sombras. La profundidad se transmite por capas de oscuridad (bg #060d19 → 
 - No hay nav persistente: el flujo público es lineal (día → hora → datos → éxito) y el admin es un panel único, accesible directo por `/admin` (sin link visible desde el flujo del paciente). El único link cruzado dentro del flujo público es "¿Ya tenés un turno? Gestionalo acá", texto `muted` de tamaño label, deliberadamente discreto.
 
 ### Calendario admin (componente de marca)
-Grilla 7 columnas sobre `surface`. Celdas de día: `surface-high` en reposo, lima sólido + texto `bg` cuando están seleccionadas para carga, anillo azul fino en el día de hoy, punto lima chico cuando ya tienen turnos cargados. El botón de borrar por día es un badge rojo diminuto, nunca protagonista.
+Grilla 7 columnas sobre `surface`. Celdas de día: `surface-high` en reposo, lima sólido + texto `bg` cuando están seleccionadas para carga, punto lima chico cuando ya tienen turnos cargados. El botón de borrar por día es un badge rojo diminuto, nunca protagonista.
+
+**La regla del borde vs. el brillo.** El día de hoy se marca con `border` azul (dato fijo, no interactivo); el hover/selección se marca con `box-shadow` lima (`.hover-select`, acción disponible). Nunca la misma propiedad CSS para dos significados distintos en el mismo elemento — así no compiten entre sí cuando "hoy" también es hoverable.
 
 ## 6. Do's and Don'ts
 

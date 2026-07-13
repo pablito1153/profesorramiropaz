@@ -25,9 +25,10 @@ create table public.turnos_antropometria (
   hora            time not null,
   estado          text not null default 'disponible'
                   check (estado in ('disponible', 'reservado', 'cancelado')),
-  paciente_nombre text,
-  paciente_dni    text,
-  created_at      timestamptz not null default now(),
+  paciente_nombre   text,
+  paciente_telefono text,
+  paciente_email    text,
+  created_at        timestamptz not null default now(),
   unique (fecha, hora)          -- no puede haber dos turnos en el mismo slot
 );
 
@@ -72,7 +73,7 @@ create policy "eliminar solo disponibles"
   using (estado = 'disponible');
 
 -- Permite liberar un turno reservado (el paciente cancelando el suyo
--- propio por DNI, o el admin dando de baja una reserva avisada por
+-- propio por teléfono, o el admin dando de baja una reserva avisada por
 -- privado). Sin esto, un turno reservado queda trabado para siempre.
 create policy "liberar reservado"
   on public.turnos_antropometria
@@ -81,10 +82,28 @@ create policy "liberar reservado"
   with check (estado = 'disponible');
 
 -- =========================================================
--- Un DNI no puede tener dos turnos reservados a la vez
+-- Un teléfono no puede tener dos turnos reservados a la vez
 -- =========================================================
-create unique index idx_turnos_dni_reservado
-  on public.turnos_antropometria (paciente_dni)
+create unique index idx_turnos_telefono_reservado
+  on public.turnos_antropometria (paciente_telefono)
+  where estado = 'reservado';
+```
+
+### Si ya tenías la tabla creada (con `paciente_dni`)
+
+No corras el bloque de arriba de nuevo. En vez de eso, migrá la tabla existente:
+
+```sql
+alter table public.turnos_antropometria
+  rename column paciente_dni to paciente_telefono;
+
+alter table public.turnos_antropometria
+  add column paciente_email text;
+
+drop index if exists idx_turnos_dni_reservado;
+
+create unique index idx_turnos_telefono_reservado
+  on public.turnos_antropometria (paciente_telefono)
   where estado = 'reservado';
 ```
 
@@ -128,7 +147,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...tu-clave-anon...
 
 ## ⚠️ Notas de seguridad (para después del MVP)
 
-- **El PIN del admin es solo un candado visual**, no seguridad real: cualquiera con conocimientos técnicos puede leer los turnos reservados (nombre + DNI) con la clave anon, porque la política de SELECT es pública. Antes de lanzar en serio:
+- **El PIN del admin es solo un candado visual**, no seguridad real: cualquiera con conocimientos técnicos puede leer los turnos reservados (nombre + teléfono + mail) con la clave anon, porque la política de SELECT es pública. Antes de lanzar en serio:
   1. Activar **Supabase Auth** y crear un usuario para Rami.
   2. Restringir el SELECT de filas reservadas y el INSERT a usuarios autenticados (`auth.role() = 'authenticated'`).
   3. Mover la lectura del listado admin a un route handler de Next.js con la clave `service_role` (nunca exponerla con `NEXT_PUBLIC_`).

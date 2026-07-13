@@ -226,7 +226,7 @@ function Panel() {
         pasos={[
           "Tocá los días en el calendario en los que vas a atender.",
           "Elegí el horario (desde/hasta) y la duración de cada turno.",
-          "Apretá \"Generar turnos\" — esos horarios aparecen para que la gente los reserve.",
+          "Apretá \"Generar turnos\". Esos horarios aparecen para que la gente los reserve.",
           "El punto verde en un día indica que ya tiene turnos cargados; el tacho rojo te deja borrar los que sigan disponibles.",
           "En \"Turnos reservados\" ves quién se anotó. Si alguien te avisa que cancela por privado, usá el botón para liberar ese turno.",
         ]}
@@ -316,12 +316,12 @@ function Panel() {
                   type="button"
                   disabled={pasado}
                   onClick={() => toggleDia(fecha)}
-                  className={`flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md text-sm font-bold transition-colors ${
+                  className={`flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md border-2 text-sm font-bold transition-colors ${
                     pasado
-                      ? "cursor-not-allowed text-surface-high"
+                      ? "border-transparent cursor-not-allowed text-surface-high"
                       : seleccionado
-                        ? "glow-lime bg-lime text-night"
-                        : `bg-surface-high text-body hover:bg-blue/20 ${esHoy ? "ring-2 ring-blue" : ""}`
+                        ? "glow-lime border-transparent bg-lime text-night"
+                        : `hover-select bg-surface-high text-body ${esHoy ? "border-blue" : "border-transparent"}`
                   }`}
                 >
                   {dia}
@@ -433,13 +433,30 @@ function Panel() {
               >
                 <div className="flex flex-col">
                   <span className="font-bold text-ink">{t.paciente_nombre}</span>
-                  <span className="text-sm text-muted">DNI {t.paciente_dni}</span>
+                  <span className="text-sm text-muted">{t.paciente_telefono}</span>
+                  {t.paciente_email && (
+                    <span className="text-sm text-muted">{t.paciente_email}</span>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="text-right">
                     <span className="block font-bold text-lime">{fechaLegible(t.fecha)}</span>
                     <span className="text-sm text-muted">{t.hora} hs</span>
                   </div>
+                  {t.paciente_telefono && (
+                    <a
+                      href={`https://wa.me/549${t.paciente_telefono}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Abrir WhatsApp con ${t.paciente_nombre}`}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-night transition-transform hover:scale-110"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+                        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
+                        <path d="M12.004 2c-5.514 0-9.997 4.483-9.997 9.997 0 1.762.462 3.484 1.34 5.002L2 22l5.11-1.34a9.96 9.96 0 0 0 4.894 1.281h.004c5.514 0 9.997-4.483 9.997-9.997C21.998 6.483 17.518 2 12.004 2zm5.858 15.855a8.28 8.28 0 0 1-5.858 2.428h-.003a8.29 8.29 0 0 1-4.223-1.156l-.303-.18-3.03.795.808-2.954-.198-.305a8.264 8.264 0 0 1-1.267-4.408c0-4.582 3.73-8.312 8.316-8.312a8.26 8.26 0 0 1 5.877 2.436 8.26 8.26 0 0 1 2.435 5.876 8.29 8.29 0 0 1-2.554 5.78z" />
+                      </svg>
+                    </a>
+                  )}
                   <button
                     type="button"
                     onClick={() => liberarReserva(t)}

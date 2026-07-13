@@ -50,7 +50,7 @@ export default function TurnosPage() {
   const [fechaSel, setFechaSel] = useState<string | null>(null);
   const [turnoSel, setTurnoSel] = useState<Turno | null>(null);
   const [nombre, setNombre] = useState("");
-  const [dni, setDni] = useState("");
+  const [telefono, setTelefono] = useState("");
 
   const [enviando, setEnviando] = useState(false);
   const [errorReserva, setErrorReserva] = useState<string | null>(null);
@@ -89,8 +89,8 @@ export default function TurnosPage() {
   );
 
   const nombreValido = nombre.trim().length >= 3;
-  const dniValido = /^\d{7,8}$/.test(dni.trim());
-  const puedeConfirmar = nombreValido && dniValido && !enviando;
+  const telefonoValido = /^\d{8,15}$/.test(telefono.trim());
+  const puedeConfirmar = nombreValido && telefonoValido && !enviando;
 
   function elegirFecha(fecha: string) {
     setFechaSel(fecha);
@@ -103,7 +103,7 @@ export default function TurnosPage() {
     setEnviando(true);
     setErrorReserva(null);
     try {
-      const ok = await reservarTurno(turnoSel.id, nombre.trim(), dni.trim());
+      const ok = await reservarTurno(turnoSel.id, nombre.trim(), telefono.trim());
       if (ok) {
         setReserva({ fecha: turnoSel.fecha, hora: turnoSel.hora, nombre: nombre.trim() });
         setMostrarToast(true);
@@ -116,8 +116,8 @@ export default function TurnosPage() {
       }
     } catch (e) {
       setErrorReserva(
-        e instanceof Error && e.message === "DNI_DUPLICADO"
-          ? "Ese DNI ya tiene un turno reservado. Buscalo en “Gestionar mi turno” para cancelarlo o cambiarlo antes de reservar uno nuevo."
+        e instanceof Error && e.message === "TELEFONO_DUPLICADO"
+          ? "Ese teléfono ya tiene un turno reservado. Buscalo en “Gestionar mi turno” para cancelarlo o cambiarlo antes de reservar uno nuevo."
           : "Algo salió mal al reservar. Probá de nuevo.",
       );
     } finally {
@@ -131,7 +131,7 @@ export default function TurnosPage() {
     setFechaSel(null);
     setTurnoSel(null);
     setNombre("");
-    setDni("");
+    setTelefono("");
     setErrorReserva(null);
     cargarTurnos();
   }
@@ -143,8 +143,8 @@ export default function TurnosPage() {
         pasos={[
           "Elegí el día en el que querés hacerte la antropometría.",
           "Elegí el horario disponible que más te convenga.",
-          "Completá tu nombre y tu DNI.",
-          "Confirmá — listo, tu turno queda reservado al toque.",
+          "Completá tu nombre y tu teléfono.",
+          "Confirmá y listo, tu turno queda reservado en el momento.",
           "¿Ya tenés uno reservado? Usá el link de abajo para cancelarlo o cambiarlo de horario.",
         ]}
       />
@@ -314,17 +314,21 @@ export default function TurnosPage() {
                     </label>
                     <label className="flex flex-col gap-1.5">
                       <span className="text-xs font-bold uppercase tracking-wide text-muted">
-                        DNI (sin puntos)
+                        Teléfono (para contactarte por WhatsApp)
                       </span>
                       <input
-                        type="text"
+                        type="tel"
                         inputMode="numeric"
-                        value={dni}
-                        onChange={(e) => setDni(e.target.value.replace(/\D/g, ""))}
-                        placeholder="Ej: 40123456"
-                        maxLength={8}
+                        value={telefono}
+                        onChange={(e) => setTelefono(e.target.value.replace(/\D/g, ""))}
+                        placeholder="3525123456"
+                        maxLength={15}
+                        autoComplete="tel"
                         className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-lime"
                       />
+                      <span className="text-xs text-muted">
+                        Código de área + número, sin el 15 y sin espacios.
+                      </span>
                     </label>
 
                     {/* Resumen del turno elegido */}

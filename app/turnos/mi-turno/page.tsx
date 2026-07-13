@@ -14,7 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import {
-  buscarTurnoPorDni,
+  buscarTurnoPorTelefono,
   fechaLegible,
   getTurnosDisponibles,
   liberarTurno,
@@ -42,7 +42,7 @@ function Paso({ numero, texto }: { numero: number; texto: string }) {
 export default function MiTurnoPage() {
   const [vista, setVista] = useState<Vista>("buscar");
 
-  const [dni, setDni] = useState("");
+  const [telefono, setTelefono] = useState("");
   const [buscando, setBuscando] = useState(false);
   const [errorBusqueda, setErrorBusqueda] = useState<string | null>(null);
   const [turno, setTurno] = useState<Turno | null>(null);
@@ -57,19 +57,19 @@ export default function MiTurnoPage() {
   const [nuevoSel, setNuevoSel] = useState<Turno | null>(null);
   const [confirmando, setConfirmando] = useState(false);
 
-  const dniValido = /^\d{7,8}$/.test(dni.trim());
+  const telefonoValido = /^\d{8,15}$/.test(telefono.trim());
 
   async function buscar() {
-    if (!dniValido || buscando) return;
+    if (!telefonoValido || buscando) return;
     setBuscando(true);
     setErrorBusqueda(null);
     try {
-      const encontrado = await buscarTurnoPorDni(dni.trim());
+      const encontrado = await buscarTurnoPorTelefono(telefono.trim());
       if (encontrado) {
         setTurno(encontrado);
         setVista("encontrado");
       } else {
-        setErrorBusqueda("No encontramos ningún turno reservado con ese DNI.");
+        setErrorBusqueda("No encontramos ningún turno reservado con ese teléfono.");
       }
     } catch {
       setErrorBusqueda("No pudimos buscar tu turno. Probá de nuevo en un rato.");
@@ -85,7 +85,7 @@ export default function MiTurnoPage() {
     setCancelando(true);
     setErrorAccion(null);
     try {
-      const ok = await liberarTurno(turno.id, dni.trim());
+      const ok = await liberarTurno(turno.id, telefono.trim());
       if (ok) setVista("cancelado");
       else setErrorAccion("No pudimos cancelar el turno. Probá de nuevo.");
     } catch {
@@ -129,7 +129,7 @@ export default function MiTurnoPage() {
     setConfirmando(true);
     setErrorAccion(null);
     try {
-      const liberado = await liberarTurno(turno.id, dni.trim());
+      const liberado = await liberarTurno(turno.id, telefono.trim());
       if (!liberado) {
         setErrorAccion("No pudimos liberar tu turno actual. Probá de nuevo.");
         return;
@@ -137,7 +137,8 @@ export default function MiTurnoPage() {
       const ok = await reservarTurno(
         nuevoSel.id,
         turno.paciente_nombre ?? "",
-        dni.trim(),
+        telefono.trim(),
+        turno.paciente_email ?? "",
       );
       if (ok) {
         setTurno(nuevoSel);
@@ -158,7 +159,7 @@ export default function MiTurnoPage() {
 
   function reiniciar() {
     setVista("buscar");
-    setDni("");
+    setTelefono("");
     setTurno(null);
     setErrorBusqueda(null);
     setErrorAccion(null);
@@ -171,7 +172,7 @@ export default function MiTurnoPage() {
       <HelpButton
         titulo="Cómo gestionar tu turno"
         pasos={[
-          "Ingresá el mismo DNI con el que reservaste el turno.",
+          "Ingresá el mismo teléfono con el que reservaste el turno.",
           "Si lo encontramos, vas a ver la opción de reprogramarlo (elegir otro día/horario) o cancelarlo.",
           "Si lo cancelás, el horario queda libre para que otra persona lo reserve.",
         ]}
@@ -185,7 +186,7 @@ export default function MiTurnoPage() {
           Gestioná tu turno
         </h1>
         <p className="text-body">
-          Buscalo con tu DNI para cancelarlo o cambiarlo de horario.
+          Buscalo con tu teléfono para cancelarlo o cambiarlo de horario.
         </p>
       </header>
 
@@ -200,21 +201,25 @@ export default function MiTurnoPage() {
           >
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-bold uppercase tracking-wide text-muted">
-                DNI (sin puntos)
+                Teléfono
               </span>
               <input
-                type="text"
+                type="tel"
                 inputMode="numeric"
-                value={dni}
+                value={telefono}
                 onChange={(e) => {
-                  setDni(e.target.value.replace(/\D/g, ""));
+                  setTelefono(e.target.value.replace(/\D/g, ""));
                   setErrorBusqueda(null);
                 }}
                 onKeyDown={(e) => e.key === "Enter" && buscar()}
-                placeholder="Ej: 40123456"
-                maxLength={8}
+                placeholder="3525123456"
+                maxLength={15}
+                autoComplete="tel"
                 className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-lime"
               />
+              <span className="text-xs text-muted">
+                El mismo con el que reservaste (código de área + número, sin el 15).
+              </span>
             </label>
 
             {errorBusqueda && (
@@ -225,9 +230,9 @@ export default function MiTurnoPage() {
             )}
 
             <motion.button
-              whileTap={{ scale: dniValido ? 0.97 : 1 }}
+              whileTap={{ scale: telefonoValido ? 0.97 : 1 }}
               onClick={buscar}
-              disabled={!dniValido || buscando}
+              disabled={!telefonoValido || buscando}
               className="flex items-center justify-center gap-2 rounded-full bg-lime py-4 text-lg font-extrabold text-night transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-lime enabled:hover:-translate-y-0.5"
             >
               {buscando ? (
@@ -284,7 +289,7 @@ export default function MiTurnoPage() {
               onClick={reiniciar}
               className="text-center text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-lime"
             >
-              Buscar otro DNI
+              Buscar otro teléfono
             </button>
           </motion.section>
         )}

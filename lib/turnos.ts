@@ -8,10 +8,12 @@ export type Turno = {
   hora: string; // "HH:MM"
   estado: EstadoTurno;
   paciente_nombre: string | null;
-  paciente_dni: string | null;
+  paciente_telefono: string | null;
+  paciente_email: string | null;
 };
 
 const TABLA = "turnos_antropometria";
+const COLUMNAS = "id, fecha, hora, estado, paciente_nombre, paciente_telefono, paciente_email";
 
 /** Fecha de hoy en horario local, formato YYYY-MM-DD. */
 export function hoyISO(): string {
@@ -51,7 +53,8 @@ function seedMock(): Turno[] {
         hora,
         estado: "disponible",
         paciente_nombre: null,
-        paciente_dni: null,
+        paciente_telefono: null,
+        paciente_email: null,
       });
     }
     diasAgregados++;
@@ -74,7 +77,7 @@ export async function getTurnosDisponibles(): Promise<Turno[]> {
 
   const { data, error } = await supabase
     .from(TABLA)
-    .select("id, fecha, hora, estado, paciente_nombre, paciente_dni")
+    .select(COLUMNAS)
     .eq("estado", "disponible")
     .gte("fecha", hoyISO())
     .order("fecha", { ascending: true })
@@ -87,42 +90,49 @@ export async function getTurnosDisponibles(): Promise<Turno[]> {
 /**
  * Reserva un turno de forma atómica: el UPDATE solo aplica si el turno
  * todavía está en estado "disponible". Devuelve false si alguien lo
- * reservó primero. Tira "DNI_DUPLICADO" si ese DNI ya tiene un turno
- * reservado a futuro (un paciente no puede tener dos a la vez).
+ * reservó primero. Tira "TELEFONO_DUPLICADO" si ese teléfono ya tiene un
+ * turno reservado a futuro (un paciente no puede tener dos a la vez).
  */
 export async function reservarTurno(
   id: string,
   nombre: string,
-  dni: string,
+  telefono: string,
+  email: string = "",
 ): Promise<boolean> {
   if (!supabase) {
     await esperar(700);
     const yaTiene = seedMock().some(
-      (t) => t.estado === "reservado" && t.paciente_dni === dni,
+      (t) => t.estado === "reservado" && t.paciente_telefono === telefono,
     );
-    if (yaTiene) throw new Error("DNI_DUPLICADO");
+    if (yaTiene) throw new Error("TELEFONO_DUPLICADO");
     const turno = seedMock().find((t) => t.id === id);
     if (!turno || turno.estado !== "disponible") return false;
     turno.estado = "reservado";
     turno.paciente_nombre = nombre;
-    turno.paciente_dni = dni;
+    turno.paciente_telefono = telefono;
+    turno.paciente_email = email || null;
     return true;
   }
 
-  const yaTiene = await buscarTurnoPorDni(dni);
-  if (yaTiene) throw new Error("DNI_DUPLICADO");
+  const yaTiene = await buscarTurnoPorTelefono(telefono);
+  if (yaTiene) throw new Error("TELEFONO_DUPLICADO");
 
   const { data, error } = await supabase
     .from(TABLA)
-    .update({ estado: "reservado", paciente_nombre: nombre, paciente_dni: dni })
+    .update({
+      estado: "reservado",
+      paciente_nombre: nombre,
+      paciente_telefono: telefono,
+      paciente_email: email || null,
+    })
     .eq("id", id)
     .eq("estado", "disponible")
     .select("id");
 
   if (error) {
     // Respaldo a nivel base (índice único parcial): si dos reservas con el
-    // mismo DNI llegan a la vez, el pre-chequeo de arriba puede no alcanzar.
-    if (error.code === "23505") throw new Error("DNI_DUPLICADO");
+    // mismo teléfono llegan a la vez, el pre-chequeo de arriba puede no alcanzar.
+    if (error.code === "23505") throw new Error("TELEFONO_DUPLICADO");
     throw new Error(error.message);
   }
   return (data ?? []).length > 0;
@@ -137,7 +147,7 @@ export async function getTurnosAdmin(): Promise<Turno[]> {
 
   const { data, error } = await supabase
     .from(TABLA)
-    .select("id, fecha, hora, estado, paciente_nombre, paciente_dni")
+    .select(COLUMNAS)
     .gte("fecha", hoyISO())
     .order("fecha", { ascending: true })
     .order("hora", { ascending: true });
@@ -186,7 +196,8 @@ export async function crearBloqueTurnos(
         hora,
         estado: "disponible",
         paciente_nombre: null,
-        paciente_dni: null,
+        paciente_telefono: null,
+        paciente_email: null,
       });
       creados++;
     }
@@ -245,21 +256,22 @@ export async function eliminarTurnosDia(fecha: string): Promise<number> {
   return (data ?? []).length;
 }
 
-/** Busca el turno reservado (a futuro) asociado a un DNI. Null si no hay ninguno. */
-export async function buscarTurnoPorDni(dni: string): Promise<Turno | null> {
+/** Busca el turno reservado (a futuro) asociado a un teléfono. Null si no hay ninguno. */
+export async function buscarTurnoPorTelefono(telefono: string): Promise<Turno | null> {
   if (!supabase) {
     await esperar(400);
     const turno = seedMock().find(
-      (t) => t.estado === "reservado" && t.paciente_dni === dni && t.fecha >= hoyISO(),
+      (t) =>
+        t.estado === "reservado" && t.paciente_telefono === telefono && t.fecha >= hoyISO(),
     );
     return turno ? { ...turno } : null;
   }
 
   const { data, error } = await supabase
     .from(TABLA)
-    .select("id, fecha, hora, estado, paciente_nombre, paciente_dni")
+    .select(COLUMNAS)
     .eq("estado", "reservado")
-    .eq("paciente_dni", dni)
+    .eq("paciente_telefono", telefono)
     .gte("fecha", hoyISO())
     .order("fecha", { ascending: true })
     .limit(1)
@@ -271,29 +283,35 @@ export async function buscarTurnoPorDni(dni: string): Promise<Turno | null> {
 
 /**
  * Libera un turno reservado: vuelve a "disponible" y borra los datos del
- * paciente. Con `dniEsperado`, solo libera si coincide (el paciente
+ * paciente. Con `telefonoEsperado`, solo libera si coincide (el paciente
  * cancelando su propio turno); sin él, lo libera igual (el admin dando de
  * baja una reserva que le avisaron por privado).
  */
-export async function liberarTurno(id: string, dniEsperado?: string): Promise<boolean> {
+export async function liberarTurno(id: string, telefonoEsperado?: string): Promise<boolean> {
   if (!supabase) {
     await esperar(400);
     const turno = seedMock().find((t) => t.id === id);
     if (!turno || turno.estado !== "reservado") return false;
-    if (dniEsperado && turno.paciente_dni !== dniEsperado) return false;
+    if (telefonoEsperado && turno.paciente_telefono !== telefonoEsperado) return false;
     turno.estado = "disponible";
     turno.paciente_nombre = null;
-    turno.paciente_dni = null;
+    turno.paciente_telefono = null;
+    turno.paciente_email = null;
     return true;
   }
 
   let query = supabase
     .from(TABLA)
-    .update({ estado: "disponible", paciente_nombre: null, paciente_dni: null })
+    .update({
+      estado: "disponible",
+      paciente_nombre: null,
+      paciente_telefono: null,
+      paciente_email: null,
+    })
     .eq("id", id)
     .eq("estado", "reservado");
 
-  if (dniEsperado) query = query.eq("paciente_dni", dniEsperado);
+  if (telefonoEsperado) query = query.eq("paciente_telefono", telefonoEsperado);
 
   const { data, error } = await query.select("id");
 
