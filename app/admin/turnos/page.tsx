@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
-  ArrowLeft,
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
@@ -384,13 +382,6 @@ function Panel() {
 
       <header className="flex items-end justify-between gap-4">
         <div>
-          <Link
-            href="/admin"
-            className="mb-2 flex items-center gap-1.5 self-start text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Admin
-          </Link>
           <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
             Antropometrías
           </p>

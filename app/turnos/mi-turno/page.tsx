@@ -179,13 +179,6 @@ export default function MiTurnoPage() {
       />
 
       <header className="mb-8 flex flex-col gap-2">
-        <Link
-          href="/antropometria"
-          className="flex items-center gap-1.5 self-start text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Inicio
-        </Link>
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
           Profesor Ramiro Paz
         </p>

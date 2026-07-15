@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { BackButton } from "@/components/BackButton";
 import { DotBackground } from "@/components/DotBackground";
 import { PageTransitionLoader } from "@/components/PageTransitionLoader";
 import "./globals.css";
@@ -36,16 +37,19 @@ export default function RootLayout({
         <DotBackground />
         <PageTransitionLoader />
         {children}
-        <footer className="py-6 text-center text-xs text-muted">
-          Desarrollado por{" "}
-          <a
-            href="https://www.trioni.net"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-bold text-muted underline underline-offset-2 transition-colors hover:text-blue-light"
-          >
-            Trioni
-          </a>
+        <footer className="flex flex-col items-center gap-4 py-6 text-center text-xs text-muted">
+          <BackButton />
+          <p>
+            Desarrollado por{" "}
+            <a
+              href="https://www.trioni.net"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-muted underline underline-offset-2 transition-colors hover:text-blue-light"
+            >
+              Trioni
+            </a>
+          </p>
         </footer>
         <Analytics />
       </body>

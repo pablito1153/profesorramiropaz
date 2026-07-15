@@ -1,0 +1,38 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+
+/** Ruta -> paso anterior. "/" no tiene padre, no se muestra nada ahí. */
+const PASO_ANTERIOR: Record<string, string> = {
+  "/antropometria": "/",
+  "/turnos": "/antropometria",
+  "/turnos/mi-turno": "/antropometria",
+  "/admin": "/",
+  "/admin/turnos": "/admin",
+  "/admin/entrenamientos": "/admin",
+  "/entrenamientos": "/",
+};
+
+/**
+ * Botón de "volver atrás" único y consistente, vive en el footer (ver
+ * layout.tsx) en vez de repetirse como link chico en cada header — así
+ * es fácil de encontrar en cualquier pantalla sin duplicar la lógica de
+ * a qué paso vuelve cada ruta.
+ */
+export function BackButton() {
+  const pathname = usePathname();
+  const anterior = PASO_ANTERIOR[pathname];
+  if (!anterior) return null;
+
+  return (
+    <Link
+      href={anterior}
+      className="flex items-center gap-2 rounded-lg border border-surface-high px-5 py-2.5 text-sm font-bold text-body transition-colors hover:border-blue-light hover:text-blue-light"
+    >
+      <ArrowLeft className="h-4 w-4" />
+      Volver atrás
+    </Link>
+  );
+}

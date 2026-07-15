@@ -1,17 +1,9 @@
-import Link from "next/link";
-import { ArrowLeft, Dumbbell } from "lucide-react";
+import { Dumbbell } from "lucide-react";
 
 export default function EntrenamientosPage() {
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-8 px-4 py-8 sm:py-12">
       <header className="flex flex-col gap-2">
-        <Link
-          href="/"
-          className="flex items-center gap-1.5 self-start text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Inicio
-        </Link>
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
           Profesor Ramiro Paz
         </p>

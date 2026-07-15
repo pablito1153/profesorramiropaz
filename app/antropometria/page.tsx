@@ -1,17 +1,10 @@
 import Link from "next/link";
-import { ArrowLeft, CalendarPlus, Search } from "lucide-react";
+import { CalendarPlus, Search } from "lucide-react";
 
 export default function AntropometriaHome() {
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-10 px-4 py-8 sm:py-12">
       <header className="flex flex-col gap-2 text-center">
-        <Link
-          href="/"
-          className="flex items-center gap-1.5 self-center text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Inicio
-        </Link>
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
           Profesor Ramiro Paz
         </p>
