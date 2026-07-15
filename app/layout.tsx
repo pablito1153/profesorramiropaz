@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
 import { DotBackground } from "@/components/DotBackground";
+import { PageTransitionLoader } from "@/components/PageTransitionLoader";
 import "./globals.css";
 
 const bebasNeue = Bebas_Neue({
@@ -32,6 +33,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <DotBackground />
+        <PageTransitionLoader />
         {children}
         <footer className="py-6 text-center text-xs text-muted">
           Desarrollado por{" "}

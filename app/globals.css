@@ -155,4 +155,102 @@ h3 {
       box-shadow: inset 0 0 0 1.5px rgb(183 255 44 / 45%);
     }
   }
+
+  /*
+   * Overlay de transición entre páginas. Siempre montado (no condicional)
+   * para poder animar opacity al entrar/salir; PageTransitionLoader decide
+   * cuándo suma .is-visible y la mantiene un mínimo de tiempo para que se
+   * llegue a percibir incluso en navegaciones instantáneas.
+   */
+  .page-loader-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgb(6 13 25 / 92%);
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.15s ease,
+      visibility 0s linear 0.15s;
+    pointer-events: none;
+  }
+
+  .page-loader-overlay.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 0.15s ease,
+      visibility 0s linear 0s;
+  }
+
+  /* Loader by alexruix (uiverse.io), recoloreado a la paleta del sitio */
+  .loader {
+    position: relative;
+    width: 90px;
+    height: 68px;
+  }
+
+  .loader::before {
+    content: "";
+    position: absolute;
+    bottom: 23px;
+    left: 38px;
+    height: 22px;
+    width: 22px;
+    border-radius: 50%;
+    background: var(--color-lime);
+    animation: loading-bounce 0.35s ease-in-out infinite alternate;
+  }
+
+  .loader::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: 0;
+    height: 5px;
+    width: 34px;
+    border-radius: 4px;
+    box-shadow:
+      0 4px 0 var(--color-ink),
+      -26px 38px 0 var(--color-ink),
+      -52px 71px 0 var(--color-ink);
+    animation: loading-step 0.7s ease-in-out infinite;
+  }
+}
+
+/* @keyframes va fuera de @layer: Lightning CSS (Tailwind v4) no las emite si quedan anidadas ahí adentro */
+@keyframes loading-bounce {
+  0% {
+    transform: scale(1, 0.7);
+  }
+  40% {
+    transform: scale(0.8, 1.2);
+  }
+  60% {
+    transform: scale(1, 1);
+  }
+  100% {
+    bottom: 105px;
+  }
+}
+
+@keyframes loading-step {
+  0% {
+    box-shadow:
+      0 8px 0 rgb(0 0 0 / 0%),
+      0 8px 0 var(--color-ink),
+      -26px 38px 0 var(--color-ink),
+      -52px 68px 0 var(--color-ink);
+  }
+  100% {
+    box-shadow:
+      0 8px 0 var(--color-ink),
+      -26px 38px 0 var(--color-ink),
+      -52px 68px 0 var(--color-ink),
+      -52px 68px 0 rgb(0 0 0 / 0%);
+  }
 }
