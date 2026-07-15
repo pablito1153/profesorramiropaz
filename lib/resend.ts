@@ -34,7 +34,7 @@ export async function enviarConfirmacionTurno({
       <div style="background:#f4f4f5;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;">
         <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;">
           <div style="background:#0f1927;padding:24px 32px;">
-            <p style="margin:0;color:#b7ff2c;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;">
+            <p style="margin:0;color:#6d94ff;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;">
               Profesor Ramiro Paz
             </p>
             <h1 style="margin:8px 0 0;color:#ffffff;font-size:24px;line-height:1.2;">

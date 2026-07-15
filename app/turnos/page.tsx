@@ -35,7 +35,7 @@ const aparecer = {
 function TituloPaso({ numero, texto }: { numero: number; texto: string }) {
   return (
     <h2 className="flex items-center gap-3 text-lg font-bold text-ink">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-extrabold text-night">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue text-sm font-extrabold text-ink">
         {numero}
       </span>
       {texto}
@@ -174,13 +174,13 @@ export default function TurnosPage() {
             {/* Encabezado */}
             <header className="flex flex-col gap-2">
               <Link
-                href="/"
-                className="flex items-center gap-1.5 self-start text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-lime"
+                href="/antropometria"
+                className="flex items-center gap-1.5 self-start text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Inicio
               </Link>
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-lime">
+              <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
                 Profesor Ramiro Paz
               </p>
               <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
@@ -191,7 +191,7 @@ export default function TurnosPage() {
               </p>
               {isDemo && (
                 <p className="mt-1 flex items-center gap-2 rounded-md bg-surface-high px-3 py-2 text-sm text-body">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-lime" />
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-light" />
                   Modo demo: datos de prueba, sin conexión a Supabase.
                 </p>
               )}
@@ -200,7 +200,7 @@ export default function TurnosPage() {
             {/* Estados de carga / error / vacío */}
             {cargando && (
               <div className="flex items-center justify-center gap-3 py-16 text-muted">
-                <Loader2 className="h-6 w-6 animate-spin text-lime" />
+                <Loader2 className="h-6 w-6 animate-spin text-blue-light" />
                 Buscando turnos disponibles…
               </div>
             )}
@@ -223,7 +223,7 @@ export default function TurnosPage() {
             {!cargando && !errorCarga && dias.length > 0 && (
               <section className="flex flex-col gap-4">
                 <TituloPaso numero={1} texto="Elegí el día" />
-                <div className="scroll-lime -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3">
+                <div className="scroll-blue -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3">
                   {dias.map(([fecha]) => {
                     const { diaSemana, diaNumero, mes } = partesFecha(fecha);
                     const activo = fecha === fechaSel;
@@ -234,13 +234,13 @@ export default function TurnosPage() {
                         onClick={() => elegirFecha(fecha)}
                         className={`w-28 shrink-0 snap-start rounded-lg p-4 text-center transition-colors ${
                           activo
-                            ? "glow-lime bg-lime text-night"
+                            ? "glow-blue bg-blue text-ink"
                             : "hover-select bg-surface text-body hover:bg-surface-high"
                         }`}
                       >
                         <span
                           className={`block text-xs font-bold uppercase tracking-wide ${
-                            activo ? "text-night/70" : "text-muted"
+                            activo ? "text-ink/70" : "text-muted"
                           }`}
                         >
                           {diaSemana}
@@ -248,7 +248,7 @@ export default function TurnosPage() {
                         <span className="font-display block text-3xl">{diaNumero}</span>
                         <span
                           className={`block text-sm ${
-                            activo ? "text-night/70" : "text-muted"
+                            activo ? "text-ink/70" : "text-muted"
                           }`}
                         >
                           {mes}
@@ -283,7 +283,7 @@ export default function TurnosPage() {
                           }}
                           className={`rounded-md py-4 text-lg font-bold transition-colors ${
                             activo
-                              ? "glow-lime bg-lime text-night"
+                              ? "glow-blue bg-blue text-ink"
                               : "hover-select bg-surface text-body hover:bg-surface-high"
                           }`}
                         >
@@ -317,7 +317,7 @@ export default function TurnosPage() {
                         onChange={(e) => setNombre(e.target.value)}
                         placeholder="Ej: Juan Pérez"
                         autoComplete="name"
-                        className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-lime"
+                        className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
                       />
                     </label>
                     <label className="flex flex-col gap-1.5">
@@ -332,7 +332,7 @@ export default function TurnosPage() {
                         placeholder="3525123456"
                         maxLength={15}
                         autoComplete="tel"
-                        className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-lime"
+                        className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
                       />
                       <span className="text-xs text-muted">
                         Código de área + número, sin el 15 y sin espacios.
@@ -341,7 +341,7 @@ export default function TurnosPage() {
 
                     {/* Resumen del turno elegido */}
                     <div className="mt-1 flex items-center gap-2 rounded-md bg-surface-high px-4 py-3 text-sm text-body">
-                      <Clock className="h-4 w-4 text-lime" />
+                      <Clock className="h-4 w-4 text-blue-light" />
                       {fechaLegible(turnoSel.fecha)} · {turnoSel.hora} hs · Presencial
                     </div>
                   </div>
@@ -357,7 +357,7 @@ export default function TurnosPage() {
                     whileTap={{ scale: puedeConfirmar ? 0.97 : 1 }}
                     onClick={confirmar}
                     disabled={!puedeConfirmar}
-                    className="flex items-center justify-center gap-2 rounded-full bg-lime py-4 text-lg font-extrabold text-night transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted disabled:shadow-none enabled:glow-lime enabled:hover:-translate-y-0.5"
+                    className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted disabled:shadow-none enabled:glow-blue enabled:hover:-translate-y-0.5"
                   >
                     {enviando ? (
                       <>
@@ -381,7 +381,7 @@ export default function TurnosPage() {
       <div className="mt-10 flex flex-col items-center gap-2 text-xs font-bold uppercase tracking-wide">
         <Link
           href="/turnos/mi-turno"
-          className="text-muted transition-colors hover:text-lime"
+          className="text-muted transition-colors hover:text-blue-light"
         >
           ¿Ya tenés un turno? Gestionalo acá
         </Link>
@@ -408,7 +408,7 @@ function VistaExito({
       {/* Checkmark neón animado */}
       <motion.svg
         viewBox="0 0 52 52"
-        className="glow-lime h-32 w-32 rounded-full"
+        className="glow-blue h-32 w-32 rounded-full"
         initial={{ scale: 0.6 }}
         animate={{ scale: 1 }}
         transition={{ type: "spring", stiffness: 200, damping: 14 }}
@@ -418,7 +418,7 @@ function VistaExito({
           cy="26"
           r="24"
           fill="none"
-          stroke="#b7ff2c"
+          stroke="#1657ee"
           strokeWidth="3"
           initial={{ pathLength: 0 }}
           animate={{ pathLength: 1 }}
@@ -427,7 +427,7 @@ function VistaExito({
         <motion.path
           d="M15 27l8 8 15-16"
           fill="none"
-          stroke="#b7ff2c"
+          stroke="#1657ee"
           strokeWidth="4"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -448,11 +448,11 @@ function VistaExito({
 
       <div className="flex w-full max-w-sm flex-col gap-3 rounded-lg bg-surface p-6">
         <div className="flex items-center gap-3 text-ink">
-          <CalendarDays className="h-5 w-5 text-lime" />
+          <CalendarDays className="h-5 w-5 text-blue-light" />
           <span className="text-lg font-bold">{fechaLegible(reserva.fecha)}</span>
         </div>
         <div className="flex items-center gap-3 text-ink">
-          <Clock className="h-5 w-5 text-lime" />
+          <Clock className="h-5 w-5 text-blue-light" />
           <span className="text-lg font-bold">{reserva.hora} hs · Presencial</span>
         </div>
       </div>
@@ -460,7 +460,7 @@ function VistaExito({
       <motion.button
         whileTap={{ scale: 0.97 }}
         onClick={onVolver}
-        className="glow-lime mt-2 w-full max-w-sm rounded-full bg-lime py-4 text-lg font-extrabold text-night transition-transform hover:-translate-y-0.5"
+        className="glow-blue mt-2 w-full max-w-sm rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-transform hover:-translate-y-0.5"
       >
         Volver al inicio
       </motion.button>

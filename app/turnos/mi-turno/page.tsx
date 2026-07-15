@@ -31,7 +31,7 @@ type Vista = "buscar" | "encontrado" | "reprogramando" | "cancelado" | "reprogra
 function Paso({ numero, texto }: { numero: number; texto: string }) {
   return (
     <h2 className="flex items-center gap-3 text-lg font-bold text-ink">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-extrabold text-night">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue text-sm font-extrabold text-ink">
         {numero}
       </span>
       {texto}
@@ -180,13 +180,13 @@ export default function MiTurnoPage() {
 
       <header className="mb-8 flex flex-col gap-2">
         <Link
-          href="/"
-          className="flex items-center gap-1.5 self-start text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-lime"
+          href="/antropometria"
+          className="flex items-center gap-1.5 self-start text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Inicio
         </Link>
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-lime">
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
           Profesor Ramiro Paz
         </p>
         <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
@@ -222,7 +222,7 @@ export default function MiTurnoPage() {
                 placeholder="3525123456"
                 maxLength={15}
                 autoComplete="tel"
-                className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-lime"
+                className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
               />
               <span className="text-xs text-muted">
                 El mismo con el que reservaste (código de área + número, sin el 15).
@@ -240,7 +240,7 @@ export default function MiTurnoPage() {
               whileTap={{ scale: telefonoValido ? 0.97 : 1 }}
               onClick={buscar}
               disabled={!telefonoValido || buscando}
-              className="flex items-center justify-center gap-2 rounded-full bg-lime py-4 text-lg font-extrabold text-night transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-lime enabled:hover:-translate-y-0.5"
+              className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
             >
               {buscando ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -262,11 +262,11 @@ export default function MiTurnoPage() {
           >
             <div className="flex flex-col gap-3 rounded-lg bg-surface p-5">
               <div className="flex items-center gap-2 text-ink">
-                <CalendarDays className="h-5 w-5 text-lime" />
+                <CalendarDays className="h-5 w-5 text-blue-light" />
                 <span className="text-lg font-bold">{fechaLegible(turno.fecha)}</span>
               </div>
               <div className="flex items-center gap-2 text-ink">
-                <Clock className="h-5 w-5 text-lime" />
+                <Clock className="h-5 w-5 text-blue-light" />
                 <span className="text-lg font-bold">{turno.hora} hs · Presencial</span>
               </div>
             </div>
@@ -280,7 +280,7 @@ export default function MiTurnoPage() {
 
             <button
               onClick={empezarReprogramacion}
-              className="rounded-full border border-blue bg-transparent py-3.5 font-bold text-ink transition-colors hover:bg-blue"
+              className="rounded-full border border-blue-light bg-transparent py-3.5 font-bold text-ink transition-colors hover:bg-blue"
             >
               Reprogramar horario
             </button>
@@ -294,7 +294,7 @@ export default function MiTurnoPage() {
             </button>
             <button
               onClick={reiniciar}
-              className="text-center text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-lime"
+              className="text-center text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
             >
               Buscar otro teléfono
             </button>
@@ -311,7 +311,7 @@ export default function MiTurnoPage() {
           >
             <button
               onClick={() => setVista("encontrado")}
-              className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-lime"
+              className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Volver
@@ -319,7 +319,7 @@ export default function MiTurnoPage() {
 
             {cargandoDisponibles ? (
               <div className="flex items-center justify-center gap-3 py-16 text-muted">
-                <Loader2 className="h-6 w-6 animate-spin text-lime" />
+                <Loader2 className="h-6 w-6 animate-spin text-blue-light" />
                 Buscando horarios…
               </div>
             ) : dias.length === 0 ? (
@@ -330,7 +330,7 @@ export default function MiTurnoPage() {
               <>
                 <section className="flex flex-col gap-4">
                   <Paso numero={1} texto="Elegí el nuevo día" />
-                  <div className="scroll-lime -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3">
+                  <div className="scroll-blue -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3">
                     {dias.map(([fecha]) => {
                       const { diaSemana, diaNumero, mes } = partesFecha(fecha);
                       const activo = fecha === fechaSel;
@@ -344,13 +344,13 @@ export default function MiTurnoPage() {
                           }}
                           className={`w-28 shrink-0 snap-start rounded-lg p-4 text-center transition-colors ${
                             activo
-                              ? "glow-lime bg-lime text-night"
+                              ? "glow-blue bg-blue text-ink"
                               : "hover-select bg-surface text-body hover:bg-surface-high"
                           }`}
                         >
                           <span
                             className={`block text-xs font-bold uppercase tracking-wide ${
-                              activo ? "text-night/70" : "text-muted"
+                              activo ? "text-ink/70" : "text-muted"
                             }`}
                           >
                             {diaSemana}
@@ -358,7 +358,7 @@ export default function MiTurnoPage() {
                           <span className="font-display block text-3xl">{diaNumero}</span>
                           <span
                             className={`block text-sm ${
-                              activo ? "text-night/70" : "text-muted"
+                              activo ? "text-ink/70" : "text-muted"
                             }`}
                           >
                             {mes}
@@ -389,7 +389,7 @@ export default function MiTurnoPage() {
                               onClick={() => setNuevoSel(h)}
                               className={`rounded-md py-4 text-lg font-bold transition-colors ${
                                 activo
-                                  ? "glow-lime bg-lime text-night"
+                                  ? "glow-blue bg-blue text-ink"
                                   : "hover-select bg-surface text-body hover:bg-surface-high"
                               }`}
                             >
@@ -414,7 +414,7 @@ export default function MiTurnoPage() {
                     whileTap={{ scale: 0.97 }}
                     onClick={confirmarReprogramacion}
                     disabled={confirmando}
-                    className="flex items-center justify-center gap-2 rounded-full bg-lime py-4 text-lg font-extrabold text-night transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-lime enabled:hover:-translate-y-0.5"
+                    className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
                   >
                     {confirmando && <Loader2 className="h-5 w-5 animate-spin" />}
                     Confirmar nuevo horario
@@ -443,7 +443,7 @@ export default function MiTurnoPage() {
             </p>
             <Link
               href="/turnos"
-              className="glow-lime mt-2 w-full max-w-xs rounded-full bg-lime py-4 text-center text-lg font-extrabold text-night transition-transform hover:-translate-y-0.5"
+              className="glow-blue mt-2 w-full max-w-xs rounded-full bg-blue py-4 text-center text-lg font-extrabold text-ink transition-transform hover:-translate-y-0.5"
             >
               Reservar un turno nuevo
             </Link>
@@ -457,7 +457,7 @@ export default function MiTurnoPage() {
             animate={{ opacity: 1, scale: 1 }}
             className="flex flex-col items-center gap-4 py-10 text-center"
           >
-            <div className="glow-lime flex h-16 w-16 items-center justify-center rounded-full bg-lime text-night">
+            <div className="glow-blue flex h-16 w-16 items-center justify-center rounded-full bg-blue text-ink">
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <h2 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">
@@ -469,7 +469,7 @@ export default function MiTurnoPage() {
             </p>
             <Link
               href="/turnos"
-              className="mt-2 w-full max-w-xs rounded-full border border-surface-high py-4 text-center font-bold text-body transition-colors hover:border-lime hover:text-lime"
+              className="mt-2 w-full max-w-xs rounded-full border border-surface-high py-4 text-center font-bold text-body transition-colors hover:border-blue-light hover:text-blue-light"
             >
               Volver al inicio
             </Link>
@@ -479,7 +479,7 @@ export default function MiTurnoPage() {
 
       <Link
         href="/turnos"
-        className="mt-10 block text-center text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-lime"
+        className="mt-10 block text-center text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
       >
         Volver a reservar
       </Link>

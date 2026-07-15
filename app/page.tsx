@@ -1,46 +1,51 @@
 import Link from "next/link";
-import { CalendarPlus, Search } from "lucide-react";
+import { CalendarDays, Dumbbell } from "lucide-react";
 
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-10 px-4 py-8 sm:py-12">
       <header className="flex flex-col gap-2 text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-lime">
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
           Profesor Ramiro Paz
         </p>
         <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
-          Turnos de antropometría
+          Entrenamiento y antropometría
         </h1>
         <p className="text-body">¿Qué querés hacer?</p>
       </header>
 
       <div className="flex flex-col gap-4">
         <Link
-          href="/turnos"
-          className="glow-lime flex items-center gap-4 rounded-lg bg-lime p-5 transition-transform hover:-translate-y-0.5"
+          href="/antropometria"
+          className="glow-blue flex items-center gap-4 rounded-lg bg-blue p-5 transition-transform hover:-translate-y-0.5"
         >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-night/10 text-night">
-            <CalendarPlus className="h-6 w-6" />
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink/10 text-ink">
+            <CalendarDays className="h-6 w-6" />
           </span>
           <span className="flex flex-col text-left">
-            <span className="text-lg font-extrabold text-night">Nuevo turno</span>
-            <span className="text-sm text-night/70">
-              Elegí día y horario en menos de un minuto.
+            <span className="text-lg font-extrabold text-ink">Antropometría</span>
+            <span className="text-sm text-ink/70">
+              Sacá un turno nuevo o gestioná el que ya tenés.
             </span>
           </span>
         </Link>
 
         <Link
-          href="/turnos/mi-turno"
-          className="flex items-center gap-4 rounded-lg border border-surface-high bg-transparent p-5 transition-colors hover:border-lime"
+          href="/entrenamientos"
+          className="flex items-center gap-4 rounded-lg border border-surface-high bg-transparent p-5 transition-colors hover:border-blue-light"
         >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-high text-lime">
-            <Search className="h-6 w-6" />
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
+            <Dumbbell className="h-6 w-6" />
           </span>
           <span className="flex flex-col text-left">
-            <span className="text-lg font-extrabold text-ink">Gestionar turno</span>
+            <span className="flex items-center gap-2 text-lg font-extrabold text-ink">
+              Entrenamientos
+              <span className="rounded-full bg-surface-high px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted">
+                Próximamente
+              </span>
+            </span>
             <span className="text-sm text-muted">
-              Consultá, cambiá de horario o cancelá tu turno reservado.
+              Tu rutina, tu progresión y el historial de entrenamientos.
             </span>
           </span>
         </Link>

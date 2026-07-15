@@ -23,7 +23,7 @@ export function HelpButton({ titulo, pasos }: { titulo: string; pasos: string[] 
         type="button"
         onClick={() => setAbierto(true)}
         aria-label="Cómo funciona esta página"
-        className="glow-lime fixed right-4 top-4 z-40 flex h-10 w-10 items-center justify-center rounded-full bg-lime text-night transition-transform hover:-translate-y-0.5"
+        className="glow-blue fixed right-4 top-4 z-40 flex h-10 w-10 items-center justify-center rounded-full bg-blue text-ink transition-transform hover:-translate-y-0.5"
       >
         <HelpCircle className="h-5 w-5" strokeWidth={2.5} />
       </button>
@@ -62,7 +62,7 @@ export function HelpButton({ titulo, pasos }: { titulo: string; pasos: string[] 
               <ol className="flex flex-col gap-3">
                 {pasos.map((paso, i) => (
                   <li key={i} className="flex gap-3 text-sm text-body">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-lime text-xs font-extrabold text-night">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue text-xs font-extrabold text-ink">
                       {i + 1}
                     </span>
                     <span className="pt-0.5">{paso}</span>

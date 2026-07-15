@@ -8,8 +8,8 @@ colors:
   ink: "#f2f5fb"
   body: "#cbd1da"
   muted: "#8e96a2"
-  lime: "#b7ff2c"
-  blue: "#1e64ef"
+  blue: "#1657ee"
+  blue-light: "#6d94ff"
   danger: "#ff5c5c"
 typography:
   display:
@@ -48,8 +48,8 @@ spacing:
   lg: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.lime}"
-    textColor: "{colors.bg}"
+    backgroundColor: "{colors.blue}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.pill}"
     padding: "16px 28px"
   button-primary-disabled:
@@ -70,37 +70,39 @@ components:
 
 **Creative North Star: "El carrusel de Instagram, convertido en herramienta."**
 
-Este no es un sitio de wellness: es la marca de entrenamiento de Profesor Ramiro Paz haciendo su trabajo en forma de reserva de turnos. Fondo negro azulado casi total, dos acentos neón (verde lima y azul eléctrico) usados con la misma dureza que en sus carruseles ("8 HORAS SENTADO", números gigantes en lime), tipografía de título en mayúsculas bien pesada. La app sigue siendo una herramienta —reservar un turno, cargar días de atención— así que la agresividad visual nunca puede costarle claridad al flujo: los títulos gritan, los formularios no.
+Este no es un sitio de wellness: es la marca de entrenamiento de Profesor Ramiro Paz haciendo su trabajo en forma de reserva de turnos. Fondo negro azulado casi total, un único acento (azul eléctrico) usado con la misma dureza que en sus carruseles (números gigantes en azul, CTA sólido azul con texto blanco), tipografía de título en mayúsculas bien pesada. La app sigue siendo una herramienta —reservar un turno, cargar días de atención— así que la agresividad visual nunca puede costarle claridad al flujo: los títulos gritan, los formularios no.
 
-Rechaza explícitamente cualquier cosa que huela a wellness/spa genérico: nada de pasteles, nada de celestes o verdes suaves, nada de tipografía redondeada tipo salud corporativa.
+Rechaza explícitamente cualquier cosa que huela a wellness/spa genérico: nada de pasteles, nada de verdes, nada de tipografía redondeada tipo salud corporativa. El azul es *el único* acento de marca — no hay un segundo color compitiendo por atención.
+
+> **Nota de corrección:** una versión anterior de este documento describía una paleta de dos acentos neón (verde lima + azul). Eso fue una suposición hecha sin ver el material real de Rami. Al recibir el carrusel de Instagram real (fondo negro/azul marino, un único azul saturado, texto blanco — sin verde en absoluto), la paleta se corrigió a un solo acento. Si algo en este documento contradice el carrusel real, el carrusel gana.
 
 **Key Characteristics:**
 - Fondo casi negro (#060d19) en todo el sitio, no solo en secciones "de impacto".
-- Verde lima (#b7ff2c) para toda acción primaria, estado activo y estados de hover/foco interactivos; azul eléctrico (#1e64ef) para superficies secundarias con carga semántica puntual (día de hoy, franja del panel admin).
-- Titulares en Bebas Neue, todo mayúsculas, tracking negativo, line-height apretado — el mismo peso visual que "TU CUERPO NO FUE HECHO PARA ESTAR SENTADO".
+- Azul eléctrico en dos variantes con roles distintos (ver Colors): uno rico/profundo para rellenos sólidos, uno más claro/accesible para texto, íconos, bordes y focos.
+- Titulares en Bebas Neue, todo mayúsculas, tracking negativo, line-height apretado.
 - Cuerpo de texto e inputs en Inter: legible, sin decoración, la marca no compite ahí.
 - Bordes casi inexistentes; la separación de superficies se hace con capas de oscuridad (bg → surface → surface-high), no con líneas.
 
 ## 2. Colors
 
-Paleta Committed: el fondo oscuro y los dos acentos neón cubren la mayoría de cada pantalla; no es un acento tímido sobre blanco.
+Paleta Committed: el fondo oscuro y el acento azul cubren la mayoría de cada pantalla; no es un acento tímido sobre blanco.
 
-### Primary
-- **Lima ácido** (#b7ff2c / oklch(0.92 0.23 128)): acción primaria (botón "Confirmar turno", "Generar turnos"), estado seleccionado, indicadores de "hay turnos cargados". Es el color que dice "tocá acá".
+### Primary — dos roles, un solo hue
+- **Azul rico** (#1657ee / oklch(0.51 0.22 264)): SOLO para rellenos sólidos donde hay texto/ícono claro encima — botón primario, badge de paso, día seleccionado en el calendario, ícono de ayuda flotante. Contra `surface-high` este tono cae por debajo del piso de contraste no-textual (2.7:1), así que nunca se usa como color de texto/ícono/borde suelto sobre una superficie oscura.
+- **Azul claro** (#6d94ff / oklch(0.71 0.14 264)): el acento de uso general — texto de eyebrow, íconos sueltos, bordes, anillos de foco, hover de links. Da ≥4.5:1 contra `bg`/`surface`/`surface-high`, incluido texto pequeño. Es el color que aparece en más lugares del sitio.
 
-### Secondary
-- **Azul eléctrico** (#1e64ef / oklch(0.55 0.22 262)): superficies secundarias con carga semántica puntual (día de hoy en el calendario admin, franja del panel admin). No compite con el lima como acción primaria; es apoyo, nunca el CTA principal.
+Regla simple: **¿el elemento entero es una superficie de color con contenido claro adentro? Azul rico. ¿Es un detalle sobre una superficie oscura (texto, ícono, borde, anillo)? Azul claro.**
 
 ### Neutral
 - **Fondo** (#060d19): color de página en todo el sitio, público y admin.
 - **Superficie** (#0f1927): cards, inputs, secciones agrupadas.
 - **Superficie alta** (#1a2434): elementos dentro de una superficie (ej. celdas de calendario sobre la card del admin).
-- **Tinta** (#f2f5fb): titulares y texto de alto énfasis.
+- **Tinta** (#f2f5fb): titulares y texto de alto énfasis; también el texto que va *encima* de un relleno de azul rico (botones, badges).
 - **Cuerpo** (#cbd1da): texto de párrafo, valores de formulario.
-- **Muted** (#828a96): texto secundario, placeholders, ayudas — contraste 5.5:1 sobre fondo, no bajar de ahí.
+- **Muted** (#8e96a2): texto secundario, placeholders, ayudas.
 
 ### Named Rules
-**La regla del 4.5:1.** Ningún texto de cuerpo va en azul eléctrico directo sobre el fondo (contrasta 3.8:1, insuficiente para texto normal). El azul se usa como *relleno* (con tinta encima) o en titulares grandes/bold, nunca como color de texto pequeño sobre `bg`.
+**La regla del 4.5:1.** Ningún texto de cuerpo va en azul rico directo sobre el fondo o sobre `surface-high` (contraste insuficiente, ver arriba). El azul rico se usa como *relleno* (con `ink` encima) o en titulares grandes/bold (≥3:1 alcanza); para cualquier otro texto/ícono/borde suelto sobre fondo oscuro, usar azul claro.
 
 ## 3. Typography
 
@@ -120,11 +122,10 @@ Paleta Committed: el fondo oscuro y los dos acentos neón cubren la mayoría de 
 
 ## 4. Elevation
 
-Sin sombras. La profundidad se transmite por capas de oscuridad (bg #060d19 → surface #0f1927 → surface-high #1a2434) y por el brillo propio del lima/azul, no por `box-shadow`. Excepción puntual: un resplandor de color (`box-shadow` con el propio acento en baja opacidad) detrás de botones primarios, como eco del "glow" neón del carrusel — nunca gris.
+Sin sombras grises. La profundidad se transmite por capas de oscuridad (bg #060d19 → surface #0f1927 → surface-high #1a2434) y por el brillo propio del azul. Excepción puntual: un resplandor de color (`box-shadow` con el propio acento en baja opacidad) detrás de botones primarios, como eco del "glow" del carrusel — nunca gris.
 
 ### Shadow Vocabulary
-- **glow-lime** (`box-shadow: 0 8px 24px -8px rgb(183 255 44 / 45%)`): detrás del botón primario y del check de éxito.
-- **glow-blue** (`box-shadow: 0 8px 24px -8px rgb(30 100 239 / 40%)`): detrás de elementos azules destacados (día de hoy en el calendario).
+- **glow-blue** (`box-shadow: 0 8px 24px -8px rgb(22 87 238 / 45%)`): detrás de cualquier relleno de azul rico — botón primario, check de éxito, día seleccionado.
 
 ### Named Rules
 **La regla del brillo, no la sombra.** Ningún `box-shadow` gris. Si un elemento necesita elevarse, se ilumina con su propio color o sube una capa de superficie.
@@ -133,10 +134,10 @@ Sin sombras. La profundidad se transmite por capas de oscuridad (bg #060d19 → 
 
 ### Buttons
 - **Shape:** píldora completa (`border-radius: 999px`).
-- **Primary:** fondo lima (#b7ff2c), texto `bg` (#060d19) en Inter 700, padding 16px 28px, `glow-lime` detrás. El contraste bg-sobre-lima es 16:1, holgado.
+- **Primary:** fondo azul rico (#1657ee), texto `ink` (#f2f5fb) en Inter 700, padding 16px 28px, `glow-blue` detrás. Contraste ~5.2:1.
 - **Disabled:** fondo `surface-high`, texto `muted`, sin glow.
-- **Hover/Focus:** el botón sube 1-2px (`translateY(-2px)`) y el glow crece; sin cambio de color (el lima ya es el pico de energía).
-- **Secondary/Ghost:** borde 1.5px `surface-high`, texto `body`, fondo transparente; hover pasa el borde a lima.
+- **Hover/Focus:** el botón sube 1-2px (`translateY(-2px)`) y el glow crece; sin cambio de color.
+- **Secondary/Ghost:** borde 1.5px `surface-high`, texto `body`, fondo transparente; hover pasa el borde a azul claro. Variante con borde azul claro desde el inicio (ej. "Reprogramar horario"): mismo hue que el primario, la fuerza visual la da el relleno (outline vs. sólido), no el color.
 
 ### Cards / Containers
 - **Corner Style:** 24px (`rounded.lg`) en cards de sección, 16px en elementos internos (inputs, celdas).
@@ -146,28 +147,29 @@ Sin sombras. La profundidad se transmite por capas de oscuridad (bg #060d19 → 
 
 ### Inputs / Fields
 - **Style:** fondo `surface-high`, texto `ink`, sin borde en reposo, radius 16px.
-- **Hover** (solo desktop, `hover: hover` + `pointer: fine`): borde interno de 1.5px en lima al 45%, vía `box-shadow` inset — no mueve layout.
-- **Focus:** anillo de 2px en lima (`box-shadow: 0 0 0 2px var(--lime)`), no cambia el fondo. Mismo verde que el resto de los estados interactivos del sitio.
+- **Hover** (solo desktop, `hover: hover` + `pointer: fine`): borde interno de 1.5px en azul claro al 45%, vía `box-shadow` inset — no mueve layout.
+- **Focus:** anillo de 2px en azul claro (`box-shadow: 0 0 0 2px var(--blue-light)`), no cambia el fondo. Azul claro, no el rico: contra `surface-high` es el único de los dos que pasa 3:1.
 - **Error:** texto y anillo en `danger` (#ff5c5c), fondo se mantiene.
 
 ### Navigation
-- No hay nav persistente. La home (`/`) es una pantalla de decisión con dos opciones —"Nuevo turno" (card lima, primaria) y "Gestionar turno" (card ghost, borde `surface-high`)— y de ahí en más cada flujo es lineal (día → hora → datos → éxito, o buscar → encontrado → reprogramar/cancelar). El admin es un panel único, accesible directo por `/admin` (sin link visible desde el flujo del paciente). Dentro de cada flujo, un link "Inicio" (texto `muted`, tamaño label) vuelve a la home; el cruce directo entre flujos ("¿Ya tenés un turno? Gestionalo acá") se mantiene como atajo discreto.
+- No hay nav persistente. La home (`/`) es la primera bifurcación: "Antropometría" (card azul rico, primaria) vs. "Entrenamientos" (card ghost, borde `surface-high`, con badge "Próximamente"). Elegir Antropometría lleva a una segunda pantalla de decisión (`/antropometria`) con "Nuevo turno" y "Gestionar turno", y de ahí en más cada flujo es lineal (día → hora → datos → éxito, o buscar → encontrado → reprogramar/cancelar). El admin (`/admin`, sin link visible desde el flujo del paciente) es la misma bifurcación en espejo: elegís entre el panel de antropometrías (`/admin/turnos`) y el de entrenamientos (`/admin/entrenamientos`). Dentro de cada flujo, un link "Inicio"/"Admin" (texto `muted`, tamaño label) vuelve a la pantalla anterior; el cruce directo entre flujos ("¿Ya tenés un turno? Gestionalo acá") se mantiene como atajo discreto.
 
 ### Calendario admin (componente de marca)
-Grilla 7 columnas sobre `surface`. Celdas de día: `surface-high` en reposo, lima sólido + texto `bg` cuando están seleccionadas para carga, punto lima chico cuando ya tienen turnos cargados. El botón de borrar por día es un badge rojo diminuto, nunca protagonista.
+Grilla 7 columnas sobre `surface`. Celdas de día: `surface-high` en reposo, azul rico sólido + texto `ink` cuando están seleccionadas para carga, punto azul claro chico cuando ya tienen turnos cargados (punto pasa a `ink` si la celda está seleccionada, para seguir contrastando contra el relleno azul). El botón de borrar por día es un badge rojo diminuto, nunca protagonista.
 
-**La regla del borde vs. el brillo.** El día de hoy se marca con `border` azul (dato fijo, no interactivo); el hover/selección se marca con `box-shadow` lima (`.hover-select`, acción disponible). Nunca la misma propiedad CSS para dos significados distintos en el mismo elemento — así no compiten entre sí cuando "hoy" también es hoverable.
+**La regla del borde vs. el relleno.** El día de hoy se marca con `border` azul claro (dato fijo, no interactivo); el hover se marca con `box-shadow` azul claro (`.hover-select`, acción disponible); la selección se marca con relleno sólido azul rico. Mismo hue en los tres casos — lo que los distingue es la propiedad CSS (border vs. box-shadow vs. background), nunca dos significados compitiendo por la misma propiedad en el mismo elemento.
 
 ## 6. Do's and Don'ts
 
 ### Do:
 - **Do** usar fondo casi negro (#060d19) en toda página, pública y admin, sin excepciones "más suaves" para el admin.
 - **Do** reservar Bebas Neue exclusivamente para el H1 de cada pantalla; todo lo demás en Inter.
-- **Do** usar lima (#b7ff2c) solo para la acción primaria y estados seleccionados — si aparece en más de un elemento por pantalla fuera de esos casos, es demasiado.
+- **Do** usar azul rico solo en rellenos sólidos con texto/ícono `ink` encima; azul claro para todo lo demás (texto, íconos, bordes, anillos).
 - **Do** verificar 4.5:1 en cualquier texto nuevo sobre `bg` o `surface` antes de shippear.
 
 ### Don't:
-- **Don't** usar pasteles, celestes o verdes suaves, ni tipografía redondeada tipo salud/wellness genérico — es la marca que este proyecto explícitamente rechaza.
-- **Don't** poner texto de cuerpo en azul eléctrico directo sobre el fondo (falla contraste); el azul es relleno o texto grande/bold únicamente.
+- **Don't** usar pasteles, verdes, ni tipografía redondeada tipo salud/wellness genérico — es la marca que este proyecto explícitamente rechaza.
+- **Don't** poner azul rico como color de texto/ícono/borde suelto sobre `bg` o `surface-high` (falla contraste); ese rol es de azul claro.
 - **Don't** usar `box-shadow` gris para elevar algo; en este sistema la profundidad es color o capa, no sombra neutra.
 - **Don't** meter una tercera familia tipográfica “para variar” — Bebas Neue + Inter es el sistema completo.
+- **Don't** reintroducir un segundo color de acento (verde u otro) — el carrusel real de Rami es monocromático en azul; agregar un segundo hue traiciona la marca real.

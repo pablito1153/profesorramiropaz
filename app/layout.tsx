@@ -41,7 +41,7 @@ export default function RootLayout({
             href="https://www.trioni.net"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-bold text-muted underline underline-offset-2 transition-colors hover:text-lime"
+            className="font-bold text-muted underline underline-offset-2 transition-colors hover:text-blue-light"
           >
             Trioni
           </a>

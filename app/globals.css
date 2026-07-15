@@ -10,8 +10,8 @@
   --color-ink: #f2f5fb;
   --color-body: #cbd1da;
   --color-muted: #8e96a2;
-  --color-lime: #b7ff2c;
-  --color-blue: #1e64ef;
+  --color-blue: #1657ee;
+  --color-blue-light: #6d94ff;
   --color-danger: #ff5c5c;
 
   --radius-sm: 10px;
@@ -50,30 +50,26 @@ h3 {
  * layers). Eso tapaba el anillo de foco azul de los inputs.
  */
 @layer utilities {
-  /* Scrollbar del carrusel de días: lima sobre surface-high, no el gris del SO */
-  .scroll-lime {
+  /* Scrollbar del carrusel de días: azul claro sobre surface-high, no el gris del SO */
+  .scroll-blue {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-lime) var(--color-surface-high);
+    scrollbar-color: var(--color-blue-light) var(--color-surface-high);
   }
-  .scroll-lime::-webkit-scrollbar {
+  .scroll-blue::-webkit-scrollbar {
     height: 6px;
   }
-  .scroll-lime::-webkit-scrollbar-track {
+  .scroll-blue::-webkit-scrollbar-track {
     background: var(--color-surface-high);
     border-radius: 999px;
   }
-  .scroll-lime::-webkit-scrollbar-thumb {
-    background: var(--color-lime);
+  .scroll-blue::-webkit-scrollbar-thumb {
+    background: var(--color-blue-light);
     border-radius: 999px;
   }
 
   /* Elevation vive en color, no en sombra gris (ver DESIGN.md) */
-  .glow-lime {
-    box-shadow: 0 8px 24px -8px rgb(183 255 44 / 45%);
-  }
-
   .glow-blue {
-    box-shadow: 0 8px 24px -8px rgb(30 100 239 / 40%);
+    box-shadow: 0 8px 24px -8px rgb(22 87 238 / 45%);
   }
 
   /*
@@ -90,14 +86,14 @@ h3 {
     z-index: -1;
     pointer-events: none;
     background-color: var(--color-night);
-    background-image: radial-gradient(rgb(183 255 44 / 14%) 1px, transparent 1.5px);
+    background-image: radial-gradient(rgb(22 87 238 / 16%) 1px, transparent 1.5px);
     background-size: 22px 22px;
   }
 
   .rain-bg-hover {
     position: absolute;
     inset: 0;
-    background-image: radial-gradient(rgb(183 255 44 / 50%) 1px, transparent 1.5px);
+    background-image: radial-gradient(rgb(22 87 238 / 55%) 1px, transparent 1.5px);
     background-size: 22px 22px;
     mask-image: radial-gradient(
       220px circle at var(--mx, 50%) var(--my, 50%),
@@ -122,6 +118,8 @@ h3 {
    * mouse. Reservado para elegir día y horario (las decisiones del
    * flujo), no para botones en general. box-shadow en vez de border
    * real: no mueve nada de layout entre el estado normal y el hover.
+   * Usa blue-light (no el azul rico de los fills): a 3:1 contra
+   * surface-high, el azul rico queda debajo del piso de contraste no-texto.
    */
   .hover-select {
     box-shadow: inset 0 0 0 2px transparent;
@@ -133,8 +131,8 @@ h3 {
   @media (hover: hover) and (pointer: fine) {
     .hover-select:hover {
       box-shadow:
-        inset 0 0 0 2px var(--color-lime),
-        0 8px 20px -6px rgb(183 255 44 / 35%);
+        inset 0 0 0 2px var(--color-blue-light),
+        0 8px 20px -6px rgb(109 148 255 / 35%);
     }
   }
 
@@ -150,9 +148,9 @@ h3 {
   }
 
   @media (hover: hover) and (pointer: fine) {
-    /* :not(:focus) para no pisar el box-shadow del anillo de foco (ring-blue) */
+    /* :not(:focus) para no pisar el box-shadow del anillo de foco (ring-blue-light) */
     .hover-field:hover:not(:focus) {
-      box-shadow: inset 0 0 0 1.5px rgb(183 255 44 / 45%);
+      box-shadow: inset 0 0 0 1.5px rgb(109 148 255 / 45%);
     }
   }
 
@@ -202,7 +200,7 @@ h3 {
     height: 22px;
     width: 22px;
     border-radius: 50%;
-    background: var(--color-lime);
+    background: var(--color-blue);
     animation: loading-bounce 0.35s ease-in-out infinite alternate;
   }
 
