@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { DotBackground } from "@/components/DotBackground";
 import { PageTransitionLoader } from "@/components/PageTransitionLoader";
 import "./globals.css";
@@ -46,6 +47,7 @@ export default function RootLayout({
             Trioni
           </a>
         </footer>
+        <Analytics />
       </body>
     </html>
   );
