@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
@@ -23,10 +23,12 @@ import {
   type Turno,
 } from "@/lib/turnos";
 import { HelpButton } from "@/components/HelpButton";
+import { useConfirm } from "@/components/useConfirm";
 
 const MAX_DIAS = 7;
 
-type Vista = "buscar" | "encontrado" | "reprogramando" | "cancelado" | "reprogramado";
+type Vista =
+  "buscar" | "encontrado" | "reprogramando" | "cancelado" | "reprogramado";
 
 function Paso({ numero, texto }: { numero: number; texto: string }) {
   return (
@@ -40,6 +42,7 @@ function Paso({ numero, texto }: { numero: number; texto: string }) {
 }
 
 export default function MiTurnoPage() {
+  const { confirm, dialog } = useConfirm();
   const [vista, setVista] = useState<Vista>("buscar");
 
   const [telefono, setTelefono] = useState("");
@@ -57,6 +60,21 @@ export default function MiTurnoPage() {
   const [nuevoSel, setNuevoSel] = useState<Turno | null>(null);
   const [confirmando, setConfirmando] = useState(false);
 
+  const prefersReducedMotion = useReducedMotion();
+  const slideIn = prefersReducedMotion
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
+    : {
+        initial: { opacity: 0, y: 12 },
+        animate: { opacity: 1, y: 0 },
+        exit: { opacity: 0 },
+      };
+  const scaleIn = prefersReducedMotion
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 } }
+    : {
+        initial: { opacity: 0, scale: 0.95 },
+        animate: { opacity: 1, scale: 1 },
+      };
+
   const telefonoValido = /^\d{8,15}$/.test(telefono.trim());
 
   async function buscar() {
@@ -69,10 +87,14 @@ export default function MiTurnoPage() {
         setTurno(encontrado);
         setVista("encontrado");
       } else {
-        setErrorBusqueda("No encontramos ningún turno reservado con ese teléfono.");
+        setErrorBusqueda(
+          "No encontramos ningún turno reservado con ese teléfono.",
+        );
       }
     } catch {
-      setErrorBusqueda("No pudimos buscar tu turno. Probá de nuevo en un rato.");
+      setErrorBusqueda(
+        "No pudimos buscar tu turno. Probá de nuevo en un rato.",
+      );
     } finally {
       setBuscando(false);
     }
@@ -80,8 +102,13 @@ export default function MiTurnoPage() {
 
   async function cancelar() {
     if (!turno) return;
-    if (!confirm(`¿Cancelar tu turno del ${fechaLegible(turno.fecha)} a las ${turno.hora} hs?`))
-      return;
+    const confirmado = await confirm({
+      title: "¿Cancelar turno?",
+      description: `Tu turno del ${fechaLegible(turno.fecha)} a las ${turno.hora} hs queda libre para que lo reserve otra persona.`,
+      confirmLabel: "Cancelar turno",
+      cancelLabel: "Volver",
+    });
+    if (!confirmado) return;
     setCancelando(true);
     setErrorAccion(null);
     try {
@@ -169,6 +196,7 @@ export default function MiTurnoPage() {
 
   return (
     <main className="mx-auto w-full max-w-lg flex-1 px-4 py-8 sm:py-12">
+      {dialog}
       <HelpButton
         titulo="Cómo gestionar tu turno"
         pasos={[
@@ -194,9 +222,7 @@ export default function MiTurnoPage() {
         {vista === "buscar" && (
           <motion.section
             key="buscar"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
+            {...slideIn}
             className="flex flex-col gap-4"
           >
             <label className="flex flex-col gap-1.5">
@@ -218,7 +244,8 @@ export default function MiTurnoPage() {
                 className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
               />
               <span className="text-xs text-muted">
-                El mismo con el que reservaste (código de área + número, sin el 15).
+                El mismo con el que reservaste (código de área + número, sin el
+                15).
               </span>
             </label>
 
@@ -248,19 +275,21 @@ export default function MiTurnoPage() {
         {vista === "encontrado" && turno && (
           <motion.section
             key="encontrado"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
+            {...slideIn}
             className="flex flex-col gap-4"
           >
             <div className="flex flex-col gap-3 rounded-lg bg-surface p-5">
               <div className="flex items-center gap-2 text-ink">
                 <CalendarDays className="h-5 w-5 text-blue-light" />
-                <span className="text-lg font-bold">{fechaLegible(turno.fecha)}</span>
+                <span className="text-lg font-bold">
+                  {fechaLegible(turno.fecha)}
+                </span>
               </div>
               <div className="flex items-center gap-2 text-ink">
                 <Clock className="h-5 w-5 text-blue-light" />
-                <span className="text-lg font-bold">{turno.hora} hs · Presencial</span>
+                <span className="text-lg font-bold">
+                  {turno.hora} hs · Presencial
+                </span>
               </div>
             </div>
 
@@ -297,9 +326,7 @@ export default function MiTurnoPage() {
         {vista === "reprogramando" && turno && (
           <motion.section
             key="reprogramando"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
+            {...slideIn}
             className="flex flex-col gap-6"
           >
             <button
@@ -335,6 +362,7 @@ export default function MiTurnoPage() {
                             setFechaSel(fecha);
                             setNuevoSel(null);
                           }}
+                          aria-pressed={activo}
                           className={`w-28 shrink-0 snap-start rounded-lg p-4 text-center transition-colors ${
                             activo
                               ? "glow-blue bg-blue text-ink"
@@ -348,7 +376,9 @@ export default function MiTurnoPage() {
                           >
                             {diaSemana}
                           </span>
-                          <span className="font-display block text-3xl">{diaNumero}</span>
+                          <span className="font-display block text-3xl">
+                            {diaNumero}
+                          </span>
                           <span
                             className={`block text-sm ${
                               activo ? "text-ink/70" : "text-muted"
@@ -366,9 +396,9 @@ export default function MiTurnoPage() {
                   {fechaSel && horariosDelDia.length > 0 && (
                     <motion.section
                       key={`horarios-${fechaSel}`}
-                      initial={{ opacity: 0, y: 12 }}
+                      initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 12 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
+                      exit={{ opacity: 0, y: prefersReducedMotion ? 0 : -8 }}
                       className="flex flex-col gap-4"
                     >
                       <Paso numero={2} texto="Elegí el nuevo horario" />
@@ -380,6 +410,7 @@ export default function MiTurnoPage() {
                               key={h.id}
                               whileTap={{ scale: 0.94 }}
                               onClick={() => setNuevoSel(h)}
+                              aria-pressed={activo}
                               className={`rounded-md py-4 text-lg font-bold transition-colors ${
                                 activo
                                   ? "glow-blue bg-blue text-ink"
@@ -409,7 +440,9 @@ export default function MiTurnoPage() {
                     disabled={confirmando}
                     className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
                   >
-                    {confirmando && <Loader2 className="h-5 w-5 animate-spin" />}
+                    {confirmando && (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    )}
                     Confirmar nuevo horario
                   </motion.button>
                 )}
@@ -421,8 +454,7 @@ export default function MiTurnoPage() {
         {vista === "cancelado" && turno && (
           <motion.section
             key="cancelado"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
+            {...scaleIn}
             className="flex flex-col items-center gap-4 py-10 text-center"
           >
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-surface text-danger">
@@ -432,7 +464,8 @@ export default function MiTurnoPage() {
               Turno cancelado
             </h2>
             <p className="text-body">
-              Liberamos tu horario del {fechaLegible(turno.fecha)} a las {turno.hora} hs.
+              Liberamos tu horario del {fechaLegible(turno.fecha)} a las{" "}
+              {turno.hora} hs.
             </p>
             <Link
               href="/turnos"
@@ -446,8 +479,7 @@ export default function MiTurnoPage() {
         {vista === "reprogramado" && turno && (
           <motion.section
             key="reprogramado"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
+            {...scaleIn}
             className="flex flex-col items-center gap-4 py-10 text-center"
           >
             <div className="glow-blue flex h-16 w-16 items-center justify-center rounded-full bg-blue text-ink">
@@ -457,8 +489,11 @@ export default function MiTurnoPage() {
               Turno reprogramado
             </h2>
             <p className="text-body">
-              Tu nuevo turno es el <span className="font-bold text-ink">{fechaLegible(turno.fecha)}</span> a
-              las <span className="font-bold text-ink">{turno.hora} hs</span>.
+              Tu nuevo turno es el{" "}
+              <span className="font-bold text-ink">
+                {fechaLegible(turno.fecha)}
+              </span>{" "}
+              a las <span className="font-bold text-ink">{turno.hora} hs</span>.
             </p>
             <Link
               href="/turnos"

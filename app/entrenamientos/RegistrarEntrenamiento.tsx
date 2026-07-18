@@ -1,0 +1,219 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useActionState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AlertCircle, CheckCircle2, Dumbbell, Loader2, Play, PlayCircle, X } from "lucide-react";
+import type { EjercicioPlanificado, MediaEjercicio, SesionRegistrada } from "@/lib/rutinas";
+import { guardarSesionAction, type GuardarSesionState } from "./actions";
+
+export function RegistrarEntrenamiento({
+  fecha,
+  plan,
+  sesion,
+}: {
+  fecha: string;
+  plan: EjercicioPlanificado[];
+  sesion?: SesionRegistrada;
+}) {
+  const [state, action, pending] = useActionState<GuardarSesionState, FormData>(
+    guardarSesionAction,
+    undefined,
+  );
+  const [mediaAbierta, setMediaAbierta] = useState<Set<string>>(new Set());
+  const [mediaAmpliada, setMediaAmpliada] = useState<MediaEjercicio | null>(null);
+
+  function toggleMedia(ejercicioId: string) {
+    setMediaAbierta((prev) => {
+      const next = new Set(prev);
+      if (next.has(ejercicioId)) next.delete(ejercicioId);
+      else next.add(ejercicioId);
+      return next;
+    });
+  }
+
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!mediaAmpliada) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMediaAmpliada(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mediaAmpliada]);
+
+  return (
+    <>
+    <form action={action} className="flex flex-col gap-4">
+      <input type="hidden" name="fecha" value={fecha} />
+
+      {plan.map((ej) => {
+        const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
+
+        return (
+          <fieldset key={ej.id} className="flex flex-col gap-3 rounded-md bg-surface-high p-4">
+            <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
+            <legend className="flex flex-wrap items-center gap-2 px-1 font-bold text-ink">
+              <Dumbbell className="h-4 w-4 text-blue-light" />
+              {ej.nombre}
+              <span className="text-xs font-normal normal-case text-muted">
+                {ej.series}x{ej.repeticiones}
+              </span>
+              {ej.media.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => toggleMedia(ej.id)}
+                  className="ml-auto flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
+                >
+                  <PlayCircle className="h-3.5 w-3.5" />
+                  {mediaAbierta.has(ej.id) ? "Ocultar ejemplo" : "Ver ejemplo"}
+                </button>
+              )}
+            </legend>
+
+            {mediaAbierta.has(ej.id) && (
+              <div className="scroll-blue flex gap-2 overflow-x-auto">
+                {ej.media.map((m) => (
+                  <button
+                    type="button"
+                    key={m.id}
+                    onClick={() => setMediaAmpliada(m)}
+                    aria-label={`Ver ${ej.nombre} a pantalla completa`}
+                    className="hover-media relative h-40 w-40 shrink-0 overflow-hidden rounded-md bg-surface"
+                  >
+                    {m.tipo === "imagen" ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={m.url} alt={ej.nombre} className="h-full w-full object-cover" />
+                    ) : (
+                      <>
+                        <video
+                          src={m.url}
+                          muted
+                          loop
+                          autoPlay
+                          playsInline
+                          className="h-full w-full object-cover"
+                        />
+                        <span className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-night/70 text-ink">
+                          <Play className="h-3 w-3" fill="currentColor" />
+                        </span>
+                      </>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2">
+              {Array.from({ length: ej.series }, (_, idx) => {
+                const numeroSerie = idx + 1;
+                const previaSerie = previa?.series.find((s) => s.numeroSerie === numeroSerie);
+
+                return (
+                  <div key={numeroSerie} className="flex items-center gap-2">
+                    <span className="w-14 shrink-0 text-xs font-bold uppercase tracking-wide text-muted">
+                      Serie {numeroSerie}
+                    </span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.5"
+                      min="0"
+                      name={`peso-${ej.id}-${numeroSerie}`}
+                      defaultValue={previaSerie?.peso ?? ""}
+                      placeholder="kg"
+                      className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                    />
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      name={`reps-${ej.id}-${numeroSerie}`}
+                      defaultValue={previaSerie?.repeticiones ?? ej.repeticiones}
+                      placeholder="reps"
+                      className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </fieldset>
+        );
+      })}
+
+      {state?.ok === false && (
+        <div className="flex items-center gap-3 rounded-lg bg-surface-high p-4 text-sm text-danger">
+          <AlertCircle className="h-5 w-5 shrink-0" />
+          {state.error}
+        </div>
+      )}
+
+      {state?.ok === true && (
+        <div className="flex items-center gap-3 rounded-lg bg-surface-high p-4 text-sm text-ink">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-blue-light" />
+          Entrenamiento guardado.
+        </div>
+      )}
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="flex items-center justify-center gap-2 rounded-full bg-blue py-3 font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:opacity-70 enabled:glow-blue enabled:hover:-translate-y-0.5"
+      >
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dumbbell className="h-4 w-4" />}
+        {sesion ? "Actualizar entrenamiento" : "Guardar entrenamiento"}
+      </button>
+    </form>
+
+    <AnimatePresence>
+      {mediaAmpliada && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setMediaAmpliada(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-night/90 p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setMediaAmpliada(null)}
+            aria-label="Cerrar"
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors hover:text-blue-light"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-full max-w-full"
+          >
+            {mediaAmpliada.tipo === "imagen" ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={mediaAmpliada.url}
+                alt=""
+                className="max-h-[85vh] max-w-full rounded-md object-contain"
+              />
+            ) : (
+              <video
+                src={mediaAmpliada.url}
+                controls
+                autoPlay
+                playsInline
+                className="max-h-[85vh] max-w-full rounded-md"
+              />
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+    </>
+  );
+}

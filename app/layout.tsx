@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { BackButton } from "@/components/BackButton";
 import { DotBackground } from "@/components/DotBackground";
 import { PageTransitionLoader } from "@/components/PageTransitionLoader";
+import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
 const bebasNeue = Bebas_Neue({
@@ -21,6 +22,15 @@ export const metadata: Metadata = {
   title: "Turnos de Antropometría | Profesor Ramiro Paz",
   description:
     "Reservá tu turno de antropometría con el Profesor Ramiro Paz en menos de un minuto.",
+  appleWebApp: {
+    capable: true,
+    title: "Entrenamientos",
+    statusBarStyle: "black-translucent",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#1657ee",
 };
 
 export default function RootLayout({
@@ -36,6 +46,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <DotBackground />
         <PageTransitionLoader />
+        <ServiceWorkerRegister />
         {children}
         <footer className="flex flex-col items-center gap-4 py-6 text-center text-xs text-muted">
           <BackButton />

@@ -107,7 +107,54 @@ create unique index idx_turnos_telefono_reservado
   where estado = 'reservado';
 ```
 
-## 3. (Opcional) Cargar turnos de prueba
+## 3. Activar el login de alumnos
+
+Esto habilita las cuentas de alumnos (Supabase Auth) que protegen `/entrenamientos`.
+
+1. En **SQL Editor → New query**, pegá y ejecutá:
+
+```sql
+-- =========================================================
+-- Perfil de alumno, uno a uno con auth.users
+-- =========================================================
+create table public.alumnos (
+  id         uuid primary key references auth.users (id) on delete cascade,
+  nombre     text not null,
+  email      text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.alumnos enable row level security;
+
+-- Cada alumno solo puede leer su propia fila. Las cuentas se crean
+-- desde /admin/entrenamientos con la clave service_role, que ignora
+-- RLS, así que no hace falta una política de INSERT para alumnos.
+create policy "alumno lee su propio perfil"
+  on public.alumnos
+  for select
+  using (auth.uid() = id);
+```
+
+2. En **Authentication → Providers → Email**, desactivá "Confirm email" (las cuentas las da de alta Rami desde el admin con `email_confirm: true`, no hay flujo de confirmación por mail).
+3. En **Project Settings → API**, copiá la clave **service_role** (⚠️ distinta de la anon/public) y agregala a `.env.local` como `SUPABASE_SERVICE_ROLE_KEY` — nunca con el prefijo `NEXT_PUBLIC_`, esa clave no puede llegar al navegador.
+4. Reiniciá `npm run dev`. Ahora `/admin/entrenamientos` puede dar de alta alumnos, y `/entrenamientos` pide login.
+5. En **Authentication → URL Configuration → Redirect URLs**, agregá
+   `http://localhost:3000/**` (para probar en local) y tu dominio de
+   producción (ej. `https://proframipaz.vercel.app/**`). Sin esto,
+   Supabase ignora el `redirectTo` que le pasamos al pedir la
+   recuperación de contraseña y el link del mail no lleva a donde tiene
+   que llevar.
+
+   > No hace falta tocar el template de mail ("Reset Password") — editar
+   > templates requiere configurar SMTP propio en Supabase, que no es
+   > necesario acá. Se usa el link que Supabase manda por defecto tal
+   > cual; `app/entrenamientos/actualizar-password/RecuperarSesion.tsx`
+   > se encarga de levantar la sesión del lado del cliente a partir de
+   > ese link. Este mail lo manda el propio servidor de Supabase (no
+   > Resend / `lib/resend.ts`), con un límite bajo de envíos en el plan
+   > gratuito — de sobra para un plantel chico de alumnos.
+
+## 4. (Opcional) Cargar turnos de prueba
 
 Para probar el flujo sin pasar por el admin, ejecutá esto en el SQL Editor:
 
@@ -121,7 +168,7 @@ where extract(isodow from d) < 6   -- solo lunes a viernes
 on conflict (fecha, hora) do nothing;
 ```
 
-## 4. Conectar la app
+## 5. Conectar la app
 
 1. En Supabase: **Project Settings → API**.
 2. Copiá **Project URL** y la clave **anon / public**.
@@ -134,21 +181,25 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...tu-clave-anon...
 
 4. Reiniciá el servidor de desarrollo (`npm run dev`).
 
-> Sin `.env.local`, la app corre en **modo demo** con datos de prueba en memoria (sirve para ver el diseño, no persiste nada).
+> Sin `.env.local`, la app corre en **modo demo** con datos de prueba en memoria (sirve para ver el diseño, no persiste nada). El login de alumnos también queda deshabilitado en ese modo.
 
-## 5. Verificar
+## 6. Verificar
 
 1. `npm run dev` → abrí `http://localhost:3000/turnos`.
 2. Deberían aparecer los días con turnos disponibles.
 3. Reservá uno → en Supabase, **Table Editor → turnos_antropometria**: la fila debe quedar con `estado = 'reservado'` y los datos del paciente.
 4. Abrí `/admin/turnos` → el turno reservado aparece en la lista.
+5. Abrí `/admin/entrenamientos`, dale de alta a un alumno de prueba (tu propio mail) y anotá la contraseña que te muestra.
+6. Abrí `/login` en una ventana privada, entrá con esas credenciales → te debería mandar a `/entrenamientos` ya logueado. Sin login, entrar directo a `/entrenamientos` te manda a `/login`.
+7. Andá a `/login/olvide-password`, pedí un link con el mail de ese alumno de prueba → abrí el mail (lo manda Supabase, no Resend) y confirmá que te lleva a `/entrenamientos/actualizar-password` ya logueado para elegir una contraseña nueva.
 
 ---
 
 ## ⚠️ Notas de seguridad (para después del MVP)
 
 - **El PIN del admin es solo un candado visual**, no seguridad real: cualquiera con conocimientos técnicos puede leer los turnos reservados (nombre + teléfono + mail) con la clave anon, porque la política de SELECT es pública. Antes de lanzar en serio:
-  1. Activar **Supabase Auth** y crear un usuario para Rami.
+  1. Activar **Supabase Auth** y crear un usuario para Rami. (Ya está activo para alumnos — ver sección 3 — pero el panel admin en sí todavía usa el PIN visual, no una cuenta real.)
   2. Restringir el SELECT de filas reservadas y el INSERT a usuarios autenticados (`auth.role() = 'authenticated'`).
   3. Mover la lectura del listado admin a un route handler de Next.js con la clave `service_role` (nunca exponerla con `NEXT_PUBLIC_`).
 - La política de UPDATE ya impide pisar un turno reservado, incluso llamando a la API directamente.
+- **El alta de alumnos desde `/admin/entrenamientos` corre server-side con service_role**, así que en sí misma es segura — pero como el candado del panel admin sigue siendo el PIN visual (punto anterior), cualquiera que adivine el PIN puede dar de alta alumnos falsos. Se resuelve solo cuando se reemplace el PIN por una cuenta real de Rami.

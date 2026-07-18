@@ -11,6 +11,7 @@ colors:
   blue: "#1657ee"
   blue-light: "#6d94ff"
   danger: "#ff5c5c"
+  whatsapp: "#25d366"
 typography:
   display:
     fontFamily: "'Bebas Neue', Impact, system-ui, sans-serif"
@@ -104,6 +105,8 @@ Regla simple: **¿el elemento entero es una superficie de color con contenido cl
 ### Named Rules
 **La regla del 4.5:1.** Ningún texto de cuerpo va en azul rico directo sobre el fondo o sobre `surface-high` (contraste insuficiente, ver arriba). El azul rico se usa como *relleno* (con `ink` encima) o en titulares grandes/bold (≥3:1 alcanza); para cualquier otro texto/ícono/borde suelto sobre fondo oscuro, usar azul claro.
 
+**La excepción WhatsApp.** El botón de WhatsApp en la lista de reservados del admin (`#25d366`) es la única superficie del sitio que no es azul/neutro. Es una excepción deliberada y acotada a ese único componente: el verde de marca de WhatsApp es más reconocible en su contexto (abrir un chat) que forzarlo a la paleta del sitio, y no compite por atención en ningún otro lugar. No es precedente para sumar un segundo acento en ningún otro componente — ver Don'ts.
+
 ## 3. Typography
 
 **Display Font:** Bebas Neue (system-ui como fallback)
@@ -172,4 +175,4 @@ Grilla 7 columnas sobre `surface`. Celdas de día: `surface-high` en reposo, azu
 - **Don't** poner azul rico como color de texto/ícono/borde suelto sobre `bg` o `surface-high` (falla contraste); ese rol es de azul claro.
 - **Don't** usar `box-shadow` gris para elevar algo; en este sistema la profundidad es color o capa, no sombra neutra.
 - **Don't** meter una tercera familia tipográfica “para variar” — Bebas Neue + Inter es el sistema completo.
-- **Don't** reintroducir un segundo color de acento (verde u otro) — el carrusel real de Rami es monocromático en azul; agregar un segundo hue traiciona la marca real.
+- **Don't** reintroducir un segundo color de acento (verde u otro) — el carrusel real de Rami es monocromático en azul; agregar un segundo hue traiciona la marca real. La única excepción sancionada es el verde de marca de WhatsApp (`#25d366`), acotado al botón de contacto en el admin — ver la regla en Colors.

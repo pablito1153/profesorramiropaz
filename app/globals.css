@@ -72,13 +72,19 @@ h3 {
     box-shadow: 0 8px 24px -8px rgb(22 87 238 / 45%);
   }
 
+  /* Mismo principio que glow-blue, para la acción destructiva del ConfirmDialog */
+  .glow-danger {
+    box-shadow: 0 8px 24px -8px rgb(255 92 92 / 45%);
+  }
+
   /*
    * Textura de puntos fija detrás de todo el sitio: estática (un solo
    * paint, sin animation ni backdrop-filter) para que no cueste nada en
-   * ningún dispositivo. En desktop, un segundo layer revela una versión
-   * más viva de los mismos puntos alrededor del mouse vía mask-image —
-   * la posición se actualiza por JS pisando --mx/--my directo en el DOM
-   * (sin estado de React, sin re-render) así el hover no cuesta nada.
+   * ningún dispositivo. En desktop, un canvas de pantalla completa dibuja
+   * dos efectos encima de la misma grilla: iluminación pegada al cursor
+   * en tiempo real, y tamaño de punto con memoria propia (estela) que
+   * decae de a poco. Todo se pisa directo en el canvas por rAF, sin
+   * estado de React, así seguir al mouse no dispara re-renders.
    */
   .rain-bg {
     position: fixed;
@@ -86,25 +92,23 @@ h3 {
     z-index: -1;
     pointer-events: none;
     background-color: var(--color-night);
-    background-image: radial-gradient(rgb(22 87 238 / 16%) 1px, transparent 1.5px);
+    /* Fallback estático: se ve en touch / prefers-reduced-motion, donde
+       DotBackground no monta el canvas. En desktop con mouse fino, el
+       canvas dibuja la grilla entera él mismo y esta clase la apaga
+       (ver rain-bg-canvas-active) para que no convivan dos grillas de
+       puntos con matemática de coordenadas distinta. */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1' fill='rgb(22 87 238 / 16%25)'/%3E%3C/svg%3E");
     background-size: 22px 22px;
+  }
+
+  .rain-bg.rain-bg-canvas-active {
+    background-image: none;
   }
 
   .rain-bg-hover {
     position: absolute;
     inset: 0;
-    background-image: radial-gradient(rgb(22 87 238 / 55%) 1px, transparent 1.5px);
-    background-size: 22px 22px;
-    mask-image: radial-gradient(
-      220px circle at var(--mx, 50%) var(--my, 50%),
-      black 0%,
-      transparent 70%
-    );
-    -webkit-mask-image: radial-gradient(
-      220px circle at var(--mx, 50%) var(--my, 50%),
-      black 0%,
-      transparent 70%
-    );
+    pointer-events: none;
   }
 
   @media (hover: none), (pointer: coarse) {
@@ -123,6 +127,7 @@ h3 {
    */
   .hover-select {
     box-shadow: inset 0 0 0 2px transparent;
+    outline: none;
     transition:
       box-shadow 0.25s ease,
       background-color 0.2s ease;
@@ -133,6 +138,33 @@ h3 {
       box-shadow:
         inset 0 0 0 2px var(--color-blue-light),
         0 8px 20px -6px rgb(109 148 255 / 35%);
+    }
+  }
+
+  /* Foco por teclado: mismo anillo que el hover, no solo el outline
+     default del navegador — si no, un usuario tabulando por la grilla
+     de días/horarios no tiene forma de saber cuál está enfocado. */
+  .hover-select:focus-visible {
+    box-shadow:
+      inset 0 0 0 2px var(--color-blue-light),
+      0 8px 20px -6px rgb(109 148 255 / 35%);
+  }
+
+  /*
+   * Fotos/videos de ejemplo: zoom + brillo sutil al pasar el mouse (solo
+   * desktop) para avisar que son clickeables sin agregar un borde que
+   * compita con la miniatura.
+   */
+  .hover-media {
+    transition:
+      transform 0.2s ease,
+      filter 0.2s ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .hover-media:hover {
+      transform: scale(1.04);
+      filter: brightness(1.1);
     }
   }
 

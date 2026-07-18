@@ -1,29 +1,52 @@
-import { Dumbbell } from "lucide-react";
+import { LogOut } from "lucide-react";
+import { getAlumnoActual } from "@/lib/alumnos";
+import { getDetalleSemana, getResumenEntrenamiento } from "@/lib/rutinas";
+import { logout } from "@/app/login/actions";
+import { CambiarPassword } from "./CambiarPassword";
+import { EntrenamientoDashboard } from "./EntrenamientoDashboard";
 
-export default function EntrenamientosPage() {
+export default async function EntrenamientosPage() {
+  const alumno = await getAlumnoActual();
+  const resumen = await getResumenEntrenamiento(alumno?.id ?? null);
+  const { planPorFecha, sesionesPorFecha } = alumno
+    ? await getDetalleSemana(
+        alumno.id,
+        resumen.semana.map((d) => d.fecha),
+      )
+    : { planPorFecha: {}, sesionesPorFecha: {} };
+
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-8 px-4 py-8 sm:py-12">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-8 px-4 py-8 sm:py-12 lg:max-w-2xl">
       <header className="flex flex-col gap-2">
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
           Profesor Ramiro Paz
         </p>
-        <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
-          Entrenamientos
-        </h1>
+        <div className="flex items-start justify-between gap-4">
+          <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
+            Entrenamientos
+          </h1>
+          {alumno && (
+            <form action={logout}>
+              <button
+                type="submit"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-surface-high px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Salir
+              </button>
+            </form>
+          )}
+        </div>
+        {alumno && <p className="text-body">Hola, {alumno.nombre}.</p>}
       </header>
 
-      <div className="flex flex-col items-center gap-4 rounded-lg bg-surface p-12 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-high text-blue-light">
-          <Dumbbell className="h-6 w-6" />
-        </span>
-        <div>
-          <p className="font-bold text-ink">Muy pronto</p>
-          <p className="mt-1 text-sm text-muted">
-            Acá vas a poder ver la rutina que te cargó el profe, tu progresión y el historial de
-            tus entrenamientos.
-          </p>
-        </div>
-      </div>
+      <EntrenamientoDashboard
+        resumen={resumen}
+        planPorFecha={planPorFecha}
+        sesionesPorFecha={sesionesPorFecha}
+      />
+
+      {alumno && <CambiarPassword />}
     </main>
   );
 }

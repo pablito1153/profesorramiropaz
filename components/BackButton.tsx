@@ -12,6 +12,8 @@ const PASO_ANTERIOR: Record<string, string> = {
   "/admin": "/",
   "/admin/turnos": "/admin",
   "/admin/entrenamientos": "/admin",
+  "/admin/entrenamientos/ejercicios": "/admin/entrenamientos",
+  "/admin/estadisticas": "/admin",
   "/entrenamientos": "/",
 };
 

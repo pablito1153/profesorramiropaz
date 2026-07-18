@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Check, X } from "lucide-react";
 
 /**
@@ -20,6 +20,8 @@ export function SuccessToast({
   onClose: () => void;
   duracionMs?: number;
 }) {
+  const prefersReducedMotion = useReducedMotion();
+
   useEffect(() => {
     const t = setTimeout(onClose, duracionMs);
     return () => clearTimeout(t);
@@ -27,9 +29,17 @@ export function SuccessToast({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: -16, scale: 0.96 }}
+      initial={
+        prefersReducedMotion
+          ? { opacity: 0 }
+          : { opacity: 0, y: -16, scale: 0.96 }
+      }
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: -12, scale: 0.96 }}
+      exit={
+        prefersReducedMotion
+          ? { opacity: 0 }
+          : { opacity: 0, y: -12, scale: 0.96 }
+      }
       transition={{ duration: 0.25, ease: "easeOut" }}
       className="glow-blue pointer-events-auto fixed inset-x-4 top-4 z-50 flex items-center justify-between gap-3 rounded-md bg-surface px-3 py-3 sm:inset-x-auto sm:right-6 sm:w-80"
     >

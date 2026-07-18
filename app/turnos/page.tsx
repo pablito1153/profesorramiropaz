@@ -2,14 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
-import {
-  AlertCircle,
-  CalendarDays,
-  Clock,
-  Loader2,
-  User,
-} from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AlertCircle, CalendarDays, Clock, Loader2, User } from "lucide-react";
 import { isDemo } from "@/lib/supabase";
 import {
   fechaLegible,
@@ -24,12 +18,6 @@ import { HelpButton } from "@/components/HelpButton";
 const MAX_DIAS = 7;
 
 type Reserva = { fecha: string; hora: string; nombre: string };
-
-const aparecer = {
-  initial: { opacity: 0, y: 24 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -12 },
-};
 
 function TituloPaso({ numero, texto }: { numero: number; texto: string }) {
   return (
@@ -56,6 +44,15 @@ export default function TurnosPage() {
   const [errorReserva, setErrorReserva] = useState<string | null>(null);
   const [reserva, setReserva] = useState<Reserva | null>(null);
   const [mostrarToast, setMostrarToast] = useState(false);
+
+  const prefersReducedMotion = useReducedMotion();
+  const aparecer = prefersReducedMotion
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
+    : {
+        initial: { opacity: 0, y: 24 },
+        animate: { opacity: 1, y: 0 },
+        exit: { opacity: 0, y: -12 },
+      };
 
   async function cargarTurnos() {
     setCargando(true);
@@ -103,9 +100,17 @@ export default function TurnosPage() {
     setEnviando(true);
     setErrorReserva(null);
     try {
-      const ok = await reservarTurno(turnoSel.id, nombre.trim(), telefono.trim());
+      const ok = await reservarTurno(
+        turnoSel.id,
+        nombre.trim(),
+        telefono.trim(),
+      );
       if (ok) {
-        setReserva({ fecha: turnoSel.fecha, hora: turnoSel.hora, nombre: nombre.trim() });
+        setReserva({
+          fecha: turnoSel.fecha,
+          hora: turnoSel.hora,
+          nombre: nombre.trim(),
+        });
         setMostrarToast(true);
       } else {
         setErrorReserva(
@@ -166,7 +171,11 @@ export default function TurnosPage() {
           <motion.div
             key="flujo"
             initial={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.96 }
+            }
             transition={{ duration: 0.25 }}
             className="flex flex-col gap-8"
           >
@@ -224,6 +233,7 @@ export default function TurnosPage() {
                         key={fecha}
                         whileTap={{ scale: 0.94 }}
                         onClick={() => elegirFecha(fecha)}
+                        aria-pressed={activo}
                         className={`w-28 shrink-0 snap-start rounded-lg p-4 text-center transition-colors ${
                           activo
                             ? "glow-blue bg-blue text-ink"
@@ -237,7 +247,9 @@ export default function TurnosPage() {
                         >
                           {diaSemana}
                         </span>
-                        <span className="font-display block text-3xl">{diaNumero}</span>
+                        <span className="font-display block text-3xl">
+                          {diaNumero}
+                        </span>
                         <span
                           className={`block text-sm ${
                             activo ? "text-ink/70" : "text-muted"
@@ -273,6 +285,7 @@ export default function TurnosPage() {
                             setTurnoSel(turno);
                             setErrorReserva(null);
                           }}
+                          aria-pressed={activo}
                           className={`rounded-md py-4 text-lg font-bold transition-colors ${
                             activo
                               ? "glow-blue bg-blue text-ink"
@@ -320,7 +333,9 @@ export default function TurnosPage() {
                         type="tel"
                         inputMode="numeric"
                         value={telefono}
-                        onChange={(e) => setTelefono(e.target.value.replace(/\D/g, ""))}
+                        onChange={(e) =>
+                          setTelefono(e.target.value.replace(/\D/g, ""))
+                        }
                         placeholder="3525123456"
                         maxLength={15}
                         autoComplete="tel"
@@ -334,7 +349,8 @@ export default function TurnosPage() {
                     {/* Resumen del turno elegido */}
                     <div className="mt-1 flex items-center gap-2 rounded-md bg-surface-high px-4 py-3 text-sm text-body">
                       <Clock className="h-4 w-4 text-blue-light" />
-                      {fechaLegible(turnoSel.fecha)} · {turnoSel.hora} hs · Presencial
+                      {fechaLegible(turnoSel.fecha)} · {turnoSel.hora} hs ·
+                      Presencial
                     </div>
                   </div>
 
@@ -389,9 +405,13 @@ function VistaExito({
   reserva: Reserva;
   onVolver: () => void;
 }) {
+  const prefersReducedMotion = useReducedMotion();
+
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
+      initial={
+        prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9 }
+      }
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.35 }}
@@ -401,31 +421,42 @@ function VistaExito({
       <motion.svg
         viewBox="0 0 52 52"
         className="glow-blue h-32 w-32 rounded-full"
-        initial={{ scale: 0.6 }}
+        initial={{ scale: prefersReducedMotion ? 1 : 0.6 }}
         animate={{ scale: 1 }}
-        transition={{ type: "spring", stiffness: 200, damping: 14 }}
+        transition={
+          prefersReducedMotion
+            ? { duration: 0 }
+            : { type: "spring", stiffness: 200, damping: 14 }
+        }
       >
         <motion.circle
           cx="26"
           cy="26"
           r="24"
           fill="none"
-          stroke="#1657ee"
+          stroke="var(--color-blue)"
           strokeWidth="3"
-          initial={{ pathLength: 0 }}
+          initial={{ pathLength: prefersReducedMotion ? 1 : 0 }}
           animate={{ pathLength: 1 }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
+          transition={{
+            duration: prefersReducedMotion ? 0 : 0.5,
+            ease: "easeOut",
+          }}
         />
         <motion.path
           d="M15 27l8 8 15-16"
           fill="none"
-          stroke="#1657ee"
+          stroke="var(--color-blue)"
           strokeWidth="4"
           strokeLinecap="round"
           strokeLinejoin="round"
-          initial={{ pathLength: 0 }}
+          initial={{ pathLength: prefersReducedMotion ? 1 : 0 }}
           animate={{ pathLength: 1 }}
-          transition={{ delay: 0.4, duration: 0.35, ease: "easeOut" }}
+          transition={{
+            delay: prefersReducedMotion ? 0 : 0.4,
+            duration: prefersReducedMotion ? 0 : 0.35,
+            ease: "easeOut",
+          }}
         />
       </motion.svg>
 
@@ -434,18 +465,23 @@ function VistaExito({
           ¡Turno confirmado!
         </h1>
         <p className="text-lg text-body">
-          Te esperamos, <span className="font-bold text-ink">{reserva.nombre}</span>.
+          Te esperamos,{" "}
+          <span className="font-bold text-ink">{reserva.nombre}</span>.
         </p>
       </div>
 
       <div className="flex w-full max-w-sm flex-col gap-3 rounded-lg bg-surface p-6">
         <div className="flex items-center gap-3 text-ink">
           <CalendarDays className="h-5 w-5 text-blue-light" />
-          <span className="text-lg font-bold">{fechaLegible(reserva.fecha)}</span>
+          <span className="text-lg font-bold">
+            {fechaLegible(reserva.fecha)}
+          </span>
         </div>
         <div className="flex items-center gap-3 text-ink">
           <Clock className="h-5 w-5 text-blue-light" />
-          <span className="text-lg font-bold">{reserva.hora} hs · Presencial</span>
+          <span className="text-lg font-bold">
+            {reserva.hora} hs · Presencial
+          </span>
         </div>
       </div>
 

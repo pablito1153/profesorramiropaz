@@ -31,6 +31,7 @@ import {
   type Turno,
 } from "@/lib/turnos";
 import { HelpButton } from "@/components/HelpButton";
+import { useConfirm } from "@/components/useConfirm";
 
 const PIN = process.env.NEXT_PUBLIC_ADMIN_PIN ?? "1234";
 const LIMITE_RESERVADOS = 5;
@@ -49,7 +50,12 @@ const WHATSAPP_ICON_PATHS = [
 
 function WhatsappIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="currentColor"
+      aria-hidden="true"
+    >
       {WHATSAPP_ICON_PATHS.map((d) => (
         <path key={d} d={d} />
       ))}
@@ -76,9 +82,11 @@ function ReservaItem({
           <span className="text-sm text-muted">{turno.paciente_email}</span>
         )}
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-4">
         <div className="text-right">
-          <span className="block font-bold text-blue-light">{fechaLegible(turno.fecha)}</span>
+          <span className="block font-bold text-blue-light">
+            {fechaLegible(turno.fecha)}
+          </span>
           <span className="text-sm text-muted">{turno.hora} hs</span>
         </div>
         {turno.paciente_telefono && (
@@ -87,7 +95,7 @@ function ReservaItem({
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Abrir WhatsApp con ${turno.paciente_nombre}`}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-night transition-transform hover:scale-110"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-night transition-transform hover:scale-110"
           >
             <WhatsappIcon className="h-4 w-4" />
           </a>
@@ -97,7 +105,7 @@ function ReservaItem({
           onClick={() => onLiberar(turno)}
           disabled={liberando}
           aria-label={`Liberar turno de ${turno.paciente_nombre}`}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high text-danger transition-colors hover:bg-danger hover:text-night disabled:opacity-60"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-high text-danger transition-colors hover:bg-danger hover:text-night disabled:opacity-60"
         >
           {liberando ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -120,7 +128,9 @@ function HistorialItem({ turno }: { turno: Turno }) {
         <span className="text-sm text-muted">{turno.paciente_telefono}</span>
       </div>
       <div className="text-right">
-        <span className="block font-bold text-blue-light">{fechaLegible(turno.fecha)}</span>
+        <span className="block font-bold text-blue-light">
+          {fechaLegible(turno.fecha)}
+        </span>
         <span className="text-sm text-muted">{turno.hora} hs</span>
       </div>
     </li>
@@ -131,7 +141,7 @@ export default function AdminTurnosPage() {
   const [autorizado, setAutorizado] = useState(false);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-5xl">
       {autorizado ? <Panel /> : <PuertaPin onOk={() => setAutorizado(true)} />}
     </main>
   );
@@ -187,6 +197,7 @@ function PuertaPin({ onOk }: { onOk: () => void }) {
 }
 
 function Panel() {
+  const { confirm, dialog } = useConfirm();
   const [turnos, setTurnos] = useState<Turno[]>([]);
   const [cargando, setCargando] = useState(true);
 
@@ -195,7 +206,9 @@ function Panel() {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
-  const [diasSeleccionados, setDiasSeleccionados] = useState<Set<string>>(new Set());
+  const [diasSeleccionados, setDiasSeleccionados] = useState<Set<string>>(
+    new Set(),
+  );
   const [horaInicio, setHoraInicio] = useState("14:00");
   const [horaFin, setHoraFin] = useState("17:00");
   const [duracion, setDuracion] = useState(30);
@@ -247,16 +260,22 @@ function Panel() {
     if (!q) return reservados.slice(0, LIMITE_RESERVADOS);
     return reservados.filter(
       (t) =>
-        t.paciente_nombre?.toLowerCase().includes(q) || t.paciente_telefono?.includes(q),
+        t.paciente_nombre?.toLowerCase().includes(q) ||
+        t.paciente_telefono?.includes(q),
     );
   }, [reservados, busqueda]);
 
-  async function buscarHistorial(desde = historialDesde, hasta = historialHasta) {
+  async function buscarHistorial(
+    desde = historialDesde,
+    hasta = historialHasta,
+  ) {
     setCargandoHistorial(true);
     setErrorHistorial(null);
     try {
       const resultados = await getTurnosPorRango(desde, hasta);
-      setHistorialResultados(resultados.filter((t) => t.estado === "reservado"));
+      setHistorialResultados(
+        resultados.filter((t) => t.estado === "reservado"),
+      );
       setHistorialBuscado(true);
     } catch {
       setErrorHistorial("No pudimos cargar el historial. Probá de nuevo.");
@@ -277,7 +296,10 @@ function Panel() {
   }
 
   // Días (fecha ISO) que ya tienen al menos un turno cargado
-  const diasConTurnos = useMemo(() => new Set(turnos.map((t) => t.fecha)), [turnos]);
+  const diasConTurnos = useMemo(
+    () => new Set(turnos.map((t) => t.fecha)),
+    [turnos],
+  );
 
   const hoy = hoyISO();
 
@@ -296,9 +318,11 @@ function Panel() {
     return celdas;
   }, [mesActual]);
 
-  const nombreMes = `${partesFecha(
-    `${mesActual.getFullYear()}-${String(mesActual.getMonth() + 1).padStart(2, "0")}-01`,
-  ).mes} ${mesActual.getFullYear()}`;
+  const nombreMes = `${
+    partesFecha(
+      `${mesActual.getFullYear()}-${String(mesActual.getMonth() + 1).padStart(2, "0")}-01`,
+    ).mes
+  } ${mesActual.getFullYear()}`;
 
   function cambiarMes(delta: number) {
     setMesActual((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1));
@@ -320,7 +344,12 @@ function Panel() {
     setMensaje(null);
     try {
       const fechas = [...diasSeleccionados].sort();
-      const creados = await crearTurnosParaDias(fechas, horaInicio, horaFin, duracion);
+      const creados = await crearTurnosParaDias(
+        fechas,
+        horaInicio,
+        horaFin,
+        duracion,
+      );
       setMensaje(
         creados > 0
           ? `Se crearon ${creados} turnos en ${fechas.length} día${fechas.length > 1 ? "s" : ""}.`
@@ -336,7 +365,12 @@ function Panel() {
   }
 
   async function quitarDia(fecha: string) {
-    if (!confirm(`¿Quitar los turnos disponibles del ${fechaLegible(fecha)}?`)) return;
+    const ok = await confirm({
+      title: "¿Quitar turnos?",
+      description: `Se van a borrar los turnos disponibles del ${fechaLegible(fecha)}.`,
+      confirmLabel: "Quitar",
+    });
+    if (!ok) return;
     setQuitando(fecha);
     try {
       await eliminarTurnosDia(fecha);
@@ -349,12 +383,12 @@ function Panel() {
   }
 
   async function liberarReserva(t: Turno) {
-    if (
-      !confirm(
-        `¿Liberar el turno de ${t.paciente_nombre} (${fechaLegible(t.fecha)} ${t.hora} hs)? Usalo si te avisaron que cancelan por privado.`,
-      )
-    )
-      return;
+    const ok = await confirm({
+      title: "Cancelar turno",
+      description: `Se liberará el turno de ${t.paciente_nombre} (${t.paciente_telefono}), del ${fechaLegible(t.fecha)} a las ${t.hora} hs.`,
+      confirmLabel: "Liberar",
+    });
+    if (!ok) return;
     setLiberando(t.id);
     try {
       await liberarTurno(t.id);
@@ -368,15 +402,16 @@ function Panel() {
 
   return (
     <div className="flex flex-col gap-8">
+      {dialog}
       <HelpButton
         titulo="Cómo usar el panel"
         pasos={[
           "Tocá los días en el calendario en los que vas a atender.",
           "Elegí el horario (desde/hasta) y la duración de cada turno.",
-          "Apretá \"Generar turnos\". Esos horarios aparecen para que la gente los reserve.",
+          'Apretá "Generar turnos". Esos horarios aparecen para que la gente los reserve.',
           "El punto verde en un día indica que ya tiene turnos cargados; el tacho rojo te deja borrar los que sigan disponibles.",
-          "En \"Turnos reservados\" ves quién se anotó, le escribís por WhatsApp o buscás por nombre/teléfono si la lista es larga.",
-          "En \"Historial\" consultás cualquier fecha pasada o futura: un día puntual, un rango, o \"Últimos 30 días\".",
+          'En "Turnos reservados" ves quién se anotó, le escribís por WhatsApp o buscás por nombre/teléfono si la lista es larga.',
+          'En "Historial" consultás cualquier fecha pasada o futura: un día puntual, un rango, o "Últimos 30 días".',
         ]}
       />
 
@@ -388,7 +423,9 @@ function Panel() {
           <h1 className="font-display text-4xl uppercase leading-none tracking-tight text-ink">
             Turnos
           </h1>
-          {isDemo && <p className="mt-1 text-sm text-muted">Modo demo (sin Supabase).</p>}
+          {isDemo && (
+            <p className="mt-1 text-sm text-muted">Modo demo (sin Supabase).</p>
+          )}
         </div>
         <button
           onClick={cargar}
@@ -402,217 +439,232 @@ function Panel() {
       {/* Resumen */}
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-lg bg-surface p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted">Reservados</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">
+            Reservados
+          </p>
           <p className="font-display text-4xl text-ink">{reservados.length}</p>
         </div>
         <div className="rounded-lg bg-surface p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted">Disponibles</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">
+            Disponibles
+          </p>
           <p className="font-display text-4xl text-blue">{disponibles}</p>
         </div>
       </div>
 
-      {/* Días de atención */}
-      <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-          <CalendarPlus className="h-5 w-5 text-blue-light" />
-          Días de atención
-        </h2>
-        <p className="text-sm text-muted">
-          Tocá los días en los que vas a atender, elegí el horario y generá los turnos.
-          Los días con punto azul ya tienen turnos cargados.
-        </p>
+      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+        {/* Días de atención */}
+        <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+            <CalendarPlus className="h-5 w-5 text-blue-light" />
+            Días de atención
+          </h2>
+          <p className="text-sm text-muted">
+            Tocá los días en los que vas a atender, elegí el horario y generá
+            los turnos. Los días con punto azul ya tienen turnos cargados.
+          </p>
 
-        {/* Navegación de mes */}
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => cambiarMes(-1)}
-            className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
-            aria-label="Mes anterior"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <span className="font-bold uppercase tracking-wide text-ink">{nombreMes}</span>
-          <button
-            type="button"
-            onClick={() => cambiarMes(1)}
-            className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
-            aria-label="Mes siguiente"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Grilla del calendario */}
-        <div className="grid grid-cols-7 gap-1.5">
-          {DIAS_SEMANA.map((d) => (
-            <span
-              key={d}
-              className="pb-1 text-center text-xs font-bold uppercase text-muted"
+          {/* Navegación de mes */}
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => cambiarMes(-1)}
+              className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
+              aria-label="Mes anterior"
             >
-              {d}
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <span className="font-bold uppercase tracking-wide text-ink">
+              {nombreMes}
             </span>
-          ))}
-          {grilla.map((fecha, i) => {
-            if (!fecha) return <span key={`vacio-${i}`} />;
-            const pasado = fecha < hoy;
-            const esHoy = fecha === hoy;
-            const seleccionado = diasSeleccionados.has(fecha);
-            const tieneTurnos = diasConTurnos.has(fecha);
-            const dia = Number(fecha.slice(-2));
-            return (
-              <div key={fecha} className="relative">
-                <button
-                  type="button"
-                  disabled={pasado}
-                  onClick={() => toggleDia(fecha)}
-                  className={`flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md border-2 text-sm font-bold transition-colors ${
-                    pasado
-                      ? "border-transparent cursor-not-allowed text-surface-high"
-                      : seleccionado
-                        ? "glow-blue border-transparent bg-blue text-ink"
-                        : `hover-select bg-surface-high text-body ${esHoy ? "border-blue-light" : "border-transparent"}`
-                  }`}
-                >
-                  {dia}
-                  {tieneTurnos && (
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        seleccionado ? "bg-ink" : "bg-blue-light"
-                      }`}
-                    />
-                  )}
-                </button>
-                {tieneTurnos && !pasado && (
+            <button
+              type="button"
+              onClick={() => cambiarMes(1)}
+              className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
+              aria-label="Mes siguiente"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+
+          {/* Grilla del calendario */}
+          <div className="grid grid-cols-7 gap-1.5">
+            {DIAS_SEMANA.map((d) => (
+              <span
+                key={d}
+                className="pb-1 text-center text-xs font-bold uppercase text-muted"
+              >
+                {d}
+              </span>
+            ))}
+            {grilla.map((fecha, i) => {
+              if (!fecha) return <span key={`vacio-${i}`} />;
+              const pasado = fecha < hoy;
+              const esHoy = fecha === hoy;
+              const seleccionado = diasSeleccionados.has(fecha);
+              const tieneTurnos = diasConTurnos.has(fecha);
+              const dia = Number(fecha.slice(-2));
+              return (
+                <div key={fecha} className="relative">
                   <button
                     type="button"
-                    onClick={() => quitarDia(fecha)}
-                    disabled={quitando === fecha}
-                    aria-label={`Quitar turnos del ${fecha}`}
-                    className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-night transition-transform hover:scale-110"
+                    disabled={pasado}
+                    onClick={() => toggleDia(fecha)}
+                    aria-pressed={seleccionado}
+                    aria-current={esHoy ? "date" : undefined}
+                    className={`flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md border-2 text-sm font-bold transition-colors ${
+                      pasado
+                        ? "border-transparent cursor-not-allowed text-surface-high"
+                        : seleccionado
+                          ? "glow-blue border-transparent bg-blue text-ink"
+                          : `hover-select bg-surface-high text-body ${esHoy ? "border-blue-light" : "border-transparent"}`
+                    }`}
                   >
-                    <Trash2 className="h-2.5 w-2.5" />
+                    {dia}
+                    {tieneTurnos && (
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          seleccionado ? "bg-ink" : "bg-blue-light"
+                        }`}
+                      />
+                    )}
                   </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Horario a aplicar */}
-        <div className="grid grid-cols-3 gap-3 border-t border-surface-high pt-4">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-bold uppercase tracking-wide text-muted">Desde</span>
-            <input
-              type="time"
-              value={horaInicio}
-              onChange={(e) => setHoraInicio(e.target.value)}
-              className="hover-field rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue-light [color-scheme:dark]"
-            />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-bold uppercase tracking-wide text-muted">Hasta</span>
-            <input
-              type="time"
-              value={horaFin}
-              onChange={(e) => setHoraFin(e.target.value)}
-              className="hover-field rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue-light [color-scheme:dark]"
-            />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-bold uppercase tracking-wide text-muted">
-              Duración
-            </span>
-            <select
-              value={duracion}
-              onChange={(e) => setDuracion(Number(e.target.value))}
-              className="hover-field rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue-light [color-scheme:dark]"
-            >
-              <option value={15}>15 min</option>
-              <option value={20}>20 min</option>
-              <option value={30}>30 min</option>
-              <option value={60}>60 min</option>
-            </select>
-          </label>
-        </div>
-
-        <motion.button
-          whileTap={{ scale: 0.98 }}
-          onClick={generarBloque}
-          disabled={generando || diasSeleccionados.size === 0}
-          className="flex items-center justify-center gap-2 rounded-full bg-blue py-3 font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
-        >
-          {generando ? (
-            <Loader2 className="h-5 w-5 animate-spin" />
-          ) : (
-            <CalendarPlus className="h-5 w-5" />
-          )}
-          {diasSeleccionados.size > 0
-            ? `Generar turnos para ${diasSeleccionados.size} día${diasSeleccionados.size > 1 ? "s" : ""}`
-            : "Elegí al menos un día"}
-        </motion.button>
-        {mensaje && (
-          <p className="flex items-center gap-2 rounded-md bg-surface-high px-4 py-3 text-sm text-body">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-blue-light" />
-            {mensaje}
-          </p>
-        )}
-      </section>
-
-      {/* Lista de reservados */}
-      <section className="flex flex-col gap-4">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-          <Users className="h-5 w-5 text-blue-light" />
-          Turnos reservados
-        </h2>
-
-        {reservados.length > 0 && (
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <input
-              type="text"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar por nombre o teléfono"
-              className="hover-field w-full rounded-md bg-surface-high py-2.5 pl-10 pr-4 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light"
-            />
+                  {tieneTurnos && !pasado && (
+                    <button
+                      type="button"
+                      onClick={() => quitarDia(fecha)}
+                      disabled={quitando === fecha}
+                      aria-label={`Quitar turnos del ${fecha}`}
+                      className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-danger text-night transition-transform hover:scale-110"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        )}
 
-        {cargando ? (
-          <div className="flex items-center justify-center gap-3 py-12 text-muted">
-            <Loader2 className="h-5 w-5 animate-spin text-blue-light" />
-            Cargando…
+          {/* Horario a aplicar */}
+          <div className="grid grid-cols-3 gap-3 border-t border-surface-high pt-4">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted">
+                Desde
+              </span>
+              <input
+                type="time"
+                value={horaInicio}
+                onChange={(e) => setHoraInicio(e.target.value)}
+                className="hover-field rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue-light [color-scheme:dark]"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted">
+                Hasta
+              </span>
+              <input
+                type="time"
+                value={horaFin}
+                onChange={(e) => setHoraFin(e.target.value)}
+                className="hover-field rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue-light [color-scheme:dark]"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted">
+                Duración
+              </span>
+              <select
+                value={duracion}
+                onChange={(e) => setDuracion(Number(e.target.value))}
+                className="hover-field rounded-md bg-surface-high px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-blue-light [color-scheme:dark]"
+              >
+                <option value={15}>15 min</option>
+                <option value={20}>20 min</option>
+                <option value={30}>30 min</option>
+                <option value={60}>60 min</option>
+              </select>
+            </label>
           </div>
-        ) : reservados.length === 0 ? (
-          <div className="rounded-lg bg-surface p-8 text-center text-muted">
-            Todavía no hay turnos reservados.
-          </div>
-        ) : reservadosFiltrados.length === 0 ? (
-          <div className="rounded-lg bg-surface p-8 text-center text-muted">
-            Ningún reservado coincide con “{busqueda}”.
-          </div>
-        ) : (
-          <>
-            <ul className="flex flex-col gap-2">
-              {reservadosFiltrados.map((t) => (
-                <ReservaItem
-                  key={t.id}
-                  turno={t}
-                  onLiberar={liberarReserva}
-                  liberando={liberando === t.id}
-                />
-              ))}
-            </ul>
-            {!busqueda && reservados.length > LIMITE_RESERVADOS && (
-              <p className="text-center text-xs text-muted">
-                Mostrando los próximos {LIMITE_RESERVADOS} de {reservados.length}. Buscá por
-                nombre/teléfono acá arriba, o consultá un rango de fechas en el historial.
-              </p>
+
+          <motion.button
+            whileTap={{ scale: 0.98 }}
+            onClick={generarBloque}
+            disabled={generando || diasSeleccionados.size === 0}
+            className="flex items-center justify-center gap-2 rounded-full bg-blue py-3 font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
+          >
+            {generando ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <CalendarPlus className="h-5 w-5" />
             )}
-          </>
-        )}
-      </section>
+            {diasSeleccionados.size > 0
+              ? `Generar turnos para ${diasSeleccionados.size} día${diasSeleccionados.size > 1 ? "s" : ""}`
+              : "Elegí al menos un día"}
+          </motion.button>
+          {mensaje && (
+            <p className="flex items-center gap-2 rounded-md bg-surface-high px-4 py-3 text-sm text-body">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-blue-light" />
+              {mensaje}
+            </p>
+          )}
+        </section>
+
+        {/* Lista de reservados */}
+        <section className="flex flex-col gap-4">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+            <Users className="h-5 w-5 text-blue-light" />
+            Turnos reservados
+          </h2>
+
+          {reservados.length > 0 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+              <input
+                type="text"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar por nombre o teléfono"
+                className="hover-field w-full rounded-md bg-surface-high py-2.5 pl-10 pr-4 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light"
+              />
+            </div>
+          )}
+
+          {cargando ? (
+            <div className="flex items-center justify-center gap-3 py-12 text-muted">
+              <Loader2 className="h-5 w-5 animate-spin text-blue-light" />
+              Cargando…
+            </div>
+          ) : reservados.length === 0 ? (
+            <div className="rounded-lg bg-surface p-8 text-center text-muted">
+              Todavía no hay turnos reservados.
+            </div>
+          ) : reservadosFiltrados.length === 0 ? (
+            <div className="rounded-lg bg-surface p-8 text-center text-muted">
+              Ningún reservado coincide con “{busqueda}”.
+            </div>
+          ) : (
+            <>
+              <ul className="flex flex-col gap-2">
+                {reservadosFiltrados.map((t) => (
+                  <ReservaItem
+                    key={t.id}
+                    turno={t}
+                    onLiberar={liberarReserva}
+                    liberando={liberando === t.id}
+                  />
+                ))}
+              </ul>
+              {!busqueda && reservados.length > LIMITE_RESERVADOS && (
+                <p className="text-center text-xs text-muted">
+                  Mostrando los próximos {LIMITE_RESERVADOS} de{" "}
+                  {reservados.length}. Buscá por nombre/teléfono acá arriba, o
+                  consultá un rango de fechas en el historial.
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      </div>
 
       {/* Historial */}
       <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
@@ -621,13 +673,15 @@ function Panel() {
           Historial
         </h2>
         <p className="text-sm text-muted">
-          Consultá turnos de cualquier fecha, pasada o futura. Para un día puntual, poné la
-          misma fecha en desde y hasta.
+          Consultá turnos de cualquier fecha, pasada o futura. Para un día
+          puntual, poné la misma fecha en desde y hasta.
         </p>
 
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-bold uppercase tracking-wide text-muted">Desde</span>
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">
+              Desde
+            </span>
             <input
               type="date"
               value={historialDesde}
@@ -636,7 +690,9 @@ function Panel() {
             />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-bold uppercase tracking-wide text-muted">Hasta</span>
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">
+              Hasta
+            </span>
             <input
               type="date"
               value={historialHasta}

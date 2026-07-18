@@ -3,18 +3,21 @@ import { CalendarPlus, Search } from "lucide-react";
 
 export default function AntropometriaHome() {
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-10 px-4 py-8 sm:py-12">
-      <header className="flex flex-col gap-2 text-center">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-10 px-4 py-8 sm:py-12 lg:max-w-4xl lg:flex-row lg:items-center lg:gap-20">
+      <header className="flex flex-col gap-3 text-center lg:flex-1 lg:text-left">
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
           Profesor Ramiro Paz
         </p>
-        <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
+        <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl lg:text-6xl">
           Turnos de antropometría
         </h1>
-        <p className="text-body">¿Qué querés hacer?</p>
+        <p className="text-body lg:max-w-sm lg:text-lg">
+          Reservá un turno nuevo o gestioná el que ya tenés, en menos de un minuto.
+        </p>
       </header>
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 lg:flex-1 lg:max-w-md">
+        <p className="text-center text-body lg:text-left">¿Qué querés hacer?</p>
         <Link
           href="/turnos"
           className="glow-blue flex items-center gap-4 rounded-lg bg-blue p-5 transition-transform hover:-translate-y-0.5"

@@ -1,0 +1,163 @@
+import "server-only";
+import { supabaseAdmin } from "./supabase/admin";
+
+export type PuntoMensual = { mes: string; cantidad: number };
+export type RankingAlumno = { nombre: string; cantidad: number };
+export type EjercicioTop = { nombre: string; cantidad: number };
+
+export type Estadisticas = {
+  alumnosTotal: number;
+  alumnosActivos: number;
+  alumnosNuevosEsteMes: number;
+  antropometriasEsteMes: number;
+  entrenamientosEsteMes: number;
+  turnosDisponiblesProximos: number;
+  antropometriasPorMes: PuntoMensual[];
+  entrenamientosPorMes: PuntoMensual[];
+  rankingConstancia: RankingAlumno[];
+  ejerciciosTop: EjercicioTop[];
+};
+
+const NOMBRES_MES_CORTO = [
+  "Ene",
+  "Feb",
+  "Mar",
+  "Abr",
+  "May",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dic",
+];
+
+function fechaISO(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;
+}
+
+function claveMes(fecha: string): string {
+  return fecha.slice(0, 7); // "YYYY-MM"
+}
+
+/** Últimos `n` meses (incluyendo el actual), como claves "YYYY-MM" en orden cronológico. */
+function ultimosMeses(hoy: Date, n: number): string[] {
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth() - (n - 1 - i), 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+}
+
+function etiquetaMes(claveMes: string): string {
+  const [, mes] = claveMes.split("-").map(Number);
+  return NOMBRES_MES_CORTO[mes - 1];
+}
+
+function contarPorMes(fechas: string[], meses: string[]): PuntoMensual[] {
+  const conteo = new Map<string, number>();
+  for (const f of fechas) conteo.set(claveMes(f), (conteo.get(claveMes(f)) ?? 0) + 1);
+  return meses.map((m) => ({ mes: etiquetaMes(m), cantidad: conteo.get(m) ?? 0 }));
+}
+
+/**
+ * Estadísticas del panel de admin: todo calculado a partir de datos reales
+ * (alumnos, turnos, sesiones) — nada mockeado. Devuelve null si Supabase no
+ * está configurado.
+ */
+export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
+  if (!supabaseAdmin) return null;
+
+  const hoy = new Date();
+  const hoyISO = fechaISO(hoy);
+  const inicioMesISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-01`;
+  const desde30 = new Date(hoy);
+  desde30.setDate(desde30.getDate() - 30);
+  const meses = ultimosMeses(hoy, 6);
+  const desde6MesesISO = fechaISO(new Date(hoy.getFullYear(), hoy.getMonth() - 5, 1));
+
+  const [
+    { count: alumnosTotal },
+    { data: alumnos },
+    { data: sesionesRecientes },
+    { data: turnosHistorial },
+    { data: sesionesHistorial },
+    { count: turnosDisponiblesProximos },
+    { data: sesionEjercicios },
+  ] = await Promise.all([
+    supabaseAdmin.from("alumnos").select("*", { count: "exact", head: true }),
+    supabaseAdmin.from("alumnos").select("created_at"),
+    supabaseAdmin.from("sesiones").select("alumno_id, fecha, alumnos(nombre)").gte("fecha", fechaISO(desde30)),
+    supabaseAdmin
+      .from("turnos_antropometria")
+      .select("fecha")
+      .eq("estado", "reservado")
+      .gte("fecha", desde6MesesISO)
+      .lte("fecha", hoyISO),
+    supabaseAdmin.from("sesiones").select("fecha").gte("fecha", desde6MesesISO),
+    supabaseAdmin
+      .from("turnos_antropometria")
+      .select("*", { count: "exact", head: true })
+      .eq("estado", "disponible")
+      .gte("fecha", hoyISO),
+    supabaseAdmin.from("sesion_ejercicios").select("ejercicio_id, ejercicios(nombre)"),
+  ]);
+
+  const alumnosActivos = new Set((sesionesRecientes ?? []).map((s: { alumno_id: string }) => s.alumno_id))
+    .size;
+  const alumnosNuevosEsteMes = (alumnos ?? []).filter(
+    (a: { created_at: string }) => a.created_at >= inicioMesISO,
+  ).length;
+
+  const antropometriasPorMes = contarPorMes(
+    (turnosHistorial ?? []).map((t: { fecha: string }) => t.fecha),
+    meses,
+  );
+  const entrenamientosPorMes = contarPorMes(
+    (sesionesHistorial ?? []).map((s: { fecha: string }) => s.fecha),
+    meses,
+  );
+
+  const antropometriasEsteMes = antropometriasPorMes.at(-1)?.cantidad ?? 0;
+  const entrenamientosEsteMes = entrenamientosPorMes.at(-1)?.cantidad ?? 0;
+
+  const conteoAlumno = new Map<string, { nombre: string; cantidad: number }>();
+  for (const row of sesionesRecientes ?? []) {
+    const s = row as { alumno_id: string; alumnos: { nombre: string } | { nombre: string }[] | null };
+    const alumno = Array.isArray(s.alumnos) ? s.alumnos[0] : s.alumnos;
+    const nombre = alumno?.nombre ?? "Alumno";
+    const actual = conteoAlumno.get(s.alumno_id) ?? { nombre, cantidad: 0 };
+    actual.cantidad += 1;
+    conteoAlumno.set(s.alumno_id, actual);
+  }
+  const rankingConstancia = [...conteoAlumno.values()]
+    .sort((a, b) => b.cantidad - a.cantidad)
+    .slice(0, 5);
+
+  const conteoEjercicio = new Map<string, number>();
+  for (const row of sesionEjercicios ?? []) {
+    const se = row as { ejercicio_id: string; ejercicios: { nombre: string } | { nombre: string }[] | null };
+    const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
+    const nombre = ejercicio?.nombre ?? "Ejercicio";
+    conteoEjercicio.set(nombre, (conteoEjercicio.get(nombre) ?? 0) + 1);
+  }
+  const ejerciciosTop = [...conteoEjercicio.entries()]
+    .map(([nombre, cantidad]) => ({ nombre, cantidad }))
+    .sort((a, b) => b.cantidad - a.cantidad)
+    .slice(0, 5);
+
+  return {
+    alumnosTotal: alumnosTotal ?? 0,
+    alumnosActivos,
+    alumnosNuevosEsteMes,
+    antropometriasEsteMes,
+    entrenamientosEsteMes,
+    turnosDisponiblesProximos: turnosDisponiblesProximos ?? 0,
+    antropometriasPorMes,
+    entrenamientosPorMes,
+    rankingConstancia,
+    ejerciciosTop,
+  };
+}
