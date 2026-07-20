@@ -7,7 +7,7 @@ const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 /**
  * Cliente con la clave service_role: ignora RLS y puede crear usuarios de
  * Supabase Auth. Server-only, nunca importar desde un componente
- * "use client" — usar solo en Server Actions / Route Handlers llamados
+ * "use client". Usar solo en Server Actions / Route Handlers llamados
  * desde el panel de admin (ver app/admin/entrenamientos).
  */
 export const supabaseAdmin: SupabaseClient | null =

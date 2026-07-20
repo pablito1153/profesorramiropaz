@@ -64,7 +64,7 @@ function contarPorMes(fechas: string[], meses: string[]): PuntoMensual[] {
 
 /**
  * Estadísticas del panel de admin: todo calculado a partir de datos reales
- * (alumnos, turnos, sesiones) — nada mockeado. Devuelve null si Supabase no
+ * (alumnos, turnos, sesiones), nada mockeado. Devuelve null si Supabase no
  * está configurado.
  */
 export async function obtenerEstadisticas(): Promise<Estadisticas | null> {

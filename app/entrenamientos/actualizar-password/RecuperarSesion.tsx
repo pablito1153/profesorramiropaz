@@ -11,8 +11,8 @@ type Estado = "verificando" | "lista" | "error";
 /**
  * El link de recuperación de Supabase (template default, sin SMTP propio
  * no se puede personalizar) entrega la sesión como fragmento de URL
- * (#access_token=...&refresh_token=...), que nunca llega al servidor —
- * por eso esta página no está protegida por proxy.ts (ver ahí) y arma la
+ * (#access_token=...&refresh_token=...), que nunca llega al servidor.
+ * Por eso esta página no está protegida por proxy.ts (ver ahí) y arma la
  * sesión acá, del lado del cliente, antes de mostrar el formulario.
  */
 export function RecuperarSesion() {

@@ -38,7 +38,7 @@ export default async function AdminEjerciciosPage() {
             </h1>
           </div>
           <p className="text-body">
-            Creá ejercicios y cargales fotos, videos o gifs de referencia — el alumno los va a ver
+            Creá ejercicios y cargales fotos, videos o gifs de referencia. El alumno los va a ver
             desde su panel de entrenamientos.
           </p>
         </header>

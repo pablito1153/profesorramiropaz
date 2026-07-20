@@ -67,7 +67,7 @@ export async function cambiarPassword(
   }
 
   // updateUser() actúa sobre el usuario de la sesión actual (la cookie ya
-  // probó su identidad al loguearse) — no hace falta pedir la contraseña vieja.
+  // probó su identidad al loguearse), no hace falta pedir la contraseña vieja.
   const { error } = await supabase.auth.updateUser({ password });
   if (error) {
     return { ok: false, error: "No pudimos cambiar la contraseña. Probá de nuevo." };

@@ -57,7 +57,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
 export async function crearAlumno(nombre: string, email: string): Promise<{ password: string }> {
   if (!supabaseAdmin) {
     throw new Error(
-      "Falta SUPABASE_SERVICE_ROLE_KEY en .env.local — ver SUPABASE_SETUP.md, sección 3.",
+      "Falta SUPABASE_SERVICE_ROLE_KEY en .env.local. Ver SUPABASE_SETUP.md, sección 3.",
     );
   }
 

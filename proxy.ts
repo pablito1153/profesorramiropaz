@@ -15,8 +15,8 @@ export async function proxy(request: NextRequest) {
   }
 
   // El link de recuperación de contraseña entrega la sesión como
-  // fragmento de URL (#access_token=...), que este chequeo — server-side,
-  // basado en cookies — nunca puede ver. Esa página arma su propia sesión
+  // fragmento de URL (#access_token=...), que este chequeo (server-side,
+  // basado en cookies) nunca puede ver. Esa página arma su propia sesión
   // del lado del cliente y redirige a /login sola si no hay nada válido
   // (ver app/entrenamientos/actualizar-password/RecuperarSesion.tsx).
   if (request.nextUrl.pathname === "/entrenamientos/actualizar-password") {

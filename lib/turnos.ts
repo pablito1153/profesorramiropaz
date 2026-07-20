@@ -157,7 +157,7 @@ export async function getTurnosAdmin(): Promise<Turno[]> {
 }
 
 /**
- * Todos los turnos entre dos fechas (inclusive), pasadas o futuras — para
+ * Todos los turnos entre dos fechas (inclusive), pasadas o futuras. Para
  * el historial del admin. A diferencia de `getTurnosAdmin`, no está
  * acotado a "desde hoy".
  */

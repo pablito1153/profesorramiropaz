@@ -4,7 +4,7 @@ import { enviarConfirmacionTurno } from "@/lib/resend";
 /**
  * Envía el mail de confirmación de turno. Corre en el servidor: acá y
  * solo acá se puede usar la API key de Resend sin exponerla al navegador.
- * Best-effort desde el cliente — si esto falla, la reserva ya está hecha
+ * Best-effort desde el cliente. Si esto falla, la reserva ya está hecha
  * en la base, no se rompe el flujo.
  */
 export async function POST(request: Request) {

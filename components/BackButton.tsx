@@ -22,7 +22,7 @@ const PASO_ANTERIOR: Record<string, string> = {
 
 /**
  * Botón de "volver atrás" único y consistente, vive en el footer (ver
- * layout.tsx) en vez de repetirse como link chico en cada header — así
+ * layout.tsx) en vez de repetirse como link chico en cada header, así
  * es fácil de encontrar en cualquier pantalla sin duplicar la lógica de
  * a qué paso vuelve cada ruta.
  */
