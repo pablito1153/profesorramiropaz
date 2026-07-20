@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Dumbbell, LogOut, Shield, Users } from "lucide-react";
+import { Dumbbell, LayoutTemplate, LogOut, Users } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
 import { logout } from "@/app/admin/login/actions";
 import { CargarRutina } from "./CargarRutina";
@@ -66,15 +66,17 @@ export default async function AdminEntrenamientosPage() {
         </div>
 
         <Link
-          href="/admin/entrenamientos/admins"
+          href="/admin/entrenamientos/plantillas"
           className="flex items-center gap-4 rounded-lg border border-surface-high bg-transparent p-5 transition-colors hover:border-blue-light"
         >
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
-            <Shield className="h-6 w-6" />
+            <LayoutTemplate className="h-6 w-6" />
           </span>
           <span className="flex flex-col text-left">
-            <span className="text-lg font-extrabold text-ink">Administradores</span>
-            <span className="text-sm text-muted">Quién puede entrar al panel.</span>
+            <span className="text-lg font-extrabold text-ink">Plantillas</span>
+            <span className="text-sm text-muted">
+              Grupos de ejercicios reutilizables para armar rutinas más rápido.
+            </span>
           </span>
         </Link>
 

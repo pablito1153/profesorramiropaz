@@ -1,6 +1,7 @@
 "use server";
 
 import { listarAlumnos, listarEjercicios, obtenerRutinaAlumno } from "@/lib/rutina-admin";
+import { aplicarPlantilla, listarPlantillas } from "@/lib/plantillas-admin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function listarAlumnosAction() {
@@ -13,6 +14,30 @@ export async function listarEjerciciosAction() {
 
 export async function obtenerRutinaAction(alumnoId: string) {
   return obtenerRutinaAlumno(alumnoId);
+}
+
+export async function listarPlantillasAction() {
+  return listarPlantillas();
+}
+
+export type AplicarPlantillaState = { ok: true } | { ok: false; error: string } | undefined;
+
+export async function aplicarPlantillaAction(
+  _state: AplicarPlantillaState,
+  formData: FormData,
+): Promise<AplicarPlantillaState> {
+  const alumnoId = String(formData.get("alumnoId") ?? "");
+  const fecha = String(formData.get("fecha") ?? "");
+  const plantillaId = String(formData.get("plantillaId") ?? "");
+
+  if (!alumnoId || !/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !plantillaId) {
+    return { ok: false, error: "Faltan datos." };
+  }
+
+  const resultado = await aplicarPlantilla(plantillaId, alumnoId, fecha);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  return { ok: true };
 }
 
 export type CrearBloqueState = { ok: true } | { ok: false; error: string } | undefined;

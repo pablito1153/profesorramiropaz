@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ChevronDown, ChevronUp, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Layers, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { BloquePlanificado, EjercicioPlanificado } from "@/lib/rutinas";
+import type { Plantilla } from "@/lib/plantillas-admin";
 import {
   agregarEjercicioAction,
+  aplicarPlantillaAction,
   crearBloqueAction,
   editarEjercicioAction,
   eliminarBloqueAction,
@@ -37,12 +39,14 @@ export function EjerciciosDelDia({
   fecha,
   alumnoId,
   ejercicios,
+  plantillas,
   bloques,
   onCambio,
 }: {
   fecha: string;
   alumnoId: string;
   ejercicios: Ejercicio[];
+  plantillas: Plantilla[];
   bloques: BloquePlanificado[];
   onCambio: () => void;
 }) {
@@ -63,7 +67,7 @@ export function EjerciciosDelDia({
         />
       ))}
 
-      <AgregarBloque alumnoId={alumnoId} fecha={fecha} onCambio={onCambio} />
+      <AgregarBloque alumnoId={alumnoId} fecha={fecha} plantillas={plantillas} onCambio={onCambio} />
     </div>
   );
 }
@@ -258,7 +262,7 @@ function BloqueDelDia({
             className="flex items-center justify-between gap-3 rounded-md bg-surface-high px-3 py-2 text-sm"
           >
             <span className="text-ink">
-              {ej.nombre} <span className="text-muted">— {ej.series}x{ej.repeticiones}</span>
+              {ej.nombre} <span className="text-muted">({ej.series}x{ej.repeticiones})</span>
             </span>
             <div className="flex items-center gap-3">
               <button
@@ -358,16 +362,19 @@ function BloqueDelDia({
 function AgregarBloque({
   alumnoId,
   fecha,
+  plantillas,
   onCambio,
 }: {
   alumnoId: string;
   fecha: string;
+  plantillas: Plantilla[];
   onCambio: () => void;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [nombre, setNombre] = useState("");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [plantillaPendienteId, setPlantillaPendienteId] = useState<string | null>(null);
 
   function crear(nombreBloque: string) {
     if (!nombreBloque.trim()) {
@@ -392,8 +399,51 @@ function AgregarBloque({
     });
   }
 
+  function usarPlantilla(plantillaId: string) {
+    setError(null);
+    setPlantillaPendienteId(plantillaId);
+    const formData = new FormData();
+    formData.set("alumnoId", alumnoId);
+    formData.set("fecha", fecha);
+    formData.set("plantillaId", plantillaId);
+
+    startTransition(async () => {
+      const res = await aplicarPlantillaAction(undefined, formData);
+      setPlantillaPendienteId(null);
+      if (res?.ok) {
+        onCambio();
+      } else {
+        setError(res?.error ?? "No se pudo aplicar la plantilla.");
+      }
+    });
+  }
+
   return (
     <div className="flex flex-col gap-2">
+      {plantillas.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-muted">Desde una plantilla</span>
+          <div className="flex flex-wrap gap-2">
+            {plantillas.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => usarPlantilla(p.id)}
+                disabled={pending}
+                className="flex items-center gap-1.5 rounded-full border border-dashed border-blue-light/50 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:border-blue-light disabled:opacity-50"
+              >
+                {pending && plantillaPendienteId === p.id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Layers className="h-3.5 w-3.5" />
+                )}
+                {p.nombre}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2">
         {BLOQUES_SUGERIDOS.map((sugerido) => (
           <button

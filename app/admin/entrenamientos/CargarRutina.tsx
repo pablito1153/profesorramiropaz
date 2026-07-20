@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Dumbbell, Loader2 } from "lucide-react";
 import type { BloquePlanificado } from "@/lib/rutinas";
-import { listarAlumnosAction, listarEjerciciosAction, obtenerRutinaAction } from "./actions";
+import type { Plantilla } from "@/lib/plantillas-admin";
+import { listarAlumnosAction, listarEjerciciosAction, listarPlantillasAction, obtenerRutinaAction } from "./actions";
 import { EjerciciosDelDia } from "./EjerciciosDelDia";
 
 const DIAS_SEMANA = ["D", "L", "M", "M", "J", "V", "S"];
@@ -32,6 +33,7 @@ function fechaISO(d: Date): string {
 export function CargarRutina() {
   const [alumnos, setAlumnos] = useState<Alumno[] | null>(null);
   const [ejercicios, setEjercicios] = useState<Ejercicio[]>([]);
+  const [plantillas, setPlantillas] = useState<Plantilla[]>([]);
   const [alumnoId, setAlumnoId] = useState("");
   const [rutina, setRutina] = useState<Record<string, BloquePlanificado[]> | null>(null);
   const [cargandoRutina, setCargandoRutina] = useState(false);
@@ -45,6 +47,7 @@ export function CargarRutina() {
   useEffect(() => {
     listarAlumnosAction().then(setAlumnos);
     listarEjerciciosAction().then(setEjercicios);
+    listarPlantillasAction().then(setPlantillas);
   }, []);
 
   useEffect(() => {
@@ -205,6 +208,7 @@ export function CargarRutina() {
               fecha={fechaSeleccionada}
               alumnoId={alumnoId}
               ejercicios={ejercicios}
+              plantillas={plantillas}
               bloques={rutinaVisible[fechaSeleccionada] ?? []}
               onCambio={recargarRutina}
             />

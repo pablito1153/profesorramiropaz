@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, CalendarDays, Dumbbell } from "lucide-react";
+import { BarChart3, CalendarDays, Dumbbell, Shield } from "lucide-react";
 
 export default function AdminHome() {
   return (
@@ -17,6 +17,21 @@ export default function AdminHome() {
       <div className="flex flex-col gap-4 lg:flex-1 lg:max-w-md">
         <p className="text-center text-body lg:text-left">¿Qué panel querés abrir?</p>
         <Link
+          href="/admin/entrenamientos"
+          className="glow-blue flex items-center gap-4 rounded-lg bg-blue p-5 transition-transform hover:-translate-y-0.5"
+        >
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink/10 text-ink">
+            <Dumbbell className="h-6 w-6" />
+          </span>
+          <span className="flex flex-col text-left">
+            <span className="text-lg font-extrabold text-ink">Entrenamientos</span>
+            <span className="text-sm text-ink/70">
+              Cargá rutinas y seguí la progresión de tus alumnos.
+            </span>
+          </span>
+        </Link>
+
+        <Link
           href="/admin/turnos"
           className="glow-blue flex items-center gap-4 rounded-lg bg-blue p-5 transition-transform hover:-translate-y-0.5"
         >
@@ -27,21 +42,6 @@ export default function AdminHome() {
             <span className="text-lg font-extrabold text-ink">Antropometrías</span>
             <span className="text-sm text-ink/70">
               Días de atención, turnos reservados e historial.
-            </span>
-          </span>
-        </Link>
-
-        <Link
-          href="/admin/entrenamientos"
-          className="flex items-center gap-4 rounded-lg border border-surface-high bg-transparent p-5 transition-colors hover:border-blue-light"
-        >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
-            <Dumbbell className="h-6 w-6" />
-          </span>
-          <span className="flex flex-col text-left">
-            <span className="text-lg font-extrabold text-ink">Entrenamientos</span>
-            <span className="text-sm text-muted">
-              Cargá rutinas y seguí la progresión de tus alumnos.
             </span>
           </span>
         </Link>
@@ -58,6 +58,19 @@ export default function AdminHome() {
             <span className="text-sm text-muted">
               Alumnos activos, antropometrías y entrenamientos por mes.
             </span>
+          </span>
+        </Link>
+
+        <Link
+          href="/admin/entrenamientos/admins"
+          className="flex items-center gap-4 rounded-lg border border-surface-high bg-transparent p-5 transition-colors hover:border-blue-light"
+        >
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
+            <Shield className="h-6 w-6" />
+          </span>
+          <span className="flex flex-col text-left">
+            <span className="text-lg font-extrabold text-ink">Administradores</span>
+            <span className="text-sm text-muted">Quién puede entrar al panel.</span>
           </span>
         </Link>
       </div>
