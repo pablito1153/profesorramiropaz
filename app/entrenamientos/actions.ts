@@ -27,7 +27,7 @@ export async function cambiarPassword(
   }
 
   // updateUser() actúa sobre el usuario de la sesión actual (la cookie ya
-  // probó su identidad al loguearse) — no hace falta pedir la contraseña vieja.
+  // probó su identidad al loguearse), no hace falta pedir la contraseña vieja.
   const { error } = await supabase.auth.updateUser({ password });
   if (error) {
     return { ok: false, error: "No pudimos cambiar la contraseña. Probá de nuevo." };
@@ -43,11 +43,19 @@ export type GuardarSesionState =
 
 type SerieForm = { numeroSerie: number; peso: number; repeticiones: number };
 
+function fechaISO(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /**
  * Guarda (o reemplaza) el registro de un día de entrenamiento: crea la
  * sesión si no existía y carga peso/repeticiones reales por ejercicio y
  * serie. Los campos vienen nombrados `ejercicio-<rutinaEjercicioId>` y
  * `peso|reps-<rutinaEjercicioId>-<numeroSerie>` (ver RegistrarEntrenamiento).
+ *
+ * Solo se puede cargar el día de hoy. Ayer y mañana son de solo lectura
+ * (ver PlanSoloLectura). Se revalida acá, no solo en la UI, para que no se
+ * pueda pisar un día ajeno mandando el form a mano.
  */
 export async function guardarSesionAction(
   _state: GuardarSesionState,
@@ -56,6 +64,9 @@ export async function guardarSesionAction(
   const fecha = String(formData.get("fecha") ?? "");
   if (!fecha) {
     return { ok: false, error: "Falta la fecha del entrenamiento." };
+  }
+  if (fecha !== fechaISO(new Date())) {
+    return { ok: false, error: "Solo podés cargar el entrenamiento del día de hoy." };
   }
 
   const ejercicioIds = new Map<string, string>();

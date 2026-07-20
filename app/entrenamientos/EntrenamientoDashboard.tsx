@@ -27,6 +27,7 @@ import type {
   SesionRegistrada,
 } from "@/lib/rutinas";
 import { obtenerSemanaAction } from "./actions";
+import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
 
 function parsearFecha(fecha: string): Date {
@@ -197,7 +198,7 @@ export function EntrenamientoDashboard({
               <Lock className="h-4 w-4" />
             </span>
             <p className="text-sm text-body">
-              Tu período de entrenamiento terminó — hablá con el profe para renovarlo.
+              Tu período de entrenamiento terminó. Hablá con el profe para renovarlo.
               {periodoInicio && periodoFin && (
                 <span className="block text-xs text-muted">
                   Período habilitado: {fechaCorta(periodoInicio)} al {fechaCorta(periodoFin)}.
@@ -205,31 +206,37 @@ export function EntrenamientoDashboard({
               )}
             </p>
           </div>
-        ) : diaSeleccionado.estado === "sin-sesion" || esFuturo || !tienePlanContenido ? (
+        ) : diaSeleccionado.estado === "sin-sesion" ? (
           <div className="flex items-center gap-3 rounded-md bg-surface-high p-4">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-blue-light">
-              {diaSeleccionado.estado === "sin-sesion" ? (
-                <Moon className="h-4 w-4" />
-              ) : esFuturo ? (
-                <CalendarClock className="h-4 w-4" />
-              ) : (
-                <Dumbbell className="h-4 w-4" />
-              )}
+              <Moon className="h-4 w-4" />
+            </span>
+            <p className="text-sm text-body">Descanso. No hay sesión programada este día.</p>
+          </div>
+        ) : !tienePlanContenido ? (
+          <div className="flex items-center gap-3 rounded-md bg-surface-high p-4">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-blue-light">
+              {esFuturo ? <CalendarClock className="h-4 w-4" /> : <Dumbbell className="h-4 w-4" />}
             </span>
             <p className="text-sm text-body">
-              {diaSeleccionado.estado === "sin-sesion"
-                ? "Descanso — no hay sesión programada este día."
-                : esFuturo
-                  ? "Todavía no llegó este día."
-                  : "El profe todavía no cargó los ejercicios de este día."}
+              {esFuturo
+                ? "Todavía no hay plan cargado para este día."
+                : "El profe todavía no cargó los ejercicios de este día."}
             </p>
           </div>
-        ) : (
+        ) : diaSeleccionado.fecha === hoyISO ? (
           <RegistrarEntrenamiento
             key={diaSeleccionado.fecha}
             fecha={diaSeleccionado.fecha}
             plan={planDelDia}
             sesion={sesionesDia[diaSeleccionado.fecha]}
+          />
+        ) : (
+          <PlanSoloLectura
+            key={diaSeleccionado.fecha}
+            plan={planDelDia}
+            sesion={sesionesDia[diaSeleccionado.fecha]}
+            esFuturo={esFuturo}
           />
         )}
       </section>
@@ -242,7 +249,7 @@ export function EntrenamientoDashboard({
               {record.peso}
               <span className="ml-1 font-sans text-lg font-bold normal-case text-muted">kg</span>
             </p>
-            <p className="mt-1 text-sm text-body">{record.ejercicio} — serie más pesada</p>
+            <p className="mt-1 text-sm text-body">{record.ejercicio}, serie más pesada</p>
           </div>
           <span className="glow-blue flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue text-ink">
             <Trophy className="h-5 w-5" />
@@ -257,7 +264,7 @@ export function EntrenamientoDashboard({
           </span>
           <div>
             <p className="font-bold text-ink">{rachaActual} entrenamientos seguidos</p>
-            <p className="text-sm text-muted">Tu racha actual — no la cortes.</p>
+            <p className="text-sm text-muted">Tu racha actual, no la cortes.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -282,7 +289,7 @@ export function EntrenamientoDashboard({
       <section className="flex flex-col gap-3 rounded-lg bg-surface p-5">
         <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
           <Target className="h-4 w-4 text-blue-light" />
-          RIR — Reps en reserva
+          RIR: Reps en reserva
         </h2>
         <ul className="flex flex-col gap-1.5 text-sm text-body">
           <li>
