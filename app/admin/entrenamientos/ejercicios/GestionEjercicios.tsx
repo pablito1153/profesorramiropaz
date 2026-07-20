@@ -1,32 +1,38 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useActionState } from "react";
-import { Dumbbell, ImagePlus, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { comprimirImagen, comprimirVideo } from "@/lib/media-client";
+import { ChevronDown, Dumbbell, Film, ImagePlus, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { comprimirImagen } from "@/lib/media-client";
 import { useConfirm } from "@/components/useConfirm";
 import {
+  agregarYoutubeAction,
   crearEjercicioAction,
+  editarEjercicioAction,
   eliminarEjercicioAction,
   eliminarMediaAction,
+  listarCategoriasAction,
   listarEjerciciosConMediaAction,
-  renombrarEjercicioAction,
   subirMediaAction,
   type CrearEjercicioState,
 } from "./actions";
 
-type MediaEjercicio = { id: string; tipo: "imagen" | "video"; url: string; orden: number };
-type EjercicioConMedia = { id: string; nombre: string; media: MediaEjercicio[] };
+type MediaEjercicio = { id: string; tipo: "imagen" | "youtube"; url: string; orden: number };
+type EjercicioConMedia = { id: string; nombre: string; categoria: string | null; media: MediaEjercicio[] };
 
 const MAX_MEDIA = 4;
+const SIN_CATEGORIA = "Sin categoría";
 
 export function GestionEjercicios() {
   const { confirm, dialog } = useConfirm();
   const [ejercicios, setEjercicios] = useState<EjercicioConMedia[] | null>(null);
+  const [categorias, setCategorias] = useState<string[]>([]);
   const [expandidoId, setExpandidoId] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState("");
 
   function recargar() {
     listarEjerciciosConMediaAction().then(setEjercicios);
+    listarCategoriasAction().then(setCategorias);
   }
 
   useEffect(() => {
@@ -41,6 +47,19 @@ export function GestionEjercicios() {
     },
     undefined,
   );
+
+  const grupos = useMemo(() => {
+    if (!ejercicios) return [];
+    const visibles = filtro ? ejercicios.filter((e) => (e.categoria ?? SIN_CATEGORIA) === filtro) : ejercicios;
+    const porCategoria = new Map<string, EjercicioConMedia[]>();
+    for (const ej of visibles) {
+      const clave = ej.categoria ?? SIN_CATEGORIA;
+      (porCategoria.get(clave) ?? porCategoria.set(clave, []).get(clave)!).push(ej);
+    }
+    return Array.from(porCategoria.entries()).sort(([a], [b]) =>
+      a === SIN_CATEGORIA ? 1 : b === SIN_CATEGORIA ? -1 : a.localeCompare(b),
+    );
+  }, [ejercicios, filtro]);
 
   if (!ejercicios) {
     return (
@@ -60,13 +79,20 @@ export function GestionEjercicios() {
           <Dumbbell className="h-5 w-5 text-blue-light" />
           Nuevo ejercicio
         </h2>
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
             type="text"
             name="nombre"
             placeholder="Ej: Sentadilla búlgara"
             required
             className="hover-field w-full rounded-md bg-surface-high px-4 py-3 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
+          />
+          <input
+            type="text"
+            name="categoria"
+            list="categorias-sugeridas"
+            placeholder="Categoría (opcional)"
+            className="hover-field w-full rounded-md bg-surface-high px-4 py-3 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light sm:max-w-[45%]"
           />
           <button
             type="submit"
@@ -80,23 +106,62 @@ export function GestionEjercicios() {
         {state?.ok === false && <p className="text-xs text-danger">{state.error}</p>}
       </form>
 
+      <datalist id="categorias-sugeridas">
+        {categorias.map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
+
       {ejercicios.length === 0 ? (
         <div className="rounded-lg bg-surface p-8 text-center text-sm text-muted">
           Todavía no hay ejercicios cargados.
         </div>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {ejercicios.map((ej) => (
-            <FilaEjercicio
-              key={ej.id}
-              ejercicio={ej}
-              expandido={expandidoId === ej.id}
-              onToggle={() => setExpandidoId(expandidoId === ej.id ? null : ej.id)}
-              onCambio={recargar}
-              confirm={confirm}
-            />
-          ))}
-        </ul>
+        <>
+          {categorias.length > 0 && (
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted">Filtrar por categoría</span>
+              <select
+                value={filtro}
+                onChange={(e) => setFiltro(e.target.value)}
+                className="hover-field rounded-md bg-surface-high px-4 py-3 text-base text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+              >
+                <option value="">Todas las categorías</option>
+                {categorias.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+                <option value={SIN_CATEGORIA}>{SIN_CATEGORIA}</option>
+              </select>
+            </label>
+          )}
+
+          <div className="flex flex-col gap-2">
+            {grupos.map(([categoria, items]) => (
+              <details key={categoria} open={grupos.length === 1} className="group rounded-lg bg-surface">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5">
+                  <span className="text-xs font-bold uppercase tracking-wide text-blue-light">
+                    {categoria} <span className="text-muted">({items.length})</span>
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+                </summary>
+                <ul className="flex flex-col gap-2 px-3 pb-3">
+                  {items.map((ej) => (
+                    <FilaEjercicio
+                      key={ej.id}
+                      ejercicio={ej}
+                      expandido={expandidoId === ej.id}
+                      onToggle={() => setExpandidoId(expandidoId === ej.id ? null : ej.id)}
+                      onCambio={recargar}
+                      confirm={confirm}
+                    />
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
@@ -117,26 +182,31 @@ function FilaEjercicio({
 }) {
   const [editando, setEditando] = useState(false);
   const [nombre, setNombre] = useState(ejercicio.nombre);
+  const [categoria, setCategoria] = useState(ejercicio.categoria ?? "");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [subiendo, setSubiendo] = useState(false);
-  const [progreso, setProgreso] = useState(0);
+  const [agregandoYoutube, setAgregandoYoutube] = useState(false);
+  const [urlYoutube, setUrlYoutube] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  function guardarNombre() {
+  function guardarEdicion() {
     const limpio = nombre.trim();
-    if (!limpio || limpio === ejercicio.nombre) {
+    if (!limpio) {
+      setError("El nombre no puede estar vacío.");
+      return;
+    }
+    if (limpio === ejercicio.nombre && categoria === (ejercicio.categoria ?? "")) {
       setEditando(false);
-      setNombre(ejercicio.nombre);
       return;
     }
     startTransition(async () => {
-      const res = await renombrarEjercicioAction(ejercicio.id, limpio);
+      const res = await editarEjercicioAction(ejercicio.id, limpio, categoria);
       if (res?.ok) {
         setEditando(false);
         onCambio();
       } else {
-        setError(res?.error ?? "No se pudo renombrar.");
+        setError(res?.error ?? "No se pudo guardar.");
       }
     });
   }
@@ -175,39 +245,72 @@ function FilaEjercicio({
     }
     setError(null);
     setSubiendo(true);
-    setProgreso(0);
     try {
-      const esVideo = file.type.startsWith("video/");
-      const blob = esVideo ? await comprimirVideo(file, setProgreso) : await comprimirImagen(file);
+      const blob = await comprimirImagen(file);
 
       const formData = new FormData();
       formData.set("ejercicioId", ejercicio.id);
-      formData.set("tipo", esVideo ? "video" : "imagen");
-      formData.set("extension", esVideo ? "mp4" : "webp");
-      formData.set("archivo", blob, esVideo ? "video.mp4" : "imagen.webp");
+      formData.set("extension", "webp");
+      formData.set("archivo", blob, "imagen.webp");
 
       const res = await subirMediaAction(formData);
       if (res?.ok) onCambio();
       else setError(res?.error ?? "No se pudo subir el archivo.");
     } catch {
-      setError("No se pudo procesar el archivo. Probá con otro.");
+      setError("No se pudo procesar la imagen. Probá con otra.");
     } finally {
       setSubiendo(false);
       if (inputRef.current) inputRef.current.value = "";
     }
   }
 
+  function agregarYoutube() {
+    if (ejercicio.media.length >= MAX_MEDIA) {
+      setError(`Ya hay ${MAX_MEDIA} archivos cargados para este ejercicio (el máximo).`);
+      return;
+    }
+    if (!urlYoutube.trim()) {
+      setError("Pegá un link de YouTube.");
+      return;
+    }
+    setError(null);
+    const formData = new FormData();
+    formData.set("ejercicioId", ejercicio.id);
+    formData.set("url", urlYoutube.trim());
+
+    startTransition(async () => {
+      const res = await agregarYoutubeAction(undefined, formData);
+      if (res?.ok) {
+        setUrlYoutube("");
+        setAgregandoYoutube(false);
+        onCambio();
+      } else {
+        setError(res?.error ?? "No se pudo agregar el video.");
+      }
+    });
+  }
+
   return (
     <li className="flex flex-col gap-3 rounded-md bg-surface p-4">
       <div className="flex items-center justify-between gap-3">
         {editando ? (
-          <input
-            autoFocus
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && guardarNombre()}
-            className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-          />
+          <div className="flex w-full flex-col gap-2 sm:flex-row">
+            <input
+              autoFocus
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && guardarEdicion()}
+              className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+            />
+            <input
+              value={categoria}
+              onChange={(e) => setCategoria(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && guardarEdicion()}
+              placeholder="Categoría"
+              list="categorias-sugeridas"
+              className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light sm:max-w-[40%]"
+            />
+          </div>
         ) : (
           <button onClick={onToggle} className="flex flex-1 items-center gap-2 text-left font-bold text-ink">
             <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
@@ -220,7 +323,7 @@ function FilaEjercicio({
         <div className="flex shrink-0 items-center gap-3">
           {editando ? (
             <button
-              onClick={guardarNombre}
+              onClick={guardarEdicion}
               disabled={pending}
               className="text-xs font-bold uppercase tracking-wide text-blue-light disabled:opacity-50"
             >
@@ -229,7 +332,7 @@ function FilaEjercicio({
           ) : (
             <button
               onClick={() => setEditando(true)}
-              aria-label={`Renombrar ${ejercicio.nombre}`}
+              aria-label={`Editar ${ejercicio.nombre}`}
               className="text-muted transition-colors hover:text-blue-light"
             >
               <Pencil className="h-4 w-4" />
@@ -261,7 +364,17 @@ function FilaEjercicio({
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={m.url} alt={ejercicio.nombre} className="h-full w-full object-cover" />
                   ) : (
-                    <video src={m.url} muted loop playsInline className="h-full w-full object-cover" />
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`https://img.youtube.com/vi/${m.url}/hqdefault.jpg`}
+                        alt={ejercicio.nombre}
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="absolute bottom-1.5 left-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-night/70 text-ink">
+                        <Film className="h-3.5 w-3.5" />
+                      </span>
+                    </>
                   )}
                   <button
                     onClick={() => eliminarUnMedia(m.id)}
@@ -276,30 +389,74 @@ function FilaEjercicio({
           )}
 
           {ejercicio.media.length < MAX_MEDIA && (
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-full border border-dashed border-surface-high py-3 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light">
-              {subiendo ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Comprimiendo… {Math.round(progreso * 100)}%
-                </>
+            <div className="flex flex-col gap-2">
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-full border border-dashed border-surface-high py-3 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light">
+                {subiendo ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Comprimiendo…
+                  </>
+                ) : (
+                  <>
+                    <ImagePlus className="h-4 w-4" />
+                    Agregar foto
+                  </>
+                )}
+                <input
+                  ref={inputRef}
+                  type="file"
+                  accept="image/*"
+                  disabled={subiendo}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) subirArchivo(file);
+                  }}
+                  className="hidden"
+                />
+              </label>
+
+              {agregandoYoutube ? (
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={urlYoutube}
+                    onChange={(e) => setUrlYoutube(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && agregarYoutube()}
+                    placeholder="Pegá el link de YouTube"
+                    autoFocus
+                    className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+                  />
+                  <button
+                    type="button"
+                    onClick={agregarYoutube}
+                    disabled={pending}
+                    className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-blue px-4 py-2 text-sm font-extrabold text-ink disabled:opacity-70"
+                  >
+                    {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Agregar"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAgregandoYoutube(false);
+                      setUrlYoutube("");
+                      setError(null);
+                    }}
+                    className="shrink-0 rounded-full border border-surface-high px-3 text-xs font-bold text-muted"
+                  >
+                    Cancelar
+                  </button>
+                </div>
               ) : (
-                <>
-                  <ImagePlus className="h-4 w-4" />
-                  Agregar foto o video
-                </>
+                <button
+                  type="button"
+                  onClick={() => setAgregandoYoutube(true)}
+                  className="flex items-center justify-center gap-2 rounded-full border border-dashed border-surface-high py-3 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+                >
+                  <Film className="h-4 w-4" />
+                  Agregar video de YouTube
+                </button>
               )}
-              <input
-                ref={inputRef}
-                type="file"
-                accept="image/*,video/*"
-                disabled={subiendo}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) subirArchivo(file);
-                }}
-                className="hidden"
-              />
-            </label>
+            </div>
           )}
         </div>
       )}

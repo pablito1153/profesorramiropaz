@@ -1,7 +1,8 @@
 import "server-only";
 import { createClient } from "./supabase/server";
+import type { Alumno } from "./alumnos";
 
-export type EstadoDia = "completado" | "hoy" | "pendiente" | "sin-sesion";
+export type EstadoDia = "completado" | "hoy" | "pendiente" | "sin-sesion" | "bloqueado";
 
 export type DiaEntrenamiento = {
   fecha: string; // "YYYY-MM-DD"
@@ -26,7 +27,7 @@ export type ResumenEntrenamiento = {
   desafios: Desafio[];
 };
 
-export type MediaEjercicio = { id: string; tipo: "imagen" | "video"; url: string };
+export type MediaEjercicio = { id: string; tipo: "imagen" | "youtube"; url: string };
 
 export type EjercicioPlanificado = {
   id: string; // rutina_ejercicio id
@@ -36,6 +37,13 @@ export type EjercicioPlanificado = {
   repeticiones: number;
   orden: number;
   media: MediaEjercicio[];
+};
+
+export type BloquePlanificado = {
+  id: string; // rutina_bloque id
+  nombre: string;
+  orden: number;
+  ejercicios: EjercicioPlanificado[];
 };
 
 export type SerieRegistrada = { numeroSerie: number; peso: number; repeticiones: number };
@@ -50,7 +58,7 @@ export type EjercicioRegistrado = {
 export type SesionRegistrada = { fecha: string; ejercicios: EjercicioRegistrado[] };
 
 export type DetalleSemana = {
-  planPorFecha: Record<string, EjercicioPlanificado[]>;
+  planPorFecha: Record<string, BloquePlanificado[]>;
   sesionesPorFecha: Record<string, SesionRegistrada>;
 };
 
@@ -82,18 +90,28 @@ function fechasDeLaSemana(referencia: Date): Date[] {
   });
 }
 
+/** Un día está bloqueado si cae fuera del período de acceso vigente del alumno (o no tiene período asignado aún, en cuyo caso nunca bloquea). */
+function estaBloqueado(fecha: string, periodoInicio: string | null, periodoFin: string | null): boolean {
+  if (periodoInicio && fecha < periodoInicio) return true;
+  if (periodoFin && fecha > periodoFin) return true;
+  return false;
+}
+
 function construirSemana(
   fechas: Date[],
   hoyISO: string,
   fechasPlanificadas: Set<string>,
   fechasConSesion: Set<string>,
+  periodoInicio: string | null,
+  periodoFin: string | null,
 ): DiaEntrenamiento[] {
   return fechas.map((d, i) => {
     const fecha = fechaISO(d);
     const tienePlan = fechasPlanificadas.has(fecha);
 
     let estado: EstadoDia;
-    if (!tienePlan) estado = "sin-sesion";
+    if (estaBloqueado(fecha, periodoInicio, periodoFin)) estado = "bloqueado";
+    else if (!tienePlan) estado = "sin-sesion";
     else if (fechasConSesion.has(fecha)) estado = "completado";
     else if (fecha === hoyISO) estado = "hoy";
     else estado = "pendiente";
@@ -154,10 +172,11 @@ function resumenDemo(): ResumenEntrenamiento {
 }
 
 /** Resumen de entrenamiento del alumno actual, calculado a partir de rutina_ejercicios/sesiones reales. */
-export async function getResumenEntrenamiento(alumnoId: string | null): Promise<ResumenEntrenamiento> {
-  const supabase = alumnoId ? await createClient() : null;
-  if (!alumnoId || !supabase) return resumenDemo();
+export async function getResumenEntrenamiento(alumno: Alumno | null): Promise<ResumenEntrenamiento> {
+  const supabase = alumno ? await createClient() : null;
+  if (!alumno || !supabase) return resumenDemo();
 
+  const alumnoId = alumno.id;
   const hoy = new Date();
   const hoyISO = fechaISO(hoy);
   const inicioMesISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-01`;
@@ -189,7 +208,14 @@ export async function getResumenEntrenamiento(alumnoId: string | null): Promise<
   const fechasPlanificadas = new Set<string>((planRows ?? []).map((r: { fecha: string }) => r.fecha));
   const fechasConSesion = new Set<string>((sesionRows ?? []).map((r: { fecha: string }) => r.fecha));
 
-  const semana = construirSemana(fechasDeLaSemana(hoy), hoyISO, fechasPlanificadas, fechasConSesion);
+  const semana = construirSemana(
+    fechasDeLaSemana(hoy),
+    hoyISO,
+    fechasPlanificadas,
+    fechasConSesion,
+    alumno.periodoInicio,
+    alumno.periodoFin,
+  );
 
   const sesionesEstaSemana = semana.filter((d) => fechasConSesion.has(d.fecha)).length;
   const sesionesEsteMes = [...fechasConSesion].filter((f) => f >= inicioMesISO).length;
@@ -212,7 +238,12 @@ export async function getResumenEntrenamiento(alumnoId: string | null): Promise<
  * para las métricas generales), esta se usa para navegar a otras semanas
  * sin recalcular récord/racha/mes.
  */
-export async function getSemana(alumnoId: string, fechaReferencia: string): Promise<DiaEntrenamiento[]> {
+export async function getSemana(
+  alumnoId: string,
+  fechaReferencia: string,
+  periodoInicio: string | null,
+  periodoFin: string | null,
+): Promise<DiaEntrenamiento[]> {
   const supabase = await createClient();
   if (!supabase) return [];
 
@@ -235,7 +266,7 @@ export async function getSemana(alumnoId: string, fechaReferencia: string): Prom
   const fechasPlanificadas = new Set<string>((planRows ?? []).map((r: { fecha: string }) => r.fecha));
   const fechasConSesion = new Set<string>((sesionRows ?? []).map((r: { fecha: string }) => r.fecha));
 
-  return construirSemana(fechas, hoyISO, fechasPlanificadas, fechasConSesion);
+  return construirSemana(fechas, hoyISO, fechasPlanificadas, fechasConSesion, periodoInicio, periodoFin);
 }
 
 /**
@@ -249,13 +280,14 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
 
   const [{ data: planRows }, { data: sesionRows }] = await Promise.all([
     supabase
-      .from("rutina_ejercicios")
+      .from("rutina_bloques")
       .select(
-        "id, fecha, series, repeticiones, orden, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, storage_path))",
+        "id, fecha, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))",
       )
       .eq("alumno_id", alumnoId)
       .in("fecha", fechas)
-      .order("orden", { ascending: true }),
+      .order("orden", { ascending: true })
+      .order("orden", { referencedTable: "rutina_ejercicios", ascending: true }),
     supabase
       .from("sesiones")
       .select(
@@ -265,40 +297,51 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
       .in("fecha", fechas),
   ]);
 
-  const planPorFecha: Record<string, EjercicioPlanificado[]> = {};
+  type EjercicioRow = {
+    id: string;
+    series: number;
+    repeticiones: number;
+    orden: number;
+    ejercicio_id: string;
+    ejercicios:
+      | { nombre: string; ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string }[] | null }
+      | { nombre: string; ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string }[] | null }[]
+      | null;
+  };
+
+  const planPorFecha: Record<string, BloquePlanificado[]> = {};
   for (const row of planRows ?? []) {
     const r = row as {
       id: string;
       fecha: string;
-      series: number;
-      repeticiones: number;
+      nombre: string;
       orden: number;
-      ejercicio_id: string;
-      ejercicios:
-        | {
-            nombre: string;
-            ejercicio_media: { id: string; tipo: "imagen" | "video"; storage_path: string }[] | null;
-          }
-        | {
-            nombre: string;
-            ejercicio_media: { id: string; tipo: "imagen" | "video"; storage_path: string }[] | null;
-          }[]
-        | null;
+      rutina_ejercicios: EjercicioRow[] | null;
     };
-    const ejercicio = Array.isArray(r.ejercicios) ? r.ejercicios[0] : r.ejercicios;
-    (planPorFecha[r.fecha] ??= []).push({
-      id: r.id,
-      ejercicioId: r.ejercicio_id,
-      nombre: ejercicio?.nombre ?? "Ejercicio",
-      series: r.series,
-      repeticiones: r.repeticiones,
-      orden: r.orden,
-      media: (ejercicio?.ejercicio_media ?? []).map((m) => ({
-        id: m.id,
-        tipo: m.tipo,
-        url: supabase.storage.from("ejercicio-media").getPublicUrl(m.storage_path).data.publicUrl,
-      })),
-    });
+
+    const ejercicios: EjercicioPlanificado[] = (r.rutina_ejercicios ?? [])
+      .map((re) => {
+        const ejercicio = Array.isArray(re.ejercicios) ? re.ejercicios[0] : re.ejercicios;
+        return {
+          id: re.id,
+          ejercicioId: re.ejercicio_id,
+          nombre: ejercicio?.nombre ?? "Ejercicio",
+          series: re.series,
+          repeticiones: re.repeticiones,
+          orden: re.orden,
+          media: (ejercicio?.ejercicio_media ?? []).map((m) => ({
+            id: m.id,
+            tipo: m.tipo,
+            url:
+              m.tipo === "imagen"
+                ? supabase.storage.from("ejercicio-media").getPublicUrl(m.valor).data.publicUrl
+                : m.valor,
+          })),
+        };
+      })
+      .sort((a, b) => a.orden - b.orden);
+
+    (planPorFecha[r.fecha] ??= []).push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
   }
 
   const sesionesPorFecha: Record<string, SesionRegistrada> = {};
@@ -334,4 +377,72 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
   }
 
   return { planPorFecha, sesionesPorFecha };
+}
+
+export type SerieHistorial = { numeroSerie: number; peso: number; repeticiones: number };
+export type SesionHistorial = { fecha: string; series: SerieHistorial[] };
+export type HistorialEjercicio = {
+  ejercicioId: string;
+  nombre: string;
+  mejorPeso: number;
+  sesiones: SesionHistorial[];
+};
+
+/**
+ * Historial completo del alumno: para cada ejercicio que alguna vez
+ * registró, todas sus sesiones con peso/repeticiones por serie, más
+ * recientes primero. Se usa en /entrenamientos/historial.
+ */
+export async function getHistorialEjercicios(alumnoId: string): Promise<HistorialEjercicio[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+
+  const { data } = await supabase
+    .from("sesiones")
+    .select(
+      "fecha, sesion_ejercicios(ejercicio_id, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+    )
+    .eq("alumno_id", alumnoId)
+    .order("fecha", { ascending: false });
+
+  type Row = {
+    fecha: string;
+    sesion_ejercicios: {
+      ejercicio_id: string;
+      ejercicios: { nombre: string } | { nombre: string }[] | null;
+      sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
+    }[];
+  };
+
+  const porEjercicio = new Map<string, HistorialEjercicio>();
+
+  for (const row of (data ?? []) as Row[]) {
+    for (const se of row.sesion_ejercicios ?? []) {
+      const series = (se.sesion_series ?? [])
+        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
+        .sort((a, b) => a.numeroSerie - b.numeroSerie);
+      if (series.length === 0) continue;
+
+      const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
+      const nombre = ejercicio?.nombre ?? "Ejercicio";
+      const maxSerie = Math.max(...series.map((s) => s.peso));
+
+      const entrada = porEjercicio.get(se.ejercicio_id);
+      if (entrada) {
+        entrada.sesiones.push({ fecha: row.fecha, series });
+        entrada.mejorPeso = Math.max(entrada.mejorPeso, maxSerie);
+      } else {
+        porEjercicio.set(se.ejercicio_id, {
+          ejercicioId: se.ejercicio_id,
+          nombre,
+          mejorPeso: maxSerie,
+          sesiones: [{ fecha: row.fecha, series }],
+        });
+      }
+    }
+  }
+
+  // Las sesiones ya vienen ordenadas por fecha desc (orden del query); el
+  // orden de los ejercicios queda determinado por la fecha de su sesión más reciente.
+  return Array.from(porEjercicio.values());
 }

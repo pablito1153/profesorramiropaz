@@ -1,18 +1,16 @@
 import "server-only";
-import { randomInt } from "crypto";
 import { createClient } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
+import { generarPassword } from "./password";
 
-export type Alumno = { id: string; nombre: string; email: string };
-
-const SIN_AMBIGUOS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz";
-
-/** Contraseña temporal legible, sin caracteres fáciles de confundir (0/O, 1/l/I). */
-function generarPassword(longitud = 10): string {
-  let out = "";
-  for (let i = 0; i < longitud; i++) out += SIN_AMBIGUOS[randomInt(SIN_AMBIGUOS.length)];
-  return out;
-}
+export type Alumno = {
+  id: string;
+  nombre: string;
+  email: string;
+  activo: boolean;
+  periodoInicio: string | null;
+  periodoFin: string | null;
+};
 
 /** El alumno logueado en la sesión actual, o null si no hay sesión o Supabase no está configurado. */
 export async function getAlumnoActual(): Promise<Alumno | null> {
@@ -26,11 +24,29 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
 
   const { data } = await supabase
     .from("alumnos")
-    .select("id, nombre, email")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin")
     .eq("id", user.id)
     .maybeSingle();
 
-  return data ?? { id: user.id, nombre: user.email ?? "Alumno", email: user.email ?? "" };
+  if (!data) {
+    return {
+      id: user.id,
+      nombre: user.email ?? "Alumno",
+      email: user.email ?? "",
+      activo: true,
+      periodoInicio: null,
+      periodoFin: null,
+    };
+  }
+
+  return {
+    id: data.id,
+    nombre: data.nombre,
+    email: data.email,
+    activo: data.activo,
+    periodoInicio: data.periodo_inicio,
+    periodoFin: data.periodo_fin,
+  };
 }
 
 /**

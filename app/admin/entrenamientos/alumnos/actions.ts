@@ -1,0 +1,99 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { crearAlumno } from "@/lib/alumnos";
+import { enviarCredencialesAlumno } from "@/lib/resend";
+import {
+  actualizarAlumno,
+  cambiarEstadoAlumno,
+  eliminarAlumnoPermanente,
+  listarAlumnos,
+} from "@/lib/rutina-admin";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+export async function listarAlumnosAction() {
+  return listarAlumnos();
+}
+
+export type CrearAlumnoState =
+  | { ok: true; nombre: string; email: string; password: string }
+  | { ok: false; error: string }
+  | undefined;
+
+export async function crearAlumnoAction(
+  _state: CrearAlumnoState,
+  formData: FormData,
+): Promise<CrearAlumnoState> {
+  const nombre = String(formData.get("nombre") ?? "").trim();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
+
+  if (!nombre || !email) {
+    return { ok: false, error: "Completá nombre y email." };
+  }
+
+  try {
+    const { password } = await crearAlumno(nombre, email);
+    enviarCredencialesAlumno({ nombre, email, password }).catch(() => {});
+    revalidatePath("/admin/entrenamientos/alumnos");
+    return { ok: true, nombre, email, password };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "No se pudo crear el alumno.",
+    };
+  }
+}
+
+export type AccionState = { ok: true } | { ok: false; error: string } | undefined;
+
+export async function actualizarAlumnoAction(
+  id: string,
+  nombre: string,
+  email: string,
+): Promise<AccionState> {
+  const resultado = await actualizarAlumno(id, nombre, email.trim().toLowerCase());
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/alumnos");
+  return { ok: true };
+}
+
+export async function cambiarEstadoAlumnoAction(id: string, activo: boolean): Promise<AccionState> {
+  const resultado = await cambiarEstadoAlumno(id, activo);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/alumnos");
+  return { ok: true };
+}
+
+export async function eliminarAlumnoAction(id: string): Promise<AccionState> {
+  const resultado = await eliminarAlumnoPermanente(id);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/alumnos");
+  return { ok: true };
+}
+
+export async function actualizarPeriodoAction(_state: AccionState, formData: FormData): Promise<AccionState> {
+  const alumnoId = String(formData.get("alumnoId") ?? "");
+  const inicio = String(formData.get("periodoInicio") ?? "").trim();
+  const fin = String(formData.get("periodoFin") ?? "").trim();
+
+  if (!alumnoId) return { ok: false, error: "Falta el alumno." };
+  if (inicio && fin && inicio > fin) {
+    return { ok: false, error: "La fecha de inicio no puede ser posterior a la de fin." };
+  }
+  if (!supabaseAdmin) return { ok: false, error: "Falta configurar Supabase." };
+
+  const { error } = await supabaseAdmin
+    .from("alumnos")
+    .update({ periodo_inicio: inicio || null, periodo_fin: fin || null })
+    .eq("id", alumnoId);
+
+  if (error) return { ok: false, error: "No se pudo guardar el período." };
+
+  revalidatePath("/admin/entrenamientos/alumnos");
+  return { ok: true };
+}

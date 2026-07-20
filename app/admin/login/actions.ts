@@ -1,0 +1,77 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export type LoginState = { error: string } | undefined;
+
+/** Ruta a la que puede volver el login tras autenticarse; solo dentro de /admin. */
+function destinoSeguro(next: FormDataEntryValue | null): string {
+  return typeof next === "string" && next.startsWith("/admin") ? next : "/admin/entrenamientos";
+}
+
+export async function login(_state: LoginState, formData: FormData): Promise<LoginState> {
+  const email = String(formData.get("email") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
+  const next = destinoSeguro(formData.get("next"));
+
+  if (!email || !password) {
+    return { error: "Completá tu email y contraseña." };
+  }
+
+  const supabase = await createClient();
+  if (!supabase) {
+    return { error: "El login todavía no está configurado." };
+  }
+
+  const { error, data } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    return { error: "Email o contraseña incorrectos." };
+  }
+
+  const { data: admin } = await supabase.from("admins").select("id").eq("id", data.user.id).maybeSingle();
+
+  if (!admin) {
+    await supabase.auth.signOut();
+    return { error: "Esta cuenta no tiene acceso de administrador." };
+  }
+
+  redirect(next);
+}
+
+export async function logout() {
+  const supabase = await createClient();
+  if (supabase) await supabase.auth.signOut();
+  redirect("/admin/login");
+}
+
+export type CambiarPasswordState = { ok: true } | { ok: false; error: string } | undefined;
+
+export async function cambiarPassword(
+  _state: CambiarPasswordState,
+  formData: FormData,
+): Promise<CambiarPasswordState> {
+  const password = String(formData.get("password") ?? "");
+  const confirmar = String(formData.get("confirmar") ?? "");
+
+  if (password.length < 8) {
+    return { ok: false, error: "La contraseña tiene que tener al menos 8 caracteres." };
+  }
+  if (password !== confirmar) {
+    return { ok: false, error: "Las contraseñas no coinciden." };
+  }
+
+  const supabase = await createClient();
+  if (!supabase) {
+    return { ok: false, error: "El login todavía no está configurado." };
+  }
+
+  // updateUser() actúa sobre el usuario de la sesión actual (la cookie ya
+  // probó su identidad al loguearse) — no hace falta pedir la contraseña vieja.
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    return { ok: false, error: "No pudimos cambiar la contraseña. Probá de nuevo." };
+  }
+
+  return { ok: true };
+}

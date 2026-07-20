@@ -2,16 +2,22 @@
 
 import { revalidatePath } from "next/cache";
 import {
-  agregarMedia,
+  agregarMediaImagen,
+  agregarMediaYoutube,
   crearEjercicio,
+  editarEjercicio,
   eliminarEjercicio,
   eliminarMedia,
+  listarCategorias,
   listarEjerciciosConMedia,
-  renombrarEjercicio,
 } from "@/lib/ejercicios-admin";
 
 export async function listarEjerciciosConMediaAction() {
   return listarEjerciciosConMedia();
+}
+
+export async function listarCategoriasAction() {
+  return listarCategorias();
 }
 
 export type CrearEjercicioState = { ok: true } | { ok: false; error: string } | undefined;
@@ -21,9 +27,10 @@ export async function crearEjercicioAction(
   formData: FormData,
 ): Promise<CrearEjercicioState> {
   const nombre = String(formData.get("nombre") ?? "").trim();
+  const categoria = String(formData.get("categoria") ?? "").trim();
   if (!nombre) return { ok: false, error: "Escribí un nombre." };
 
-  const resultado = await crearEjercicio(nombre);
+  const resultado = await crearEjercicio(nombre, categoria || null);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/ejercicios");
@@ -32,8 +39,8 @@ export async function crearEjercicioAction(
 
 export type AccionState = { ok: true } | { ok: false; error: string } | undefined;
 
-export async function renombrarEjercicioAction(id: string, nombre: string): Promise<AccionState> {
-  const resultado = await renombrarEjercicio(id, nombre);
+export async function editarEjercicioAction(id: string, nombre: string, categoria: string): Promise<AccionState> {
+  const resultado = await editarEjercicio(id, nombre, categoria.trim() || null);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/ejercicios");
@@ -50,15 +57,28 @@ export async function eliminarEjercicioAction(id: string): Promise<AccionState> 
 
 export async function subirMediaAction(formData: FormData): Promise<AccionState> {
   const ejercicioId = String(formData.get("ejercicioId") ?? "");
-  const tipo = String(formData.get("tipo") ?? "");
-  const extension = String(formData.get("extension") ?? "");
+  const extension = String(formData.get("extension") ?? "webp");
   const archivo = formData.get("archivo");
 
-  if (!ejercicioId || (tipo !== "imagen" && tipo !== "video") || !(archivo instanceof Blob)) {
+  if (!ejercicioId || !(archivo instanceof Blob)) {
     return { ok: false, error: "Faltan datos." };
   }
 
-  const resultado = await agregarMedia(ejercicioId, tipo, archivo, extension || (tipo === "imagen" ? "webp" : "mp4"));
+  const resultado = await agregarMediaImagen(ejercicioId, archivo, extension);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/ejercicios");
+  revalidatePath("/entrenamientos");
+  return { ok: true };
+}
+
+export async function agregarYoutubeAction(_state: AccionState, formData: FormData): Promise<AccionState> {
+  const ejercicioId = String(formData.get("ejercicioId") ?? "");
+  const url = String(formData.get("url") ?? "").trim();
+
+  if (!ejercicioId || !url) return { ok: false, error: "Pegá un link de YouTube." };
+
+  const resultado = await agregarMediaYoutube(ejercicioId, url);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/ejercicios");

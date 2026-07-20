@@ -1,4 +1,4 @@
-import { LogOut } from "lucide-react";
+import { Lock, LogOut } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { getDetalleSemana, getResumenEntrenamiento } from "@/lib/rutinas";
 import { logout } from "@/app/login/actions";
@@ -7,7 +7,31 @@ import { EntrenamientoDashboard } from "./EntrenamientoDashboard";
 
 export default async function EntrenamientosPage() {
   const alumno = await getAlumnoActual();
-  const resumen = await getResumenEntrenamiento(alumno?.id ?? null);
+
+  if (alumno && !alumno.activo) {
+    return (
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
+        <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-surface-high text-blue-light">
+          <Lock className="h-6 w-6" />
+        </span>
+        <h1 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
+          Cuenta dada de baja
+        </h1>
+        <p className="text-body">Tu acceso fue desactivado. Consultá con el profe para reactivarlo.</p>
+        <form action={logout}>
+          <button
+            type="submit"
+            className="flex items-center gap-1.5 rounded-full border border-surface-high px-4 py-2 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Salir
+          </button>
+        </form>
+      </main>
+    );
+  }
+
+  const resumen = await getResumenEntrenamiento(alumno);
   const { planPorFecha, sesionesPorFecha } = alumno
     ? await getDetalleSemana(
         alumno.id,
@@ -44,6 +68,8 @@ export default async function EntrenamientosPage() {
         resumen={resumen}
         planPorFecha={planPorFecha}
         sesionesPorFecha={sesionesPorFecha}
+        periodoInicio={alumno?.periodoInicio ?? null}
+        periodoFin={alumno?.periodoFin ?? null}
       />
 
       {alumno && <CambiarPassword />}

@@ -24,9 +24,20 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
     return { error: "El login todavía no está configurado. Escribile a Rami." };
   }
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { error, data } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     return { error: "Email o contraseña incorrectos." };
+  }
+
+  const { data: alumno } = await supabase
+    .from("alumnos")
+    .select("activo")
+    .eq("id", data.user.id)
+    .maybeSingle();
+
+  if (alumno && !alumno.activo) {
+    await supabase.auth.signOut();
+    return { error: "Tu cuenta fue dada de baja. Consultá con el profe." };
   }
 
   redirect(next);

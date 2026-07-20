@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   CalendarCheck,
   CalendarClock,
   CalendarDays,
@@ -13,13 +15,14 @@ import {
   Flame,
   History,
   Loader2,
+  Lock,
   Moon,
   Target,
   Trophy,
 } from "lucide-react";
 import type {
+  BloquePlanificado,
   DiaEntrenamiento,
-  EjercicioPlanificado,
   ResumenEntrenamiento,
   SesionRegistrada,
 } from "@/lib/rutinas";
@@ -37,14 +40,30 @@ function sumarDias(fecha: string, dias: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+function fechaCorta(fecha: string): string {
+  return parsearFecha(fecha).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" });
+}
+
+const DIAS_AVISO_VENCIMIENTO = 7;
+
+/** Días hasta que venza el período (puede dar 0 o negativo si ya venció). */
+function diasHasta(fecha: string, hoyISO: string): number {
+  const MS_POR_DIA = 1000 * 60 * 60 * 24;
+  return Math.round((parsearFecha(fecha).getTime() - parsearFecha(hoyISO).getTime()) / MS_POR_DIA);
+}
+
 export function EntrenamientoDashboard({
   resumen,
   planPorFecha,
   sesionesPorFecha,
+  periodoInicio,
+  periodoFin,
 }: {
   resumen: ResumenEntrenamiento;
-  planPorFecha: Record<string, EjercicioPlanificado[]>;
+  planPorFecha: Record<string, BloquePlanificado[]>;
   sesionesPorFecha: Record<string, SesionRegistrada>;
+  periodoInicio: string | null;
+  periodoFin: string | null;
 }) {
   const { hoyISO, record, sesionesEstaSemana, sesionesEsteMes, rachaActual, desafios } = resumen;
 
@@ -53,12 +72,17 @@ export function EntrenamientoDashboard({
   const [sesionesDia, setSesionesDia] = useState(sesionesPorFecha);
   const [cargandoSemana, setCargandoSemana] = useState(false);
 
-  const hoy = resumen.semana.find((d) => d.estado === "hoy");
+  const hoy = resumen.semana.find((d) => d.fecha === hoyISO);
   const [seleccionada, setSeleccionada] = useState(hoy?.fecha ?? resumen.semana[0].fecha);
 
   const diaSeleccionado = semana.find((d) => d.fecha === seleccionada) ?? semana[0];
   const planDelDia = planDia[diaSeleccionado.fecha] ?? [];
+  const tienePlanContenido = planDelDia.some((b) => b.ejercicios.length > 0);
   const esFuturo = diaSeleccionado.fecha > hoyISO;
+  const bloqueado = diaSeleccionado.estado === "bloqueado";
+
+  const diasParaVencer = periodoFin ? diasHasta(periodoFin, hoyISO) : null;
+  const porVencer = diasParaVencer !== null && diasParaVencer >= 0 && diasParaVencer <= DIAS_AVISO_VENCIMIENTO;
 
   const rangoLabel = useMemo(() => {
     if (semana.some((d) => d.fecha === hoyISO)) return "Esta semana";
@@ -77,7 +101,7 @@ export function EntrenamientoDashboard({
       setSemana(datos.semana);
       setPlanDia(datos.planPorFecha);
       setSesionesDia(datos.sesionesPorFecha);
-      const hoyEnNueva = datos.semana.find((d) => d.estado === "hoy");
+      const hoyEnNueva = datos.semana.find((d) => d.fecha === hoyISO);
       setSeleccionada(hoyEnNueva?.fecha ?? datos.semana[0].fecha);
     }
     setCargandoSemana(false);
@@ -85,20 +109,16 @@ export function EntrenamientoDashboard({
 
   return (
     <div className="flex flex-col gap-6">
-      {record && (
-        <section className="flex items-center justify-between gap-4 rounded-lg bg-surface p-5">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-muted">Récord personal</p>
-            <p className="mt-1 font-display text-4xl uppercase leading-none text-ink">
-              {record.peso}
-              <span className="ml-1 font-sans text-lg font-bold normal-case text-muted">kg</span>
-            </p>
-            <p className="mt-1 text-sm text-body">{record.ejercicio} — serie más pesada</p>
-          </div>
-          <span className="glow-blue flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue text-ink">
-            <Trophy className="h-5 w-5" />
+      {porVencer && periodoFin && (
+        <div className="flex items-center gap-3 rounded-lg bg-amber-500/10 p-4 text-sm text-amber-500">
+          <AlertTriangle className="h-5 w-5 shrink-0" />
+          <span>
+            {diasParaVencer === 0
+              ? "Tu período de entrenamiento vence hoy."
+              : `Tu período de entrenamiento vence en ${diasParaVencer} día${diasParaVencer === 1 ? "" : "s"} (${fechaCorta(periodoFin)}).`}{" "}
+            Hablá con el profe para renovarlo.
           </span>
-        </section>
+        </div>
       )}
 
       <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
@@ -171,7 +191,21 @@ export function EntrenamientoDashboard({
           </span>
         </div>
 
-        {diaSeleccionado.estado === "sin-sesion" || esFuturo || planDelDia.length === 0 ? (
+        {bloqueado ? (
+          <div className="flex items-center gap-3 rounded-md bg-surface-high p-4">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-blue-light">
+              <Lock className="h-4 w-4" />
+            </span>
+            <p className="text-sm text-body">
+              Tu período de entrenamiento terminó — hablá con el profe para renovarlo.
+              {periodoInicio && periodoFin && (
+                <span className="block text-xs text-muted">
+                  Período habilitado: {fechaCorta(periodoInicio)} al {fechaCorta(periodoFin)}.
+                </span>
+              )}
+            </p>
+          </div>
+        ) : diaSeleccionado.estado === "sin-sesion" || esFuturo || !tienePlanContenido ? (
           <div className="flex items-center gap-3 rounded-md bg-surface-high p-4">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-blue-light">
               {diaSeleccionado.estado === "sin-sesion" ? (
@@ -199,6 +233,22 @@ export function EntrenamientoDashboard({
           />
         )}
       </section>
+
+      {record && (
+        <section className="flex items-center justify-between gap-4 rounded-lg bg-surface p-5">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-muted">Récord personal</p>
+            <p className="mt-1 font-display text-4xl uppercase leading-none text-ink">
+              {record.peso}
+              <span className="ml-1 font-sans text-lg font-bold normal-case text-muted">kg</span>
+            </p>
+            <p className="mt-1 text-sm text-body">{record.ejercicio} — serie más pesada</p>
+          </div>
+          <span className="glow-blue flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue text-ink">
+            <Trophy className="h-5 w-5" />
+          </span>
+        </section>
+      )}
 
       <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
         <div className="flex items-center gap-4">
@@ -250,13 +300,16 @@ export function EntrenamientoDashboard({
         </ul>
       </section>
 
-      <div className="flex items-center justify-between gap-3 text-sm text-muted">
+      <Link
+        href="/entrenamientos/historial"
+        className="flex items-center justify-between gap-3 rounded-lg bg-surface p-4 text-sm text-body transition-colors hover:text-blue-light"
+      >
         <span className="flex items-center gap-2">
           <History className="h-4 w-4" />
           Historial completo
         </span>
-        <span className="text-xs font-bold uppercase tracking-wide">Próximamente</span>
-      </div>
+        <ChevronRight className="h-4 w-4" />
+      </Link>
     </div>
   );
 }

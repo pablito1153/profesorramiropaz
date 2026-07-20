@@ -159,7 +159,7 @@ export async function obtenerSemanaAction(fechaReferencia: string) {
   const alumno = await getAlumnoActual();
   if (!alumno) return null;
 
-  const semana = await getSemana(alumno.id, fechaReferencia);
+  const semana = await getSemana(alumno.id, fechaReferencia, alumno.periodoInicio, alumno.periodoFin);
   const { planPorFecha, sesionesPorFecha } = await getDetalleSemana(
     alumno.id,
     semana.map((d) => d.fecha),

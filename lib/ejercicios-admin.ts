@@ -1,8 +1,13 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
 
-export type MediaEjercicio = { id: string; tipo: "imagen" | "video"; url: string; orden: number };
-export type EjercicioConMedia = { id: string; nombre: string; media: MediaEjercicio[] };
+export type MediaEjercicio = { id: string; tipo: "imagen" | "youtube"; url: string; orden: number };
+export type EjercicioConMedia = {
+  id: string;
+  nombre: string;
+  categoria: string | null;
+  media: MediaEjercicio[];
+};
 
 const BUCKET = "ejercicio-media";
 const MAX_MEDIA_POR_EJERCICIO = 4;
@@ -11,34 +16,71 @@ function urlPublica(path: string): string {
   return supabaseAdmin!.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
+/** Extrae el ID de video de una URL de YouTube en cualquiera de sus formatos habituales. */
+export function extraerYoutubeId(url: string): string | null {
+  const patrones = [
+    /youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
+    /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/,
+    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const patron of patrones) {
+    const match = url.match(patron);
+    if (match) return match[1];
+  }
+  return null;
+}
+
 export async function listarEjerciciosConMedia(): Promise<EjercicioConMedia[]> {
   if (!supabaseAdmin) return [];
 
   const { data } = await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, ejercicio_media(id, tipo, storage_path, orden)")
+    .select("id, nombre, categoria, ejercicio_media(id, tipo, valor, orden)")
     .order("nombre");
 
   return (data ?? []).map((row) => {
     const r = row as {
       id: string;
       nombre: string;
-      ejercicio_media: { id: string; tipo: "imagen" | "video"; storage_path: string; orden: number }[] | null;
+      categoria: string | null;
+      ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string; orden: number }[] | null;
     };
     return {
       id: r.id,
       nombre: r.nombre,
+      categoria: r.categoria,
       media: (r.ejercicio_media ?? [])
-        .map((m) => ({ id: m.id, tipo: m.tipo, url: urlPublica(m.storage_path), orden: m.orden }))
+        .map((m) => ({ id: m.id, tipo: m.tipo, url: m.tipo === "imagen" ? urlPublica(m.valor) : m.valor, orden: m.orden }))
         .sort((a, b) => a.orden - b.orden),
     };
   });
 }
 
-export async function crearEjercicio(nombre: string): Promise<{ id: string } | { error: string }> {
+/** Categorías ya usadas por algún ejercicio, para sugerir autocompletado. */
+export async function listarCategorias(): Promise<string[]> {
+  if (!supabaseAdmin) return [];
+
+  const { data } = await supabaseAdmin
+    .from("ejercicios")
+    .select("categoria")
+    .not("categoria", "is", null)
+    .order("categoria");
+
+  return Array.from(new Set((data ?? []).map((r) => r.categoria as string).filter(Boolean)));
+}
+
+export async function crearEjercicio(
+  nombre: string,
+  categoria: string | null,
+): Promise<{ id: string } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
-  const { data, error } = await supabaseAdmin.from("ejercicios").insert({ nombre }).select("id").single();
+  const { data, error } = await supabaseAdmin
+    .from("ejercicios")
+    .insert({ nombre, categoria })
+    .select("id")
+    .single();
   if (error) {
     return {
       error: error.code === "23505" ? "Ya existe un ejercicio con ese nombre." : "No se pudo crear el ejercicio.",
@@ -47,16 +89,17 @@ export async function crearEjercicio(nombre: string): Promise<{ id: string } | {
   return { id: data.id };
 }
 
-export async function renombrarEjercicio(
+export async function editarEjercicio(
   id: string,
   nombre: string,
+  categoria: string | null,
 ): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
-  const { error } = await supabaseAdmin.from("ejercicios").update({ nombre }).eq("id", id);
+  const { error } = await supabaseAdmin.from("ejercicios").update({ nombre, categoria }).eq("id", id);
   if (error) {
     return {
-      error: error.code === "23505" ? "Ya existe un ejercicio con ese nombre." : "No se pudo renombrar.",
+      error: error.code === "23505" ? "Ya existe un ejercicio con ese nombre." : "No se pudo actualizar.",
     };
   }
   return { ok: true };
@@ -67,7 +110,7 @@ export async function eliminarEjercicio(id: string): Promise<{ ok: true } | { er
 
   const { data: media } = await supabaseAdmin
     .from("ejercicio_media")
-    .select("storage_path")
+    .select("tipo, valor")
     .eq("ejercicio_id", id);
 
   const { error } = await supabaseAdmin.from("ejercicios").delete().eq("id", id);
@@ -75,35 +118,69 @@ export async function eliminarEjercicio(id: string): Promise<{ ok: true } | { er
     return { error: "No se pudo eliminar: puede estar usado en alguna rutina o sesión ya registrada." };
   }
 
-  if (media && media.length > 0) {
-    await supabaseAdmin.storage.from(BUCKET).remove(media.map((m) => m.storage_path));
+  const rutasStorage = (media ?? []).filter((m) => m.tipo === "imagen").map((m) => m.valor);
+  if (rutasStorage.length > 0) {
+    await supabaseAdmin.storage.from(BUCKET).remove(rutasStorage);
   }
   return { ok: true };
 }
 
-export async function agregarMedia(
+export async function agregarMediaImagen(
   ejercicioId: string,
-  tipo: "imagen" | "video",
   archivo: Blob,
   extension: string,
 ): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
-  const { count } = await supabaseAdmin
+  const cupo = await verificarCupo(ejercicioId);
+  if (cupo) return cupo;
+
+  const path = `${ejercicioId}/${crypto.randomUUID()}.${extension}`;
+  const { error: errorSubida } = await supabaseAdmin.storage
+    .from(BUCKET)
+    .upload(path, archivo, { contentType: "image/webp" });
+  if (errorSubida) return { error: "No se pudo subir el archivo." };
+
+  const inserted = await insertarMedia(ejercicioId, "imagen", path);
+  if ("error" in inserted) {
+    await supabaseAdmin.storage.from(BUCKET).remove([path]);
+    return inserted;
+  }
+  return { ok: true };
+}
+
+export async function agregarMediaYoutube(
+  ejercicioId: string,
+  url: string,
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const videoId = extraerYoutubeId(url);
+  if (!videoId) return { error: "Ese link de YouTube no es válido." };
+
+  const cupo = await verificarCupo(ejercicioId);
+  if (cupo) return cupo;
+
+  return insertarMedia(ejercicioId, "youtube", videoId);
+}
+
+async function verificarCupo(ejercicioId: string): Promise<{ error: string } | null> {
+  const { count } = await supabaseAdmin!
     .from("ejercicio_media")
     .select("*", { count: "exact", head: true })
     .eq("ejercicio_id", ejercicioId);
   if ((count ?? 0) >= MAX_MEDIA_POR_EJERCICIO) {
     return { error: `Ya hay ${MAX_MEDIA_POR_EJERCICIO} archivos cargados para este ejercicio (el máximo).` };
   }
+  return null;
+}
 
-  const path = `${ejercicioId}/${crypto.randomUUID()}.${extension}`;
-  const { error: errorSubida } = await supabaseAdmin.storage
-    .from(BUCKET)
-    .upload(path, archivo, { contentType: tipo === "imagen" ? "image/webp" : "video/mp4" });
-  if (errorSubida) return { error: "No se pudo subir el archivo." };
-
-  const { data: existentes } = await supabaseAdmin
+async function insertarMedia(
+  ejercicioId: string,
+  tipo: "imagen" | "youtube",
+  valor: string,
+): Promise<{ ok: true } | { error: string }> {
+  const { data: existentes } = await supabaseAdmin!
     .from("ejercicio_media")
     .select("orden")
     .eq("ejercicio_id", ejercicioId)
@@ -111,16 +188,10 @@ export async function agregarMedia(
     .limit(1);
   const siguienteOrden = (existentes?.[0]?.orden ?? 0) + 1;
 
-  const { error: errorInsert } = await supabaseAdmin.from("ejercicio_media").insert({
-    ejercicio_id: ejercicioId,
-    tipo,
-    storage_path: path,
-    orden: siguienteOrden,
-  });
-  if (errorInsert) {
-    await supabaseAdmin.storage.from(BUCKET).remove([path]);
-    return { error: "No se pudo guardar el archivo." };
-  }
+  const { error } = await supabaseAdmin!
+    .from("ejercicio_media")
+    .insert({ ejercicio_id: ejercicioId, tipo, valor, orden: siguienteOrden });
+  if (error) return { error: "No se pudo guardar el archivo." };
 
   return { ok: true };
 }
@@ -130,7 +201,7 @@ export async function eliminarMedia(mediaId: string): Promise<{ ok: true } | { e
 
   const { data: fila } = await supabaseAdmin
     .from("ejercicio_media")
-    .select("storage_path")
+    .select("tipo, valor")
     .eq("id", mediaId)
     .single();
   if (!fila) return { error: "No se encontró el archivo." };
@@ -138,6 +209,8 @@ export async function eliminarMedia(mediaId: string): Promise<{ ok: true } | { e
   const { error } = await supabaseAdmin.from("ejercicio_media").delete().eq("id", mediaId);
   if (error) return { error: "No se pudo eliminar." };
 
-  await supabaseAdmin.storage.from(BUCKET).remove([fila.storage_path]);
+  if (fila.tipo === "imagen") {
+    await supabaseAdmin.storage.from(BUCKET).remove([fila.valor]);
+  }
   return { ok: true };
 }

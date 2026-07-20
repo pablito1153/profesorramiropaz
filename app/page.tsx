@@ -12,7 +12,8 @@ export default function Home() {
           Turnero de antropometría
         </h1>
         <p className="text-body lg:max-w-sm lg:text-lg">
-          Reservá tu turno y llevá el registro de tus mediciones en un mismo lugar. Pronto vas a poder sumar tu rutina de entrenamiento acá también.
+          Reservá tu turno de antropometría o entrá a tu rutina de entrenamiento, todo en un mismo
+          lugar.
         </p>
       </header>
 
@@ -41,12 +42,7 @@ export default function Home() {
             <Dumbbell className="h-6 w-6" />
           </span>
           <span className="flex flex-col text-left">
-            <span className="flex items-center gap-2 text-lg font-extrabold text-ink">
-              Entrenamientos
-              <span className="rounded-full bg-surface-high px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted">
-                Próximamente
-              </span>
-            </span>
+            <span className="text-lg font-extrabold text-ink">Entrenamientos</span>
             <span className="text-sm text-muted">
               Tu rutina, tu progresión y el historial de entrenamientos.
             </span>
