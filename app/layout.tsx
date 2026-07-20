@@ -19,9 +19,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Turnos de Antropometría | Profesor Ramiro Paz",
+  title: "Profesor Ramiro Paz",
   description:
-    "Reservá tu turno de antropometría con el Profesor Ramiro Paz en menos de un minuto.",
+    "Profesor de educación física y antropometrista. Antropometrías, rutinas de entrenamiento y seguimiento de tu progreso.",
   appleWebApp: {
     capable: true,
     title: "Entrenamientos",
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1657ee",
+  themeColor: "#c91725",
 };
 
 export default function RootLayout({

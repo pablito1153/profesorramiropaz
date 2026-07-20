@@ -10,7 +10,7 @@ const resend = apiKey ? new Resend(apiKey) : null;
 /**
  * Envía el mail de confirmación de turno. Server-only: nunca importar
  * desde un componente "use client" (la API key no puede llegar al
- * navegador). Si no hay RESEND_API_KEY configurada, no hace nada — así
+ * navegador). Si no hay RESEND_API_KEY configurada, no hace nada, así
  * el flujo de reserva no se rompe en local/demo sin Resend.
  */
 export async function enviarConfirmacionTurno({
@@ -29,12 +29,12 @@ export async function enviarConfirmacionTurno({
   await resend.emails.send({
     from: `Profesor Ramiro Paz <${remitente}>`,
     to: email,
-    subject: "Turno confirmado — Profesor Ramiro Paz",
+    subject: "Turno confirmado: Profesor Ramiro Paz",
     html: `
       <div style="background:#f4f4f5;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;">
         <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;">
           <div style="background:#0f1927;padding:24px 32px;">
-            <p style="margin:0;color:#6d94ff;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;">
+            <p style="margin:0;color:#ed646e;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;">
               Profesor Ramiro Paz
             </p>
             <h1 style="margin:8px 0 0;color:#ffffff;font-size:24px;line-height:1.2;">
@@ -89,12 +89,12 @@ export async function enviarCredencialesAlumno({
   await resend.emails.send({
     from: `Profesor Ramiro Paz <${remitente}>`,
     to: email,
-    subject: "Tu acceso a Entrenamientos — Profesor Ramiro Paz",
+    subject: "Tu acceso a Entrenamientos: Profesor Ramiro Paz",
     html: `
       <div style="background:#f4f4f5;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;">
         <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;">
           <div style="background:#0f1927;padding:24px 32px;">
-            <p style="margin:0;color:#6d94ff;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;">
+            <p style="margin:0;color:#ed646e;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;">
               Profesor Ramiro Paz
             </p>
             <h1 style="margin:8px 0 0;color:#ffffff;font-size:24px;line-height:1.2;">

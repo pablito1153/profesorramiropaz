@@ -1,4 +1,4 @@
-const CACHE_NAME = "rp-app-shell-v1";
+const CACHE_NAME = "rp-app-shell-v2";
 
 // Solo assets estáticos e inmutables (hasheados por build o generados por
 // código): nunca HTML de páginas ni datos. Así la rutina/turnos del alumno

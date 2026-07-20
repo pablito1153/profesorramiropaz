@@ -26,7 +26,7 @@ const TRAIL_EPS = 0.02;
  * de puntos: un radial-gradient tileado a 22px y un canvas con su propio
  * cálculo de coordenadas terminan levemente desalineados en pantallas
  * con devicePixelRatio fraccional (125%/150% en Windows), porque el CSS
- * tilea en píxeles físicos no enteros y el canvas sí es exacto — eso se
+ * tilea en píxeles físicos no enteros y el canvas sí es exacto. Eso se
  * veía como "dos capas" superpuestas y el efecto corrido del cursor.
  * Encima de la grilla base, el canvas suma dos efectos:
  *  - iluminación: pegada al cursor en tiempo real, sin memoria.
@@ -174,7 +174,7 @@ export function DotBackground() {
 
           ctx!.beginPath();
           ctx!.arc(px, py, radius, 0, Math.PI * 2);
-          ctx!.fillStyle = `rgba(22, 87, 238, ${alpha})`;
+          ctx!.fillStyle = `rgba(201, 23, 37, ${alpha})`;
           ctx!.fill();
         }
       }
