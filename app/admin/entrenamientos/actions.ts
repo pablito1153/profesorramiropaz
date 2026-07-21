@@ -147,6 +147,7 @@ export async function agregarEjercicioAction(
   const ejercicioId = String(formData.get("ejercicioId") ?? "");
   const series = Number(formData.get("series"));
   const repeticiones = Number(formData.get("repeticiones"));
+  const observaciones = String(formData.get("observaciones") ?? "").trim() || null;
 
   if (!bloqueId || !ejercicioId) {
     return { ok: false, error: "Faltan datos." };
@@ -181,6 +182,7 @@ export async function agregarEjercicioAction(
     ejercicio_id: ejercicioId,
     series,
     repeticiones,
+    observaciones,
     orden: siguienteOrden,
   });
 
@@ -198,6 +200,7 @@ export async function editarEjercicioAction(
   const rutinaEjercicioId = String(formData.get("rutinaEjercicioId") ?? "");
   const series = Number(formData.get("series"));
   const repeticiones = Number(formData.get("repeticiones"));
+  const observaciones = String(formData.get("observaciones") ?? "").trim() || null;
 
   if (!rutinaEjercicioId) {
     return { ok: false, error: "Falta el ejercicio." };
@@ -211,7 +214,7 @@ export async function editarEjercicioAction(
 
   const { error } = await supabaseAdmin
     .from("rutina_ejercicios")
-    .update({ series, repeticiones })
+    .update({ series, repeticiones, observaciones })
     .eq("id", rutinaEjercicioId);
 
   if (error) return { ok: false, error: "No se pudo actualizar." };

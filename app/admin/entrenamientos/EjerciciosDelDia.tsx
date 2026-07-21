@@ -89,18 +89,21 @@ function BloqueDelDia({
   const [ejercicioId, setEjercicioId] = useState("");
   const [series, setSeries] = useState("4");
   const [repeticiones, setRepeticiones] = useState("10");
+  const [observaciones, setObservaciones] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [editSeries, setEditSeries] = useState("");
   const [editRepeticiones, setEditRepeticiones] = useState("");
+  const [editObservaciones, setEditObservaciones] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
 
   function empezarEdicion(ej: EjercicioPlanificado) {
     setEditandoId(ej.id);
     setEditSeries(String(ej.series));
     setEditRepeticiones(String(ej.repeticiones));
+    setEditObservaciones(ej.observaciones ?? "");
     setEditError(null);
   }
 
@@ -109,6 +112,7 @@ function BloqueDelDia({
     formData.set("rutinaEjercicioId", rutinaEjercicioId);
     formData.set("series", editSeries);
     formData.set("repeticiones", editRepeticiones);
+    formData.set("observaciones", editObservaciones);
 
     startTransition(async () => {
       const res = await editarEjercicioAction(undefined, formData);
@@ -133,11 +137,13 @@ function BloqueDelDia({
     formData.set("ejercicioId", ejercicioId);
     formData.set("series", series);
     formData.set("repeticiones", repeticiones);
+    formData.set("observaciones", observaciones);
 
     startTransition(async () => {
       const res = await agregarEjercicioAction(undefined, formData);
       if (res?.ok) {
         setEjercicioId("");
+        setObservaciones("");
         setAgregando(false);
         onCambio();
       } else {
@@ -239,6 +245,18 @@ function BloqueDelDia({
                 />
               </label>
             </div>
+            <label className="flex w-full flex-col gap-1">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted">
+                Observaciones (opcional)
+              </span>
+              <textarea
+                value={editObservaciones}
+                onChange={(e) => setEditObservaciones(e.target.value)}
+                placeholder="Ej: bajar lento, subir rápido"
+                rows={2}
+                className="hover-field w-full resize-none rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+              />
+            </label>
             {editError && <p className="text-xs text-danger">{editError}</p>}
             <div className="flex gap-2">
               <button
@@ -259,29 +277,34 @@ function BloqueDelDia({
         ) : (
           <div
             key={ej.id}
-            className="flex items-center justify-between gap-3 rounded-md bg-surface-high px-3 py-2 text-sm"
+            className="flex flex-col gap-1.5 rounded-md bg-surface-high px-3 py-2 text-sm"
           >
-            <span className="text-ink">
-              {ej.nombre} <span className="text-muted">({ej.series}x{ej.repeticiones})</span>
-            </span>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => empezarEdicion(ej)}
-                disabled={pending}
-                aria-label={`Editar ${ej.nombre}`}
-                className="text-muted transition-colors hover:text-blue-light disabled:opacity-50"
-              >
-                <Pencil className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => eliminar(ej.id)}
-                disabled={pending}
-                aria-label={`Eliminar ${ej.nombre}`}
-                className="text-muted transition-colors hover:text-danger disabled:opacity-50"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-ink">
+                {ej.nombre} <span className="text-muted">({ej.series}x{ej.repeticiones})</span>
+              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => empezarEdicion(ej)}
+                  disabled={pending}
+                  aria-label={`Editar ${ej.nombre}`}
+                  className="text-muted transition-colors hover:text-blue-light disabled:opacity-50"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => eliminar(ej.id)}
+                  disabled={pending}
+                  aria-label={`Eliminar ${ej.nombre}`}
+                  className="text-muted transition-colors hover:text-danger disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
             </div>
+            {ej.observaciones && (
+              <p className="text-xs italic text-blue-light">{ej.observaciones}</p>
+            )}
           </div>
         ),
       )}
@@ -326,6 +349,18 @@ function BloqueDelDia({
               />
             </label>
           </div>
+          <label className="flex w-full flex-col gap-1">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">
+              Observaciones (opcional)
+            </span>
+            <textarea
+              value={observaciones}
+              onChange={(e) => setObservaciones(e.target.value)}
+              placeholder="Ej: bajar lento, subir rápido"
+              rows={2}
+              className="hover-field w-full resize-none rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+            />
+          </label>
           {error && <p className="text-xs text-danger">{error}</p>}
           <div className="flex gap-2">
             <button
@@ -339,6 +374,7 @@ function BloqueDelDia({
               onClick={() => {
                 setAgregando(false);
                 setError(null);
+                setObservaciones("");
               }}
               className="rounded-full border border-surface-high px-4 py-2 text-sm font-bold text-muted"
             >

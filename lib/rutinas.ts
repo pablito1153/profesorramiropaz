@@ -36,6 +36,7 @@ export type EjercicioPlanificado = {
   series: number;
   repeticiones: number;
   orden: number;
+  observaciones: string | null;
   media: MediaEjercicio[];
 };
 
@@ -310,7 +311,7 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
     supabase
       .from("rutina_bloques")
       .select(
-        "id, fecha, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))",
+        "id, fecha, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))",
       )
       .eq("alumno_id", alumnoId)
       .in("fecha", fechas)
@@ -330,6 +331,7 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
     series: number;
     repeticiones: number;
     orden: number;
+    observaciones: string | null;
     ejercicio_id: string;
     ejercicios:
       | { nombre: string; ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string }[] | null }
@@ -357,6 +359,7 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
           series: re.series,
           repeticiones: re.repeticiones,
           orden: re.orden,
+          observaciones: re.observaciones,
           media: (ejercicio?.ejercicio_media ?? []).map((m) => ({
             id: m.id,
             tipo: m.tipo,

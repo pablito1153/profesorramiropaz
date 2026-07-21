@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CheckCircle2, Dumbbell, Eye, Play, PlayCircle, X } from "lucide-react";
+import { CheckCircle2, Dumbbell, Eye, Play, PlayCircle, StickyNote, X } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, SesionRegistrada } from "@/lib/rutinas";
 
 /**
@@ -79,6 +79,13 @@ export function PlanSoloLectura({
                         </button>
                       )}
                     </div>
+
+                    {ej.observaciones && (
+                      <p className="flex items-start gap-1.5 px-1 text-sm italic text-blue-light">
+                        <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        {ej.observaciones}
+                      </p>
+                    )}
 
                     {mediaAbierta.has(ej.id) && (
                       <div className="scroll-blue flex gap-2 overflow-x-auto">

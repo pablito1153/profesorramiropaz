@@ -103,7 +103,9 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
 
   const { data } = await supabaseAdmin
     .from("rutina_bloques")
-    .select("id, fecha, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, ejercicio_id, ejercicios(nombre))")
+    .select(
+      "id, fecha, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, ejercicio_id, ejercicios(nombre))",
+    )
     .eq("alumno_id", alumnoId)
     .order("fecha", { ascending: true })
     .order("orden", { ascending: true })
@@ -114,6 +116,7 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
     series: number;
     repeticiones: number;
     orden: number;
+    observaciones: string | null;
     ejercicio_id: string;
     ejercicios: { nombre: string } | { nombre: string }[] | null;
   };
@@ -138,6 +141,7 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
           series: re.series,
           repeticiones: re.repeticiones,
           orden: re.orden,
+          observaciones: re.observaciones,
           media: [], // el calendario de admin no necesita mostrar fotos/videos acá
         };
       })
