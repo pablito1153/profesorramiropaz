@@ -1,22 +1,27 @@
 "use server";
 
+import { getAdminActual } from "@/lib/admin-auth";
 import { listarAlumnos, listarEjercicios, obtenerRutinaAlumno } from "@/lib/rutina-admin";
 import { aplicarPlantilla, listarPlantillas } from "@/lib/plantillas-admin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function listarAlumnosAction() {
+  if (!(await getAdminActual())) return [];
   return listarAlumnos();
 }
 
 export async function listarEjerciciosAction() {
+  if (!(await getAdminActual())) return [];
   return listarEjercicios();
 }
 
 export async function obtenerRutinaAction(alumnoId: string) {
+  if (!(await getAdminActual())) return {};
   return obtenerRutinaAlumno(alumnoId);
 }
 
 export async function listarPlantillasAction() {
+  if (!(await getAdminActual())) return [];
   return listarPlantillas();
 }
 
@@ -26,6 +31,8 @@ export async function aplicarPlantillaAction(
   _state: AplicarPlantillaState,
   formData: FormData,
 ): Promise<AplicarPlantillaState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const alumnoId = String(formData.get("alumnoId") ?? "");
   const fecha = String(formData.get("fecha") ?? "");
   const plantillaId = String(formData.get("plantillaId") ?? "");
@@ -46,6 +53,8 @@ export async function crearBloqueAction(
   _state: CrearBloqueState,
   formData: FormData,
 ): Promise<CrearBloqueState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const alumnoId = String(formData.get("alumnoId") ?? "");
   const fecha = String(formData.get("fecha") ?? "");
   const nombre = String(formData.get("nombre") ?? "").trim();
@@ -80,6 +89,8 @@ export async function eliminarBloqueAction(
   _state: EliminarBloqueState,
   formData: FormData,
 ): Promise<EliminarBloqueState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const bloqueId = String(formData.get("bloqueId") ?? "");
   if (!bloqueId) return { ok: false, error: "Falta el bloque." };
   if (!supabaseAdmin) return { ok: false, error: "Falta configurar Supabase." };
@@ -96,6 +107,8 @@ export async function moverBloqueAction(
   _state: MoverBloqueState,
   formData: FormData,
 ): Promise<MoverBloqueState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const bloqueId = String(formData.get("bloqueId") ?? "");
   const direccion = String(formData.get("direccion") ?? "");
   if (!bloqueId || (direccion !== "arriba" && direccion !== "abajo")) {
@@ -143,6 +156,8 @@ export async function agregarEjercicioAction(
   _state: AgregarEjercicioState,
   formData: FormData,
 ): Promise<AgregarEjercicioState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const bloqueId = String(formData.get("bloqueId") ?? "");
   const ejercicioId = String(formData.get("ejercicioId") ?? "");
   const series = Number(formData.get("series"));
@@ -197,6 +212,8 @@ export async function editarEjercicioAction(
   _state: EditarEjercicioState,
   formData: FormData,
 ): Promise<EditarEjercicioState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const rutinaEjercicioId = String(formData.get("rutinaEjercicioId") ?? "");
   const series = Number(formData.get("series"));
   const repeticiones = Number(formData.get("repeticiones"));
@@ -228,6 +245,8 @@ export async function eliminarEjercicioAction(
   _state: EliminarEjercicioState,
   formData: FormData,
 ): Promise<EliminarEjercicioState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const rutinaEjercicioId = String(formData.get("rutinaEjercicioId") ?? "");
   if (!rutinaEjercicioId) return { ok: false, error: "Falta el ejercicio." };
   if (!supabaseAdmin) return { ok: false, error: "Falta configurar Supabase." };

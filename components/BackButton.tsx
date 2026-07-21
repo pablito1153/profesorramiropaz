@@ -15,6 +15,7 @@ const PASO_ANTERIOR: Record<string, string> = {
   "/admin/entrenamientos/ejercicios": "/admin/entrenamientos",
   "/admin/entrenamientos/alumnos": "/admin/entrenamientos",
   "/admin/entrenamientos/admins": "/admin/entrenamientos",
+  "/admin/entrenamientos/plantillas": "/admin/entrenamientos",
   "/admin/estadisticas": "/admin",
   "/entrenamientos": "/",
   "/entrenamientos/historial": "/entrenamientos",

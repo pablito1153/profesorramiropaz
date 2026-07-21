@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getAdminActual } from "@/lib/admin-auth";
 import { crearAlumno } from "@/lib/alumnos";
 import { enviarCredencialesAlumno } from "@/lib/resend";
 import {
@@ -12,6 +13,7 @@ import {
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function listarAlumnosAction() {
+  if (!(await getAdminActual())) return [];
   return listarAlumnos();
 }
 
@@ -24,6 +26,8 @@ export async function crearAlumnoAction(
   _state: CrearAlumnoState,
   formData: FormData,
 ): Promise<CrearAlumnoState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const nombre = String(formData.get("nombre") ?? "").trim();
   const email = String(formData.get("email") ?? "")
     .trim()
@@ -53,6 +57,8 @@ export async function actualizarAlumnoAction(
   nombre: string,
   email: string,
 ): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const resultado = await actualizarAlumno(id, nombre, email.trim().toLowerCase());
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
@@ -61,6 +67,8 @@ export async function actualizarAlumnoAction(
 }
 
 export async function cambiarEstadoAlumnoAction(id: string, activo: boolean): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const resultado = await cambiarEstadoAlumno(id, activo);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
@@ -69,6 +77,8 @@ export async function cambiarEstadoAlumnoAction(id: string, activo: boolean): Pr
 }
 
 export async function eliminarAlumnoAction(id: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const resultado = await eliminarAlumnoPermanente(id);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
@@ -77,6 +87,8 @@ export async function eliminarAlumnoAction(id: string): Promise<AccionState> {
 }
 
 export async function actualizarPeriodoAction(_state: AccionState, formData: FormData): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const alumnoId = String(formData.get("alumnoId") ?? "");
   const inicio = String(formData.get("periodoInicio") ?? "").trim();
   const fin = String(formData.get("periodoFin") ?? "").trim();

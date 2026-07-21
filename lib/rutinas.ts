@@ -231,20 +231,23 @@ export async function getResumenEntrenamiento(alumno: Alumno | null): Promise<Re
   let fechaRecord: string | null = null;
   if (primerRecord) {
     // La vista records_por_alumno solo agrega el peso máximo; para saber
-    // cuándo se logró hay que volver a las series que lo componen.
+    // cuándo se logró hay que volver a la sesión que lo compone. Cada
+    // filtro sobre un embed va a un solo nivel de profundidad desde
+    // sesion_ejercicios (la tabla raíz de esta consulta): PostgREST no
+    // garantiza filtrar bien un embed anidado a dos niveles (ej.
+    // sesion_ejercicios.sesiones.alumno_id), así que evitamos esa forma.
     const { data: fechaRows } = await supabase
-      .from("sesion_series")
-      .select("peso, sesion_ejercicios!inner(ejercicio_id, sesiones!inner(alumno_id, fecha))")
-      .eq("sesion_ejercicios.ejercicio_id", primerRecord.ejercicio_id)
-      .eq("sesion_ejercicios.sesiones.alumno_id", alumnoId)
-      .order("peso", { ascending: false })
+      .from("sesion_ejercicios")
+      .select("sesiones!inner(alumno_id, fecha), sesion_series!inner(peso)")
+      .eq("ejercicio_id", primerRecord.ejercicio_id)
+      .eq("sesiones.alumno_id", alumnoId)
+      .eq("sesion_series.peso", primerRecord.peso_maximo)
       .limit(1);
 
-    type FilaFecha = { sesion_ejercicios: { sesiones: { fecha: string } | { fecha: string }[] } | { sesiones: { fecha: string } | { fecha: string }[] }[] };
+    type FilaFecha = { sesiones: { fecha: string } | { fecha: string }[] };
     const fila = fechaRows?.[0] as FilaFecha | undefined;
     if (fila) {
-      const se = Array.isArray(fila.sesion_ejercicios) ? fila.sesion_ejercicios[0] : fila.sesion_ejercicios;
-      const sesionInfo = se ? (Array.isArray(se.sesiones) ? se.sesiones[0] : se.sesiones) : undefined;
+      const sesionInfo = Array.isArray(fila.sesiones) ? fila.sesiones[0] : fila.sesiones;
       fechaRecord = sesionInfo?.fecha ?? null;
     }
   }

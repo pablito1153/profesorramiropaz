@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getAdminActual } from "@/lib/admin-auth";
 import {
   agregarMediaImagen,
   agregarMediaYoutube,
@@ -13,10 +14,12 @@ import {
 } from "@/lib/ejercicios-admin";
 
 export async function listarEjerciciosConMediaAction() {
+  if (!(await getAdminActual())) return [];
   return listarEjerciciosConMedia();
 }
 
 export async function listarCategoriasAction() {
+  if (!(await getAdminActual())) return [];
   return listarCategorias();
 }
 
@@ -26,6 +29,8 @@ export async function crearEjercicioAction(
   _state: CrearEjercicioState,
   formData: FormData,
 ): Promise<CrearEjercicioState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const nombre = String(formData.get("nombre") ?? "").trim();
   const categoria = String(formData.get("categoria") ?? "").trim();
   if (!nombre) return { ok: false, error: "Escribí un nombre." };
@@ -40,6 +45,8 @@ export async function crearEjercicioAction(
 export type AccionState = { ok: true } | { ok: false; error: string } | undefined;
 
 export async function editarEjercicioAction(id: string, nombre: string, categoria: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const resultado = await editarEjercicio(id, nombre, categoria.trim() || null);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
@@ -48,6 +55,8 @@ export async function editarEjercicioAction(id: string, nombre: string, categori
 }
 
 export async function eliminarEjercicioAction(id: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const resultado = await eliminarEjercicio(id);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
@@ -56,6 +65,8 @@ export async function eliminarEjercicioAction(id: string): Promise<AccionState> 
 }
 
 export async function subirMediaAction(formData: FormData): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const ejercicioId = String(formData.get("ejercicioId") ?? "");
   const extension = String(formData.get("extension") ?? "webp");
   const archivo = formData.get("archivo");
@@ -73,6 +84,8 @@ export async function subirMediaAction(formData: FormData): Promise<AccionState>
 }
 
 export async function agregarYoutubeAction(_state: AccionState, formData: FormData): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const ejercicioId = String(formData.get("ejercicioId") ?? "");
   const url = String(formData.get("url") ?? "").trim();
 
@@ -87,6 +100,8 @@ export async function agregarYoutubeAction(_state: AccionState, formData: FormDa
 }
 
 export async function eliminarMediaAction(mediaId: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const resultado = await eliminarMedia(mediaId);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 

@@ -1,4 +1,5 @@
-import { supabase } from "./supabase";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { isDemo, supabase } from "./supabase";
 
 export type EstadoTurno = "disponible" | "reservado" | "cancelado";
 
@@ -92,14 +93,19 @@ export async function getTurnosDisponibles(): Promise<Turno[]> {
  * todavía está en estado "disponible". Devuelve false si alguien lo
  * reservó primero. Tira "TELEFONO_DUPLICADO" si ese teléfono ya tiene un
  * turno reservado a futuro (un paciente no puede tener dos a la vez).
+ *
+ * `client` va con la service role (ver app/turnos/actions.ts): la anon key
+ * solo puede leer turnos disponibles (RLS), así que esta escritura y la
+ * búsqueda previa por teléfono tienen que correr server-side.
  */
 export async function reservarTurno(
+  client: SupabaseClient | null,
   id: string,
   nombre: string,
   telefono: string,
   email: string = "",
 ): Promise<boolean> {
-  if (!supabase) {
+  if (isDemo) {
     await esperar(700);
     const yaTiene = seedMock().some(
       (t) => t.estado === "reservado" && t.paciente_telefono === telefono,
@@ -114,10 +120,12 @@ export async function reservarTurno(
     return true;
   }
 
-  const yaTiene = await buscarTurnoPorTelefono(telefono);
+  if (!client) throw new Error("Falta configurar Supabase.");
+
+  const yaTiene = await buscarTurnoPorTelefono(client, telefono);
   if (yaTiene) throw new Error("TELEFONO_DUPLICADO");
 
-  const { data, error } = await supabase
+  const { data, error } = await client
     .from(TABLA)
     .update({
       estado: "reservado",
@@ -139,13 +147,15 @@ export async function reservarTurno(
 }
 
 /** Todos los turnos desde hoy (para el panel de admin). */
-export async function getTurnosAdmin(): Promise<Turno[]> {
-  if (!supabase) {
+export async function getTurnosAdmin(client: SupabaseClient | null): Promise<Turno[]> {
+  if (isDemo) {
     await esperar(400);
     return [...seedMock()];
   }
 
-  const { data, error } = await supabase
+  if (!client) throw new Error("Falta configurar Supabase.");
+
+  const { data, error } = await client
     .from(TABLA)
     .select(COLUMNAS)
     .gte("fecha", hoyISO())
@@ -161,13 +171,15 @@ export async function getTurnosAdmin(): Promise<Turno[]> {
  * el historial del admin. A diferencia de `getTurnosAdmin`, no está
  * acotado a "desde hoy".
  */
-export async function getTurnosPorRango(desde: string, hasta: string): Promise<Turno[]> {
-  if (!supabase) {
+export async function getTurnosPorRango(client: SupabaseClient | null, desde: string, hasta: string): Promise<Turno[]> {
+  if (isDemo) {
     await esperar(400);
     return seedMock().filter((t) => t.fecha >= desde && t.fecha <= hasta);
   }
 
-  const { data, error } = await supabase
+  if (!client) throw new Error("Falta configurar Supabase.");
+
+  const { data, error } = await client
     .from(TABLA)
     .select(COLUMNAS)
     .gte("fecha", desde)
@@ -185,6 +197,7 @@ export async function getTurnosPorRango(desde: string, hasta: string): Promise<T
  * existen (misma fecha y hora) se ignoran. Devuelve cuántos se crearon.
  */
 export async function crearBloqueTurnos(
+  client: SupabaseClient | null,
   fecha: string,
   horaInicio: string,
   horaFin: string,
@@ -203,7 +216,7 @@ export async function crearBloqueTurnos(
   }
   if (slots.length === 0) return 0;
 
-  if (!supabase) {
+  if (isDemo) {
     await esperar(500);
     const existentes = new Set(
       seedMock()
@@ -228,7 +241,9 @@ export async function crearBloqueTurnos(
     return creados;
   }
 
-  const { data, error } = await supabase
+  if (!client) throw new Error("Falta configurar Supabase.");
+
+  const { data, error } = await client
     .from(TABLA)
     .upsert(
       slots.map((hora) => ({ fecha, hora, estado: "disponible" })),
@@ -242,6 +257,7 @@ export async function crearBloqueTurnos(
 
 /** Genera el mismo bloque horario para varios días a la vez. Devuelve el total creado. */
 export async function crearTurnosParaDias(
+  client: SupabaseClient | null,
   fechas: string[],
   horaInicio: string,
   horaFin: string,
@@ -249,7 +265,7 @@ export async function crearTurnosParaDias(
 ): Promise<number> {
   let total = 0;
   for (const fecha of fechas) {
-    total += await crearBloqueTurnos(fecha, horaInicio, horaFin, duracionMin);
+    total += await crearBloqueTurnos(client, fecha, horaInicio, horaFin, duracionMin);
   }
   return total;
 }
@@ -258,8 +274,8 @@ export async function crearTurnosParaDias(
  * Quita los turnos todavía "disponible" de un día (para deshacer un día
  * cargado por error). Los turnos ya reservados no se tocan.
  */
-export async function eliminarTurnosDia(fecha: string): Promise<number> {
-  if (!supabase) {
+export async function eliminarTurnosDia(client: SupabaseClient | null, fecha: string): Promise<number> {
+  if (isDemo) {
     await esperar(300);
     const antes = seedMock().length;
     mockTurnos = seedMock().filter(
@@ -268,7 +284,9 @@ export async function eliminarTurnosDia(fecha: string): Promise<number> {
     return antes - mockTurnos.length;
   }
 
-  const { data, error } = await supabase
+  if (!client) throw new Error("Falta configurar Supabase.");
+
+  const { data, error } = await client
     .from(TABLA)
     .delete()
     .eq("fecha", fecha)
@@ -280,8 +298,8 @@ export async function eliminarTurnosDia(fecha: string): Promise<number> {
 }
 
 /** Busca el turno reservado (a futuro) asociado a un teléfono. Null si no hay ninguno. */
-export async function buscarTurnoPorTelefono(telefono: string): Promise<Turno | null> {
-  if (!supabase) {
+export async function buscarTurnoPorTelefono(client: SupabaseClient | null, telefono: string): Promise<Turno | null> {
+  if (isDemo) {
     await esperar(400);
     const turno = seedMock().find(
       (t) =>
@@ -290,7 +308,9 @@ export async function buscarTurnoPorTelefono(telefono: string): Promise<Turno | 
     return turno ? { ...turno } : null;
   }
 
-  const { data, error } = await supabase
+  if (!client) throw new Error("Falta configurar Supabase.");
+
+  const { data, error } = await client
     .from(TABLA)
     .select(COLUMNAS)
     .eq("estado", "reservado")
@@ -310,8 +330,8 @@ export async function buscarTurnoPorTelefono(telefono: string): Promise<Turno | 
  * cancelando su propio turno); sin él, lo libera igual (el admin dando de
  * baja una reserva que le avisaron por privado).
  */
-export async function liberarTurno(id: string, telefonoEsperado?: string): Promise<boolean> {
-  if (!supabase) {
+export async function liberarTurno(client: SupabaseClient | null, id: string, telefonoEsperado?: string): Promise<boolean> {
+  if (isDemo) {
     await esperar(400);
     const turno = seedMock().find((t) => t.id === id);
     if (!turno || turno.estado !== "reservado") return false;
@@ -323,7 +343,9 @@ export async function liberarTurno(id: string, telefonoEsperado?: string): Promi
     return true;
   }
 
-  let query = supabase
+  if (!client) throw new Error("Falta configurar Supabase.");
+
+  let query = client
     .from(TABLA)
     .update({
       estado: "disponible",

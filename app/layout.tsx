@@ -18,7 +18,18 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+// En Vercel, VERCEL_PROJECT_PRODUCTION_URL siempre apunta al dominio de
+// producción (el custom domain si hay uno atado); sin eso (local, u otro
+// host), cae a localhost. Sin esto, las imágenes OG/Twitter resuelven mal
+// en producción (Next las arma relativas a metadataBase).
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Profesor Ramiro Paz",
   description:
     "Profesor de educación física y antropometrista. Antropometrías, rutinas de entrenamiento y seguimiento de tu progreso.",

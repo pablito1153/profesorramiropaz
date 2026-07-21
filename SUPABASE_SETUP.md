@@ -41,45 +41,25 @@ create index idx_turnos_estado_fecha
 -- =========================================================
 alter table public.turnos_antropometria enable row level security;
 
--- Cualquiera puede LEER los turnos (necesario para mostrar
--- disponibilidad en /turnos y el listado en /admin)
-create policy "lectura publica"
+-- Cualquiera puede LEER solo los turnos DISPONIBLES (necesario para
+-- mostrar disponibilidad en /turnos sin login). Esas filas nunca tienen
+-- datos de paciente (son null hasta que se reservan), así que esta
+-- lectura pública no expone PII. Los turnos reservados NO son legibles
+-- por esta policy: verlos (admin, o "mi turno" por teléfono) pasa por
+-- server actions con la clave service_role (ver app/turnos/actions.ts y
+-- app/admin/turnos/actions.ts), que ignora RLS y valida en el propio
+-- código quién puede pedir qué.
+create policy "lectura publica solo disponibles"
   on public.turnos_antropometria
   for select
-  using (true);
-
--- Cualquiera puede ACTUALIZAR un turno SOLO si todavía está
--- disponible. Esto es lo que garantiza que la reserva solo
--- funcione sobre turnos libres (junto con el .eq('estado',
--- 'disponible') del frontend, la operación es atómica).
-create policy "reservar solo disponibles"
-  on public.turnos_antropometria
-  for update
-  using (estado = 'disponible')
-  with check (estado = 'reservado');
-
--- INSERT abierto para que el MVP del admin pueda generar
--- bloques de turnos. ⚠️ Ver nota de seguridad abajo.
-create policy "insert mvp admin"
-  on public.turnos_antropometria
-  for insert
-  with check (estado = 'disponible');
-
--- DELETE abierto pero solo sobre turnos disponibles, para que el admin
--- pueda deshacer un día cargado por error sin poder borrar reservas.
-create policy "eliminar solo disponibles"
-  on public.turnos_antropometria
-  for delete
   using (estado = 'disponible');
 
--- Permite liberar un turno reservado (el paciente cancelando el suyo
--- propio por teléfono, o el admin dando de baja una reserva avisada por
--- privado). Sin esto, un turno reservado queda trabado para siempre.
-create policy "liberar reservado"
-  on public.turnos_antropometria
-  for update
-  using (estado = 'reservado')
-  with check (estado = 'disponible');
+-- No hay policies de INSERT/UPDATE/DELETE para anon/authenticated:
+-- reservar, liberar, reprogramar y las operaciones del panel admin
+-- (generar bloques, borrar día) corren enteramente server-side con
+-- service_role. Antes estas se hacían con la clave anon directo desde
+-- el navegador, dependiendo de policies abiertas — quedó reemplazado
+-- por completo.
 
 -- =========================================================
 -- Un teléfono no puede tener dos turnos reservados a la vez
@@ -195,11 +175,8 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...tu-clave-anon...
 
 ---
 
-## ⚠️ Notas de seguridad (para después del MVP)
+## Notas de seguridad
 
-- **El PIN del admin es solo un candado visual**, no seguridad real: cualquiera con conocimientos técnicos puede leer los turnos reservados (nombre + teléfono + mail) con la clave anon, porque la política de SELECT es pública. Antes de lanzar en serio:
-  1. Activar **Supabase Auth** y crear un usuario para Rami. (Ya está activo para alumnos — ver sección 3 — pero el panel admin en sí todavía usa el PIN visual, no una cuenta real.)
-  2. Restringir el SELECT de filas reservadas y el INSERT a usuarios autenticados (`auth.role() = 'authenticated'`).
-  3. Mover la lectura del listado admin a un route handler de Next.js con la clave `service_role` (nunca exponerla con `NEXT_PUBLIC_`).
-- La política de UPDATE ya impide pisar un turno reservado, incluso llamando a la API directamente.
-- **El alta de alumnos desde `/admin/entrenamientos` corre server-side con service_role**, así que en sí misma es segura — pero como el candado del panel admin sigue siendo el PIN visual (punto anterior), cualquiera que adivine el PIN puede dar de alta alumnos falsos. Se resuelve solo cuando se reemplace el PIN por una cuenta real de Rami.
+- El panel admin usa cuentas reales de Supabase Auth (tabla `admins`), no un PIN visual. `proxy.ts` protege `/admin/:path*` a nivel de ruta (sesión + fila en `admins`), y cada server action de `app/admin/**` vuelve a chequear `getAdminActual()` por su cuenta (las Server Actions son endpoints propios, invocables sin pasar por la página).
+- `turnos_antropometria` solo permite SELECT público de filas `disponible` (sin PII). Reservar, buscar por teléfono, liberar/reprogramar y todo lo del panel admin corren server-side con `service_role` — la clave `anon` no puede escribir nada en esta tabla.
+- Buscar/cancelar/reprogramar "mi turno" por teléfono (sin login) sigue siendo el único candado de esa parte del flujo: quien tenga el teléfono correcto puede gestionar esa reserva. Es una decisión de producto (sin cuentas para pacientes), no un descuido — pero tenerlo en cuenta si en algún momento se agrega rate limiting.

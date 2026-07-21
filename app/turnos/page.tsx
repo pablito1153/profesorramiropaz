@@ -6,13 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, CalendarDays, Clock, Loader2, User } from "lucide-react";
 import { isDemo } from "@/lib/supabase";
 import { vibrar } from "@/lib/haptics";
-import {
-  fechaLegible,
-  getTurnosDisponibles,
-  partesFecha,
-  reservarTurno,
-  type Turno,
-} from "@/lib/turnos";
+import { fechaLegible, getTurnosDisponibles, partesFecha, type Turno } from "@/lib/turnos";
+import { reservarTurnoAction } from "./actions";
 import { SuccessToast } from "@/components/SuccessToast";
 import { HelpButton } from "@/components/HelpButton";
 
@@ -101,7 +96,7 @@ export default function TurnosPage() {
     setEnviando(true);
     setErrorReserva(null);
     try {
-      const ok = await reservarTurno(
+      const ok = await reservarTurnoAction(
         turnoSel.id,
         nombre.trim(),
         telefono.trim(),

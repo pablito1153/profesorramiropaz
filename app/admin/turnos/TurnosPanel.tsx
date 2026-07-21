@@ -17,20 +17,16 @@ import {
   Users,
 } from "lucide-react";
 import { isDemo } from "@/lib/supabase";
-import {
-  crearTurnosParaDias,
-  DIAS_SEMANA,
-  eliminarTurnosDia,
-  fechaLegible,
-  getTurnosAdmin,
-  getTurnosPorRango,
-  hoyISO,
-  liberarTurno,
-  partesFecha,
-  type Turno,
-} from "@/lib/turnos";
+import { DIAS_SEMANA, fechaLegible, hoyISO, partesFecha, type Turno } from "@/lib/turnos";
 import { HelpButton } from "@/components/HelpButton";
 import { useConfirm } from "@/components/useConfirm";
+import {
+  crearTurnosParaDiasAction,
+  eliminarTurnosDiaAction,
+  getTurnosAdminAction,
+  getTurnosPorRangoAction,
+  liberarTurnoAdminAction,
+} from "./actions";
 
 const LIMITE_RESERVADOS = 5;
 
@@ -154,7 +150,7 @@ export function TurnosPanel() {
   async function cargar() {
     setCargando(true);
     try {
-      setTurnos(await getTurnosAdmin());
+      setTurnos(await getTurnosAdminAction());
     } finally {
       setCargando(false);
     }
@@ -182,7 +178,7 @@ export function TurnosPanel() {
     setCargandoHistorial(true);
     setErrorHistorial(null);
     try {
-      const resultados = await getTurnosPorRango(desde, hasta);
+      const resultados = await getTurnosPorRangoAction(desde, hasta);
       setHistorialResultados(resultados.filter((t) => t.estado === "reservado"));
       setHistorialBuscado(true);
     } catch {
@@ -245,7 +241,7 @@ export function TurnosPanel() {
     setMensaje(null);
     try {
       const fechas = [...diasSeleccionados].sort();
-      const creados = await crearTurnosParaDias(fechas, horaInicio, horaFin, duracion);
+      const creados = await crearTurnosParaDiasAction(fechas, horaInicio, horaFin, duracion);
       setMensaje(
         creados > 0
           ? `Se crearon ${creados} turnos en ${fechas.length} día${fechas.length > 1 ? "s" : ""}.`
@@ -269,7 +265,7 @@ export function TurnosPanel() {
     if (!ok) return;
     setQuitando(fecha);
     try {
-      await eliminarTurnosDia(fecha);
+      await eliminarTurnosDiaAction(fecha);
       await cargar();
     } catch {
       setMensaje("Error al quitar los turnos de ese día.");
@@ -287,7 +283,7 @@ export function TurnosPanel() {
     if (!ok) return;
     setLiberando(t.id);
     try {
-      await liberarTurno(t.id);
+      await liberarTurnoAdminAction(t.id);
       await cargar();
     } catch {
       setMensaje("Error al liberar el turno.");

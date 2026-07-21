@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getAdminActual } from "@/lib/admin-auth";
 import { listarEjercicios } from "@/lib/rutina-admin";
 import {
   agregarEjercicioPlantilla,
@@ -13,10 +14,12 @@ import {
 } from "@/lib/plantillas-admin";
 
 export async function listarPlantillasAction() {
+  if (!(await getAdminActual())) return [];
   return listarPlantillas();
 }
 
 export async function listarEjerciciosAction() {
+  if (!(await getAdminActual())) return [];
   return listarEjercicios();
 }
 
@@ -26,6 +29,8 @@ export async function crearPlantillaAction(
   _state: CrearPlantillaState,
   formData: FormData,
 ): Promise<CrearPlantillaState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const nombre = String(formData.get("nombre") ?? "").trim();
   if (!nombre) return { ok: false, error: "Ponele un nombre a la plantilla." };
 
@@ -39,6 +44,8 @@ export async function crearPlantillaAction(
 export type AccionState = { ok: true } | { ok: false; error: string } | undefined;
 
 export async function renombrarPlantillaAction(id: string, nombre: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const limpio = nombre.trim();
   if (!limpio) return { ok: false, error: "El nombre no puede estar vacío." };
 
@@ -50,6 +57,8 @@ export async function renombrarPlantillaAction(id: string, nombre: string): Prom
 }
 
 export async function eliminarPlantillaAction(id: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const resultado = await eliminarPlantilla(id);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
@@ -61,6 +70,8 @@ export async function agregarEjercicioPlantillaAction(
   _state: AccionState,
   formData: FormData,
 ): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const plantillaId = String(formData.get("plantillaId") ?? "");
   const ejercicioId = String(formData.get("ejercicioId") ?? "");
   const series = Number(formData.get("series"));
@@ -83,6 +94,8 @@ export async function editarEjercicioPlantillaAction(
   series: number,
   repeticiones: number,
 ): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   if (!(series > 0) || !(repeticiones > 0)) {
     return { ok: false, error: "Series y repeticiones tienen que ser mayores a 0." };
   }
@@ -95,6 +108,8 @@ export async function editarEjercicioPlantillaAction(
 }
 
 export async function eliminarEjercicioPlantillaAction(id: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
   const resultado = await eliminarEjercicioPlantilla(id);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 

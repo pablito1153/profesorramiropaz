@@ -13,17 +13,10 @@ import {
   Search,
   XCircle,
 } from "lucide-react";
-import {
-  buscarTurnoPorTelefono,
-  fechaLegible,
-  getTurnosDisponibles,
-  liberarTurno,
-  partesFecha,
-  reservarTurno,
-  type Turno,
-} from "@/lib/turnos";
+import { fechaLegible, getTurnosDisponibles, partesFecha, type Turno } from "@/lib/turnos";
 import { HelpButton } from "@/components/HelpButton";
 import { useConfirm } from "@/components/useConfirm";
+import { buscarTurnoPorTelefonoAction, liberarTurnoAction, reprogramarTurnoAction } from "../actions";
 
 const MAX_DIAS = 7;
 
@@ -82,7 +75,7 @@ export default function MiTurnoPage() {
     setBuscando(true);
     setErrorBusqueda(null);
     try {
-      const encontrado = await buscarTurnoPorTelefono(telefono.trim());
+      const encontrado = await buscarTurnoPorTelefonoAction(telefono.trim());
       if (encontrado) {
         setTurno(encontrado);
         setVista("encontrado");
@@ -112,7 +105,7 @@ export default function MiTurnoPage() {
     setCancelando(true);
     setErrorAccion(null);
     try {
-      const ok = await liberarTurno(turno.id, telefono.trim());
+      const ok = await liberarTurnoAction(turno.id, telefono.trim());
       if (ok) setVista("cancelado");
       else setErrorAccion("No pudimos cancelar el turno. Probá de nuevo.");
     } catch {
@@ -156,24 +149,18 @@ export default function MiTurnoPage() {
     setConfirmando(true);
     setErrorAccion(null);
     try {
-      const liberado = await liberarTurno(turno.id, telefono.trim());
-      if (!liberado) {
-        setErrorAccion("No pudimos liberar tu turno actual. Probá de nuevo.");
-        return;
-      }
-      const ok = await reservarTurno(
+      const resultado = await reprogramarTurnoAction(
+        turno.id,
         nuevoSel.id,
-        turno.paciente_nombre ?? "",
         telefono.trim(),
+        turno.paciente_nombre ?? "",
         turno.paciente_email ?? "",
       );
-      if (ok) {
+      if (resultado.ok) {
         setTurno(nuevoSel);
         setVista("reprogramado");
       } else {
-        setErrorAccion(
-          "Tu turno anterior ya se liberó, pero ese nuevo horario se acaba de ocupar. Elegí otro.",
-        );
+        setErrorAccion(resultado.error);
         setNuevoSel(null);
         setDisponibles(await getTurnosDisponibles());
       }
