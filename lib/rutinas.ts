@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "./supabase/server";
 import type { Alumno } from "./alumnos";
 
-export type EstadoDia = "completado" | "hoy" | "pendiente" | "sin-sesion" | "bloqueado";
+export type EstadoDia = "completado" | "hoy" | "pendiente" | "incompleto" | "sin-sesion" | "bloqueado";
 
 export type DiaEntrenamiento = {
   fecha: string; // "YYYY-MM-DD"
@@ -115,7 +115,8 @@ function construirSemana(
     else if (!tienePlan) estado = "sin-sesion";
     else if (fechasConSesion.has(fecha)) estado = "completado";
     else if (fecha === hoyISO) estado = "hoy";
-    else estado = "pendiente";
+    else if (fecha < hoyISO) estado = "incompleto"; // ya pasó, tenía plan, no se registró sesión
+    else estado = "pendiente"; // todavía no llega, no se puede juzgar
 
     return { fecha, diaSemana: NOMBRES_DIA[i], numero: d.getDate(), estado };
   });
@@ -262,6 +263,77 @@ export async function getResumenEntrenamiento(alumno: Alumno | null): Promise<Re
   ];
 
   return { hoyISO, record, semana, sesionesEstaSemana, sesionesEsteMes, rachaActual, desafios };
+}
+
+export type EstadoDiaCalendario = "completado" | "incompleto" | "descanso";
+
+export type DiaCalendario = {
+  fecha: string; // "YYYY-MM-DD"
+  estado: EstadoDiaCalendario;
+};
+
+export type CalendarioActividadData = {
+  hoyISO: string;
+  dias: DiaCalendario[];
+};
+
+/**
+ * Calendario tipo "heatmap" de los últimos 3 meses calendario completos
+ * (contando el actual: en julio muestra desde el 1 de mayo hasta el 31 de
+ * julio, aunque todavía no haya llegado). Para cada día pasado dice si el
+ * alumno entrenó (había plan y se registró sesión), no entrenó (había
+ * plan y no hay sesión) o era descanso (no había plan cargado ese día).
+ * Hoy y los días futuros del mes en curso nunca se marcan "incompleto"
+ * (el día no terminó / no llegó todavía) — la UI marca cuál es hoy con un
+ * borde aparte, no con un color de estado distinto.
+ */
+export async function getCalendarioActividad(alumnoId: string): Promise<CalendarioActividadData> {
+  const hoy = new Date();
+  const hoyISO = fechaISO(hoy);
+
+  const supabase = await createClient();
+  if (!supabase) return { hoyISO, dias: [] };
+
+  const desde = new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1);
+  const finDeMesActual = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+
+  const [{ data: planRows }, { data: sesionRows }] = await Promise.all([
+    supabase
+      .from("rutina_ejercicios")
+      .select("fecha")
+      .eq("alumno_id", alumnoId)
+      .gte("fecha", fechaISO(desde))
+      .lte("fecha", hoyISO),
+    supabase
+      .from("sesiones")
+      .select("fecha")
+      .eq("alumno_id", alumnoId)
+      .gte("fecha", fechaISO(desde))
+      .lte("fecha", hoyISO),
+  ]);
+
+  const fechasPlanificadas = new Set<string>((planRows ?? []).map((r: { fecha: string }) => r.fecha));
+  const fechasConSesion = new Set<string>((sesionRows ?? []).map((r: { fecha: string }) => r.fecha));
+
+  const dias: DiaCalendario[] = [];
+  const cursor = new Date(desde);
+  while (cursor <= finDeMesActual) {
+    const fecha = fechaISO(cursor);
+    let estado: EstadoDiaCalendario;
+    if (fecha >= hoyISO) {
+      // Hoy y el futuro: todavía no se puede juzgar como "incompleto".
+      estado = fechasConSesion.has(fecha) ? "completado" : "descanso";
+    } else if (!fechasPlanificadas.has(fecha)) {
+      estado = "descanso";
+    } else if (fechasConSesion.has(fecha)) {
+      estado = "completado";
+    } else {
+      estado = "incompleto";
+    }
+    dias.push({ fecha, estado });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return { hoyISO, dias };
 }
 
 /**

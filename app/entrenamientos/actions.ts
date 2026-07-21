@@ -99,14 +99,22 @@ export async function guardarSesionAction(
     .map(([rutinaEjercicioId, series]) => ({
       rutinaEjercicioId,
       ejercicioId: ejercicioIds.get(rutinaEjercicioId),
-      series: series
-        .filter((s) => s.peso > 0 && s.repeticiones > 0)
-        .sort((a, b) => a.numeroSerie - b.numeroSerie),
+      series: series.sort((a, b) => a.numeroSerie - b.numeroSerie),
     }))
-    .filter((e) => e.ejercicioId && e.series.length > 0);
+    .filter((e) => e.ejercicioId);
 
   if (ejercicios.length === 0) {
-    return { ok: false, error: "Cargá al menos un peso y repeticiones." };
+    return { ok: false, error: "No hay ejercicios para terminar." };
+  }
+
+  // Para que el día cuente como completado (y se pinte de verde en la
+  // semana y en el calendario de actividad), tiene que estar TODO cargado:
+  // ningún peso o repetición en blanco. Nada de guardar parcial acá.
+  const faltaCompletar = ejercicios.some(
+    (e) => e.series.length === 0 || e.series.some((s) => !(s.peso > 0 && s.repeticiones > 0)),
+  );
+  if (faltaCompletar) {
+    return { ok: false, error: "Completá todos los pesos y repeticiones antes de terminar el entrenamiento." };
   }
 
   const supabase = await createClient();

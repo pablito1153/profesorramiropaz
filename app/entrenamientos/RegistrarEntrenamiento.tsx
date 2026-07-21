@@ -27,6 +27,37 @@ export function RegistrarEntrenamiento({
   const [mediaAmpliada, setMediaAmpliada] = useState<MediaEjercicio | null>(null);
   const [mostrarToast, setMostrarToast] = useState(false);
 
+  // Inputs controlados (no defaultValue/uncontrolled): React resetea los
+  // <input> de un <form action={...}> a su defaultValue después de CADA
+  // submit, incluso si el server action devuelve un error. Como ahora
+  // "terminar entrenamiento" exige que todo esté cargado, un intento
+  // fallido con inputs sin controlar le borraba al alumno todo lo que ya
+  // había tipeado. Con estado propio, el valor sobrevive al re-render que
+  // dispara el error.
+  const [valores, setValores] = useState<Record<string, { peso: string; repeticiones: string }>>(() => {
+    const iniciales: Record<string, { peso: string; repeticiones: string }> = {};
+    for (const bloque of plan) {
+      for (const ej of bloque.ejercicios) {
+        const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
+        for (let numeroSerie = 1; numeroSerie <= ej.series; numeroSerie++) {
+          const previaSerie = previa?.series.find((s) => s.numeroSerie === numeroSerie);
+          iniciales[`${ej.id}-${numeroSerie}`] = {
+            peso: previaSerie ? String(previaSerie.peso) : "",
+            repeticiones: String(previaSerie?.repeticiones ?? ej.repeticiones),
+          };
+        }
+      }
+    }
+    return iniciales;
+  });
+
+  function actualizarValor(clave: string, campo: "peso" | "repeticiones", valor: string) {
+    setValores((prev) => ({
+      ...prev,
+      [clave]: { ...prev[clave], [campo]: valor },
+    }));
+  }
+
   // El toast se dispara ajustando estado durante el render al detectar que
   // `state` cambió (patrón recomendado por React para esto, ver "Adjusting
   // some state when a prop changes"), no en un efecto: evita el set-state-
@@ -75,8 +106,6 @@ export function RegistrarEntrenamiento({
             <h3 className="px-1 text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h3>
 
             {bloque.ejercicios.map((ej) => {
-              const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
-
               return (
                 <fieldset key={ej.id} className="flex flex-col gap-3 rounded-md bg-surface-high p-4">
                   <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
@@ -143,7 +172,8 @@ export function RegistrarEntrenamiento({
                   <div className="flex flex-col gap-2">
                     {Array.from({ length: ej.series }, (_, idx) => {
                       const numeroSerie = idx + 1;
-                      const previaSerie = previa?.series.find((s) => s.numeroSerie === numeroSerie);
+                      const clave = `${ej.id}-${numeroSerie}`;
+                      const valor = valores[clave] ?? { peso: "", repeticiones: "" };
 
                       return (
                         <div key={numeroSerie} className="flex items-center gap-2">
@@ -156,7 +186,8 @@ export function RegistrarEntrenamiento({
                             step="0.5"
                             min="0"
                             name={`peso-${ej.id}-${numeroSerie}`}
-                            defaultValue={previaSerie?.peso ?? ""}
+                            value={valor.peso}
+                            onChange={(e) => actualizarValor(clave, "peso", e.target.value)}
                             placeholder="kg"
                             className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
                           />
@@ -165,7 +196,8 @@ export function RegistrarEntrenamiento({
                             inputMode="numeric"
                             min="0"
                             name={`reps-${ej.id}-${numeroSerie}`}
-                            defaultValue={previaSerie?.repeticiones ?? ej.repeticiones}
+                            value={valor.repeticiones}
+                            onChange={(e) => actualizarValor(clave, "repeticiones", e.target.value)}
                             placeholder="reps"
                             className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
                           />
@@ -192,14 +224,14 @@ export function RegistrarEntrenamiento({
         className="flex items-center justify-center gap-2 rounded-full bg-blue py-3 font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:opacity-70 enabled:glow-blue enabled:hover:-translate-y-0.5"
       >
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dumbbell className="h-4 w-4" />}
-        {sesion ? "Actualizar entrenamiento" : "Guardar entrenamiento"}
+        {sesion ? "Actualizar entrenamiento" : "Terminar entrenamiento"}
       </button>
     </form>
 
     <AnimatePresence>
       {mostrarToast && (
         <SuccessToast
-          titulo="¡Entrenamiento guardado!"
+          titulo="¡Entrenamiento terminado!"
           descripcion={sesion ? "Actualizamos tus datos de hoy." : "Sumaste un entrenamiento más a tu racha."}
           onClose={() => setMostrarToast(false)}
         />

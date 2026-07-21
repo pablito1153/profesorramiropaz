@@ -91,6 +91,23 @@ export function EntrenamientoDashboard({
   const hoy = resumen.semana.find((d) => d.fecha === hoyISO);
   const [seleccionada, setSeleccionada] = useState(hoy?.fecha ?? resumen.semana[0].fecha);
 
+  // `semana`/`planDia`/`sesionesDia` arrancan del resumen inicial pero después
+  // viven solas (irASemana las reemplaza al navegar a otra semana), así que
+  // un `resumen` nuevo por revalidación (ej. después de terminar el
+  // entrenamiento de hoy) no las toca solo. Si seguimos mirando la misma
+  // semana que describe `resumen` (no navegamos), las resincronizamos acá
+  // para que el día recién terminado se pinte sin recargar la página.
+  const [resumenAnterior, setResumenAnterior] = useState(resumen);
+  if (resumen !== resumenAnterior) {
+    const mismaSemana = semana[0]?.fecha === resumenAnterior.semana[0]?.fecha;
+    setResumenAnterior(resumen);
+    if (mismaSemana) {
+      setSemana(resumen.semana);
+      setPlanDia(planPorFecha);
+      setSesionesDia(sesionesPorFecha);
+    }
+  }
+
   const diaSeleccionado = semana.find((d) => d.fecha === seleccionada) ?? semana[0];
   const planDelDia = planDia[diaSeleccionado.fecha] ?? [];
   const tienePlanContenido = planDelDia.some((b) => b.ejercicios.length > 0);
@@ -200,14 +217,20 @@ export function EntrenamientoDashboard({
             {semana.map((dia) => {
               const esSeleccionada = dia.fecha === seleccionada;
               const base = "hover-select flex flex-col items-center gap-1 rounded-md p-2 text-center transition-colors sm:p-3";
+              // Verde/rojo acá para que coincida con el calendario de actividad
+              // de /historial (mismo lenguaje visual: entrenaste vs. no
+              // completaste), aunque el resto de la app use el rojo de marca
+              // como acento "positivo".
               const porEstado =
                 dia.estado === "completado"
-                  ? "bg-blue text-ink"
-                  : dia.estado === "hoy"
-                    ? "border border-blue-light bg-surface-high text-ink"
-                    : dia.estado === "pendiente"
-                      ? "bg-surface-high text-body"
-                      : "text-muted opacity-60";
+                  ? "bg-emerald-500 text-ink"
+                  : dia.estado === "incompleto"
+                    ? "bg-danger text-night"
+                    : dia.estado === "hoy"
+                      ? "border border-blue-light bg-surface-high text-ink"
+                      : dia.estado === "pendiente"
+                        ? "bg-surface-high text-body"
+                        : "text-muted opacity-60";
               // ring-inset (no outline): un outline con offset se corta contra los
               // bordes del contenedor con overflow-x-auto (clipea también en Y).
               const anillo = esSeleccionada ? "ring-2 ring-inset ring-blue-light" : "";

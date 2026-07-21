@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, History, Trophy } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
-import { getHistorialEjercicios } from "@/lib/rutinas";
+import { getCalendarioActividad, getHistorialEjercicios } from "@/lib/rutinas";
+import { CalendarioActividad } from "./CalendarioActividad";
 
 function fechaLegible(fecha: string): string {
   const [anio, mes, dia] = fecha.split("-").map(Number);
@@ -15,7 +16,10 @@ export default async function HistorialPage() {
   const alumno = await getAlumnoActual();
   if (!alumno || !alumno.activo) redirect("/entrenamientos");
 
-  const historial = await getHistorialEjercicios(alumno.id);
+  const [historial, calendario] = await Promise.all([
+    getHistorialEjercicios(alumno.id),
+    getCalendarioActividad(alumno.id),
+  ]);
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 py-8 sm:py-12 lg:max-w-2xl">
@@ -33,6 +37,8 @@ export default async function HistorialPage() {
         </h1>
         <p className="text-body">Peso y repeticiones que registraste en cada ejercicio, sesión por sesión.</p>
       </header>
+
+      <CalendarioActividad hoyISO={calendario.hoyISO} dias={calendario.dias} />
 
       {historial.length === 0 ? (
         <div className="rounded-lg bg-surface p-8 text-center text-sm text-muted">
