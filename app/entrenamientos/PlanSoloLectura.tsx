@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CheckCircle2, Dumbbell, Eye, Play, PlayCircle, StickyNote, X } from "lucide-react";
+import { CheckCircle2, Dumbbell, Eye, HelpCircle, Play, PlayCircle, X } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, SesionRegistrada } from "@/lib/rutinas";
+import { claseTamanioNombre } from "@/lib/texto";
 
 /**
  * Vista de solo lectura del plan de un día que no es hoy (ayer o mañana,
@@ -62,27 +63,31 @@ export function PlanSoloLectura({
 
                 return (
                   <div key={ej.id} className="flex flex-col gap-3 rounded-md bg-surface-high p-4">
-                    <div className="flex flex-wrap items-center gap-2 px-1 font-bold text-ink">
-                      <Dumbbell className="h-4 w-4 text-blue-light" />
-                      {ej.nombre}
-                      <span className="text-xs font-normal normal-case text-muted">
-                        {ej.series}x{ej.repeticiones}
+                    <div className="flex flex-col gap-1 px-1 font-bold text-ink">
+                      <span className="flex items-center gap-2">
+                        <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
+                        <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
                       </span>
-                      {ej.media.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => toggleMedia(ej.id)}
-                          className="ml-auto flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
-                        >
-                          <PlayCircle className="h-3.5 w-3.5" />
-                          {mediaAbierta.has(ej.id) ? "Ocultar ejemplo" : "Ver ejemplo"}
-                        </button>
-                      )}
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-normal normal-case text-muted">
+                          {ej.series}x{ej.repeticiones}
+                        </span>
+                        {ej.media.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => toggleMedia(ej.id)}
+                            className="flex shrink-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
+                          >
+                            <PlayCircle className="h-3.5 w-3.5" />
+                            {mediaAbierta.has(ej.id) ? "Ocultar ejemplo" : "Ver ejemplo"}
+                          </button>
+                        )}
+                      </span>
                     </div>
 
                     {ej.observaciones && (
                       <p className="flex items-start gap-1.5 px-1 text-sm italic text-blue-light">
-                        <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         {ej.observaciones}
                       </p>
                     )}
