@@ -19,7 +19,7 @@ export type Desafio = {
 
 export type ResumenEntrenamiento = {
   hoyISO: string;
-  record: { ejercicio: string; peso: number } | null;
+  record: { ejercicio: string; peso: number; fecha: string | null } | null;
   semana: DiaEntrenamiento[];
   sesionesEstaSemana: number;
   sesionesEsteMes: number;
@@ -141,6 +141,8 @@ function resumenDemo(): ResumenEntrenamiento {
   const hoy = new Date();
   const hoyISO = fechaISO(hoy);
   const DIAS_DE_ENTRENO = new Set([1, 3, 5]);
+  const hace12Dias = new Date(hoy);
+  hace12Dias.setDate(hace12Dias.getDate() - 12);
 
   const semana: DiaEntrenamiento[] = fechasDeLaSemana(hoy).map((d, i) => {
     const fecha = fechaISO(d);
@@ -159,7 +161,7 @@ function resumenDemo(): ResumenEntrenamiento {
 
   return {
     hoyISO,
-    record: { ejercicio: "Sentadilla", peso: 100 },
+    record: { ejercicio: "Sentadilla", peso: 100, fecha: fechaISO(hace12Dias) },
     semana,
     sesionesEstaSemana,
     sesionesEsteMes: 6,
@@ -199,7 +201,7 @@ export async function getResumenEntrenamiento(alumno: Alumno | null): Promise<Re
       .lte("fecha", hoyISO),
     supabase
       .from("records_por_alumno")
-      .select("ejercicio, peso_maximo")
+      .select("ejercicio, ejercicio_id, peso_maximo")
       .eq("alumno_id", alumnoId)
       .order("peso_maximo", { ascending: false })
       .limit(1),
@@ -221,8 +223,34 @@ export async function getResumenEntrenamiento(alumno: Alumno | null): Promise<Re
   const sesionesEsteMes = [...fechasConSesion].filter((f) => f >= inicioMesISO).length;
   const rachaActual = calcularRacha(hoy, fechasPlanificadas, fechasConSesion);
 
-  const primerRecord = recordRows?.[0] as { ejercicio: string; peso_maximo: number } | undefined;
-  const record = primerRecord ? { ejercicio: primerRecord.ejercicio, peso: Number(primerRecord.peso_maximo) } : null;
+  const primerRecord = recordRows?.[0] as
+    | { ejercicio: string; ejercicio_id: string; peso_maximo: number }
+    | undefined;
+
+  let fechaRecord: string | null = null;
+  if (primerRecord) {
+    // La vista records_por_alumno solo agrega el peso máximo; para saber
+    // cuándo se logró hay que volver a las series que lo componen.
+    const { data: fechaRows } = await supabase
+      .from("sesion_series")
+      .select("peso, sesion_ejercicios!inner(ejercicio_id, sesiones!inner(alumno_id, fecha))")
+      .eq("sesion_ejercicios.ejercicio_id", primerRecord.ejercicio_id)
+      .eq("sesion_ejercicios.sesiones.alumno_id", alumnoId)
+      .order("peso", { ascending: false })
+      .limit(1);
+
+    type FilaFecha = { sesion_ejercicios: { sesiones: { fecha: string } | { fecha: string }[] } | { sesiones: { fecha: string } | { fecha: string }[] }[] };
+    const fila = fechaRows?.[0] as FilaFecha | undefined;
+    if (fila) {
+      const se = Array.isArray(fila.sesion_ejercicios) ? fila.sesion_ejercicios[0] : fila.sesion_ejercicios;
+      const sesionInfo = se ? (Array.isArray(se.sesiones) ? se.sesiones[0] : se.sesiones) : undefined;
+      fechaRecord = sesionInfo?.fecha ?? null;
+    }
+  }
+
+  const record = primerRecord
+    ? { ejercicio: primerRecord.ejercicio, peso: Number(primerRecord.peso_maximo), fecha: fechaRecord }
+    : null;
 
   const desafios: Desafio[] = [
     { id: "5-entrenamientos", texto: "Completar 5 entrenamientos", completado: sesionesEsteMes >= 5 },

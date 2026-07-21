@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   CalendarCheck,
@@ -14,7 +15,6 @@ import {
   Dumbbell,
   Flame,
   History,
-  Loader2,
   Lock,
   Moon,
   Target,
@@ -26,6 +26,7 @@ import type {
   ResumenEntrenamiento,
   SesionRegistrada,
 } from "@/lib/rutinas";
+import { vibrar } from "@/lib/haptics";
 import { obtenerSemanaAction } from "./actions";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
@@ -51,6 +52,20 @@ const DIAS_AVISO_VENCIMIENTO = 7;
 function diasHasta(fecha: string, hoyISO: string): number {
   const MS_POR_DIA = 1000 * 60 * 60 * 24;
   return Math.round((parsearFecha(fecha).getTime() - parsearFecha(hoyISO).getTime()) / MS_POR_DIA);
+}
+
+/** "hoy" / "ayer" / "hace N días|semanas|meses" para una fecha pasada. */
+function haceTiempo(fecha: string, hoyISO: string): string {
+  const dias = Math.max(0, diasHasta(hoyISO, fecha));
+  if (dias === 0) return "hoy";
+  if (dias === 1) return "ayer";
+  if (dias < 7) return `hace ${dias} días`;
+  if (dias < 30) {
+    const semanas = Math.round(dias / 7);
+    return `hace ${semanas} semana${semanas === 1 ? "" : "s"}`;
+  }
+  const meses = Math.round(dias / 30);
+  return `hace ${meses} mes${meses === 1 ? "" : "es"}`;
 }
 
 export function EntrenamientoDashboard({
@@ -84,6 +99,35 @@ export function EntrenamientoDashboard({
 
   const diasParaVencer = periodoFin ? diasHasta(periodoFin, hoyISO) : null;
   const porVencer = diasParaVencer !== null && diasParaVencer >= 0 && diasParaVencer <= DIAS_AVISO_VENCIMIENTO;
+
+  // Detecta desafíos que acaban de pasar a completado y la racha que acaba
+  // de subir (comparado contra el resumen anterior) para darles un pulso de
+  // celebración en vez de que el número cambie en silencio.
+  const desafiosKey = desafios.map((d) => `${d.id}:${d.completado}`).join(",");
+  const desafiosPrevios = useRef(new Map(desafios.map((d) => [d.id, d.completado])));
+  const rachaPrevia = useRef(rachaActual);
+  const [celebrando, setCelebrando] = useState<Set<string>>(new Set());
+  const [rachaCelebrando, setRachaCelebrando] = useState(false);
+
+  useEffect(() => {
+    const nuevos = desafios.filter((d) => d.completado && desafiosPrevios.current.get(d.id) === false);
+    desafiosPrevios.current = new Map(desafios.map((d) => [d.id, d.completado]));
+    if (nuevos.length === 0) return;
+    setCelebrando(new Set(nuevos.map((d) => d.id)));
+    vibrar([10, 40, 10]);
+    const t = setTimeout(() => setCelebrando(new Set()), 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desafiosKey]);
+
+  useEffect(() => {
+    const subio = rachaActual > rachaPrevia.current;
+    rachaPrevia.current = rachaActual;
+    if (!subio) return;
+    setRachaCelebrando(true);
+    const t = setTimeout(() => setRachaCelebrando(false), 1200);
+    return () => clearTimeout(t);
+  }, [rachaActual]);
 
   const rangoLabel = useMemo(() => {
     if (semana.some((d) => d.fecha === hoyISO)) return "Esta semana";
@@ -133,10 +177,7 @@ export function EntrenamientoDashboard({
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-            {cargandoSemana && <Loader2 className="h-4 w-4 animate-spin text-blue-light" />}
-            {rangoLabel}
-          </h2>
+          <h2 className="text-lg font-bold text-ink">{rangoLabel}</h2>
           <button
             type="button"
             onClick={() => irASemana(sumarDias(semana[0].fecha, 7))}
@@ -148,37 +189,45 @@ export function EntrenamientoDashboard({
           </button>
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5">
-          {semana.map((dia) => {
-            const esSeleccionada = dia.fecha === seleccionada;
-            const base = "hover-select flex flex-col items-center gap-1 rounded-md p-2 text-center transition-colors sm:p-3";
-            const porEstado =
-              dia.estado === "completado"
-                ? "bg-blue text-ink"
-                : dia.estado === "hoy"
-                  ? "border border-blue-light bg-surface-high text-ink"
-                  : dia.estado === "pendiente"
-                    ? "bg-surface-high text-body"
-                    : "text-muted opacity-60";
-            // ring-inset (no outline): un outline con offset se corta contra los
-            // bordes del contenedor con overflow-x-auto (clipea también en Y).
-            const anillo = esSeleccionada ? "ring-2 ring-inset ring-blue-light" : "";
+        {cargandoSemana ? (
+          <div className="grid grid-cols-7 gap-1.5">
+            {Array.from({ length: 7 }, (_, i) => (
+              <div key={i} className="h-[68px] animate-pulse rounded-md bg-surface-high sm:h-[76px]" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-7 gap-1.5">
+            {semana.map((dia) => {
+              const esSeleccionada = dia.fecha === seleccionada;
+              const base = "hover-select flex flex-col items-center gap-1 rounded-md p-2 text-center transition-colors sm:p-3";
+              const porEstado =
+                dia.estado === "completado"
+                  ? "bg-blue text-ink"
+                  : dia.estado === "hoy"
+                    ? "border border-blue-light bg-surface-high text-ink"
+                    : dia.estado === "pendiente"
+                      ? "bg-surface-high text-body"
+                      : "text-muted opacity-60";
+              // ring-inset (no outline): un outline con offset se corta contra los
+              // bordes del contenedor con overflow-x-auto (clipea también en Y).
+              const anillo = esSeleccionada ? "ring-2 ring-inset ring-blue-light" : "";
 
-            return (
-              <button
-                key={dia.fecha}
-                onClick={() => setSeleccionada(dia.fecha)}
-                className={`${base} ${porEstado} ${anillo}`}
-              >
-                <span className="text-[0.65rem] font-bold uppercase tracking-wide opacity-80">
-                  {dia.diaSemana}
-                </span>
-                <span className="text-lg font-extrabold">{dia.numero}</span>
-                {dia.estado === "pendiente" && <span className="h-1.5 w-1.5 rounded-full bg-blue-light" />}
-              </button>
-            );
-          })}
-        </div>
+              return (
+                <button
+                  key={dia.fecha}
+                  onClick={() => setSeleccionada(dia.fecha)}
+                  className={`${base} ${porEstado} ${anillo}`}
+                >
+                  <span className="text-[0.65rem] font-bold uppercase tracking-wide opacity-80">
+                    {dia.diaSemana}
+                  </span>
+                  <span className="text-lg font-extrabold">{dia.numero}</span>
+                  {dia.estado === "pendiente" && <span className="h-1.5 w-1.5 rounded-full bg-blue-light" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="flex items-center gap-4 text-sm text-body">
           <span className="flex items-center gap-1.5">
@@ -250,6 +299,9 @@ export function EntrenamientoDashboard({
               <span className="ml-1 font-sans text-lg font-bold normal-case text-muted">kg</span>
             </p>
             <p className="mt-1 text-sm text-body">{record.ejercicio}, serie más pesada</p>
+            {record.fecha && (
+              <p className="text-xs text-muted">{haceTiempo(record.fecha, hoyISO)}</p>
+            )}
           </div>
           <span className="glow-blue flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue text-ink">
             <Trophy className="h-5 w-5" />
@@ -259,21 +311,35 @@ export function EntrenamientoDashboard({
 
       <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
         <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
+          <motion.span
+            animate={rachaCelebrando ? { scale: [1, 1.25, 1] } : { scale: 1 }}
+            transition={{ duration: 0.5, ease: "easeOut" }}
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-blue-light ${
+              rachaCelebrando ? "glow-blue bg-blue text-ink" : "bg-surface-high"
+            }`}
+          >
             <Flame className="h-5 w-5" />
-          </span>
+          </motion.span>
           <div>
-            <p className="font-bold text-ink">{rachaActual} entrenamientos seguidos</p>
+            <motion.p
+              animate={rachaCelebrando ? { scale: [1, 1.08, 1] } : { scale: 1 }}
+              transition={{ duration: 0.5, ease: "easeOut" }}
+              className="font-bold text-ink"
+            >
+              {rachaActual} entrenamientos seguidos
+            </motion.p>
             <p className="text-sm text-muted">Tu racha actual, no la cortes.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {desafios.map((d) => (
-            <span
+            <motion.span
               key={d.id}
+              animate={celebrando.has(d.id) ? { scale: [1, 1.2, 1] } : { scale: 1 }}
+              transition={{ duration: 0.5, ease: "easeOut" }}
               className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${
                 d.completado ? "bg-blue text-ink" : "border border-surface-high text-muted"
-              }`}
+              } ${celebrando.has(d.id) ? "glow-blue" : ""}`}
             >
               {d.completado ? (
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -281,7 +347,7 @@ export function EntrenamientoDashboard({
                 <Circle className="h-3.5 w-3.5" />
               )}
               {d.texto}
-            </span>
+            </motion.span>
           ))}
         </div>
       </section>

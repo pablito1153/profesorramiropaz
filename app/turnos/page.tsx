@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, CalendarDays, Clock, Loader2, User } from "lucide-react";
 import { isDemo } from "@/lib/supabase";
+import { vibrar } from "@/lib/haptics";
 import {
   fechaLegible,
   getTurnosDisponibles,
@@ -112,6 +113,7 @@ export default function TurnosPage() {
           nombre: nombre.trim(),
         });
         setMostrarToast(true);
+        vibrar(15);
       } else {
         setErrorReserva(
           "Ups, ese horario se acaba de ocupar. Elegí otro, por favor.",

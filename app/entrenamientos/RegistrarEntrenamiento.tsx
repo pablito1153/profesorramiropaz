@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useActionState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, CheckCircle2, Dumbbell, Loader2, Play, PlayCircle, X } from "lucide-react";
+import { AlertCircle, Dumbbell, Loader2, Play, PlayCircle, X } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, SesionRegistrada } from "@/lib/rutinas";
+import { vibrar } from "@/lib/haptics";
+import { SuccessToast } from "@/components/SuccessToast";
 import { guardarSesionAction, type GuardarSesionState } from "./actions";
 
 export function RegistrarEntrenamiento({
@@ -22,6 +24,23 @@ export function RegistrarEntrenamiento({
   );
   const [mediaAbierta, setMediaAbierta] = useState<Set<string>>(new Set());
   const [mediaAmpliada, setMediaAmpliada] = useState<MediaEjercicio | null>(null);
+  const [mostrarToast, setMostrarToast] = useState(false);
+
+  // El toast se dispara ajustando estado durante el render al detectar que
+  // `state` cambió (patrón recomendado por React para esto, ver "Adjusting
+  // some state when a prop changes"), no en un efecto: evita el set-state-
+  // en-efecto que dispararía un render en cascada solo para reflejar algo
+  // que ya sabemos durante el render mismo. La vibración sí va en un
+  // efecto aparte porque es una llamada a una API externa, no estado.
+  const [ultimoStateVisto, setUltimoStateVisto] = useState(state);
+  if (state !== ultimoStateVisto) {
+    setUltimoStateVisto(state);
+    if (state?.ok === true) setMostrarToast(true);
+  }
+
+  useEffect(() => {
+    if (state?.ok === true) vibrar(15);
+  }, [state]);
 
   function toggleMedia(ejercicioId: string) {
     setMediaAbierta((prev) => {
@@ -155,13 +174,6 @@ export function RegistrarEntrenamiento({
         </div>
       )}
 
-      {state?.ok === true && (
-        <div className="flex items-center gap-3 rounded-lg bg-surface-high p-4 text-sm text-ink">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-blue-light" />
-          Entrenamiento guardado.
-        </div>
-      )}
-
       <button
         type="submit"
         disabled={pending}
@@ -171,6 +183,16 @@ export function RegistrarEntrenamiento({
         {sesion ? "Actualizar entrenamiento" : "Guardar entrenamiento"}
       </button>
     </form>
+
+    <AnimatePresence>
+      {mostrarToast && (
+        <SuccessToast
+          titulo="¡Entrenamiento guardado!"
+          descripcion={sesion ? "Actualizamos tus datos de hoy." : "Sumaste un entrenamiento más a tu racha."}
+          onClose={() => setMostrarToast(false)}
+        />
+      )}
+    </AnimatePresence>
 
     <AnimatePresence>
       {mediaAmpliada && (
