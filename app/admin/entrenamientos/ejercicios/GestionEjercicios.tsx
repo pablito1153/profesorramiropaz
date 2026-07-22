@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useActionState } from "react";
-import { ChevronDown, Dumbbell, Film, ImagePlus, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Dumbbell, Film, ImagePlus, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { comprimirImagen } from "@/lib/media-client";
 import { normalizarTexto } from "@/lib/texto";
 import { useConfirm } from "@/components/useConfirm";
 import {
   agregarYoutubeAction,
+  alternarFavoritoAction,
   crearEjercicioAction,
   editarEjercicioAction,
   eliminarEjercicioAction,
@@ -19,7 +20,13 @@ import {
 } from "./actions";
 
 type MediaEjercicio = { id: string; tipo: "imagen" | "youtube"; url: string; orden: number };
-type EjercicioConMedia = { id: string; nombre: string; categoria: string | null; media: MediaEjercicio[] };
+type EjercicioConMedia = {
+  id: string;
+  nombre: string;
+  categoria: string | null;
+  favorito: boolean;
+  media: MediaEjercicio[];
+};
 
 const MAX_MEDIA = 4;
 const SIN_CATEGORIA = "Sin categoría";
@@ -31,10 +38,20 @@ export function GestionEjercicios() {
   const [expandidoId, setExpandidoId] = useState<string | null>(null);
   const [filtro, setFiltro] = useState("");
   const [busqueda, setBusqueda] = useState("");
+  const [soloFavoritos, setSoloFavoritos] = useState(false);
 
   function recargar() {
     listarEjerciciosConMediaAction().then(setEjercicios);
     listarCategoriasAction().then(setCategorias);
+  }
+
+  function alternarFavorito(id: string, favorito: boolean) {
+    setEjercicios((prev) => prev?.map((e) => (e.id === id ? { ...e, favorito } : e)) ?? prev);
+    alternarFavoritoAction(id, favorito).then((res) => {
+      if (!res?.ok) {
+        setEjercicios((prev) => prev?.map((e) => (e.id === id ? { ...e, favorito: !favorito } : e)) ?? prev);
+      }
+    });
   }
 
   useEffect(() => {
@@ -53,6 +70,9 @@ export function GestionEjercicios() {
   const grupos = useMemo(() => {
     if (!ejercicios) return [];
     let visibles = filtro ? ejercicios.filter((e) => (e.categoria ?? SIN_CATEGORIA) === filtro) : ejercicios;
+    if (soloFavoritos) {
+      visibles = visibles.filter((e) => e.favorito);
+    }
     const busquedaNorm = normalizarTexto(busqueda.trim());
     if (busquedaNorm) {
       visibles = visibles.filter((e) => normalizarTexto(e.nombre).includes(busquedaNorm));
@@ -62,10 +82,13 @@ export function GestionEjercicios() {
       const clave = ej.categoria ?? SIN_CATEGORIA;
       (porCategoria.get(clave) ?? porCategoria.set(clave, []).get(clave)!).push(ej);
     }
+    for (const items of porCategoria.values()) {
+      items.sort((a, b) => Number(b.favorito) - Number(a.favorito) || a.nombre.localeCompare(b.nombre));
+    }
     return Array.from(porCategoria.entries()).sort(([a], [b]) =>
       a === SIN_CATEGORIA ? 1 : b === SIN_CATEGORIA ? -1 : a.localeCompare(b),
     );
-  }, [ejercicios, filtro, busqueda]);
+  }, [ejercicios, filtro, busqueda, soloFavoritos]);
 
   if (!ejercicios) {
     return (
@@ -155,6 +178,20 @@ export function GestionEjercicios() {
             )}
           </div>
 
+          <button
+            type="button"
+            onClick={() => setSoloFavoritos((v) => !v)}
+            aria-pressed={soloFavoritos}
+            className={`flex w-fit items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
+              soloFavoritos
+                ? "border-blue-light bg-blue-light/10 text-blue-light"
+                : "border-surface-high text-muted hover:border-blue-light hover:text-blue-light"
+            }`}
+          >
+            <Star className={`h-3.5 w-3.5 ${soloFavoritos ? "fill-blue-light" : ""}`} />
+            Sólo favoritos
+          </button>
+
           {grupos.length === 0 && (
             <p className="text-center text-sm text-muted">No hay ejercicios que coincidan con la búsqueda.</p>
           )}
@@ -180,6 +217,7 @@ export function GestionEjercicios() {
                       expandido={expandidoId === ej.id}
                       onToggle={() => setExpandidoId(expandidoId === ej.id ? null : ej.id)}
                       onCambio={recargar}
+                      onToggleFavorito={alternarFavorito}
                       confirm={confirm}
                     />
                   ))}
@@ -198,12 +236,14 @@ function FilaEjercicio({
   expandido,
   onToggle,
   onCambio,
+  onToggleFavorito,
   confirm,
 }: {
   ejercicio: EjercicioConMedia;
   expandido: boolean;
   onToggle: () => void;
   onCambio: () => void;
+  onToggleFavorito: (id: string, favorito: boolean) => void;
   confirm: ReturnType<typeof useConfirm>["confirm"];
 }) {
   const [editando, setEditando] = useState(false);
@@ -364,6 +404,16 @@ function FilaEjercicio({
               <Pencil className="h-4 w-4" />
             </button>
           )}
+          <button
+            onClick={() => onToggleFavorito(ejercicio.id, !ejercicio.favorito)}
+            aria-label={ejercicio.favorito ? `Quitar ${ejercicio.nombre} de favoritos` : `Marcar ${ejercicio.nombre} como favorito`}
+            aria-pressed={ejercicio.favorito}
+            className={`transition-colors ${
+              ejercicio.favorito ? "text-blue-light" : "text-muted hover:text-blue-light"
+            }`}
+          >
+            <Star className={`h-4 w-4 ${ejercicio.favorito ? "fill-blue-light" : ""}`} />
+          </button>
           <button
             onClick={eliminar}
             disabled={pending}

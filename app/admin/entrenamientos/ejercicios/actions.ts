@@ -5,6 +5,7 @@ import { getAdminActual } from "@/lib/admin-auth";
 import {
   agregarMediaImagen,
   agregarMediaYoutube,
+  alternarFavorito,
   crearEjercicio,
   editarEjercicio,
   eliminarEjercicio,
@@ -51,6 +52,17 @@ export async function editarEjercicioAction(id: string, nombre: string, categori
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/ejercicios");
+  return { ok: true };
+}
+
+export async function alternarFavoritoAction(id: string, favorito: boolean): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const resultado = await alternarFavorito(id, favorito);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/ejercicios");
+  revalidatePath("/admin/entrenamientos");
   return { ok: true };
 }
 

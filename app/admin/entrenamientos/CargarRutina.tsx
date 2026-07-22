@@ -24,7 +24,7 @@ const NOMBRES_MES = [
 ];
 
 type Alumno = { id: string; nombre: string; email: string };
-type Ejercicio = { id: string; nombre: string; categoria: string | null };
+type Ejercicio = { id: string; nombre: string; categoria: string | null; favorito: boolean };
 
 function fechaISO(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

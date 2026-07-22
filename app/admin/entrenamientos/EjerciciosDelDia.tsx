@@ -15,7 +15,7 @@ import {
   moverBloqueAction,
 } from "./actions";
 
-type Ejercicio = { id: string; nombre: string; categoria: string | null };
+type Ejercicio = { id: string; nombre: string; categoria: string | null; favorito: boolean };
 
 const BLOQUES_SUGERIDOS = ["Activación", "Movilidad", "Bloque 1", "Bloque 2", "Bloque 3"];
 

@@ -13,7 +13,7 @@ export type AlumnoResumen = {
   periodoFin: string | null;
   estadoPeriodo: EstadoPeriodo;
 };
-export type Ejercicio = { id: string; nombre: string; categoria: string | null };
+export type Ejercicio = { id: string; nombre: string; categoria: string | null; favorito: boolean };
 
 const DIAS_AVISO_VENCIMIENTO = 7;
 
@@ -91,7 +91,7 @@ export async function listarEjercicios(): Promise<Ejercicio[]> {
   if (!supabaseAdmin) return [];
   const { data } = await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria")
+    .select("id, nombre, categoria, favorito")
     .order("categoria", { nullsFirst: false })
     .order("nombre");
   return data ?? [];

@@ -6,6 +6,7 @@ export type EjercicioConMedia = {
   id: string;
   nombre: string;
   categoria: string | null;
+  favorito: boolean;
   media: MediaEjercicio[];
 };
 
@@ -36,7 +37,7 @@ export async function listarEjerciciosConMedia(): Promise<EjercicioConMedia[]> {
 
   const { data } = await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, ejercicio_media(id, tipo, valor, orden)")
+    .select("id, nombre, categoria, favorito, ejercicio_media(id, tipo, valor, orden)")
     .order("nombre");
 
   return (data ?? []).map((row) => {
@@ -44,12 +45,14 @@ export async function listarEjerciciosConMedia(): Promise<EjercicioConMedia[]> {
       id: string;
       nombre: string;
       categoria: string | null;
+      favorito: boolean;
       ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string; orden: number }[] | null;
     };
     return {
       id: r.id,
       nombre: r.nombre,
       categoria: r.categoria,
+      favorito: r.favorito,
       media: (r.ejercicio_media ?? [])
         .map((m) => ({ id: m.id, tipo: m.tipo, url: m.tipo === "imagen" ? urlPublica(m.valor) : m.valor, orden: m.orden }))
         .sort((a, b) => a.orden - b.orden),
@@ -102,6 +105,15 @@ export async function editarEjercicio(
       error: error.code === "23505" ? "Ya existe un ejercicio con ese nombre." : "No se pudo actualizar.",
     };
   }
+  return { ok: true };
+}
+
+export async function alternarFavorito(id: string, favorito: boolean): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const { error } = await supabaseAdmin.from("ejercicios").update({ favorito }).eq("id", id);
+  if (error) return { error: "No se pudo actualizar el favorito." };
+
   return { ok: true };
 }
 

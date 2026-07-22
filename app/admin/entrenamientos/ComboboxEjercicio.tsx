@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Search, Star, X } from "lucide-react";
 import { normalizarTexto } from "@/lib/texto";
 
-type Ejercicio = { id: string; nombre: string; categoria: string | null };
+type Ejercicio = { id: string; nombre: string; categoria: string | null; favorito: boolean };
 
 const CLAVE_RECIENTES = "entrenamientos:ejercicios-recientes";
 const MAX_RECIENTES = 8;
@@ -121,12 +121,20 @@ export function ComboboxEjercicio({
     return () => document.removeEventListener("mousedown", alHacerClickFuera);
   }, []);
 
-  const recientes = useMemo(
-    () => recientesIds.map((id) => ejercicios.find((e) => e.id === id)).filter((e): e is Ejercicio => !!e),
-    [recientesIds, ejercicios],
+  const favoritos = useMemo(
+    () => ejercicios.filter((e) => e.favorito).sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    [ejercicios],
   );
 
-  const resultados = query.trim() ? buscarEjercicios(ejercicios, query) : recientes;
+  const recientes = useMemo(() => {
+    const idsFavoritos = new Set(favoritos.map((e) => e.id));
+    return recientesIds
+      .map((id) => ejercicios.find((e) => e.id === id))
+      .filter((e): e is Ejercicio => !!e && !idsFavoritos.has(e.id));
+  }, [recientesIds, ejercicios, favoritos]);
+
+  const sinBusqueda = useMemo(() => [...favoritos, ...recientes], [favoritos, recientes]);
+  const resultados = query.trim() ? buscarEjercicios(ejercicios, query) : sinBusqueda;
 
   function elegir(ej: Ejercicio) {
     onChange(ej.id);
@@ -207,29 +215,37 @@ export function ComboboxEjercicio({
               {query.trim() ? "Sin resultados." : "Escribí para buscar entre los ejercicios."}
             </li>
           ) : (
-            <>
-              {!query.trim() && recientes.length > 0 && (
-                <li className="px-3 pt-2 text-xs font-bold uppercase tracking-wide text-muted">
-                  Usados recientemente
-                </li>
-              )}
-              {resultados.map((ej, i) => (
-                <li key={ej.id} role="option" aria-selected={i === indiceActivo}>
+            resultados.map((ej, i) => (
+              <Fragment key={ej.id}>
+                {!query.trim() && i === 0 && favoritos.length > 0 && (
+                  <li className="px-3 pt-2 text-xs font-bold uppercase tracking-wide text-muted">Favoritos</li>
+                )}
+                {!query.trim() && i === favoritos.length && recientes.length > 0 && (
+                  <li className="px-3 pt-2 text-xs font-bold uppercase tracking-wide text-muted">
+                    Usados recientemente
+                  </li>
+                )}
+                <li role="option" aria-selected={i === indiceActivo}>
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => elegir(ej)}
                     onMouseEnter={() => setIndiceActivo(i)}
-                    className={`flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-sm transition-colors ${
+                    className={`flex w-full items-start gap-1.5 px-3 py-2 text-left text-sm transition-colors ${
                       i === indiceActivo ? "bg-blue/20 text-ink" : "text-body"
                     }`}
                   >
-                    <span>{resaltar(ej.nombre, query)}</span>
-                    {ej.categoria && <span className="text-xs text-muted">{ej.categoria}</span>}
+                    {ej.favorito && (
+                      <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-blue-light text-blue-light" />
+                    )}
+                    <span className="flex flex-col gap-0.5">
+                      <span>{resaltar(ej.nombre, query)}</span>
+                      {ej.categoria && <span className="text-xs text-muted">{ej.categoria}</span>}
+                    </span>
                   </button>
                 </li>
-              ))}
-            </>
+              </Fragment>
+            ))
           )}
         </ul>
       )}
