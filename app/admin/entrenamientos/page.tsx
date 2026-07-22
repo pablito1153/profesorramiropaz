@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { Dumbbell, LayoutTemplate, LogOut, Users } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
 import { logout } from "@/app/admin/login/actions";
-import { CargarRutina } from "./CargarRutina";
 
 export default async function AdminEntrenamientosPage() {
   const admin = await getAdminActual();
@@ -79,8 +78,6 @@ export default async function AdminEntrenamientosPage() {
             </span>
           </span>
         </Link>
-
-        <CargarRutina />
       </div>
     </main>
   );

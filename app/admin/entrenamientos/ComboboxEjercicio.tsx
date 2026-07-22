@@ -1,14 +1,14 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Search, Star, X } from "lucide-react";
+import { Clock, Flame, Search, Star, User, X } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { normalizarTexto } from "@/lib/texto";
 
 type Ejercicio = { id: string; nombre: string; categoria: string | null; favorito: boolean };
 
-const CLAVE_RECIENTES = "entrenamientos:ejercicios-recientes";
-const MAX_RECIENTES = 8;
 const LIMITE_RESULTADOS = 40;
+const CANTIDAD_SUGERENCIAS = 8;
 
 /**
  * Cuanto más chico el puntaje, mejor el resultado:
@@ -71,33 +71,45 @@ function resaltar(nombre: string, query: string) {
   );
 }
 
-function leerRecientes(): string[] {
-  try {
-    const crudo = localStorage.getItem(CLAVE_RECIENTES);
-    return crudo ? JSON.parse(crudo) : [];
-  } catch {
-    return [];
-  }
-}
+type Seccion = { titulo: string; icono: LucideIcon; items: Ejercicio[] };
 
-function guardarReciente(id: string) {
-  try {
-    const actuales = leerRecientes().filter((r) => r !== id);
-    actuales.unshift(id);
-    localStorage.setItem(CLAVE_RECIENTES, JSON.stringify(actuales.slice(0, MAX_RECIENTES)));
-  } catch {
-    // localStorage no disponible (ej: modo privado); no es crítico, se busca igual
+/** Arma las secciones sugeridas evitando que un mismo ejercicio se repita en más de una. */
+function armarSecciones(
+  favoritos: Ejercicio[],
+  recientes: Ejercicio[],
+  entrenados: Ejercicio[],
+  masUtilizados: Ejercicio[],
+): Seccion[] {
+  const usados = new Set<string>();
+  function tomar(lista: Ejercicio[]): Ejercicio[] {
+    const elegidos = lista.filter((e) => !usados.has(e.id)).slice(0, CANTIDAD_SUGERENCIAS);
+    elegidos.forEach((e) => usados.add(e.id));
+    return elegidos;
   }
+
+  const secciones: Seccion[] = [
+    { titulo: "Favoritos", icono: Star, items: tomar(favoritos) },
+    { titulo: "Recientes", icono: Clock, items: tomar(recientes) },
+    { titulo: "Ya entrenados", icono: User, items: tomar(entrenados) },
+    { titulo: "Más utilizados", icono: Flame, items: tomar(masUtilizados) },
+  ];
+  return secciones.filter((s) => s.items.length > 0);
 }
 
 /** Buscador tipo-y-filtrá para elegir un ejercicio entre los ~800 del catálogo. */
 export function ComboboxEjercicio({
   ejercicios,
+  recientes,
+  masUtilizados,
+  entrenados,
   value,
   onChange,
   placeholder = "Buscar ejercicio…",
 }: {
   ejercicios: Ejercicio[];
+  recientes: Ejercicio[];
+  masUtilizados: Ejercicio[];
+  entrenados: Ejercicio[];
   value: string;
   onChange: (id: string) => void;
   placeholder?: string;
@@ -106,9 +118,6 @@ export function ComboboxEjercicio({
   const [query, setQuery] = useState(seleccionado?.nombre ?? "");
   const [abierto, setAbierto] = useState(false);
   const [indiceActivo, setIndiceActivo] = useState(0);
-  const [recientesIds, setRecientesIds] = useState<string[]>(() =>
-    typeof window === "undefined" ? [] : leerRecientes(),
-  );
   const raiz = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -126,22 +135,29 @@ export function ComboboxEjercicio({
     [ejercicios],
   );
 
-  const recientes = useMemo(() => {
-    const idsFavoritos = new Set(favoritos.map((e) => e.id));
-    return recientesIds
-      .map((id) => ejercicios.find((e) => e.id === id))
-      .filter((e): e is Ejercicio => !!e && !idsFavoritos.has(e.id));
-  }, [recientesIds, ejercicios, favoritos]);
+  const secciones = useMemo(
+    () => armarSecciones(favoritos, recientes, entrenados, masUtilizados),
+    [favoritos, recientes, entrenados, masUtilizados],
+  );
 
-  const sinBusqueda = useMemo(() => [...favoritos, ...recientes], [favoritos, recientes]);
+  // Índice (dentro de `resultados`) donde arranca cada sección, para dibujar el título arriba.
+  const encabezadosPorIndice = useMemo(() => {
+    const mapa = new Map<number, { titulo: string; Icono: LucideIcon }>();
+    let acc = 0;
+    for (const s of secciones) {
+      mapa.set(acc, { titulo: s.titulo, Icono: s.icono });
+      acc += s.items.length;
+    }
+    return mapa;
+  }, [secciones]);
+
+  const sinBusqueda = useMemo(() => secciones.flatMap((s) => s.items), [secciones]);
   const resultados = query.trim() ? buscarEjercicios(ejercicios, query) : sinBusqueda;
 
   function elegir(ej: Ejercicio) {
     onChange(ej.id);
     setQuery(ej.nombre);
     setAbierto(false);
-    guardarReciente(ej.id);
-    setRecientesIds(leerRecientes());
   }
 
   function limpiar() {
@@ -215,37 +231,38 @@ export function ComboboxEjercicio({
               {query.trim() ? "Sin resultados." : "Escribí para buscar entre los ejercicios."}
             </li>
           ) : (
-            resultados.map((ej, i) => (
-              <Fragment key={ej.id}>
-                {!query.trim() && i === 0 && favoritos.length > 0 && (
-                  <li className="px-3 pt-2 text-xs font-bold uppercase tracking-wide text-muted">Favoritos</li>
-                )}
-                {!query.trim() && i === favoritos.length && recientes.length > 0 && (
-                  <li className="px-3 pt-2 text-xs font-bold uppercase tracking-wide text-muted">
-                    Usados recientemente
+            resultados.map((ej, i) => {
+              const encabezado = query.trim() ? undefined : encabezadosPorIndice.get(i);
+              return (
+                <Fragment key={ej.id}>
+                  {encabezado && (
+                    <li className="flex items-center gap-1.5 px-3 pt-2 text-xs font-bold uppercase tracking-wide text-muted">
+                      <encabezado.Icono className="h-3 w-3" />
+                      {encabezado.titulo}
+                    </li>
+                  )}
+                  <li role="option" aria-selected={i === indiceActivo}>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => elegir(ej)}
+                      onMouseEnter={() => setIndiceActivo(i)}
+                      className={`flex w-full items-start gap-1.5 px-3 py-2 text-left text-sm transition-colors ${
+                        i === indiceActivo ? "bg-blue/20 text-ink" : "text-body"
+                      }`}
+                    >
+                      {ej.favorito && (
+                        <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-blue-light text-blue-light" />
+                      )}
+                      <span className="flex flex-col gap-0.5">
+                        <span>{resaltar(ej.nombre, query)}</span>
+                        {ej.categoria && <span className="text-xs text-muted">{ej.categoria}</span>}
+                      </span>
+                    </button>
                   </li>
-                )}
-                <li role="option" aria-selected={i === indiceActivo}>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => elegir(ej)}
-                    onMouseEnter={() => setIndiceActivo(i)}
-                    className={`flex w-full items-start gap-1.5 px-3 py-2 text-left text-sm transition-colors ${
-                      i === indiceActivo ? "bg-blue/20 text-ink" : "text-body"
-                    }`}
-                  >
-                    {ej.favorito && (
-                      <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-blue-light text-blue-light" />
-                    )}
-                    <span className="flex flex-col gap-0.5">
-                      <span>{resaltar(ej.nombre, query)}</span>
-                      {ej.categoria && <span className="text-xs text-muted">{ej.categoria}</span>}
-                    </span>
-                  </button>
-                </li>
-              </Fragment>
-            ))
+                </Fragment>
+              );
+            })
           )}
         </ul>
       )}

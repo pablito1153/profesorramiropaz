@@ -30,6 +30,9 @@ export function EjerciciosDelDia({
   fecha,
   alumnoId,
   ejercicios,
+  recientes,
+  masUtilizados,
+  entrenados,
   plantillas,
   bloques,
   onCambio,
@@ -37,6 +40,9 @@ export function EjerciciosDelDia({
   fecha: string;
   alumnoId: string;
   ejercicios: Ejercicio[];
+  recientes: Ejercicio[];
+  masUtilizados: Ejercicio[];
+  entrenados: Ejercicio[];
   plantillas: Plantilla[];
   bloques: BloquePlanificado[];
   onCambio: () => void;
@@ -52,6 +58,9 @@ export function EjerciciosDelDia({
           key={bloque.id}
           bloque={bloque}
           ejerciciosCatalogo={ejercicios}
+          recientes={recientes}
+          masUtilizados={masUtilizados}
+          entrenados={entrenados}
           esPrimero={idx === 0}
           esUltimo={idx === bloques.length - 1}
           onCambio={onCambio}
@@ -66,12 +75,18 @@ export function EjerciciosDelDia({
 function BloqueDelDia({
   bloque,
   ejerciciosCatalogo,
+  recientes,
+  masUtilizados,
+  entrenados,
   esPrimero,
   esUltimo,
   onCambio,
 }: {
   bloque: BloquePlanificado;
   ejerciciosCatalogo: Ejercicio[];
+  recientes: Ejercicio[];
+  masUtilizados: Ejercicio[];
+  entrenados: Ejercicio[];
   esPrimero: boolean;
   esUltimo: boolean;
   onCambio: () => void;
@@ -304,6 +319,9 @@ function BloqueDelDia({
         <div className="flex flex-col gap-2 rounded-md bg-surface-high p-3">
           <ComboboxEjercicio
             ejercicios={ejerciciosCatalogo}
+            recientes={recientes}
+            masUtilizados={masUtilizados}
+            entrenados={entrenados}
             value={ejercicioId}
             onChange={setEjercicioId}
           />

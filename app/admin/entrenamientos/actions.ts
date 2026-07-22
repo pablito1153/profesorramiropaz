@@ -1,7 +1,14 @@
 "use server";
 
 import { getAdminActual } from "@/lib/admin-auth";
-import { listarAlumnos, listarEjercicios, obtenerRutinaAlumno } from "@/lib/rutina-admin";
+import {
+  listarAlumnos,
+  listarEjercicios,
+  listarEjerciciosEntrenadosAlumno,
+  listarEjerciciosMasUtilizados,
+  listarEjerciciosRecientes,
+  obtenerRutinaAlumno,
+} from "@/lib/rutina-admin";
 import { aplicarPlantilla, listarPlantillas } from "@/lib/plantillas-admin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -13,6 +20,22 @@ export async function listarAlumnosAction() {
 export async function listarEjerciciosAction() {
   if (!(await getAdminActual())) return [];
   return listarEjercicios();
+}
+
+export async function listarEjerciciosRecientesAction() {
+  if (!(await getAdminActual())) return [];
+  return listarEjerciciosRecientes();
+}
+
+export async function listarEjerciciosMasUtilizadosAction() {
+  if (!(await getAdminActual())) return [];
+  return listarEjerciciosMasUtilizados();
+}
+
+export async function listarEjerciciosEntrenadosAction(alumnoId: string) {
+  if (!(await getAdminActual())) return [];
+  if (!alumnoId) return [];
+  return listarEjerciciosEntrenadosAlumno(alumnoId);
 }
 
 export async function obtenerRutinaAction(alumnoId: string) {

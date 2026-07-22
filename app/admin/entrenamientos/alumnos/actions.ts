@@ -9,12 +9,24 @@ import {
   cambiarEstadoAlumno,
   eliminarAlumnoPermanente,
   listarAlumnos,
+  obtenerAlumnoPorId,
+  obtenerHistorialEjerciciosAlumno,
 } from "@/lib/rutina-admin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function listarAlumnosAction() {
   if (!(await getAdminActual())) return [];
   return listarAlumnos();
+}
+
+export async function obtenerAlumnoAction(id: string) {
+  if (!(await getAdminActual())) return null;
+  return obtenerAlumnoPorId(id);
+}
+
+export async function obtenerHistorialEjerciciosAction(id: string) {
+  if (!(await getAdminActual())) return [];
+  return obtenerHistorialEjerciciosAlumno(id);
 }
 
 export type CrearAlumnoState =

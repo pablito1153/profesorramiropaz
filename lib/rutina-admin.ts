@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
-import type { BloquePlanificado, EjercicioPlanificado } from "./rutinas";
+import type { BloquePlanificado, EjercicioPlanificado, HistorialEjercicio } from "./rutinas";
 
 export type EstadoPeriodo = "vencido" | "proximo" | "activo" | "sin-periodo";
 
@@ -43,6 +43,25 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
     periodoFin: a.periodo_fin,
     estadoPeriodo: calcularEstadoPeriodo(a.periodo_fin),
   }));
+}
+
+export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | null> {
+  if (!supabaseAdmin) return null;
+  const { data } = await supabaseAdmin
+    .from("alumnos")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return null;
+  return {
+    id: data.id,
+    nombre: data.nombre,
+    email: data.email,
+    activo: data.activo,
+    periodoInicio: data.periodo_inicio,
+    periodoFin: data.periodo_fin,
+    estadoPeriodo: calcularEstadoPeriodo(data.periodo_fin),
+  };
 }
 
 export async function actualizarAlumno(
@@ -94,6 +113,40 @@ export async function listarEjercicios(): Promise<Ejercicio[]> {
     .select("id, nombre, categoria, favorito")
     .order("categoria", { nullsFirst: false })
     .order("nombre");
+  return data ?? [];
+}
+
+const LIMITE_SUGERENCIAS = 15;
+
+/** Últimos ejercicios usados por el profesor en cualquier planificación (sin duplicados). */
+export async function listarEjerciciosRecientes(limite = LIMITE_SUGERENCIAS): Promise<Ejercicio[]> {
+  if (!supabaseAdmin) return [];
+  const { data } = await supabaseAdmin.rpc("ejercicios_recientes", { p_limit: limite });
+  return data ?? [];
+}
+
+/** Ejercicios ordenados por cantidad de veces que fueron agregados a una planificación (contador incremental). */
+export async function listarEjerciciosMasUtilizados(limite = LIMITE_SUGERENCIAS): Promise<Ejercicio[]> {
+  if (!supabaseAdmin) return [];
+  const { data } = await supabaseAdmin
+    .from("ejercicios")
+    .select("id, nombre, categoria, favorito")
+    .gt("veces_usado", 0)
+    .order("veces_usado", { ascending: false })
+    .limit(limite);
+  return data ?? [];
+}
+
+/** Ejercicios que un alumno puntual ya entrenó, ordenados por última vez asignado. */
+export async function listarEjerciciosEntrenadosAlumno(
+  alumnoId: string,
+  limite = LIMITE_SUGERENCIAS,
+): Promise<Ejercicio[]> {
+  if (!supabaseAdmin) return [];
+  const { data } = await supabaseAdmin.rpc("ejercicios_entrenados_alumno", {
+    p_alumno_id: alumnoId,
+    p_limit: limite,
+  });
   return data ?? [];
 }
 
@@ -150,4 +203,60 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
     (porFecha[r.fecha] ??= []).push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
   }
   return porFecha;
+}
+
+/**
+ * Equivalente admin de `getHistorialEjercicios` (lib/rutinas.ts): los
+ * récords reales del alumno (mejor peso por ejercicio, a partir de las
+ * sesiones que registró desde su propia app), con `supabaseAdmin`.
+ */
+export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promise<HistorialEjercicio[]> {
+  if (!supabaseAdmin) return [];
+
+  const { data } = await supabaseAdmin
+    .from("sesiones")
+    .select(
+      "fecha, sesion_ejercicios(ejercicio_id, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+    )
+    .eq("alumno_id", alumnoId)
+    .order("fecha", { ascending: false });
+
+  type Row = {
+    fecha: string;
+    sesion_ejercicios: {
+      ejercicio_id: string;
+      ejercicios: { nombre: string } | { nombre: string }[] | null;
+      sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
+    }[];
+  };
+
+  const porEjercicio = new Map<string, HistorialEjercicio>();
+
+  for (const row of (data ?? []) as Row[]) {
+    for (const se of row.sesion_ejercicios ?? []) {
+      const series = (se.sesion_series ?? [])
+        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
+        .sort((a, b) => a.numeroSerie - b.numeroSerie);
+      if (series.length === 0) continue;
+
+      const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
+      const nombre = ejercicio?.nombre ?? "Ejercicio";
+      const maxSerie = Math.max(...series.map((s) => s.peso));
+
+      const entrada = porEjercicio.get(se.ejercicio_id);
+      if (entrada) {
+        entrada.sesiones.push({ fecha: row.fecha, series });
+        entrada.mejorPeso = Math.max(entrada.mejorPeso, maxSerie);
+      } else {
+        porEjercicio.set(se.ejercicio_id, {
+          ejercicioId: se.ejercicio_id,
+          nombre,
+          mejorPeso: maxSerie,
+          sesiones: [{ fecha: row.fecha, series }],
+        });
+      }
+    }
+  }
+
+  return Array.from(porEjercicio.values());
 }

@@ -1,31 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useActionState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronDown,
-  Copy,
-  Loader2,
-  Pencil,
-  Trash2,
-  UserCheck,
-  UserPlus,
-  UserX,
-  Users,
-} from "lucide-react";
-import { useConfirm } from "@/components/useConfirm";
+import Link from "next/link";
+import { AlertCircle, CheckCircle2, ChevronDown, Copy, Loader2, UserPlus, UserX, Users } from "lucide-react";
 import type { EstadoPeriodo } from "@/lib/rutina-admin";
-import {
-  actualizarAlumnoAction,
-  actualizarPeriodoAction,
-  cambiarEstadoAlumnoAction,
-  crearAlumnoAction,
-  eliminarAlumnoAction,
-  listarAlumnosAction,
-  type CrearAlumnoState,
-} from "./actions";
+import { crearAlumnoAction, listarAlumnosAction, type CrearAlumnoState } from "./actions";
 
 type Alumno = {
   id: string;
@@ -47,9 +27,7 @@ const ESTADO_INFO: Record<EstadoPeriodo, { label: string; className: string }> =
 const ORDEN_ESTADO: Record<EstadoPeriodo, number> = { vencido: 0, proximo: 1, activo: 2, "sin-periodo": 3 };
 
 export function AlumnosPanel() {
-  const { confirm, dialog } = useConfirm();
   const [alumnos, setAlumnos] = useState<Alumno[] | null>(null);
-  const [expandidoId, setExpandidoId] = useState<string | null>(null);
   const [verDadosDeBaja, setVerDadosDeBaja] = useState(false);
 
   function recargar() {
@@ -91,8 +69,6 @@ export function AlumnosPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      {dialog}
-
       <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
         <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
           <UserPlus className="h-5 w-5 text-blue-light" />
@@ -184,14 +160,7 @@ export function AlumnosPanel() {
         ) : (
           <ul className="flex flex-col gap-2">
             {activos.map((a) => (
-              <FilaAlumno
-                key={a.id}
-                alumno={a}
-                expandido={expandidoId === a.id}
-                onToggle={() => setExpandidoId(expandidoId === a.id ? null : a.id)}
-                onCambio={recargar}
-                confirm={confirm}
-              />
+              <FilaAlumno key={a.id} alumno={a} />
             ))}
           </ul>
         )}
@@ -214,14 +183,7 @@ export function AlumnosPanel() {
           {verDadosDeBaja && (
             <ul className="flex flex-col gap-2">
               {inactivos.map((a) => (
-                <FilaAlumno
-                  key={a.id}
-                  alumno={a}
-                  expandido={expandidoId === a.id}
-                  onToggle={() => setExpandidoId(expandidoId === a.id ? null : a.id)}
-                  onCambio={recargar}
-                  confirm={confirm}
-                />
+                <FilaAlumno key={a.id} alumno={a} />
               ))}
             </ul>
           )}
@@ -231,201 +193,26 @@ export function AlumnosPanel() {
   );
 }
 
-function FilaAlumno({
-  alumno,
-  expandido,
-  onToggle,
-  onCambio,
-  confirm,
-}: {
-  alumno: Alumno;
-  expandido: boolean;
-  onToggle: () => void;
-  onCambio: () => void;
-  confirm: ReturnType<typeof useConfirm>["confirm"];
-}) {
-  const [editando, setEditando] = useState(false);
-  const [nombre, setNombre] = useState(alumno.nombre);
-  const [email, setEmail] = useState(alumno.email);
-  const [inicio, setInicio] = useState(alumno.periodoInicio ?? "");
-  const [fin, setFin] = useState(alumno.periodoFin ?? "");
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [guardadoPeriodo, setGuardadoPeriodo] = useState(false);
-
+function FilaAlumno({ alumno }: { alumno: Alumno }) {
   const estado = ESTADO_INFO[alumno.estadoPeriodo];
 
-  function guardarDatos() {
-    const nombreLimpio = nombre.trim();
-    const emailLimpio = email.trim();
-    if (!nombreLimpio || !emailLimpio) {
-      setError("Nombre y email no pueden estar vacíos.");
-      return;
-    }
-    startTransition(async () => {
-      const res = await actualizarAlumnoAction(alumno.id, nombreLimpio, emailLimpio);
-      if (res?.ok) {
-        setEditando(false);
-        onCambio();
-      } else {
-        setError(res?.error ?? "No se pudo guardar.");
-      }
-    });
-  }
-
-  function guardarPeriodo() {
-    setError(null);
-    setGuardadoPeriodo(false);
-    const formData = new FormData();
-    formData.set("alumnoId", alumno.id);
-    formData.set("periodoInicio", inicio);
-    formData.set("periodoFin", fin);
-    startTransition(async () => {
-      const res = await actualizarPeriodoAction(undefined, formData);
-      if (res?.ok) {
-        setGuardadoPeriodo(true);
-        onCambio();
-      } else {
-        setError(res?.error ?? "No se pudo guardar el período.");
-      }
-    });
-  }
-
-  function cambiarEstado() {
-    startTransition(async () => {
-      const res = await cambiarEstadoAlumnoAction(alumno.id, !alumno.activo);
-      if (res?.ok) onCambio();
-      else setError(res?.error ?? "No se pudo actualizar.");
-    });
-  }
-
-  async function eliminar() {
-    const ok = await confirm({
-      title: "¿Eliminar alumno?",
-      description: `Se va a borrar la cuenta de "${alumno.nombre}" junto con toda su rutina e historial. No se puede deshacer.`,
-      confirmLabel: "Eliminar",
-    });
-    if (!ok) return;
-    startTransition(async () => {
-      const res = await eliminarAlumnoAction(alumno.id);
-      if (res?.ok) onCambio();
-      else setError(res?.error ?? "No se pudo eliminar.");
-    });
-  }
-
   return (
-    <li className="flex flex-col gap-3 rounded-md bg-surface-high p-4">
-      <div className="flex items-center justify-between gap-3">
-        {editando ? (
-          <div className="flex w-full flex-col gap-2 sm:flex-row">
-            <input
-              autoFocus
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              placeholder="Nombre"
-              className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-            />
-            <input
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Email"
-              type="email"
-              className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-            />
-          </div>
-        ) : (
-          <button onClick={onToggle} className="flex flex-1 flex-wrap items-center gap-2 text-left">
-            <span className="font-bold text-ink">{alumno.nombre}</span>
-            <span className="text-xs font-normal text-muted">{alumno.email}</span>
-            <span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide ${estado.className}`}>
-              {estado.label}
-            </span>
-            {!alumno.activo && (
-              <span className="rounded-full bg-surface px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                Dado de baja
-              </span>
-            )}
-          </button>
+    <li>
+      <Link
+        href={`/admin/entrenamientos/alumnos/${alumno.id}`}
+        className="flex flex-wrap items-center gap-2 rounded-md bg-surface-high p-4 transition-colors hover:bg-surface-high/70"
+      >
+        <span className="font-bold text-ink">{alumno.nombre}</span>
+        <span className="text-xs font-normal text-muted">{alumno.email}</span>
+        <span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide ${estado.className}`}>
+          {estado.label}
+        </span>
+        {!alumno.activo && (
+          <span className="rounded-full bg-surface px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+            Dado de baja
+          </span>
         )}
-        <div className="flex shrink-0 items-center gap-3">
-          {editando ? (
-            <button
-              onClick={guardarDatos}
-              disabled={pending}
-              className="text-xs font-bold uppercase tracking-wide text-blue-light disabled:opacity-50"
-            >
-              Guardar
-            </button>
-          ) : (
-            <button
-              onClick={() => setEditando(true)}
-              aria-label={`Editar ${alumno.nombre}`}
-              className="text-muted transition-colors hover:text-blue-light"
-            >
-              <Pencil className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            onClick={eliminar}
-            disabled={pending}
-            aria-label={`Eliminar ${alumno.nombre}`}
-            className="text-muted transition-colors hover:text-danger disabled:opacity-50"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-
-      {expandido && (
-        <div className="flex flex-col gap-3 border-t border-surface pt-3">
-          {error && <p className="text-xs text-danger">{error}</p>}
-
-          <div className="flex flex-col gap-2">
-            <span className="text-xs font-bold uppercase tracking-wide text-muted">Período de acceso</span>
-            <div className="flex gap-2">
-              <label className="flex w-full flex-col gap-1">
-                <span className="text-xs text-muted">Inicio</span>
-                <input
-                  type="date"
-                  value={inicio}
-                  onChange={(e) => setInicio(e.target.value)}
-                  className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-                />
-              </label>
-              <label className="flex w-full flex-col gap-1">
-                <span className="text-xs text-muted">Fin</span>
-                <input
-                  type="date"
-                  value={fin}
-                  onChange={(e) => setFin(e.target.value)}
-                  className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-                />
-              </label>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={guardarPeriodo}
-                disabled={pending}
-                className="flex items-center justify-center gap-2 rounded-full bg-blue px-4 py-2 text-sm font-extrabold text-ink disabled:opacity-70"
-              >
-                {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Guardar período"}
-              </button>
-              {guardadoPeriodo && !pending && <span className="text-xs font-bold text-blue-light">Guardado.</span>}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={cambiarEstado}
-            disabled={pending}
-            className="flex items-center justify-center gap-2 rounded-full border border-surface px-4 py-2 text-sm font-bold text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
-          >
-            {alumno.activo ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
-            {alumno.activo ? "Dar de baja" : "Reactivar"}
-          </button>
-        </div>
-      )}
+      </Link>
     </li>
   );
 }

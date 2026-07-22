@@ -29,7 +29,9 @@ const PASO_ANTERIOR: Record<string, string> = {
  */
 export function BackButton() {
   const pathname = usePathname();
-  const anterior = PASO_ANTERIOR[pathname];
+  const anterior =
+    PASO_ANTERIOR[pathname] ??
+    (pathname.startsWith("/admin/entrenamientos/alumnos/") ? "/admin/entrenamientos/alumnos" : undefined);
   if (!anterior) return null;
 
   return (
