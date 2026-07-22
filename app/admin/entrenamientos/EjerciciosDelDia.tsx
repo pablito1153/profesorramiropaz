@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { ChevronDown, ChevronUp, Layers, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { BloquePlanificado, EjercicioPlanificado } from "@/lib/rutinas";
 import type { Plantilla } from "@/lib/plantillas-admin";
+import { ComboboxEjercicio } from "./ComboboxEjercicio";
 import {
   agregarEjercicioAction,
   aplicarPlantillaAction,
@@ -15,16 +16,6 @@ import {
 } from "./actions";
 
 type Ejercicio = { id: string; nombre: string; categoria: string | null };
-
-/** Agrupa ejercicios por categoría preservando el orden ya traído (categoría, luego nombre). */
-function agruparPorCategoria(ejercicios: Ejercicio[]): [string, Ejercicio[]][] {
-  const grupos = new Map<string, Ejercicio[]>();
-  for (const ej of ejercicios) {
-    const clave = ej.categoria ?? "Sin categoría";
-    (grupos.get(clave) ?? grupos.set(clave, []).get(clave)!).push(ej);
-  }
-  return Array.from(grupos.entries());
-}
 
 const BLOQUES_SUGERIDOS = ["Activación", "Movilidad", "Bloque 1", "Bloque 2", "Bloque 3"];
 
@@ -311,22 +302,11 @@ function BloqueDelDia({
 
       {agregando ? (
         <div className="flex flex-col gap-2 rounded-md bg-surface-high p-3">
-          <select
+          <ComboboxEjercicio
+            ejercicios={ejerciciosCatalogo}
             value={ejercicioId}
-            onChange={(e) => setEjercicioId(e.target.value)}
-            className="hover-field rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-          >
-            <option value="">Elegí un ejercicio…</option>
-            {agruparPorCategoria(ejerciciosCatalogo).map(([categoria, items]) => (
-              <optgroup key={categoria} label={categoria}>
-                {items.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.nombre}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+            onChange={setEjercicioId}
+          />
           <div className="flex gap-2">
             <label className="flex w-full flex-col gap-1">
               <span className="text-xs font-bold uppercase tracking-wide text-muted">Series</span>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useActionState } from "react";
 import { ChevronDown, Dumbbell, Film, ImagePlus, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { comprimirImagen } from "@/lib/media-client";
+import { normalizarTexto } from "@/lib/texto";
 import { useConfirm } from "@/components/useConfirm";
 import {
   agregarYoutubeAction,
@@ -29,6 +30,7 @@ export function GestionEjercicios() {
   const [categorias, setCategorias] = useState<string[]>([]);
   const [expandidoId, setExpandidoId] = useState<string | null>(null);
   const [filtro, setFiltro] = useState("");
+  const [busqueda, setBusqueda] = useState("");
 
   function recargar() {
     listarEjerciciosConMediaAction().then(setEjercicios);
@@ -50,7 +52,11 @@ export function GestionEjercicios() {
 
   const grupos = useMemo(() => {
     if (!ejercicios) return [];
-    const visibles = filtro ? ejercicios.filter((e) => (e.categoria ?? SIN_CATEGORIA) === filtro) : ejercicios;
+    let visibles = filtro ? ejercicios.filter((e) => (e.categoria ?? SIN_CATEGORIA) === filtro) : ejercicios;
+    const busquedaNorm = normalizarTexto(busqueda.trim());
+    if (busquedaNorm) {
+      visibles = visibles.filter((e) => normalizarTexto(e.nombre).includes(busquedaNorm));
+    }
     const porCategoria = new Map<string, EjercicioConMedia[]>();
     for (const ej of visibles) {
       const clave = ej.categoria ?? SIN_CATEGORIA;
@@ -59,7 +65,7 @@ export function GestionEjercicios() {
     return Array.from(porCategoria.entries()).sort(([a], [b]) =>
       a === SIN_CATEGORIA ? 1 : b === SIN_CATEGORIA ? -1 : a.localeCompare(b),
     );
-  }, [ejercicios, filtro]);
+  }, [ejercicios, filtro, busqueda]);
 
   if (!ejercicios) {
     return (
@@ -118,28 +124,48 @@ export function GestionEjercicios() {
         </div>
       ) : (
         <>
-          {categorias.length > 0 && (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-bold uppercase tracking-wide text-muted">Filtrar por categoría</span>
-              <select
-                value={filtro}
-                onChange={(e) => setFiltro(e.target.value)}
-                className="hover-field rounded-md bg-surface-high px-4 py-3 text-base text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
-              >
-                <option value="">Todas las categorías</option>
-                {categorias.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-                <option value={SIN_CATEGORIA}>{SIN_CATEGORIA}</option>
-              </select>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label className="flex w-full flex-col gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted">Buscar por nombre</span>
+              <input
+                type="text"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Ej: sentadilla"
+                className="hover-field w-full rounded-md bg-surface-high px-4 py-3 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
+              />
             </label>
+            {categorias.length > 0 && (
+              <label className="flex w-full flex-col gap-1.5 sm:max-w-[45%]">
+                <span className="text-xs font-bold uppercase tracking-wide text-muted">Filtrar por categoría</span>
+                <select
+                  value={filtro}
+                  onChange={(e) => setFiltro(e.target.value)}
+                  className="hover-field rounded-md bg-surface-high px-4 py-3 text-base text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                >
+                  <option value="">Todas las categorías</option>
+                  {categorias.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                  <option value={SIN_CATEGORIA}>{SIN_CATEGORIA}</option>
+                </select>
+              </label>
+            )}
+          </div>
+
+          {grupos.length === 0 && (
+            <p className="text-center text-sm text-muted">No hay ejercicios que coincidan con la búsqueda.</p>
           )}
 
           <div className="flex flex-col gap-2">
             {grupos.map(([categoria, items]) => (
-              <details key={categoria} open={grupos.length === 1} className="group rounded-lg bg-surface">
+              <details
+                key={categoria}
+                open={grupos.length === 1 || busqueda.trim().length > 0}
+                className="group rounded-lg bg-surface"
+              >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5">
                   <span className="text-xs font-bold uppercase tracking-wide text-blue-light">
                     {categoria} <span className="text-muted">({items.length})</span>

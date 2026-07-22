@@ -10,3 +10,11 @@ export function claseTamanioNombre(nombre: string): string {
   if (nombre.length > 28) return "text-sm";
   return "text-base";
 }
+
+/** Normaliza para comparar ignorando mayúsculas y acentos (ej: "sentadilla" ~ "Sentadília"). */
+export function normalizarTexto(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+}
