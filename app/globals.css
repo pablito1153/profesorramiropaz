@@ -50,6 +50,27 @@ h3 {
  * layers). Eso tapaba el anillo de foco azul de los inputs.
  */
 @layer utilities {
+  /*
+   * Grilla del constructor de rutinas (medio + manija + biblioteca), con el
+   * ancho de la biblioteca redimensionable por arrastre (ver
+   * useAnchoRedimensionable). Va como regla propia, no como clase arbitraria
+   * de Tailwind (`xl:grid-cols-[...]`): un `grid-template-columns` con varios
+   * tokens y un `var()` adentro no lo genera — el parser de valores
+   * arbitrarios de Tailwind v4 no lo reconoce y la clase queda sin efecto,
+   * sin avisar del error.
+   */
+  .grid-constructor-rutina {
+    display: grid;
+    min-width: 0;
+    gap: 1rem;
+  }
+  @media (min-width: 1280px) {
+    .grid-constructor-rutina {
+      grid-template-columns: minmax(0, 1fr) auto var(--ancho-biblioteca, 23rem);
+      align-items: start;
+    }
+  }
+
   /* Scrollbar del carrusel de días: azul claro sobre surface-high, no el gris del SO */
   .scroll-blue {
     scrollbar-width: thin;

@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
-import type { BloquePlanificado, EjercicioPlanificado, HistorialEjercicio } from "./rutinas";
+import type { BloquePlanificado, EjercicioPlanificado, HistorialEjercicio, MediaEjercicio } from "./rutinas";
 
 export type EstadoPeriodo = "vencido" | "proximo" | "activo" | "sin-periodo";
 
@@ -13,7 +13,59 @@ export type AlumnoResumen = {
   periodoFin: string | null;
   estadoPeriodo: EstadoPeriodo;
 };
-export type Ejercicio = { id: string; nombre: string; categoria: string | null; favorito: boolean };
+export type Ejercicio = {
+  id: string;
+  nombre: string;
+  categoria: string | null;
+  favorito: boolean;
+  media: MediaEjercicio[];
+};
+
+type MediaRow = { id: string; tipo: "imagen" | "youtube"; valor: string; orden: number };
+
+/** `ejercicio_media.valor` es la URL directa para YouTube, y una key de Storage para imágenes. */
+function resolverUrlMedia(m: MediaRow): string {
+  return m.tipo === "imagen"
+    ? (supabaseAdmin?.storage.from("ejercicio-media").getPublicUrl(m.valor).data.publicUrl ?? "")
+    : m.valor;
+}
+
+function mapearMedia(filas: MediaRow[] | null): MediaEjercicio[] {
+  return (filas ?? [])
+    .slice()
+    .sort((a, b) => a.orden - b.orden)
+    .map((m) => ({ id: m.id, tipo: m.tipo, url: resolverUrlMedia(m) }));
+}
+
+/**
+ * Adjunta la media a una lista de ejercicios ya resuelta (para las listas
+ * cortas que salen de un RPC con columnas fijas, sin el embed de
+ * `ejercicio_media` disponible). Una sola query filtrada por esos ids, no
+ * por cada ejercicio.
+ */
+async function adjuntarMedia(
+  base: { id: string; nombre: string; categoria: string | null; favorito: boolean }[],
+): Promise<Ejercicio[]> {
+  if (!supabaseAdmin || base.length === 0) return base.map((e) => ({ ...e, media: [] }));
+
+  const { data } = await supabaseAdmin
+    .from("ejercicio_media")
+    .select("id, ejercicio_id, tipo, valor, orden")
+    .in(
+      "ejercicio_id",
+      base.map((e) => e.id),
+    )
+    .order("orden", { ascending: true });
+
+  const porEjercicio = new Map<string, MediaRow[]>();
+  for (const m of (data ?? []) as (MediaRow & { ejercicio_id: string })[]) {
+    const lista = porEjercicio.get(m.ejercicio_id) ?? [];
+    lista.push(m);
+    porEjercicio.set(m.ejercicio_id, lista);
+  }
+
+  return base.map((e) => ({ ...e, media: mapearMedia(porEjercicio.get(e.id) ?? null) }));
+}
 
 const DIAS_AVISO_VENCIMIENTO = 7;
 
@@ -106,14 +158,28 @@ export async function eliminarAlumnoPermanente(id: string): Promise<{ ok: true }
   return { ok: true };
 }
 
+type EjercicioRowConMedia = {
+  id: string;
+  nombre: string;
+  categoria: string | null;
+  favorito: boolean;
+  ejercicio_media: MediaRow[] | null;
+};
+
 export async function listarEjercicios(): Promise<Ejercicio[]> {
   if (!supabaseAdmin) return [];
   const { data } = await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, favorito")
+    .select("id, nombre, categoria, favorito, ejercicio_media(id, tipo, valor, orden)")
     .order("categoria", { nullsFirst: false })
     .order("nombre");
-  return data ?? [];
+  return ((data ?? []) as EjercicioRowConMedia[]).map((r) => ({
+    id: r.id,
+    nombre: r.nombre,
+    categoria: r.categoria,
+    favorito: r.favorito,
+    media: mapearMedia(r.ejercicio_media),
+  }));
 }
 
 const LIMITE_SUGERENCIAS = 15;
@@ -122,7 +188,7 @@ const LIMITE_SUGERENCIAS = 15;
 export async function listarEjerciciosRecientes(limite = LIMITE_SUGERENCIAS): Promise<Ejercicio[]> {
   if (!supabaseAdmin) return [];
   const { data } = await supabaseAdmin.rpc("ejercicios_recientes", { p_limit: limite });
-  return data ?? [];
+  return adjuntarMedia(data ?? []);
 }
 
 /** Ejercicios ordenados por cantidad de veces que fueron agregados a una planificación (contador incremental). */
@@ -130,11 +196,17 @@ export async function listarEjerciciosMasUtilizados(limite = LIMITE_SUGERENCIAS)
   if (!supabaseAdmin) return [];
   const { data } = await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, favorito")
+    .select("id, nombre, categoria, favorito, ejercicio_media(id, tipo, valor, orden)")
     .gt("veces_usado", 0)
     .order("veces_usado", { ascending: false })
     .limit(limite);
-  return data ?? [];
+  return ((data ?? []) as EjercicioRowConMedia[]).map((r) => ({
+    id: r.id,
+    nombre: r.nombre,
+    categoria: r.categoria,
+    favorito: r.favorito,
+    media: mapearMedia(r.ejercicio_media),
+  }));
 }
 
 /** Ejercicios que un alumno puntual ya entrenó, ordenados por última vez asignado. */
@@ -147,7 +219,7 @@ export async function listarEjerciciosEntrenadosAlumno(
     p_alumno_id: alumnoId,
     p_limit: limite,
   });
-  return data ?? [];
+  return adjuntarMedia(data ?? []);
 }
 
 /** Plan de un alumno (bloques con sus ejercicios) agrupado por fecha puntual ("YYYY-MM-DD"). */
@@ -203,6 +275,87 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
     (porFecha[r.fecha] ??= []).push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
   }
   return porFecha;
+}
+
+export type EjercicioBorradorPayload = {
+  id: string | null;
+  ejercicioId: string;
+  series: number;
+  repeticiones: number;
+  observaciones: string | null;
+};
+
+export type BloqueBorradorPayload = {
+  id: string | null;
+  nombre: string;
+  ejercicios: EjercicioBorradorPayload[];
+};
+
+/**
+ * Guarda el día completo en una sola transacción, POR DIFERENCIA.
+ *
+ * No se puede borrar y recrear: `sesion_ejercicios.rutina_ejercicio_id`
+ * referencia estas filas con ON DELETE SET NULL, así que borrarlas dejaría en
+ * NULL el vínculo de cada entrenamiento ya registrado con la prescripción que
+ * lo originó — sin error, sin constraint violada, en silencio. Los pesos
+ * sobreviven pero se cae la comparación planificado/hecho.
+ *
+ * La diferencia (update de lo existente conservando el id, insert de lo nuevo,
+ * delete de lo sobrante al final) vive en el RPC `guardar_rutina_dia`: el
+ * cliente JS de Supabase no puede abrir una transacción multi-statement, así
+ * que la atomicidad tiene que estar del lado de Postgres.
+ */
+export async function guardarRutinaDia(
+  alumnoId: string,
+  fecha: string,
+  bloques: BloqueBorradorPayload[],
+): Promise<{ bloques: BloquePlanificado[] } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const { data, error } = await supabaseAdmin.rpc("guardar_rutina_dia", {
+    p_alumno_id: alumnoId,
+    p_fecha: fecha,
+    p_bloques: bloques,
+  });
+
+  if (error) {
+    // Los `raise exception` del RPC llegan acá como message; son mensajes
+    // pensados para mostrar (validaciones de series/repeticiones, pertenencia).
+    return { error: error.message || "No se pudo guardar la rutina." };
+  }
+
+  type BloqueRpc = {
+    id: string;
+    nombre: string;
+    orden: number;
+    ejercicios: {
+      id: string;
+      ejercicioId: string;
+      nombre: string;
+      series: number;
+      repeticiones: number;
+      orden: number;
+      observaciones: string | null;
+    }[];
+  };
+
+  const bloquesFrescos: BloquePlanificado[] = ((data ?? []) as BloqueRpc[]).map((b) => ({
+    id: b.id,
+    nombre: b.nombre,
+    orden: b.orden,
+    ejercicios: (b.ejercicios ?? []).map((e) => ({
+      id: e.id,
+      ejercicioId: e.ejercicioId,
+      nombre: e.nombre,
+      series: e.series,
+      repeticiones: e.repeticiones,
+      orden: e.orden,
+      observaciones: e.observaciones,
+      media: [],
+    })),
+  }));
+
+  return { bloques: bloquesFrescos };
 }
 
 /**

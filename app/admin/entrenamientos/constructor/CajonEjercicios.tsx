@@ -1,0 +1,291 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { CircleHelp, Clock, Flame, GripVertical, Layers, Plus, Search, Star, Undo2, User, X } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { buscarEjercicios, LIMITE_RESULTADOS, partirPorCoincidencia } from "@/lib/buscar-ejercicios";
+import type { Plantilla } from "@/lib/plantillas-admin";
+import type { Ejercicio } from "./tipos";
+
+const POR_SECCION = 8;
+
+type Seccion = { titulo: string; icono: LucideIcon; items: Ejercicio[] };
+
+/** Secciones sugeridas sin repetir un mismo ejercicio en más de una. */
+function armarSecciones(
+  favoritos: Ejercicio[],
+  recientes: Ejercicio[],
+  entrenados: Ejercicio[],
+  masUtilizados: Ejercicio[],
+): Seccion[] {
+  const usados = new Set<string>();
+  function tomar(lista: Ejercicio[]): Ejercicio[] {
+    const elegidos = lista.filter((e) => !usados.has(e.id)).slice(0, POR_SECCION);
+    elegidos.forEach((e) => usados.add(e.id));
+    return elegidos;
+  }
+
+  return [
+    { titulo: "Favoritos", icono: Star, items: tomar(favoritos) },
+    { titulo: "Recientes", icono: Clock, items: tomar(recientes) },
+    { titulo: "Ya entrenados", icono: User, items: tomar(entrenados) },
+    { titulo: "Más utilizados", icono: Flame, items: tomar(masUtilizados) },
+  ].filter((s) => s.items.length > 0);
+}
+
+/**
+ * Biblioteca de ejercicios. Por defecto muestra sólo las listas cortas
+ * (favoritos, recientes, ya entrenados, más usados): el catálogo completo son
+ * ~800 filas y queda detrás de la búsqueda, con tope de resultados
+ * renderizados.
+ */
+export function CajonEjercicios({
+  catalogo,
+  recientes,
+  masUtilizados,
+  entrenados,
+  plantillas,
+  onAplicarPlantilla,
+  onPresionarEjercicio,
+  onAgregarEjercicio,
+  onVerDemo,
+  claveArrastrada,
+  cancelando,
+}: {
+  catalogo: Ejercicio[];
+  recientes: Ejercicio[];
+  masUtilizados: Ejercicio[];
+  entrenados: Ejercicio[];
+  plantillas: Plantilla[];
+  onAplicarPlantilla: (plantilla: Plantilla) => void;
+  onPresionarEjercicio: (e: React.PointerEvent, ejercicio: Ejercicio) => void;
+  onAgregarEjercicio: (ejercicio: Ejercicio) => void;
+  onVerDemo: (ejercicio: Ejercicio) => void;
+  claveArrastrada: string | null;
+  cancelando: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [categoria, setCategoria] = useState("todas");
+
+  const categoriasDisponibles = useMemo(() => {
+    const set = new Set<string>();
+    for (const e of catalogo) if (e.categoria) set.add(e.categoria);
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [catalogo]);
+
+  const porCategoria = useMemo(
+    () => (lista: Ejercicio[]) =>
+      categoria === "todas" ? lista : lista.filter((e) => e.categoria === categoria),
+    [categoria],
+  );
+
+  const favoritos = useMemo(
+    () => porCategoria(catalogo.filter((e) => e.favorito)).sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    [catalogo, porCategoria],
+  );
+  const secciones = useMemo(
+    () =>
+      armarSecciones(favoritos, porCategoria(recientes), porCategoria(entrenados), porCategoria(masUtilizados)),
+    [favoritos, recientes, entrenados, masUtilizados, porCategoria],
+  );
+
+  const buscando = query.trim().length > 0;
+  const resultados = useMemo(
+    () => (buscando ? buscarEjercicios(porCategoria(catalogo), query) : { items: [], total: 0 }),
+    [buscando, catalogo, query, porCategoria],
+  );
+
+  return (
+    <aside
+      data-zona="cajon"
+      className={`flex flex-col gap-3 rounded-lg border p-4 transition-colors xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] ${
+        cancelando ? "border-danger bg-surface-high" : "border-surface-high bg-surface"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 font-bold text-ink">
+          <Layers className="h-4 w-4 text-blue-light" />
+          Biblioteca
+        </h3>
+        {cancelando && (
+          <span className="flex items-center gap-1.5 rounded-full bg-danger/15 px-3 py-1 text-xs font-bold uppercase tracking-wide text-danger">
+            <Undo2 className="h-3.5 w-3.5" />
+            Soltá para cancelar
+          </span>
+        )}
+      </div>
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar entre 800 ejercicios…"
+          className="hover-field w-full rounded-md bg-surface-high py-2 pl-9 pr-8 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label="Limpiar búsqueda"
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted transition-colors hover:text-danger"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {categoriasDisponibles.length > 0 && (
+        <select
+          value={categoria}
+          onChange={(e) => setCategoria(e.target.value)}
+          aria-label="Filtrar por categoría"
+          className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+        >
+          <option value="todas">Todas las categorías</option>
+          {categoriasDisponibles.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      )}
+
+      {!buscando && plantillas.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {plantillas.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => onAplicarPlantilla(p)}
+              className="flex items-center gap-1.5 rounded-full border border-dashed border-blue-light/50 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light transition-colors hover:border-blue-light"
+            >
+              <Layers className="h-3 w-3" />
+              {p.nombre}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+        {buscando ? (
+          resultados.items.length === 0 ? (
+            <p className="text-sm text-muted">Sin resultados para “{query.trim()}”.</p>
+          ) : (
+            <div className="flex flex-col gap-1">
+              {resultados.items.map((ej) => (
+                <FilaEjercicio
+                  key={ej.id}
+                  ejercicio={ej}
+                  query={query}
+                  onPointerDown={(e) => onPresionarEjercicio(e, ej)}
+                  onAgregar={() => onAgregarEjercicio(ej)}
+                  onVerDemo={ej.media.length > 0 ? () => onVerDemo(ej) : undefined}
+                  atenuada={claveArrastrada === `cajon-${ej.id}`}
+                />
+              ))}
+              {resultados.total > LIMITE_RESULTADOS && (
+                <p className="px-1 pt-2 text-xs text-muted">
+                  Mostrando {LIMITE_RESULTADOS} de {resultados.total}: refiná la búsqueda para ver el resto.
+                </p>
+              )}
+            </div>
+          )
+        ) : (
+          secciones.map((seccion) => (
+            <div key={seccion.titulo} className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                <seccion.icono className="h-3 w-3" />
+                {seccion.titulo}
+              </span>
+              {seccion.items.map((ej) => (
+                <FilaEjercicio
+                  key={ej.id}
+                  ejercicio={ej}
+                  query=""
+                  onPointerDown={(e) => onPresionarEjercicio(e, ej)}
+                  onAgregar={() => onAgregarEjercicio(ej)}
+                  onVerDemo={ej.media.length > 0 ? () => onVerDemo(ej) : undefined}
+                  atenuada={claveArrastrada === `cajon-${ej.id}`}
+                />
+              ))}
+            </div>
+          ))
+        )}
+
+        {!buscando && secciones.length === 0 && (
+          <p className="text-sm text-muted">
+            No hay favoritos ni usados recientes con este filtro. Buscá por nombre.
+          </p>
+        )}
+      </div>
+
+      <p className="shrink-0 border-t border-surface-high pt-2 text-[0.65rem] text-muted">
+        Arrastralo a la rutina, o tocá <Plus className="inline h-3 w-3" /> para mandarlo al final.
+      </p>
+    </aside>
+  );
+}
+
+function FilaEjercicio({
+  ejercicio,
+  query,
+  onPointerDown,
+  onAgregar,
+  onVerDemo,
+  atenuada,
+}: {
+  ejercicio: Ejercicio;
+  query: string;
+  onPointerDown: (e: React.PointerEvent) => void;
+  onAgregar: () => void;
+  onVerDemo?: () => void;
+  atenuada: boolean;
+}) {
+  const { antes, medio, despues } = partirPorCoincidencia(ejercicio.nombre, query);
+
+  return (
+    <div
+      onPointerDown={onPointerDown}
+      className={`flex cursor-grab items-center gap-2 rounded-md bg-surface-high px-2 py-1.5 text-sm transition-opacity active:cursor-grabbing ${
+        atenuada ? "opacity-40" : ""
+      }`}
+    >
+      <GripVertical className="h-4 w-4 shrink-0 text-muted/60" />
+
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-body">
+          {antes}
+          {medio && <mark className="rounded-sm bg-blue-light/30 text-ink">{medio}</mark>}
+          {despues}
+        </span>
+        {ejercicio.categoria && (
+          <span className="truncate text-[0.65rem] text-muted">{ejercicio.categoria}</span>
+        )}
+      </span>
+
+      {ejercicio.favorito && <Star className="h-3.5 w-3.5 shrink-0 fill-blue-light text-blue-light" />}
+
+      {onVerDemo && (
+        <button
+          type="button"
+          onClick={onVerDemo}
+          aria-label={`Ver demostración de ${ejercicio.nombre}`}
+          className="shrink-0 rounded p-1 text-muted transition-colors hover:bg-surface hover:text-blue-light"
+        >
+          <CircleHelp className="h-4 w-4" />
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={onAgregar}
+        aria-label={`Agregar ${ejercicio.nombre} al final`}
+        className="shrink-0 rounded p-1 text-muted transition-colors hover:bg-surface hover:text-blue-light"
+      >
+        <Plus className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}

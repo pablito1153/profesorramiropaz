@@ -1,0 +1,600 @@
+"use client";
+
+import { useActionState, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { AlertCircle, Check, Layers, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react";
+import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
+import type { Plantilla } from "@/lib/plantillas-admin";
+import { ManijaRedimensionar } from "@/components/admin/ManijaRedimensionar";
+import { useAnchoRedimensionable } from "@/components/admin/useAnchoRedimensionable";
+import { guardarRutinaDiaAction } from "../actions";
+import { CajonEjercicios } from "./CajonEjercicios";
+import { ModalDemoEjercicio, type DemoEjercicio } from "./ModalDemoEjercicio";
+import { TarjetaEjercicio } from "./TarjetaEjercicio";
+import { useArrastre, type Arrastre } from "./useArrastre";
+import {
+  bloquesDesdePlan,
+  mismoContenido,
+  nombreParaBloqueNuevo,
+  nuevaClave,
+  REPETICIONES_POR_DEFECTO,
+  SERIES_POR_DEFECTO,
+  serializarBorrador,
+  type BloqueBorrador,
+  type Ejercicio,
+  type EjercicioBorrador,
+} from "./tipos";
+
+const ANCHO_BIBLIOTECA_DEFECTO = 368; // 23rem, lo que medía antes de ser redimensionable
+const ANCHO_BIBLIOTECA_MINIMO = 288; // 18rem
+const ANCHO_BIBLIOTECA_MAXIMO = 576; // 36rem: nombres largos y compuestos entran sin cortarse
+
+function fechaLegible(fecha: string): string {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  const d = new Date(anio, mes - 1, dia);
+  const texto = d.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+export function ConstructorRutina({
+  alumnoId,
+  fecha,
+  bloquesIniciales,
+  catalogo,
+  recientes,
+  masUtilizados,
+  entrenados,
+  plantillas,
+  selectorFecha,
+}: {
+  alumnoId: string;
+  fecha: string;
+  bloquesIniciales: BloquePlanificado[];
+  catalogo: Ejercicio[];
+  recientes: Ejercicio[];
+  masUtilizados: Ejercicio[];
+  entrenados: Ejercicio[];
+  plantillas: Plantilla[];
+  /** Selector de día, va arriba de la columna del medio. */
+  selectorFecha?: React.ReactNode;
+}) {
+  const { ancho: anchoBiblioteca, alPresionarManija: alPresionarManijaBiblioteca, restaurar: restaurarAnchoBiblioteca } =
+    useAnchoRedimensionable({
+      clave: "panel-ancho-biblioteca",
+      porDefecto: ANCHO_BIBLIOTECA_DEFECTO,
+      minimo: ANCHO_BIBLIOTECA_MINIMO,
+      maximo: ANCHO_BIBLIOTECA_MAXIMO,
+      crecePararDerecha: false, // el cajón está a la derecha: arrastrar hacia la izquierda lo agranda
+    });
+
+  const guardado = useMemo(() => bloquesDesdePlan(bloquesIniciales), [bloquesIniciales]);
+  // Ni la categoría ni la media viven en el borrador (no se guardan con la
+  // rutina): se resuelven contra el catálogo al dibujar. Como `catalogo` es
+  // el listado completo de ejercicios, cualquier id que aparezca en el
+  // borrador —recién arrastrado o ya guardado— está ahí.
+  const categorias = useMemo(
+    () => new Map(catalogo.map((e) => [e.id, e.categoria])),
+    [catalogo],
+  );
+  const mediaPorEjercicio = useMemo(
+    () => new Map(catalogo.map((e) => [e.id, e.media])),
+    [catalogo],
+  );
+  const [demo, setDemo] = useState<DemoEjercicio>(null);
+  // Lo último confirmado contra la base. Se actualiza al guardar, y es contra
+  // esto que se decide si hay cambios sin guardar.
+  const [referencia, setReferencia] = useState<BloqueBorrador[]>(guardado);
+  const [borrador, setBorrador] = useState<BloqueBorrador[]>(guardado);
+
+  const [estado, enviar, guardando] = useActionState(guardarRutinaDiaAction, undefined);
+
+  // Al volver del server action con los ids reales, el borrador local se
+  // sincroniza: lo que era `id: null` pasa a tener su id de rutina_ejercicios.
+  // Se ajusta durante el render (no en un efecto) para no encadenar un
+  // segundo commit con el estado viejo pintado en el medio.
+  const [ultimaRespuesta, setUltimaRespuesta] = useState(estado);
+  if (estado !== ultimaRespuesta) {
+    setUltimaRespuesta(estado);
+    if (estado?.ok) {
+      const frescos = bloquesDesdePlan(estado.bloques);
+      setReferencia(frescos);
+      setBorrador(frescos);
+    }
+  }
+
+  const hayCambios = !mismoContenido(borrador, referencia);
+
+  useEffect(() => {
+    if (!hayCambios) return;
+    function interceptar(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", interceptar);
+    return () => window.removeEventListener("beforeunload", interceptar);
+  }, [hayCambios]);
+
+  const { arrastre, alPresionar } = useArrastre((a, destino) => {
+    if (!destino || destino.tipo === "cancelar") return; // vuelve todo como estaba
+
+    setBorrador((prev) => {
+      const base = a.desde
+        ? prev.map((b, i) =>
+            i === a.desde!.bloque
+              ? { ...b, ejercicios: b.ejercicios.filter((_, j) => j !== a.desde!.indice) }
+              : b,
+          )
+        : prev;
+
+      if (destino.tipo === "nuevo-bloque") {
+        return [
+          ...base,
+          {
+            id: null,
+            clave: nuevaClave("bloque"),
+            nombre: nombreParaBloqueNuevo(base),
+            ejercicios: [a.ejercicio],
+          },
+        ];
+      }
+
+      return base.map((b, i) =>
+        i === destino.bloque
+          ? {
+              ...b,
+              ejercicios: [
+                ...b.ejercicios.slice(0, destino.indice),
+                a.ejercicio,
+                ...b.ejercicios.slice(destino.indice),
+              ],
+            }
+          : b,
+      );
+    });
+  });
+
+  /**
+   * Lo que se dibuja mientras dura el gesto: el borrador sin la tarjeta que
+   * está en el aire, más la posición del hueco. Al soltar en el cajón el
+   * borrador queda intacto, así que el ejercicio que se estaba por agregar
+   * simplemente no aparece y el que se reubicaba vuelve a su lugar.
+   */
+  const vista = useMemo(() => {
+    if (!arrastre) return { bloques: borrador, hueco: null as null | { bloque: number; indice: number } };
+
+    const cancelando = !arrastre.destino || arrastre.destino.tipo === "cancelar";
+    if (cancelando) return { bloques: borrador, hueco: null };
+
+    const base = arrastre.desde
+      ? borrador.map((b, i) =>
+          i === arrastre.desde!.bloque
+            ? { ...b, ejercicios: b.ejercicios.filter((_, j) => j !== arrastre.desde!.indice) }
+            : b,
+        )
+      : borrador;
+
+    const hueco =
+      arrastre.destino!.tipo === "posicion"
+        ? { bloque: arrastre.destino!.bloque, indice: arrastre.destino!.indice }
+        : null;
+
+    return { bloques: base, hueco };
+  }, [arrastre, borrador]);
+
+  const enNuevoBloque = arrastre?.destino?.tipo === "nuevo-bloque";
+  const cancelando = Boolean(arrastre) && (!arrastre?.destino || arrastre.destino.tipo === "cancelar");
+
+  function agregarBloque() {
+    setBorrador((prev) => [
+      ...prev,
+      { id: null, clave: nuevaClave("bloque"), nombre: nombreParaBloqueNuevo(prev), ejercicios: [] },
+    ]);
+  }
+
+  function aplicarPlantilla(plantilla: Plantilla) {
+    setBorrador((prev) => [
+      ...prev,
+      {
+        id: null,
+        clave: nuevaClave("bloque"),
+        nombre: plantilla.nombre,
+        ejercicios: plantilla.ejercicios.map((e) => ({
+          id: null,
+          clave: nuevaClave("ej"),
+          ejercicioId: e.ejercicioId,
+          nombre: e.nombre,
+          series: e.series,
+          repeticiones: e.repeticiones,
+          observaciones: null,
+        })),
+      },
+    ]);
+  }
+
+  function nuevoDesdeCatalogo(ejercicio: Ejercicio): EjercicioBorrador {
+    return {
+      id: null,
+      clave: nuevaClave("ej"),
+      ejercicioId: ejercicio.id,
+      nombre: ejercicio.nombre,
+      series: SERIES_POR_DEFECTO,
+      repeticiones: REPETICIONES_POR_DEFECTO,
+      observaciones: null,
+    };
+  }
+
+  function presionarDesdeCajon(e: React.PointerEvent, ejercicio: Ejercicio) {
+    alPresionar(e, { origen: "cajon", desde: null, ejercicio: nuevoDesdeCatalogo(ejercicio) });
+  }
+
+  /** Atajo sin arrastre: lo manda al final del último bloque (o crea uno). */
+  function agregarAlFinal(ejercicio: Ejercicio) {
+    setBorrador((prev) => {
+      const nuevo = nuevoDesdeCatalogo(ejercicio);
+      if (prev.length === 0) {
+        return [{ id: null, clave: nuevaClave("bloque"), nombre: nombreParaBloqueNuevo(prev), ejercicios: [nuevo] }];
+      }
+      return prev.map((b, i) =>
+        i === prev.length - 1 ? { ...b, ejercicios: [...b.ejercicios, nuevo] } : b,
+      );
+    });
+  }
+
+  const totalEjercicios = borrador.reduce((n, b) => n + b.ejercicios.length, 0);
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-3">
+      {selectorFecha}
+
+      <BarraGuardado
+        hayCambios={hayCambios}
+        guardando={guardando}
+        error={estado && !estado.ok ? estado.error : null}
+        onDescartar={() => setBorrador(referencia)}
+      />
+
+      <form id="constructor-rutina" action={enviar} className="contents">
+        <input type="hidden" name="alumnoId" value={alumnoId} />
+        <input type="hidden" name="fecha" value={fecha} />
+        <input type="hidden" name="borrador" value={JSON.stringify(serializarBorrador(borrador))} />
+
+        <div
+          style={{ "--ancho-biblioteca": `${anchoBiblioteca}px` } as CSSProperties}
+          className="grid-constructor-rutina"
+        >
+          {/* Medio: la rutina que se va armando */}
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-baseline gap-2 font-bold text-ink">
+                {fechaLegible(fecha)}
+                <span className="text-xs font-normal text-muted">
+                  {totalEjercicios} {totalEjercicios === 1 ? "ejercicio" : "ejercicios"} ·{" "}
+                  {borrador.length} {borrador.length === 1 ? "bloque" : "bloques"}
+                </span>
+              </h3>
+              <button
+                type="button"
+                onClick={agregarBloque}
+                className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Nuevo bloque
+              </button>
+            </div>
+
+            {vista.bloques.map((bloque, indiceBloque) => (
+              <BloqueRutina
+                key={bloque.clave}
+                bloque={bloque}
+                indice={indiceBloque}
+                arrastre={arrastre}
+                categorias={categorias}
+                mediaPorEjercicio={mediaPorEjercicio}
+                onVerDemo={(ejercicio) =>
+                  setDemo({ nombre: ejercicio.nombre, media: mediaPorEjercicio.get(ejercicio.ejercicioId) ?? [] })
+                }
+                hueco={vista.hueco?.bloque === indiceBloque ? vista.hueco.indice : null}
+                onPresionar={(e, ejercicio, indiceEjercicio) =>
+                  alPresionar(e, {
+                    origen: "rutina",
+                    ejercicio,
+                    desde: { bloque: indiceBloque, indice: indiceEjercicio },
+                  })
+                }
+                onRenombrar={(nombre) =>
+                  setBorrador((prev) => prev.map((b, i) => (i === indiceBloque ? { ...b, nombre } : b)))
+                }
+                onEliminar={() => setBorrador((prev) => prev.filter((_, i) => i !== indiceBloque))}
+                onCambiarEjercicio={(clave, cambios) =>
+                  setBorrador((prev) =>
+                    prev.map((b, i) =>
+                      i === indiceBloque
+                        ? {
+                            ...b,
+                            ejercicios: b.ejercicios.map((e) => (e.clave === clave ? { ...e, ...cambios } : e)),
+                          }
+                        : b,
+                    ),
+                  )
+                }
+                onEliminarEjercicio={(clave) =>
+                  setBorrador((prev) =>
+                    prev.map((b, i) =>
+                      i === indiceBloque ? { ...b, ejercicios: b.ejercicios.filter((e) => e.clave !== clave) } : b,
+                    ),
+                  )
+                }
+              />
+            ))}
+
+            <ZonaFinDelDia arrastre={arrastre} activa={enNuevoBloque} />
+          </div>
+
+          <ManijaRedimensionar
+            etiqueta="Redimensionar biblioteca"
+            onPointerDown={alPresionarManijaBiblioteca}
+            onDoubleClick={restaurarAnchoBiblioteca}
+            className="sticky top-4 hidden h-[calc(100vh-2rem)] xl:block"
+          />
+
+          {/* Derecha: el cajón. Debajo de xl queda apilado abajo. */}
+          <CajonEjercicios
+            catalogo={catalogo}
+            recientes={recientes}
+            masUtilizados={masUtilizados}
+            entrenados={entrenados}
+            plantillas={plantillas}
+            onAplicarPlantilla={aplicarPlantilla}
+            onPresionarEjercicio={presionarDesdeCajon}
+            onAgregarEjercicio={agregarAlFinal}
+            onVerDemo={(ejercicio) => setDemo({ nombre: ejercicio.nombre, media: ejercicio.media })}
+            claveArrastrada={arrastre?.origen === "cajon" ? `cajon-${arrastre.ejercicio.ejercicioId}` : null}
+            cancelando={cancelando}
+          />
+        </div>
+      </form>
+
+      <TarjetaFlotante
+        arrastre={arrastre}
+        categoria={arrastre ? categorias.get(arrastre.ejercicio.ejercicioId) : null}
+      />
+      <ModalDemoEjercicio demo={demo} onCerrar={() => setDemo(null)} />
+    </div>
+  );
+}
+
+function BarraGuardado({
+  hayCambios,
+  guardando,
+  error,
+  onDescartar,
+}: {
+  hayCambios: boolean;
+  guardando: boolean;
+  error: string | null;
+  onDescartar: () => void;
+}) {
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 transition-colors ${
+        hayCambios ? "border-amber-500/40 bg-amber-500/5" : "border-surface-high bg-surface"
+      }`}
+    >
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {hayCambios ? (
+          <span className="flex items-center gap-2 text-sm font-bold text-amber-500">
+            <span className="h-2 w-2 rounded-full bg-amber-500" />
+            Cambios sin guardar
+          </span>
+        ) : (
+          <span className="text-sm font-bold text-muted">Sin cambios pendientes</span>
+        )}
+        {error && (
+          <span className="flex items-center gap-1.5 text-xs font-bold text-danger">
+            <AlertCircle className="h-3.5 w-3.5" />
+            {error}
+          </span>
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={onDescartar}
+          disabled={!hayCambios || guardando}
+          className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-danger hover:text-danger disabled:opacity-40 disabled:hover:border-surface-high disabled:hover:text-muted"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          Descartar
+        </button>
+        <button
+          type="submit"
+          form="constructor-rutina"
+          disabled={!hayCambios || guardando}
+          className="flex items-center gap-2 rounded-full bg-blue px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-ink transition-opacity disabled:opacity-40"
+        >
+          {guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+          Confirmar cambios
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function BloqueRutina({
+  bloque,
+  indice,
+  arrastre,
+  categorias,
+  mediaPorEjercicio,
+  onVerDemo,
+  hueco,
+  onPresionar,
+  onRenombrar,
+  onEliminar,
+  onCambiarEjercicio,
+  onEliminarEjercicio,
+}: {
+  bloque: BloqueBorrador;
+  indice: number;
+  arrastre: Arrastre | null;
+  categorias: Map<string, string | null>;
+  mediaPorEjercicio: Map<string, MediaEjercicio[]>;
+  onVerDemo: (ejercicio: EjercicioBorrador) => void;
+  hueco: number | null;
+  onPresionar: (e: React.PointerEvent, ejercicio: EjercicioBorrador, indiceEjercicio: number) => void;
+  onRenombrar: (nombre: string) => void;
+  onEliminar: () => void;
+  onCambiarEjercicio: (clave: string, cambios: Partial<EjercicioBorrador>) => void;
+  onEliminarEjercicio: (clave: string) => void;
+}) {
+  return (
+    <div
+      data-zona="bloque"
+      data-bloque={indice}
+      className="flex flex-col gap-2 rounded-md bg-surface p-3"
+    >
+      <div className="flex items-center gap-2">
+        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+          <Layers className="h-3 w-3" />
+          {bloque.ejercicios.length > 1 ? "Circuito" : "Bloque"}
+        </span>
+        <input
+          type="text"
+          value={bloque.nombre}
+          onChange={(e) => onRenombrar(e.target.value)}
+          aria-label={`Nombre del bloque ${indice + 1}`}
+          data-sin-arrastre
+          className="hover-field min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-1 text-sm font-bold text-ink outline-none focus:bg-surface-high focus:ring-2 focus:ring-blue-light"
+        />
+        <span className="shrink-0 text-xs text-muted">
+          {bloque.ejercicios.length} {bloque.ejercicios.length === 1 ? "ej." : "ejs."}
+        </span>
+        <button
+          type="button"
+          onClick={onEliminar}
+          aria-label={`Eliminar bloque ${bloque.nombre}`}
+          className="shrink-0 rounded p-1 text-muted transition-colors hover:text-danger"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {bloque.ejercicios.map((ejercicio, i) => (
+          <div key={ejercicio.clave} className="contents">
+            {hueco === i && arrastre && <Hueco arrastre={arrastre} />}
+            <motion.div layout transition={{ duration: 0.18, ease: "easeOut" }} data-zona="slot" data-indice={i}>
+              <TarjetaEjercicio
+                ejercicio={ejercicio}
+                categoria={categorias.get(ejercicio.ejercicioId)}
+                media={mediaPorEjercicio.get(ejercicio.ejercicioId)}
+                onPointerDown={(e) => onPresionar(e, ejercicio, i)}
+                onCambiar={(cambios) => onCambiarEjercicio(ejercicio.clave, cambios)}
+                onEliminar={() => onEliminarEjercicio(ejercicio.clave)}
+                onVerDemo={() => onVerDemo(ejercicio)}
+              />
+            </motion.div>
+          </div>
+        ))}
+        {hueco === bloque.ejercicios.length && arrastre && <Hueco arrastre={arrastre} />}
+
+        {bloque.ejercicios.length === 0 && hueco === null && (
+          <p className="rounded-md border border-dashed border-surface-high px-3 py-4 text-center text-xs text-muted">
+            Soltá ejercicios acá para armar el circuito.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * El hueco tiene el alto exacto de la tarjeta que está en el aire, con barras
+ * arriba y abajo que delimitan contra qué vecinos queda. Distingue agregar de
+ * mover sólo mientras dura el gesto: una vez soltada, toda tarjeta es igual.
+ */
+function Hueco({ arrastre }: { arrastre: Arrastre }) {
+  const esNuevo = arrastre.origen === "cajon";
+  const color = esNuevo ? "bg-blue-light" : "bg-muted";
+
+  return (
+    <div
+      data-zona="hueco"
+      style={{ height: arrastre.alto }}
+      className="flex flex-col justify-between overflow-hidden rounded-md"
+    >
+      <span className={`h-[3px] shrink-0 rounded-full ${color}`} />
+      <span
+        className={`flex items-center justify-center gap-1.5 truncate px-2 text-xs font-bold ${
+          esNuevo ? "text-blue-light" : "text-muted"
+        }`}
+      >
+        {esNuevo && <Plus className="h-3.5 w-3.5 shrink-0" />}
+        <span className="truncate">
+          {esNuevo ? "Agregar acá: " : "Mover acá: "}
+          {arrastre.ejercicio.nombre}
+        </span>
+      </span>
+      <span className={`h-[3px] shrink-0 rounded-full ${color}`} />
+    </div>
+  );
+}
+
+function ZonaFinDelDia({ arrastre, activa }: { arrastre: Arrastre | null; activa: boolean }) {
+  return (
+    <div data-zona="fin" className="rounded-md border border-dashed border-surface-high p-3">
+      {activa && arrastre ? (
+        <Hueco arrastre={arrastre} />
+      ) : (
+        <p className="text-center text-xs text-muted">
+          {arrastre
+            ? "Soltá acá para armar un bloque nuevo."
+            : "Arrastrá un ejercicio acá para armar un bloque nuevo."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** La misma tarjeta de la lista, siguiendo al cursor: elevada y con un temblor sutil. */
+function TarjetaFlotante({
+  arrastre,
+  categoria,
+}: {
+  arrastre: Arrastre | null;
+  categoria?: string | null;
+}) {
+  // En el servidor no hay `document`. No hay riesgo de desajuste de
+  // hidratación: `arrastre` recién deja de ser null tras un gesto del usuario,
+  // así que el primer render del cliente también es vacío.
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
+    <AnimatePresence>
+      {arrastre && (
+        <motion.div
+          initial={{ scale: 1 }}
+          animate={{ scale: 1.03, rotate: [-1.4, 1.4, -1.4] }}
+          exit={{ opacity: 0, scale: 0.98 }}
+          transition={{
+            rotate: { duration: 0.4, repeat: Infinity, ease: "easeInOut" },
+            scale: { duration: 0.12 },
+          }}
+          style={{
+            position: "fixed",
+            top: arrastre.y - arrastre.offsetY,
+            left: arrastre.x - arrastre.offsetX,
+            width: arrastre.ancho,
+            pointerEvents: "none",
+            zIndex: 60,
+          }}
+        >
+          <TarjetaEjercicio ejercicio={arrastre.ejercicio} categoria={categoria} flotante />
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}

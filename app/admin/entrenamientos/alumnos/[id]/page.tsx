@@ -1,6 +1,15 @@
 import { redirect } from "next/navigation";
 import { getAdminActual } from "@/lib/admin-auth";
-import { obtenerAlumnoPorId } from "@/lib/rutina-admin";
+import {
+  listarEjercicios,
+  listarEjerciciosEntrenadosAlumno,
+  listarEjerciciosMasUtilizados,
+  listarEjerciciosRecientes,
+  obtenerAlumnoPorId,
+  obtenerHistorialEjerciciosAlumno,
+  obtenerRutinaAlumno,
+} from "@/lib/rutina-admin";
+import { listarPlantillas } from "@/lib/plantillas-admin";
 import { AlumnoDetalle } from "./AlumnoDetalle";
 
 export default async function AdminAlumnoDetallePage({ params }: { params: Promise<{ id: string }> }) {
@@ -11,9 +20,31 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
   const alumno = await obtenerAlumnoPorId(id);
   if (!alumno) redirect("/admin/entrenamientos/alumnos");
 
+  // Todo lo que necesita el constructor se carga acá, en el servidor, y baja
+  // como props. El cliente no vuelve a pedir nada: filtra y arma sobre estos
+  // mismos datos, y sólo hace una petición al confirmar los cambios.
+  const [catalogo, recientes, masUtilizados, entrenados, plantillas, rutina, historial] = await Promise.all([
+    listarEjercicios(),
+    listarEjerciciosRecientes(),
+    listarEjerciciosMasUtilizados(),
+    listarEjerciciosEntrenadosAlumno(id),
+    listarPlantillas(),
+    obtenerRutinaAlumno(id),
+    obtenerHistorialEjerciciosAlumno(id),
+  ]);
+
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-5xl">
-      <AlumnoDetalle alumnoInicial={alumno} />
+    <main className="flex w-full flex-1 flex-col">
+      <AlumnoDetalle
+        alumnoInicial={alumno}
+        catalogo={catalogo}
+        recientes={recientes}
+        masUtilizados={masUtilizados}
+        entrenados={entrenados}
+        plantillas={plantillas}
+        rutina={rutina}
+        historial={historial}
+      />
     </main>
   );
 }
