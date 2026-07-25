@@ -17,7 +17,6 @@ import {
   History,
   Lock,
   Moon,
-  Trophy,
 } from "lucide-react";
 import type {
   BloquePlanificado,
@@ -54,20 +53,6 @@ function diasHasta(fecha: string, hoyISO: string): number {
   return Math.round((parsearFecha(fecha).getTime() - parsearFecha(hoyISO).getTime()) / MS_POR_DIA);
 }
 
-/** "hoy" / "ayer" / "hace N días|semanas|meses" para una fecha pasada. */
-function haceTiempo(fecha: string, hoyISO: string): string {
-  const dias = Math.max(0, diasHasta(hoyISO, fecha));
-  if (dias === 0) return "hoy";
-  if (dias === 1) return "ayer";
-  if (dias < 7) return `hace ${dias} días`;
-  if (dias < 30) {
-    const semanas = Math.round(dias / 7);
-    return `hace ${semanas} semana${semanas === 1 ? "" : "s"}`;
-  }
-  const meses = Math.round(dias / 30);
-  return `hace ${meses} mes${meses === 1 ? "" : "es"}`;
-}
-
 export function EntrenamientoDashboard({
   resumen,
   planPorFecha,
@@ -83,7 +68,7 @@ export function EntrenamientoDashboard({
   periodoInicio: string | null;
   periodoFin: string | null;
 }) {
-  const { hoyISO, record, sesionesEstaSemana, sesionesEsteMes, rachaActual, desafios } = resumen;
+  const { hoyISO, sesionesEstaSemana, sesionesEsteMes, rachaActual, desafios } = resumen;
 
   const [semana, setSemana] = useState<DiaEntrenamiento[]>(resumen.semana);
   const [planDia, setPlanDia] = useState(planPorFecha);
@@ -307,25 +292,6 @@ export function EntrenamientoDashboard({
           ))}
         </div>
       </section>
-
-      {record && (
-        <section className="flex items-center justify-between gap-4 rounded-lg bg-surface p-5">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-muted">Récord personal</p>
-            <p className="mt-1 font-display text-4xl uppercase leading-none text-ink">
-              {record.peso}
-              <span className="ml-1 font-sans text-lg font-bold normal-case text-muted">kg</span>
-            </p>
-            <p className="mt-1 text-sm text-body">{record.ejercicio}, serie más pesada</p>
-            {record.fecha && (
-              <p className="text-xs text-muted">{haceTiempo(record.fecha, hoyISO)}</p>
-            )}
-          </div>
-          <span className="glow-blue flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue text-ink">
-            <Trophy className="h-5 w-5" />
-          </span>
-        </section>
-      )}
 
       {bloqueado ? (
         <div className="flex items-center gap-3 rounded-lg bg-surface p-5">

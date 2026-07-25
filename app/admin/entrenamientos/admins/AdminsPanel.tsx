@@ -172,7 +172,7 @@ export function AdminsPanel({ currentAdminId }: { currentAdminId: string }) {
                     onClick={() => quitar(a)}
                     disabled={pending}
                     aria-label={`Quitar acceso a ${a.nombre}`}
-                    className="text-muted transition-colors hover:text-danger disabled:opacity-50"
+                    className="-m-1.5 p-1.5 text-muted transition-colors hover:text-danger disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

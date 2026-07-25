@@ -266,7 +266,7 @@ function SelectorSemana({
         <button
           type="button"
           onClick={() => moverSemana(-1)}
-          className="rounded-md p-1 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
+          className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
           aria-label="Semana anterior"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -279,7 +279,7 @@ function SelectorSemana({
             onClick={() => setPickerAbierto((v) => !v)}
             aria-label="Ir a una fecha puntual"
             aria-expanded={pickerAbierto}
-            className="rounded-md p-1 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
+            className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
           >
             <Calendar className="h-3.5 w-3.5" />
           </button>
@@ -298,7 +298,7 @@ function SelectorSemana({
         <button
           type="button"
           onClick={() => moverSemana(1)}
-          className="rounded-md p-1 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
+          className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
           aria-label="Semana siguiente"
         >
           <ChevronRight className="h-4 w-4" />
@@ -429,7 +429,7 @@ function InfoPersonal({
           <button
             onClick={() => setEditando(true)}
             aria-label="Editar datos"
-            className="text-muted transition-colors hover:text-blue-light"
+            className="-m-1.5 p-1.5 text-muted transition-colors hover:text-blue-light"
           >
             <Pencil className="h-4 w-4" />
           </button>
@@ -781,7 +781,7 @@ function AntropometriaResultados({
                   {r.enviadoEn && ` · enviado el ${new Date(r.enviadoEn).toLocaleDateString("es-AR")}`}
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-3">
                 <button
                   type="button"
                   onClick={() => enviar(r.id)}
@@ -800,7 +800,7 @@ function AntropometriaResultados({
                   onClick={() => eliminar(r.id)}
                   disabled={eliminandoId === r.id}
                   aria-label="Eliminar"
-                  className="text-muted transition-colors hover:text-danger disabled:opacity-50"
+                  className="p-1.5 text-muted transition-colors hover:text-danger disabled:opacity-50"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>

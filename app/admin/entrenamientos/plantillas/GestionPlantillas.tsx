@@ -250,7 +250,7 @@ function FilaPlantilla({
             <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform ${expandida ? "rotate-180" : ""}`} />
           </button>
         )}
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-4">
           {editando ? (
             <button
               onClick={guardarNombre}
@@ -263,7 +263,7 @@ function FilaPlantilla({
             <button
               onClick={() => setEditando(true)}
               aria-label={`Renombrar ${plantilla.nombre}`}
-              className="text-muted transition-colors hover:text-blue-light"
+              className="p-1.5 text-muted transition-colors hover:text-blue-light"
             >
               <Pencil className="h-4 w-4" />
             </button>
@@ -272,7 +272,7 @@ function FilaPlantilla({
             onClick={eliminar}
             disabled={pending}
             aria-label={`Eliminar ${plantilla.nombre}`}
-            className="text-muted transition-colors hover:text-danger disabled:opacity-50"
+            className="p-1.5 text-muted transition-colors hover:text-danger disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -337,12 +337,12 @@ function FilaPlantilla({
                 <span className="text-ink">
                   {ej.nombre} <span className="text-muted">({ej.series}x{ej.repeticiones})</span>
                 </span>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-4">
                   <button
                     onClick={() => empezarEdicionEjercicio(ej)}
                     disabled={pending}
                     aria-label={`Editar ${ej.nombre}`}
-                    className="text-muted transition-colors hover:text-blue-light disabled:opacity-50"
+                    className="p-1.5 text-muted transition-colors hover:text-blue-light disabled:opacity-50"
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
@@ -350,7 +350,7 @@ function FilaPlantilla({
                     onClick={() => eliminarEjercicio(ej.id)}
                     disabled={pending}
                     aria-label={`Eliminar ${ej.nombre}`}
-                    className="text-muted transition-colors hover:text-danger disabled:opacity-50"
+                    className="p-1.5 text-muted transition-colors hover:text-danger disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

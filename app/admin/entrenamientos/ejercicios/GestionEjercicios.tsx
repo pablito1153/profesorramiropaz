@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useActionState } from "react";
+import Image from "next/image";
 import { ChevronDown, Dumbbell, Film, ImagePlus, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { comprimirImagen } from "@/lib/media-client";
 import { normalizarTexto } from "@/lib/texto";
@@ -386,7 +387,7 @@ function FilaEjercicio({
             </span>
           </button>
         )}
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-4">
           {editando ? (
             <button
               onClick={guardarEdicion}
@@ -399,7 +400,7 @@ function FilaEjercicio({
             <button
               onClick={() => setEditando(true)}
               aria-label={`Editar ${ejercicio.nombre}`}
-              className="text-muted transition-colors hover:text-blue-light"
+              className="p-1.5 text-muted transition-colors hover:text-blue-light"
             >
               <Pencil className="h-4 w-4" />
             </button>
@@ -408,7 +409,7 @@ function FilaEjercicio({
             onClick={() => onToggleFavorito(ejercicio.id, !ejercicio.favorito)}
             aria-label={ejercicio.favorito ? `Quitar ${ejercicio.nombre} de favoritos` : `Marcar ${ejercicio.nombre} como favorito`}
             aria-pressed={ejercicio.favorito}
-            className={`transition-colors ${
+            className={`p-1.5 transition-colors ${
               ejercicio.favorito ? "text-blue-light" : "text-muted hover:text-blue-light"
             }`}
           >
@@ -418,7 +419,7 @@ function FilaEjercicio({
             onClick={eliminar}
             disabled={pending}
             aria-label={`Eliminar ${ejercicio.nombre}`}
-            className="text-muted transition-colors hover:text-danger disabled:opacity-50"
+            className="p-1.5 text-muted transition-colors hover:text-danger disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -437,15 +438,21 @@ function FilaEjercicio({
                   className="group relative aspect-square overflow-hidden rounded-md bg-surface-high"
                 >
                   {m.tipo === "imagen" ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={m.url} alt={ejercicio.nombre} className="h-full w-full object-cover" />
+                    <Image
+                      src={m.url}
+                      alt={ejercicio.nombre}
+                      fill
+                      sizes="(min-width: 640px) 25vw, 50vw"
+                      className="object-cover"
+                    />
                   ) : (
                     <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <Image
                         src={`https://img.youtube.com/vi/${m.url}/hqdefault.jpg`}
                         alt={ejercicio.nombre}
-                        className="h-full w-full object-cover"
+                        fill
+                        sizes="(min-width: 640px) 25vw, 50vw"
+                        className="object-cover"
                       />
                       <span className="absolute bottom-1.5 left-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-night/70 text-ink">
                         <Film className="h-3.5 w-3.5" />

@@ -136,7 +136,10 @@ function EnlaceNav({ item, activo, compacto }: { item: Item; activo: boolean; co
       } ${compacto ? "lg:justify-center lg:px-0" : ""}`}
     >
       <item.icono className="h-4 w-4 shrink-0" />
-      <span className={`whitespace-nowrap ${compacto ? "lg:hidden" : ""}`}>{item.etiqueta}</span>
+      {/* Ícono-solo por default: en mobile no hay ancho de sobra para 7 chips
+          de ícono+texto, y en desktop angosto ("compacto") tampoco. El label
+          completo solo aparece en desktop cuando el nav tiene ancho de sobra. */}
+      <span className={`whitespace-nowrap ${compacto ? "hidden" : "hidden lg:inline"}`}>{item.etiqueta}</span>
     </Link>
   );
 }

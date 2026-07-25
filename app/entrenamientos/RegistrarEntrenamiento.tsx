@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useActionState } from "react";
+import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   ChevronDown,
   Dumbbell,
-  HelpCircle,
   History,
   Loader2,
   MessageSquare,
@@ -17,6 +17,8 @@ import {
 import type { BloquePlanificado, MediaEjercicio, SesionRegistrada, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
 import { claseTamanioNombre } from "@/lib/texto";
+import { DESCRIPCION_RPE } from "@/lib/rpe";
+import { CaraRpe } from "@/components/CaraRpe";
 import { SuccessToast } from "@/components/SuccessToast";
 import { guardarSesionAction, type GuardarSesionState } from "./actions";
 
@@ -44,7 +46,11 @@ export function RegistrarEntrenamiento({
     guardarSesionAction,
     undefined,
   );
-  const [mediaAmpliada, setMediaAmpliada] = useState<MediaEjercicio | null>(null);
+  const [mediaAmpliada, setMediaAmpliada] = useState<{ media: MediaEjercicio; nombreEjercicio: string } | null>(
+    null,
+  );
+  const focoPrevioRef = useRef<HTMLElement | null>(null);
+  const cerrarModalRef = useRef<HTMLButtonElement>(null);
   const [comentariosAbiertos, setComentariosAbiertos] = useState<Set<string>>(() => {
     const abiertos = new Set<string>();
     for (const bloque of plan) {
@@ -139,11 +145,18 @@ export function RegistrarEntrenamiento({
 
   useEffect(() => {
     if (!mediaAmpliada) return;
+    // Mueve el foco al modal al abrir y lo devuelve a la miniatura que lo
+    // disparó al cerrar (Escape, click afuera, o navegar a otro ejercicio):
+    // sin esto, un usuario de teclado/lector de pantalla pierde el lugar.
+    cerrarModalRef.current?.focus();
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setMediaAmpliada(null);
     }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      focoPrevioRef.current?.focus();
+    };
   }, [mediaAmpliada]);
 
   return (
@@ -169,36 +182,58 @@ export function RegistrarEntrenamiento({
                   <fieldset key={ej.id} className="flex flex-col gap-3 rounded-md bg-surface-high p-4">
                     <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
 
-                    {/* 1. Nombre */}
-                    <legend className="flex items-center gap-2 px-1 font-bold text-ink">
-                      <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
-                      <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
-                    </legend>
+                    {/* 1. Nombre + observaciones del profesor. Div normal, no <legend>: un
+                        <legend> se posiciona por fuera del flujo normal del fieldset (se
+                        "monta" sobre su borde), así que ignora el fondo redondeado y el
+                        texto que envuelve a dos líneas termina mitad adentro/mitad afuera
+                        de bg-surface-high. Un <legend> chico y oculto alcanza para la
+                        accesibilidad del fieldset (nombre del grupo). */}
+                    <legend className="sr-only">{ej.nombre}</legend>
+                    <div className="flex items-start justify-between gap-2 px-1 font-bold text-ink">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
+                        <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
+                      </span>
+                      {ej.observaciones && (
+                        <span className="max-w-[65%] text-right text-xs font-normal italic text-blue-light">
+                          {ej.observaciones}
+                        </span>
+                      )}
+                    </div>
 
                     {/* 2. Vista previa del video/foto de demostración */}
                     {ej.media.length > 0 && (
-                      <div className="scroll-blue flex gap-2 overflow-x-auto px-1">
+                      <div className="scroll-blue flex snap-x gap-2 overflow-x-auto px-1">
                         {ej.media.map((m) => (
                           <button
                             type="button"
                             key={m.id}
-                            onClick={() => setMediaAmpliada(m)}
+                            onClick={(e) => {
+                              focoPrevioRef.current = e.currentTarget;
+                              setMediaAmpliada({ media: m, nombreEjercicio: ej.nombre });
+                            }}
                             aria-label={`Ver ${ej.nombre} a pantalla completa`}
-                            className="hover-media relative h-32 w-32 shrink-0 overflow-hidden rounded-md bg-surface"
+                            className="hover-media relative aspect-video w-full shrink-0 snap-center overflow-hidden rounded-md bg-surface"
                           >
                             {m.tipo === "imagen" ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={m.url} alt={ej.nombre} className="h-full w-full object-cover" />
+                              <Image
+                                src={m.url}
+                                alt={ej.nombre}
+                                fill
+                                sizes="(min-width: 640px) 480px, 100vw"
+                                className="object-cover"
+                              />
                             ) : (
                               <>
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
+                                <Image
                                   src={`https://img.youtube.com/vi/${m.url}/hqdefault.jpg`}
                                   alt={ej.nombre}
-                                  className="h-full w-full object-cover"
+                                  fill
+                                  sizes="(min-width: 640px) 480px, 100vw"
+                                  className="object-cover"
                                 />
-                                <span className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-night/70 text-ink">
-                                  <Play className="h-3 w-3" fill="currentColor" />
+                                <span className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-night/70 text-ink">
+                                  <Play className="h-4 w-4" fill="currentColor" />
                                 </span>
                               </>
                             )}
@@ -207,15 +242,7 @@ export function RegistrarEntrenamiento({
                       </div>
                     )}
 
-                    {/* 3. Observaciones del profesor */}
-                    {ej.observaciones && (
-                      <p className="flex items-start gap-1.5 px-1 text-sm italic text-blue-light">
-                        <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        {ej.observaciones}
-                      </p>
-                    )}
-
-                    {/* 4. Series, pesos y repeticiones (editable) */}
+                    {/* 3. Series, pesos y repeticiones (editable) */}
                     <div className="flex flex-col gap-2">
                       <span className="px-1 text-xs font-normal uppercase tracking-wide text-muted">
                         Objetivo: {ej.series}x{ej.repeticiones}
@@ -256,7 +283,7 @@ export function RegistrarEntrenamiento({
                       })}
                     </div>
 
-                    {/* 5. Récord de la vez anterior */}
+                    {/* 4. Récord de la vez anterior */}
                     {ultimoRegistro && (
                       <div className="flex flex-col gap-1 rounded-md bg-surface px-3 py-2">
                         <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
@@ -273,7 +300,7 @@ export function RegistrarEntrenamiento({
                       </div>
                     )}
 
-                    {/* 6. RPE */}
+                    {/* 5. RPE */}
                     <div className="flex flex-col gap-1.5 px-1">
                       <div className="flex items-center justify-between">
                         <label
@@ -282,7 +309,9 @@ export function RegistrarEntrenamiento({
                         >
                           RPE, esfuerzo percibido
                         </label>
-                        <span className="text-sm font-extrabold text-blue-light">{detalle.rpe}</span>
+                        <span className="text-sm font-extrabold text-blue-light">
+                          {detalle.rpe} · {DESCRIPCION_RPE[detalle.rpe]}
+                        </span>
                       </div>
                       <input
                         id={`rpe-${ej.id}`}
@@ -297,20 +326,23 @@ export function RegistrarEntrenamiento({
                       />
                     </div>
 
-                    {/* 7. Comentarios del alumno para este ejercicio */}
+                    {/* 6. Comentarios del alumno para este ejercicio */}
                     <div className="flex flex-col gap-2 px-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleComentario(ej.id)}
-                        className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
-                      >
-                        <MessageSquare className="h-3.5 w-3.5" />
-                        {comentariosAbiertos.has(ej.id)
-                          ? "Ocultar comentario"
-                          : detalle.comentario
-                            ? "Editar comentario"
-                            : "Dejar comentario"}
-                      </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleComentario(ej.id)}
+                          className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          {comentariosAbiertos.has(ej.id)
+                            ? "Ocultar comentario"
+                            : detalle.comentario
+                              ? "Editar comentario"
+                              : "Dejar comentario"}
+                        </button>
+                        <CaraRpe valor={detalle.rpe} className="h-9 w-9 shrink-0" />
+                      </div>
                       {/* Se mantiene montado (solo oculto) aunque esté colapsado: así el
                           valor viaja igual en el FormData y no se pierde un comentario
                           cargado antes solo por haber cerrado el acordeón. */}
@@ -386,6 +418,7 @@ export function RegistrarEntrenamiento({
           className="fixed inset-0 z-50 flex items-center justify-center bg-night/90 p-4"
         >
           <button
+            ref={cerrarModalRef}
             type="button"
             onClick={() => setMediaAmpliada(null)}
             aria-label="Cerrar"
@@ -401,20 +434,20 @@ export function RegistrarEntrenamiento({
             onClick={(e) => e.stopPropagation()}
             className="max-h-full max-w-full"
           >
-            {mediaAmpliada.tipo === "imagen" ? (
+            {mediaAmpliada.media.tipo === "imagen" ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={mediaAmpliada.url}
-                alt=""
+                src={mediaAmpliada.media.url}
+                alt={mediaAmpliada.nombreEjercicio}
                 className="max-h-[85vh] max-w-full rounded-md object-contain"
               />
             ) : (
               <iframe
-                src={`https://www.youtube-nocookie.com/embed/${mediaAmpliada.url}?autoplay=1&rel=0`}
-                title="Video de ejemplo"
+                src={`https://www.youtube-nocookie.com/embed/${mediaAmpliada.media.url}?autoplay=1&rel=0`}
+                title={`Video de ejemplo: ${mediaAmpliada.nombreEjercicio}`}
                 allow="autoplay; encrypted-media; picture-in-picture"
                 allowFullScreen
-                className="aspect-video h-[70vh] max-h-[85vh] w-[90vw] max-w-3xl rounded-md"
+                className="aspect-video max-h-[85vh] w-[90vw] rounded-md"
               />
             )}
           </motion.div>

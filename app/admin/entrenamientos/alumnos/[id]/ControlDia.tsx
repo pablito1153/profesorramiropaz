@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, ChevronDown, CircleHelp, Dumbbell, MessageSquare, Moon } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
+import { DESCRIPCION_RPE } from "@/lib/rpe";
+import { CaraRpe } from "@/components/CaraRpe";
 import { ModalDemoEjercicio, type DemoEjercicio } from "../../constructor/ModalDemoEjercicio";
 import type { Ejercicio } from "../../constructor/tipos";
 
@@ -105,8 +107,10 @@ export function ControlDia({
                             ))}
                           </div>
                           {registrado.rpe != null && (
-                            <p className="text-xs text-muted">
-                              RPE <span className="font-bold text-blue-light">{registrado.rpe}</span>/10
+                            <p className="flex items-center gap-1.5 text-xs text-muted">
+                              <CaraRpe valor={registrado.rpe} className="h-5 w-5 shrink-0" />
+                              RPE <span className="font-bold text-blue-light">{registrado.rpe}</span>/10 ·{" "}
+                              {DESCRIPCION_RPE[registrado.rpe]}
                             </p>
                           )}
                           {registrado.comentario && (

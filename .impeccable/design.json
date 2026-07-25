@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-07-25T15:30:00Z",
+  "title": "Design System: Turnero Antropométrico",
+  "extensions": {
+    "colorMeta": {
+      "bg": { "role": "neutral", "displayName": "Night", "canonical": "#060d19", "tonalRamp": ["#02050a", "#060d19", "#0b1523", "#111d2e", "#182739", "#212f44", "#2c394f", "#3a4661"] },
+      "surface": { "role": "neutral", "displayName": "Surface", "canonical": "#0f1927", "tonalRamp": ["#050a11", "#0f1927", "#151f2f", "#1c2738", "#242f41", "#2d384b", "#374356", "#434f63"] },
+      "surface-high": { "role": "neutral", "displayName": "Surface High", "canonical": "#1a2434", "tonalRamp": ["#0c121c", "#1a2434", "#20293c", "#273143", "#2f3a4d", "#384358", "#434e64", "#4f5a70"] },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#f2f5fb", "tonalRamp": ["#8f97a8", "#b7bdcb", "#d5d9e3", "#e5e8ef", "#f2f5fb", "#f6f8fc", "#fafbfd", "#ffffff"] },
+      "body": { "role": "neutral", "displayName": "Body", "canonical": "#cbd1da", "tonalRamp": ["#5b626e", "#7d848f", "#9ea4ac", "#b6bbc4", "#cbd1da", "#dadfe5", "#e8ebf0", "#f4f6f8"] },
+      "muted": { "role": "neutral", "displayName": "Muted", "canonical": "#8e96a2", "tonalRamp": ["#3f434b", "#565c65", "#6d747d", "#7f8590", "#8e96a2", "#a3aab4", "#b9bfc7", "#cfd3d9"] },
+      "crimson": { "role": "primary", "displayName": "Crimson", "canonical": "#c91725", "tonalRamp": ["#3d0509", "#630b12", "#8e0f1a", "#b81420", "#c91725", "#d94151", "#e56e7a", "#f0a1a8"] },
+      "coral": { "role": "primary", "displayName": "Coral", "canonical": "#ed646e", "tonalRamp": ["#4a0f14", "#7e1c23", "#b12a34", "#d84450", "#ed646e", "#f28890", "#f6adb2", "#fbd3d6"] },
+      "danger": { "role": "error", "displayName": "Danger", "canonical": "#ff5c5c", "tonalRamp": ["#4d0e0e", "#821818", "#b62222", "#e83c3c", "#ff5c5c", "#ff8383", "#ffa8a8", "#ffceCe"] },
+      "whatsapp": { "role": "accent-exception", "displayName": "WhatsApp Green", "canonical": "#25d366", "tonalRamp": ["#0a3d1e", "#0f6631", "#158f44", "#1cb857", "#25d366", "#55dd85", "#8ae6a8", "#c1f2cc"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "H1 de cada pantalla, Bebas Neue, una sola vez por pantalla." },
+      "title": { "displayName": "Title", "purpose": "Títulos de paso o sección dentro de un flujo (ej. 'Bloque 1', '1 Elegí el día')." },
+      "body": { "displayName": "Body", "purpose": "Texto de párrafo, valores de input, listas." },
+      "label": { "displayName": "Label", "purpose": "Eyebrows de marca, labels de formulario, badges de estado." }
+    },
+    "shadows": [
+      { "name": "glow-blue", "value": "0 8px 24px -8px rgb(201 23 37 / 45%)", "purpose": "Resplandor crimson detrás de rellenos primarios (botón, check de éxito, día seleccionado). Nombre de clase heredado; el valor es rojo." },
+      { "name": "glow-danger", "value": "0 8px 24px -8px rgb(255 92 92 / 45%)", "purpose": "Mismo principio para la acción destructiva del ConfirmDialog." }
+    ],
+    "motion": [
+      { "name": "hover-select", "value": "box-shadow 0.25s ease, background-color 0.2s ease", "purpose": "Borde + resplandor progresivo al elegir día/horario." },
+      { "name": "hover-media", "value": "transform 0.2s ease, filter 0.2s ease", "purpose": "Zoom sutil (scale 1.04) + brillo en miniaturas de video/foto, solo desktop." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "CTA principal: reservar, confirmar, guardar. Píldora sólida crimson con glow.",
+      "html": "<button class=\"ds-btn-primary\">Confirmar turno</button>",
+      "css": ".ds-btn-primary { background: #c91725; color: #f2f5fb; font-family: Inter, system-ui, sans-serif; font-weight: 800; font-size: 1.125rem; padding: 16px 28px; border: none; border-radius: 999px; box-shadow: 0 8px 24px -8px rgb(201 23 37 / 45%); transition: transform 0.2s ease, box-shadow 0.2s ease; cursor: pointer; } .ds-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 28px -6px rgb(201 23 37 / 55%); } .ds-btn-primary:focus-visible { outline: 2px solid #ed646e; outline-offset: 2px; } .ds-btn-primary:disabled { background: #1a2434; color: #8e96a2; box-shadow: none; cursor: not-allowed; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Acción secundaria (reprogramar, cancelar sin ser destructiva). Borde en vez de relleno.",
+      "html": "<button class=\"ds-btn-ghost\">Reprogramar horario</button>",
+      "css": ".ds-btn-ghost { background: transparent; color: #f2f5fb; font-family: Inter, system-ui, sans-serif; font-weight: 700; font-size: 1rem; padding: 14px 26px; border: 1.5px solid #ed646e; border-radius: 999px; transition: background-color 0.2s ease; cursor: pointer; } .ds-btn-ghost:hover { background: #c91725; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Contenedor de sección: agrupa un bloque de rutina, un formulario, un resumen.",
+      "html": "<div class=\"ds-card\"><p class=\"ds-card-label\">Objetivo: 4x10</p><p class=\"ds-card-body\">Prensa a 45° 1P</p></div>",
+      "css": ".ds-card { background: #0f1927; color: #cbd1da; border-radius: 24px; padding: 20px; } .ds-card-label { font-family: Inter, system-ui, sans-serif; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: #8e96a2; margin: 0 0 4px; } .ds-card-body { font-family: Inter, system-ui, sans-serif; font-weight: 700; font-size: 1rem; color: #f2f5fb; margin: 0; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de texto/número: sin borde en reposo, anillo coral al foco, hover sutil solo desktop.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"tu@email.com\" />",
+      "css": ".ds-input { background: #1a2434; color: #f2f5fb; font-family: Inter, system-ui, sans-serif; font-size: 1rem; padding: 14px 16px; border: none; border-radius: 16px; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow 0.2s ease; width: 100%; box-sizing: border-box; } .ds-input::placeholder { color: #8e96a2; } .ds-input:hover { box-shadow: inset 0 0 0 1.5px rgb(237 100 110 / 45%); } .ds-input:focus { outline: none; box-shadow: 0 0 0 2px #ed646e; }"
+    },
+    {
+      "name": "Day Cell (calendar)",
+      "kind": "custom",
+      "refersTo": "day-cell",
+      "description": "Celda de día en el calendario del admin y en el selector de semana del alumno. Tres estados sobre la misma propiedad CSS distinta: border = hoy, box-shadow = hover, background = seleccionado.",
+      "html": "<button class=\"ds-day-cell ds-day-cell--selected\"><span class=\"ds-day-cell-label\">S</span><span class=\"ds-day-cell-number\">25</span></button>",
+      "css": ".ds-day-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; border-radius: 16px; background: #1a2434; color: #cbd1da; border: none; font-family: Inter, system-ui, sans-serif; cursor: pointer; } .ds-day-cell-label { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; opacity: 0.7; } .ds-day-cell-number { font-size: 0.875rem; font-weight: 800; } .ds-day-cell--today { box-shadow: inset 0 0 0 1px #ed646e; } .ds-day-cell:hover { box-shadow: inset 0 0 0 2px #ed646e, 0 8px 20px -6px rgb(237 100 110 / 35%); } .ds-day-cell--selected { background: #c91725; color: #f2f5fb; box-shadow: 0 8px 24px -8px rgb(201 23 37 / 45%); }"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "custom",
+      "refersTo": "icon-button",
+      "description": "Botón de ícono solo (editar, eliminar). Área de toque objetivo 24x24px mínimo vía padding — la deuda actual del sistema es no tener padding, ver DESIGN.md.",
+      "html": "<button class=\"ds-icon-btn\" aria-label=\"Eliminar\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6h16Z\"/></svg></button>",
+      "css": ".ds-icon-btn { background: transparent; border: none; color: #8e96a2; padding: 8px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: color 0.2s ease; } .ds-icon-btn:hover { color: #ff5c5c; } .ds-icon-btn:focus-visible { outline: 2px solid #ed646e; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "El carrusel de Instagram, convertido en herramienta.",
+    "overview": "Este no es un sitio de wellness: es la marca de entrenamiento de Profesor Ramiro Paz haciendo su trabajo en forma de reserva de turnos y gestión de entrenamientos. Fondo negro azulado casi total, un único acento (rojo crimson saturado) usado con la misma dureza que en sus carruseles, tipografía de título en mayúsculas bien pesada. La app sigue siendo una herramienta, así que la agresividad visual nunca puede costarle claridad al flujo: los títulos gritan, los formularios no.",
+    "keyCharacteristics": [
+      "Fondo casi negro (#060d19) en todo el sitio, no solo en secciones de impacto.",
+      "Rojo crimson en dos variantes con roles distintos: uno rico para rellenos sólidos, uno claro (coral) para texto/íconos/bordes.",
+      "Titulares en Bebas Neue, todo mayúsculas, tracking negativo.",
+      "Cuerpo de texto e inputs en Inter, sin decoración.",
+      "Separación de superficies por capas de oscuridad, no por líneas."
+    ],
+    "rules": [
+      { "name": "La regla del 4.5:1", "body": "Ningún texto de cuerpo va en crimson directo sobre fondo o surface-high. El crimson se usa como relleno; coral para texto/ícono/borde suelto.", "section": "colors" },
+      { "name": "La excepción WhatsApp", "body": "El botón de WhatsApp (#25d366) es la única superficie no roja/neutra del sitio, acotada a ese componente. No es precedente para un segundo acento.", "section": "colors" },
+      { "name": "La regla del grito único", "body": "Solo el H1 de cada pantalla usa Bebas Neue; todo lo demás en Inter.", "section": "typography" },
+      { "name": "La regla del brillo, no la sombra", "body": "Ningún box-shadow gris. La elevación es color propio o capa de superficie.", "section": "elevation" },
+      { "name": "La regla del borde vs. el relleno", "body": "Hoy = border coral, hover = box-shadow coral, seleccionado = background crimson. Mismo hue, distinta propiedad CSS, nunca dos significados en la misma propiedad.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do usar fondo casi negro (#060d19) en toda página, pública y admin.",
+      "Do reservar Bebas Neue exclusivamente para el H1 de cada pantalla.",
+      "Do usar crimson solo en rellenos sólidos con texto/ícono ink encima; coral para todo lo demás.",
+      "Do verificar 4.5:1 en cualquier texto nuevo antes de shippear.",
+      "Do darle a todo botón de ícono solo un mínimo de 24x24px de área de toque."
+    ],
+    "donts": [
+      "Don't usar pasteles, verdes, ni tipografía redondeada tipo salud/wellness genérico.",
+      "Don't poner crimson como color de texto/ícono/borde suelto sobre fondo oscuro.",
+      "Don't usar box-shadow gris para elevar algo.",
+      "Don't meter una tercera familia tipográfica.",
+      "Don't reintroducir un segundo color de acento fuera de la excepción de WhatsApp.",
+      "Don't asumir que --color-blue / --color-blue-light son azules en el código; son rojas, nombres heredados."
+    ]
+  }
+}

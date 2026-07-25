@@ -1,0 +1,60 @@
+/** Descripción en palabras de cada nivel de RPE (esfuerzo percibido), 1 a 10. */
+export const DESCRIPCION_RPE: Record<number, string> = {
+  1: "Muy fácil",
+  2: "Fácil",
+  3: "Leve",
+  4: "Moderado",
+  5: "Algo exigente",
+  6: "Exigente",
+  7: "Difícil",
+  8: "Muy difícil",
+  9: "Casi al máximo",
+  10: "Máximo esfuerzo",
+};
+
+type OjosAbiertos = { tipo: "abierto"; radio: number };
+type OjosCansados = { tipo: "cansado"; izquierdo: string; derecho: string };
+
+export type CaraNivel = {
+  /** Color del trazo (círculo, ojos y boca) — nada de relleno, ver CaraRpe. */
+  color: string;
+  ojos: OjosAbiertos | OjosCansados;
+  boca: string;
+};
+
+/**
+ * Cara de cada nivel de RPE, de feliz/enérgico (1, fácil) a cansado (10,
+ * máximo esfuerzo): la sonrisa se achata y los ojos se van cerrando hasta
+ * terminar en una boca abierta jadeando. El color del trazo va de verde a
+ * amarillo a rojo (semáforo de esfuerzo), pedido puntual para este gauge —
+ * la única excepción de color fuera de la paleta roja de marca, igual que
+ * el verde de WhatsApp (ver DESIGN.md).
+ */
+export const CARA_RPE: Record<number, CaraNivel> = {
+  1: { color: "#22c55e", ojos: { tipo: "abierto", radio: 4.5 }, boca: "M 28 56 Q 50 80 72 56" },
+  2: { color: "#4ac14d", ojos: { tipo: "abierto", radio: 4.2 }, boca: "M 29 57 Q 50 76 71 57" },
+  3: { color: "#72be3c", ojos: { tipo: "abierto", radio: 4 }, boca: "M 30 58 Q 50 72 70 58" },
+  4: { color: "#9aba2a", ojos: { tipo: "abierto", radio: 3.8 }, boca: "M 31 59 Q 50 68 69 59" },
+  5: { color: "#c2b719", ojos: { tipo: "abierto", radio: 3.5 }, boca: "M 33 60 Q 50 65 67 60" },
+  6: { color: "#eab308", ojos: { tipo: "abierto", radio: 3.2 }, boca: "M 34 62 L 66 62" },
+  7: {
+    color: "#eb9717",
+    ojos: { tipo: "cansado", izquierdo: "M 30 40 Q 35 43 40 40", derecho: "M 60 40 Q 65 43 70 40" },
+    boca: "M 44 60 Q 50 56 56 60 Q 50 64 44 60 Z",
+  },
+  8: {
+    color: "#ed7c26",
+    ojos: { tipo: "cansado", izquierdo: "M 30 41 Q 35 45 40 41", derecho: "M 60 41 Q 65 45 70 41" },
+    boca: "M 42 60 Q 50 53 58 60 Q 50 67 42 60 Z",
+  },
+  9: {
+    color: "#ee6035",
+    ojos: { tipo: "cansado", izquierdo: "M 30 42 Q 35 47 40 42", derecho: "M 60 42 Q 65 47 70 42" },
+    boca: "M 40 60 Q 50 50 60 60 Q 50 70 40 60 Z",
+  },
+  10: {
+    color: "#ef4444",
+    ojos: { tipo: "cansado", izquierdo: "M 30 43 Q 35 49 40 43", derecho: "M 60 43 Q 65 49 70 43" },
+    boca: "M 38 60 Q 50 47 62 60 Q 50 73 38 60 Z",
+  },
+};

@@ -24,11 +24,11 @@ Nada de estética wellness/spa: sin pasteles, sin celestes/verdes suaves, sin ti
 ## Design Principles
 
 1. **Claridad de tarea sobre espectáculo**: el flujo de reserva y el calendario admin son herramientas de uso rápido, no una landing para scrollear. La estética agresiva viste la función, no la reemplaza.
-2. **Autoridad visual prestada del Instagram de Rami**: negro/azul marino y un único acento azul eléctrico (sin verde — el carrusel real de Rami es monocromático en azul, confirmado contra sus posts), tipografía condensada en mayúsculas para títulos — el sitio tiene que sentirse inequívocamente "de Rami", no un template genérico con esos colores encima.
+2. **Autoridad visual prestada del Instagram de Rami**: negro/azul marino y un único acento rojo crimson (sin verde — el carrusel real de Rami es monocromático en rojo, confirmado contra el código shippeado y corregido vía `/impeccable document` el 2026-07-25 después de que una versión anterior de este documento asumiera azul por error), tipografía condensada en mayúsculas para títulos — el sitio tiene que sentirse inequívocamente "de Rami", no un template genérico con esos colores encima.
 3. **Alto contraste, cero tibieza**: nada de grises apagados ni acentos pastel; si un elemento lleva color, que sea con la misma energía que el carrusel.
 4. **Accesible a pesar de la intensidad**: contraste AA real en texto sobre negro/oscuro (el neón sobre negro es fácil de romper si no se verifica), y `prefers-reduced-motion` respetado pese a que la marca es de alta energía.
 5. **Mobile-first**: el paciente llega desde una story de Instagram en el celular; el flujo de reserva tiene que brillar primero ahí, el desktop es secundario.
 
 ## Accessibility & Inclusion
 
-Objetivo WCAG AA. Sin requerimientos de usuarios específicos declarados. Puntos de atención propios de esta estética: el azul de marca no alcanza 4.5:1 sobre fondo oscuro a tamaño de texto normal, así que el sistema usa dos variantes (una rica solo para rellenos con texto claro encima, una clara para texto/íconos/bordes sueltos — ver DESIGN.md); y ofrecer alternativa sin movimiento para toda animación (crossfade o instantáneo) vía `prefers-reduced-motion`.
+Objetivo WCAG AA. Sin requerimientos de usuarios específicos declarados. Puntos de atención propios de esta estética: el rojo de marca no alcanza 4.5:1 sobre fondo oscuro a tamaño de texto normal, así que el sistema usa dos variantes (una rica solo para rellenos con texto claro encima, una clara para texto/íconos/bordes sueltos — ver DESIGN.md); y ofrecer alternativa sin movimiento para toda animación (crossfade o instantáneo) vía `prefers-reduced-motion`.
