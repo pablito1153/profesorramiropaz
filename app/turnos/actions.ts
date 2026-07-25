@@ -2,6 +2,7 @@
 
 import { isDemo } from "@/lib/supabase";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { enviarConfirmacionTurno } from "@/lib/resend";
 import {
   buscarTurnoPorTelefono,
   liberarTurno,
@@ -22,9 +23,15 @@ export async function reservarTurnoAction(
   id: string,
   nombre: string,
   telefono: string,
-  email: string = "",
+  email: string,
+  fecha: string,
+  hora: string,
 ): Promise<boolean> {
-  return reservarTurno(supabaseAdmin, id, nombre, telefono, email);
+  const ok = await reservarTurno(supabaseAdmin, id, nombre, telefono, email);
+  if (ok && email) {
+    enviarConfirmacionTurno({ nombre, email, fecha, hora }).catch(() => {});
+  }
+  return ok;
 }
 
 export async function buscarTurnoPorTelefonoAction(telefono: string): Promise<Turno | null> {

@@ -35,6 +35,7 @@ export default function TurnosPage() {
   const [turnoSel, setTurnoSel] = useState<Turno | null>(null);
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
+  const [email, setEmail] = useState("");
 
   const [enviando, setEnviando] = useState(false);
   const [errorReserva, setErrorReserva] = useState<string | null>(null);
@@ -83,7 +84,8 @@ export default function TurnosPage() {
 
   const nombreValido = nombre.trim().length >= 3;
   const telefonoValido = /^\d{8,15}$/.test(telefono.trim());
-  const puedeConfirmar = nombreValido && telefonoValido && !enviando;
+  const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const puedeConfirmar = nombreValido && telefonoValido && emailValido && !enviando;
 
   function elegirFecha(fecha: string) {
     setFechaSel(fecha);
@@ -100,6 +102,9 @@ export default function TurnosPage() {
         turnoSel.id,
         nombre.trim(),
         telefono.trim(),
+        email.trim(),
+        turnoSel.fecha,
+        turnoSel.hora,
       );
       if (ok) {
         setReserva({
@@ -134,6 +139,7 @@ export default function TurnosPage() {
     setTurnoSel(null);
     setNombre("");
     setTelefono("");
+    setEmail("");
     setErrorReserva(null);
     cargarTurnos();
   }
@@ -341,6 +347,19 @@ export default function TurnosPage() {
                       <span className="text-xs text-muted">
                         Código de área + número, sin el 15 y sin espacios.
                       </span>
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="text-xs font-bold uppercase tracking-wide text-muted">
+                        Email (para la confirmación del turno)
+                      </span>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="tu@email.com"
+                        autoComplete="email"
+                        className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
+                      />
                     </label>
 
                     {/* Resumen del turno elegido */}

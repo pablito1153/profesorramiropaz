@@ -54,9 +54,11 @@ export type EjercicioRegistrado = {
   ejercicioId: string;
   nombre: string;
   series: SerieRegistrada[];
+  rpe: number | null;
+  comentario: string | null;
 };
 
-export type SesionRegistrada = { fecha: string; ejercicios: EjercicioRegistrado[] };
+export type SesionRegistrada = { fecha: string; comentario: string | null; ejercicios: EjercicioRegistrado[] };
 
 export type DetalleSemana = {
   planPorFecha: Record<string, BloquePlanificado[]>;
@@ -395,7 +397,7 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
     supabase
       .from("sesiones")
       .select(
-        "fecha, sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+        "fecha, comentario, sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
       )
       .eq("alumno_id", alumnoId)
       .in("fecha", fechas),
@@ -454,9 +456,12 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
   for (const row of sesionRows ?? []) {
     const s = row as {
       fecha: string;
+      comentario: string | null;
       sesion_ejercicios: {
         ejercicio_id: string;
         rutina_ejercicio_id: string | null;
+        rpe: number | null;
+        comentario: string | null;
         ejercicios: { nombre: string } | { nombre: string }[] | null;
         sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
       }[];
@@ -464,12 +469,15 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
 
     sesionesPorFecha[s.fecha] = {
       fecha: s.fecha,
+      comentario: s.comentario,
       ejercicios: (s.sesion_ejercicios ?? []).map((se) => {
         const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
         return {
           rutinaEjercicioId: se.rutina_ejercicio_id,
           ejercicioId: se.ejercicio_id,
           nombre: ejercicio?.nombre ?? "Ejercicio",
+          rpe: se.rpe,
+          comentario: se.comentario,
           series: (se.sesion_series ?? [])
             .map((ss) => ({
               numeroSerie: ss.numero_serie,
@@ -483,6 +491,58 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
   }
 
   return { planPorFecha, sesionesPorFecha };
+}
+
+export type UltimoRegistroEjercicio = { fecha: string; series: SerieHistorial[] };
+
+/**
+ * Para cada ejercicio de `ejercicioIds`, el registro más reciente que el
+ * alumno cargó *antes* de `antesDeFecha` (típicamente "hoy"), si existe. Se
+ * usa para mostrarle al alumno su récord de la vez anterior mientras
+ * entrena, sin tener que ir al historial completo.
+ */
+export async function getUltimosRegistros(
+  alumnoId: string,
+  ejercicioIds: string[],
+  antesDeFecha: string,
+): Promise<Record<string, UltimoRegistroEjercicio>> {
+  const resultado: Record<string, UltimoRegistroEjercicio> = {};
+  if (ejercicioIds.length === 0) return resultado;
+
+  const supabase = await createClient();
+  if (!supabase) return resultado;
+
+  const { data } = await supabase
+    .from("sesiones")
+    .select(
+      "fecha, sesion_ejercicios(ejercicio_id, sesion_series(numero_serie, peso, repeticiones))",
+    )
+    .eq("alumno_id", alumnoId)
+    .lt("fecha", antesDeFecha)
+    .order("fecha", { ascending: false });
+
+  type Row = {
+    fecha: string;
+    sesion_ejercicios: {
+      ejercicio_id: string;
+      sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
+    }[];
+  };
+
+  const idsBuscados = new Set(ejercicioIds);
+  for (const row of (data ?? []) as Row[]) {
+    for (const se of row.sesion_ejercicios ?? []) {
+      if (!idsBuscados.has(se.ejercicio_id) || resultado[se.ejercicio_id]) continue;
+      const series = (se.sesion_series ?? [])
+        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
+        .sort((a, b) => a.numeroSerie - b.numeroSerie);
+      if (series.length === 0) continue;
+      resultado[se.ejercicio_id] = { fecha: row.fecha, series };
+    }
+    if (Object.keys(resultado).length === idsBuscados.size) break;
+  }
+
+  return resultado;
 }
 
 export type SerieHistorial = { numeroSerie: number; peso: number; repeticiones: number };

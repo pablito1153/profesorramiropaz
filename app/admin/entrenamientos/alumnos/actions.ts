@@ -5,6 +5,12 @@ import { getAdminActual } from "@/lib/admin-auth";
 import { crearAlumno } from "@/lib/alumnos";
 import { enviarCredencialesAlumno } from "@/lib/resend";
 import {
+  eliminarResultadoAntropometria,
+  enviarResultadoPorMailAntropometria,
+  listarResultadosAntropometria,
+  subirResultadoAntropometria,
+} from "@/lib/antropometria";
+import {
   actualizarAlumno,
   cambiarEstadoAlumno,
   eliminarAlumnoPermanente,
@@ -119,5 +125,46 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
   if (error) return { ok: false, error: "No se pudo guardar el período." };
 
   revalidatePath("/admin/entrenamientos/alumnos");
+  return { ok: true };
+}
+
+export async function listarResultadosAntropometriaAction(alumnoId: string) {
+  if (!(await getAdminActual())) return [];
+  return listarResultadosAntropometria(alumnoId);
+}
+
+export async function subirResultadoAntropometriaAction(formData: FormData): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const alumnoId = String(formData.get("alumnoId") ?? "");
+  const archivo = formData.get("archivo");
+  const esPdf = archivo instanceof File && (archivo.type === "application/pdf" || archivo.name.toLowerCase().endsWith(".pdf"));
+  if (!alumnoId || !esPdf) {
+    return { ok: false, error: "Elegí un archivo PDF válido." };
+  }
+
+  const resultado = await subirResultadoAntropometria(alumnoId, archivo as File, (archivo as File).name);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  return { ok: true };
+}
+
+export async function eliminarResultadoAntropometriaAction(id: string, alumnoId: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const resultado = await eliminarResultadoAntropometria(id);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  return { ok: true };
+}
+
+export async function enviarResultadoAntropometriaAction(id: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const resultado = await enviarResultadoPorMailAntropometria(id);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
   return { ok: true };
 }

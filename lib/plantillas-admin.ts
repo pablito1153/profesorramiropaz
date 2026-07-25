@@ -16,42 +16,59 @@ export type Plantilla = {
   ejercicios: EjercicioPlantilla[];
 };
 
+const SELECT_PLANTILLA =
+  "id, nombre, plantilla_ejercicios(id, series, repeticiones, orden, ejercicio_id, ejercicios(nombre))";
+
+type EjercicioRow = {
+  id: string;
+  series: number;
+  repeticiones: number;
+  orden: number;
+  ejercicio_id: string;
+  ejercicios: { nombre: string } | { nombre: string }[] | null;
+};
+
+function mapearFilaPlantilla(row: { id: string; nombre: string; plantilla_ejercicios: EjercicioRow[] | null }): Plantilla {
+  const ejercicios: EjercicioPlantilla[] = (row.plantilla_ejercicios ?? [])
+    .map((pe) => {
+      const ejercicio = Array.isArray(pe.ejercicios) ? pe.ejercicios[0] : pe.ejercicios;
+      return {
+        id: pe.id,
+        ejercicioId: pe.ejercicio_id,
+        nombre: ejercicio?.nombre ?? "Ejercicio",
+        series: pe.series,
+        repeticiones: pe.repeticiones,
+        orden: pe.orden,
+      };
+    })
+    .sort((a, b) => a.orden - b.orden);
+
+  return { id: row.id, nombre: row.nombre, ejercicios };
+}
+
 export async function listarPlantillas(): Promise<Plantilla[]> {
   if (!supabaseAdmin) return [];
 
   const { data } = await supabaseAdmin
     .from("plantillas")
-    .select("id, nombre, plantilla_ejercicios(id, series, repeticiones, orden, ejercicio_id, ejercicios(nombre))")
+    .select(SELECT_PLANTILLA)
     .order("nombre")
     .order("orden", { referencedTable: "plantilla_ejercicios", ascending: true });
 
-  type EjercicioRow = {
-    id: string;
-    series: number;
-    repeticiones: number;
-    orden: number;
-    ejercicio_id: string;
-    ejercicios: { nombre: string } | { nombre: string }[] | null;
-  };
+  return (data ?? []).map((row) => mapearFilaPlantilla(row as never));
+}
 
-  return (data ?? []).map((row) => {
-    const r = row as { id: string; nombre: string; plantilla_ejercicios: EjercicioRow[] | null };
-    const ejercicios: EjercicioPlantilla[] = (r.plantilla_ejercicios ?? [])
-      .map((pe) => {
-        const ejercicio = Array.isArray(pe.ejercicios) ? pe.ejercicios[0] : pe.ejercicios;
-        return {
-          id: pe.id,
-          ejercicioId: pe.ejercicio_id,
-          nombre: ejercicio?.nombre ?? "Ejercicio",
-          series: pe.series,
-          repeticiones: pe.repeticiones,
-          orden: pe.orden,
-        };
-      })
-      .sort((a, b) => a.orden - b.orden);
+export async function obtenerPlantillaPorId(id: string): Promise<Plantilla | null> {
+  if (!supabaseAdmin) return null;
 
-    return { id: r.id, nombre: r.nombre, ejercicios };
-  });
+  const { data } = await supabaseAdmin
+    .from("plantillas")
+    .select(SELECT_PLANTILLA)
+    .eq("id", id)
+    .order("orden", { referencedTable: "plantilla_ejercicios", ascending: true })
+    .maybeSingle();
+
+  return data ? mapearFilaPlantilla(data as never) : null;
 }
 
 export async function crearPlantilla(nombre: string): Promise<{ id: string } | { error: string }> {
@@ -60,6 +77,43 @@ export async function crearPlantilla(nombre: string): Promise<{ id: string } | {
   const { data, error } = await supabaseAdmin.from("plantillas").insert({ nombre }).select("id").single();
   if (error) return { error: "No se pudo crear la plantilla." };
   return { id: data.id };
+}
+
+/**
+ * Crea una plantilla nueva a partir de una lista de ejercicios ya resuelta
+ * (típicamente un bloque del constructor de rutinas, guardado para reusar).
+ * Si falla el insert de los ejercicios, borra la plantilla recién creada
+ * para no dejarla huérfana y vacía.
+ */
+export async function crearPlantillaDesdeEjercicios(
+  nombre: string,
+  ejercicios: { ejercicioId: string; series: number; repeticiones: number }[],
+): Promise<{ id: string } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  if (ejercicios.length === 0) return { error: "El bloque no tiene ejercicios." };
+
+  const { data: plantilla, error: errorPlantilla } = await supabaseAdmin
+    .from("plantillas")
+    .insert({ nombre })
+    .select("id")
+    .single();
+  if (errorPlantilla || !plantilla) return { error: "No se pudo crear la plantilla." };
+
+  const filas = ejercicios.map((e, i) => ({
+    plantilla_id: plantilla.id,
+    ejercicio_id: e.ejercicioId,
+    series: e.series,
+    repeticiones: e.repeticiones,
+    orden: i + 1,
+  }));
+
+  const { error: errorEjercicios } = await supabaseAdmin.from("plantilla_ejercicios").insert(filas);
+  if (errorEjercicios) {
+    await supabaseAdmin.from("plantillas").delete().eq("id", plantilla.id);
+    return { error: "No se pudieron guardar los ejercicios de la plantilla." };
+  }
+
+  return { id: plantilla.id };
 }
 
 export async function renombrarPlantilla(id: string, nombre: string): Promise<{ ok: true } | { error: string }> {

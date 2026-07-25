@@ -1,6 +1,7 @@
-import { Lock, LogOut } from "lucide-react";
+import Link from "next/link";
+import { ClipboardList, Lock, LogOut } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
-import { getDetalleSemana, getResumenEntrenamiento } from "@/lib/rutinas";
+import { getDetalleSemana, getResumenEntrenamiento, getUltimosRegistros } from "@/lib/rutinas";
 import { logout } from "@/app/login/actions";
 import { CambiarPassword } from "./CambiarPassword";
 import { EntrenamientoDashboard } from "./EntrenamientoDashboard";
@@ -39,6 +40,11 @@ export default async function EntrenamientosPage() {
       )
     : { planPorFecha: {}, sesionesPorFecha: {} };
 
+  const ejerciciosHoy = (planPorFecha[resumen.hoyISO] ?? []).flatMap((b) => b.ejercicios.map((e) => e.ejercicioId));
+  const ultimosRegistros = alumno
+    ? await getUltimosRegistros(alumno.id, ejerciciosHoy, resumen.hoyISO)
+    : {};
+
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-8 px-4 py-8 sm:py-12 lg:max-w-2xl">
       <header className="flex flex-col gap-2">
@@ -68,11 +74,23 @@ export default async function EntrenamientosPage() {
         resumen={resumen}
         planPorFecha={planPorFecha}
         sesionesPorFecha={sesionesPorFecha}
+        ultimosRegistros={ultimosRegistros}
         periodoInicio={alumno?.periodoInicio ?? null}
         periodoFin={alumno?.periodoFin ?? null}
       />
 
-      {alumno && <CambiarPassword />}
+      {alumno && (
+        <div className="flex flex-col items-center gap-3">
+          <Link
+            href="/entrenamientos/cuestionario"
+            className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
+          >
+            <ClipboardList className="h-3.5 w-3.5" />
+            Mis datos
+          </Link>
+          <CambiarPassword />
+        </div>
+      )}
     </main>
   );
 }

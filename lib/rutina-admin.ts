@@ -1,6 +1,12 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
-import type { BloquePlanificado, EjercicioPlanificado, HistorialEjercicio, MediaEjercicio } from "./rutinas";
+import type {
+  BloquePlanificado,
+  EjercicioPlanificado,
+  HistorialEjercicio,
+  MediaEjercicio,
+  SesionRegistrada,
+} from "./rutinas";
 
 export type EstadoPeriodo = "vencido" | "proximo" | "activo" | "sin-periodo";
 
@@ -67,7 +73,7 @@ async function adjuntarMedia(
   return base.map((e) => ({ ...e, media: mapearMedia(porEjercicio.get(e.id) ?? null) }));
 }
 
-const DIAS_AVISO_VENCIMIENTO = 7;
+export const DIAS_AVISO_VENCIMIENTO = 7;
 
 /** "vencido" si ya pasó, "proximo" si vence dentro de 7 días, "activo" si le queda margen, "sin-periodo" si no tiene fecha de fin. */
 export function calcularEstadoPeriodo(periodoFin: string | null, hoy = new Date()): EstadoPeriodo {
@@ -274,6 +280,66 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
 
     (porFecha[r.fecha] ??= []).push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
   }
+  return porFecha;
+}
+
+/**
+ * Lo que el alumno efectivamente registró (peso/reps/RPE/comentario por
+ * ejercicio y serie, más el comentario del día), para todas las fechas,
+ * agrupado por fecha puntual. Es el equivalente admin de las sesiones que
+ * `getDetalleSemana` (lib/rutinas.ts) trae para el propio alumno, con
+ * `supabaseAdmin` en vez del cliente con RLS. Se usa en el modo "control"
+ * del panel de admin, para ver el rendimiento sin entrar a editar.
+ */
+export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<string, SesionRegistrada>> {
+  if (!supabaseAdmin) return {};
+
+  const { data } = await supabaseAdmin
+    .from("sesiones")
+    .select(
+      "fecha, comentario, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+    )
+    .eq("alumno_id", alumnoId)
+    .order("fecha", { ascending: true });
+
+  type Row = {
+    fecha: string;
+    comentario: string | null;
+    sesion_ejercicios: {
+      ejercicio_id: string;
+      rutina_ejercicio_id: string | null;
+      rpe: number | null;
+      comentario: string | null;
+      ejercicios: { nombre: string } | { nombre: string }[] | null;
+      sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
+    }[];
+  };
+
+  const porFecha: Record<string, SesionRegistrada> = {};
+  for (const row of (data ?? []) as Row[]) {
+    porFecha[row.fecha] = {
+      fecha: row.fecha,
+      comentario: row.comentario,
+      ejercicios: (row.sesion_ejercicios ?? []).map((se) => {
+        const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
+        return {
+          rutinaEjercicioId: se.rutina_ejercicio_id,
+          ejercicioId: se.ejercicio_id,
+          nombre: ejercicio?.nombre ?? "Ejercicio",
+          rpe: se.rpe,
+          comentario: se.comentario,
+          series: (se.sesion_series ?? [])
+            .map((ss) => ({
+              numeroSerie: ss.numero_serie,
+              peso: Number(ss.peso),
+              repeticiones: ss.repeticiones,
+            }))
+            .sort((a, b) => a.numeroSerie - b.numeroSerie),
+        };
+      }),
+    };
+  }
+
   return porFecha;
 }
 

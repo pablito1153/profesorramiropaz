@@ -3,28 +3,58 @@
 import { useEffect, useState } from "react";
 import { useActionState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, Dumbbell, HelpCircle, Loader2, Play, PlayCircle, X } from "lucide-react";
-import type { BloquePlanificado, MediaEjercicio, SesionRegistrada } from "@/lib/rutinas";
+import {
+  AlertCircle,
+  ChevronDown,
+  Dumbbell,
+  HelpCircle,
+  History,
+  Loader2,
+  MessageSquare,
+  Play,
+  X,
+} from "lucide-react";
+import type { BloquePlanificado, MediaEjercicio, SesionRegistrada, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
 import { claseTamanioNombre } from "@/lib/texto";
 import { SuccessToast } from "@/components/SuccessToast";
 import { guardarSesionAction, type GuardarSesionState } from "./actions";
 
+function parsearFecha(fecha: string): Date {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  return new Date(anio, mes - 1, dia);
+}
+
+function fechaCorta(fecha: string): string {
+  return parsearFecha(fecha).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" });
+}
+
 export function RegistrarEntrenamiento({
   fecha,
   plan,
   sesion,
+  ultimosRegistros,
 }: {
   fecha: string;
   plan: BloquePlanificado[];
   sesion?: SesionRegistrada;
+  ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
 }) {
   const [state, action, pending] = useActionState<GuardarSesionState, FormData>(
     guardarSesionAction,
     undefined,
   );
-  const [mediaAbierta, setMediaAbierta] = useState<Set<string>>(new Set());
   const [mediaAmpliada, setMediaAmpliada] = useState<MediaEjercicio | null>(null);
+  const [comentariosAbiertos, setComentariosAbiertos] = useState<Set<string>>(() => {
+    const abiertos = new Set<string>();
+    for (const bloque of plan) {
+      for (const ej of bloque.ejercicios) {
+        const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
+        if (previa?.comentario) abiertos.add(ej.id);
+      }
+    }
+    return abiertos;
+  });
   const [mostrarToast, setMostrarToast] = useState(false);
 
   // Inputs controlados (no defaultValue/uncontrolled): React resetea los
@@ -51,11 +81,42 @@ export function RegistrarEntrenamiento({
     return iniciales;
   });
 
+  const [detalleEjercicio, setDetalleEjercicio] = useState<Record<string, { rpe: number; comentario: string }>>(
+    () => {
+      const iniciales: Record<string, { rpe: number; comentario: string }> = {};
+      for (const bloque of plan) {
+        for (const ej of bloque.ejercicios) {
+          const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
+          iniciales[ej.id] = { rpe: previa?.rpe ?? 5, comentario: previa?.comentario ?? "" };
+        }
+      }
+      return iniciales;
+    },
+  );
+
+  const [comentarioSesion, setComentarioSesion] = useState(sesion?.comentario ?? "");
+
   function actualizarValor(clave: string, campo: "peso" | "repeticiones", valor: string) {
     setValores((prev) => ({
       ...prev,
       [clave]: { ...prev[clave], [campo]: valor },
     }));
+  }
+
+  function actualizarDetalle(ejercicioId: string, campo: "rpe" | "comentario", valor: number | string) {
+    setDetalleEjercicio((prev) => ({
+      ...prev,
+      [ejercicioId]: { ...prev[ejercicioId], [campo]: valor },
+    }));
+  }
+
+  function toggleComentario(ejercicioId: string) {
+    setComentariosAbiertos((prev) => {
+      const next = new Set(prev);
+      if (next.has(ejercicioId)) next.delete(ejercicioId);
+      else next.add(ejercicioId);
+      return next;
+    });
   }
 
   // El toast se dispara ajustando estado durante el render al detectar que
@@ -73,15 +134,6 @@ export function RegistrarEntrenamiento({
   useEffect(() => {
     if (state?.ok === true) vibrar(15);
   }, [state]);
-
-  function toggleMedia(ejercicioId: string) {
-    setMediaAbierta((prev) => {
-      const next = new Set(prev);
-      if (next.has(ejercicioId)) next.delete(ejercicioId);
-      else next.add(ejercicioId);
-      return next;
-    });
-  }
 
   const prefersReducedMotion = useReducedMotion();
 
@@ -102,114 +154,197 @@ export function RegistrarEntrenamiento({
       {plan
         .filter((bloque) => bloque.ejercicios.length > 0)
         .map((bloque) => (
-          <div key={bloque.id} className="flex flex-col gap-3">
-            <h3 className="px-1 text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h3>
+          <details key={bloque.id} className="group rounded-lg bg-surface p-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h3>
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+            </summary>
 
-            {bloque.ejercicios.map((ej) => {
-              return (
-                <fieldset key={ej.id} className="flex flex-col gap-3 rounded-md bg-surface-high p-4">
-                  <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
-                  <legend className="flex w-full flex-col gap-1 px-1 font-bold text-ink">
-                    <span className="flex items-center gap-2">
+            <div className="flex flex-col gap-3 pt-3">
+              {bloque.ejercicios.map((ej) => {
+                const ultimoRegistro = ultimosRegistros[ej.ejercicioId];
+                const detalle = detalleEjercicio[ej.id] ?? { rpe: 5, comentario: "" };
+
+                return (
+                  <fieldset key={ej.id} className="flex flex-col gap-3 rounded-md bg-surface-high p-4">
+                    <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
+
+                    {/* 1. Nombre */}
+                    <legend className="flex items-center gap-2 px-1 font-bold text-ink">
                       <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
                       <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
-                    </span>
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-normal normal-case text-muted">
-                        {ej.series}x{ej.repeticiones}
+                    </legend>
+
+                    {/* 2. Vista previa del video/foto de demostración */}
+                    {ej.media.length > 0 && (
+                      <div className="scroll-blue flex gap-2 overflow-x-auto px-1">
+                        {ej.media.map((m) => (
+                          <button
+                            type="button"
+                            key={m.id}
+                            onClick={() => setMediaAmpliada(m)}
+                            aria-label={`Ver ${ej.nombre} a pantalla completa`}
+                            className="hover-media relative h-32 w-32 shrink-0 overflow-hidden rounded-md bg-surface"
+                          >
+                            {m.tipo === "imagen" ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={m.url} alt={ej.nombre} className="h-full w-full object-cover" />
+                            ) : (
+                              <>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={`https://img.youtube.com/vi/${m.url}/hqdefault.jpg`}
+                                  alt={ej.nombre}
+                                  className="h-full w-full object-cover"
+                                />
+                                <span className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-night/70 text-ink">
+                                  <Play className="h-3 w-3" fill="currentColor" />
+                                </span>
+                              </>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* 3. Observaciones del profesor */}
+                    {ej.observaciones && (
+                      <p className="flex items-start gap-1.5 px-1 text-sm italic text-blue-light">
+                        <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        {ej.observaciones}
+                      </p>
+                    )}
+
+                    {/* 4. Series, pesos y repeticiones (editable) */}
+                    <div className="flex flex-col gap-2">
+                      <span className="px-1 text-xs font-normal uppercase tracking-wide text-muted">
+                        Objetivo: {ej.series}x{ej.repeticiones}
                       </span>
-                      {ej.media.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => toggleMedia(ej.id)}
-                          className="flex shrink-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
-                        >
-                          <PlayCircle className="h-3.5 w-3.5" />
-                          {mediaAbierta.has(ej.id) ? "Ocultar ejemplo" : "Ver ejemplo"}
-                        </button>
-                      )}
-                    </span>
-                  </legend>
+                      {Array.from({ length: ej.series }, (_, idx) => {
+                        const numeroSerie = idx + 1;
+                        const clave = `${ej.id}-${numeroSerie}`;
+                        const valor = valores[clave] ?? { peso: "", repeticiones: "" };
 
-                  {ej.observaciones && (
-                    <p className="flex items-start gap-1.5 px-1 text-sm italic text-blue-light">
-                      <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      {ej.observaciones}
-                    </p>
-                  )}
-
-                  {mediaAbierta.has(ej.id) && (
-                    <div className="scroll-blue flex gap-2 overflow-x-auto">
-                      {ej.media.map((m) => (
-                        <button
-                          type="button"
-                          key={m.id}
-                          onClick={() => setMediaAmpliada(m)}
-                          aria-label={`Ver ${ej.nombre} a pantalla completa`}
-                          className="hover-media relative h-40 w-40 shrink-0 overflow-hidden rounded-md bg-surface"
-                        >
-                          {m.tipo === "imagen" ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={m.url} alt={ej.nombre} className="h-full w-full object-cover" />
-                          ) : (
-                            <>
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={`https://img.youtube.com/vi/${m.url}/hqdefault.jpg`}
-                                alt={ej.nombre}
-                                className="h-full w-full object-cover"
-                              />
-                              <span className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-night/70 text-ink">
-                                <Play className="h-3 w-3" fill="currentColor" />
-                              </span>
-                            </>
-                          )}
-                        </button>
-                      ))}
+                        return (
+                          <div key={numeroSerie} className="flex items-center gap-2">
+                            <span className="w-14 shrink-0 text-xs font-bold uppercase tracking-wide text-muted">
+                              Serie {numeroSerie}
+                            </span>
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              step="0.5"
+                              min="0"
+                              name={`peso-${ej.id}-${numeroSerie}`}
+                              value={valor.peso}
+                              onChange={(e) => actualizarValor(clave, "peso", e.target.value)}
+                              placeholder="kg"
+                              className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                            />
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min="0"
+                              name={`reps-${ej.id}-${numeroSerie}`}
+                              value={valor.repeticiones}
+                              onChange={(e) => actualizarValor(clave, "repeticiones", e.target.value)}
+                              placeholder="reps"
+                              className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                            />
+                          </div>
+                        );
+                      })}
                     </div>
-                  )}
 
-                  <div className="flex flex-col gap-2">
-                    {Array.from({ length: ej.series }, (_, idx) => {
-                      const numeroSerie = idx + 1;
-                      const clave = `${ej.id}-${numeroSerie}`;
-                      const valor = valores[clave] ?? { peso: "", repeticiones: "" };
-
-                      return (
-                        <div key={numeroSerie} className="flex items-center gap-2">
-                          <span className="w-14 shrink-0 text-xs font-bold uppercase tracking-wide text-muted">
-                            Serie {numeroSerie}
-                          </span>
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            step="0.5"
-                            min="0"
-                            name={`peso-${ej.id}-${numeroSerie}`}
-                            value={valor.peso}
-                            onChange={(e) => actualizarValor(clave, "peso", e.target.value)}
-                            placeholder="kg"
-                            className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
-                          />
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            min="0"
-                            name={`reps-${ej.id}-${numeroSerie}`}
-                            value={valor.repeticiones}
-                            onChange={(e) => actualizarValor(clave, "repeticiones", e.target.value)}
-                            placeholder="reps"
-                            className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
-                          />
+                    {/* 5. Récord de la vez anterior */}
+                    {ultimoRegistro && (
+                      <div className="flex flex-col gap-1 rounded-md bg-surface px-3 py-2">
+                        <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+                          <History className="h-3.5 w-3.5 text-blue-light" />
+                          Tu último registro ({fechaCorta(ultimoRegistro.fecha)})
+                        </span>
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-body">
+                          {ultimoRegistro.series.map((s) => (
+                            <span key={s.numeroSerie}>
+                              {s.peso}kg × {s.repeticiones}
+                            </span>
+                          ))}
                         </div>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              );
-            })}
-          </div>
+                      </div>
+                    )}
+
+                    {/* 6. RPE */}
+                    <div className="flex flex-col gap-1.5 px-1">
+                      <div className="flex items-center justify-between">
+                        <label
+                          htmlFor={`rpe-${ej.id}`}
+                          className="text-xs font-bold uppercase tracking-wide text-muted"
+                        >
+                          RPE, esfuerzo percibido
+                        </label>
+                        <span className="text-sm font-extrabold text-blue-light">{detalle.rpe}</span>
+                      </div>
+                      <input
+                        id={`rpe-${ej.id}`}
+                        type="range"
+                        min={1}
+                        max={10}
+                        step={1}
+                        name={`rpe-${ej.id}`}
+                        value={detalle.rpe}
+                        onChange={(e) => actualizarDetalle(ej.id, "rpe", Number(e.target.value))}
+                        className="w-full accent-blue-light"
+                      />
+                    </div>
+
+                    {/* 7. Comentarios del alumno para este ejercicio */}
+                    <div className="flex flex-col gap-2 px-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleComentario(ej.id)}
+                        className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        {comentariosAbiertos.has(ej.id)
+                          ? "Ocultar comentario"
+                          : detalle.comentario
+                            ? "Editar comentario"
+                            : "Dejar comentario"}
+                      </button>
+                      {/* Se mantiene montado (solo oculto) aunque esté colapsado: así el
+                          valor viaja igual en el FormData y no se pierde un comentario
+                          cargado antes solo por haber cerrado el acordeón. */}
+                      <textarea
+                        name={`comentario-${ej.id}`}
+                        value={detalle.comentario}
+                        onChange={(e) => actualizarDetalle(ej.id, "comentario", e.target.value)}
+                        placeholder="¿Te costó particularmente? ¿Algún dolor o incomodidad?"
+                        rows={2}
+                        hidden={!comentariosAbiertos.has(ej.id)}
+                        className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                      />
+                    </div>
+                  </fieldset>
+                );
+              })}
+            </div>
+          </details>
         ))}
+
+      <div className="flex flex-col gap-2 rounded-lg bg-surface p-4">
+        <label htmlFor="comentarioSesion" className="text-xs font-bold uppercase tracking-wide text-muted">
+          ¿Cómo te sentiste hoy?
+        </label>
+        <textarea
+          id="comentarioSesion"
+          name="comentarioSesion"
+          value={comentarioSesion}
+          onChange={(e) => setComentarioSesion(e.target.value)}
+          placeholder="Contale al profe si tuviste algún dolor, malestar o algo para destacar del entrenamiento de hoy."
+          rows={3}
+          className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+        />
+      </div>
 
       {state?.ok === false && (
         <div className="flex items-center gap-3 rounded-lg bg-surface-high p-4 text-sm text-danger">

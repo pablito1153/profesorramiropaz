@@ -12,7 +12,7 @@ import {
   obtenerRutinaAlumno,
   type BloqueBorradorPayload,
 } from "@/lib/rutina-admin";
-import { listarPlantillas } from "@/lib/plantillas-admin";
+import { crearPlantillaDesdeEjercicios, listarPlantillas, obtenerPlantillaPorId, type Plantilla } from "@/lib/plantillas-admin";
 import type { BloquePlanificado } from "@/lib/rutinas";
 
 export async function listarAlumnosAction() {
@@ -128,4 +128,65 @@ export async function guardarRutinaDiaAction(
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
 
   return { ok: true, bloques: resultado.bloques };
+}
+
+/** Valida la lista de ejercicios de un bloque que se quiere guardar como plantilla. */
+function parsearEjerciciosPlantilla(
+  crudo: string,
+): { ejercicioId: string; series: number; repeticiones: number }[] | null {
+  let datos: unknown;
+  try {
+    datos = JSON.parse(crudo);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(datos)) return null;
+
+  const ejercicios: { ejercicioId: string; series: number; repeticiones: number }[] = [];
+  for (const item of datos) {
+    if (typeof item !== "object" || item === null) return null;
+    const e = item as Record<string, unknown>;
+    if (typeof e.ejercicioId !== "string" || !e.ejercicioId) return null;
+    const series = Number(e.series);
+    const repeticiones = Number(e.repeticiones);
+    if (!Number.isInteger(series) || series <= 0) return null;
+    if (!Number.isInteger(repeticiones) || repeticiones <= 0) return null;
+    ejercicios.push({ ejercicioId: e.ejercicioId, series, repeticiones });
+  }
+  return ejercicios;
+}
+
+export type CrearPlantillaDesdeBloqueState =
+  | { ok: true; plantilla: Plantilla }
+  | { ok: false; error: string }
+  | undefined;
+
+/**
+ * Guarda un bloque del constructor como plantilla nueva y reutilizable.
+ * Cierra el otro sentido del flujo: "aplicarPlantilla" ya vuelca una
+ * plantilla en el borrador, esto hace el camino inverso.
+ */
+export async function crearPlantillaDesdeBloqueAction(
+  _state: CrearPlantillaDesdeBloqueState,
+  formData: FormData,
+): Promise<CrearPlantillaDesdeBloqueState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const nombre = String(formData.get("nombre") ?? "").trim();
+  const crudo = String(formData.get("ejercicios") ?? "");
+
+  if (!nombre) return { ok: false, error: "Ponele un nombre a la plantilla." };
+
+  const ejercicios = parsearEjerciciosPlantilla(crudo);
+  if (!ejercicios) return { ok: false, error: "El bloque llegó incompleto o mal formado." };
+
+  const resultado = await crearPlantillaDesdeEjercicios(nombre, ejercicios);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  const plantilla = await obtenerPlantillaPorId(resultado.id);
+  if (!plantilla) return { ok: false, error: "La plantilla se creó pero no se pudo volver a leer." };
+
+  revalidatePath("/admin/entrenamientos/plantillas");
+
+  return { ok: true, plantilla };
 }

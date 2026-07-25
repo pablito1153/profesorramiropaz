@@ -17,7 +17,6 @@ import {
   History,
   Lock,
   Moon,
-  Target,
   Trophy,
 } from "lucide-react";
 import type {
@@ -25,6 +24,7 @@ import type {
   DiaEntrenamiento,
   ResumenEntrenamiento,
   SesionRegistrada,
+  UltimoRegistroEjercicio,
 } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
 import { obtenerSemanaAction } from "./actions";
@@ -72,12 +72,14 @@ export function EntrenamientoDashboard({
   resumen,
   planPorFecha,
   sesionesPorFecha,
+  ultimosRegistros,
   periodoInicio,
   periodoFin,
 }: {
   resumen: ResumenEntrenamiento;
   planPorFecha: Record<string, BloquePlanificado[]>;
   sesionesPorFecha: Record<string, SesionRegistrada>;
+  ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   periodoInicio: string | null;
   periodoFin: string | null;
 }) {
@@ -264,75 +266,6 @@ export function EntrenamientoDashboard({
           </span>
         </div>
 
-        {bloqueado ? (
-          <div className="flex items-center gap-3 rounded-md bg-surface-high p-4">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-blue-light">
-              <Lock className="h-4 w-4" />
-            </span>
-            <p className="text-sm text-body">
-              Tu período de entrenamiento terminó. Hablá con el profe para renovarlo.
-              {periodoInicio && periodoFin && (
-                <span className="block text-xs text-muted">
-                  Período habilitado: {fechaCorta(periodoInicio)} al {fechaCorta(periodoFin)}.
-                </span>
-              )}
-            </p>
-          </div>
-        ) : diaSeleccionado.estado === "sin-sesion" ? (
-          <div className="flex items-center gap-3 rounded-md bg-surface-high p-4">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-blue-light">
-              <Moon className="h-4 w-4" />
-            </span>
-            <p className="text-sm text-body">Descanso. No hay sesión programada este día.</p>
-          </div>
-        ) : !tienePlanContenido ? (
-          <div className="flex items-center gap-3 rounded-md bg-surface-high p-4">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-blue-light">
-              {esFuturo ? <CalendarClock className="h-4 w-4" /> : <Dumbbell className="h-4 w-4" />}
-            </span>
-            <p className="text-sm text-body">
-              {esFuturo
-                ? "Todavía no hay plan cargado para este día."
-                : "El profe todavía no cargó los ejercicios de este día."}
-            </p>
-          </div>
-        ) : diaSeleccionado.fecha === hoyISO ? (
-          <RegistrarEntrenamiento
-            key={diaSeleccionado.fecha}
-            fecha={diaSeleccionado.fecha}
-            plan={planDelDia}
-            sesion={sesionesDia[diaSeleccionado.fecha]}
-          />
-        ) : (
-          <PlanSoloLectura
-            key={diaSeleccionado.fecha}
-            plan={planDelDia}
-            sesion={sesionesDia[diaSeleccionado.fecha]}
-            esFuturo={esFuturo}
-          />
-        )}
-      </section>
-
-      {record && (
-        <section className="flex items-center justify-between gap-4 rounded-lg bg-surface p-5">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-muted">Récord personal</p>
-            <p className="mt-1 font-display text-4xl uppercase leading-none text-ink">
-              {record.peso}
-              <span className="ml-1 font-sans text-lg font-bold normal-case text-muted">kg</span>
-            </p>
-            <p className="mt-1 text-sm text-body">{record.ejercicio}, serie más pesada</p>
-            {record.fecha && (
-              <p className="text-xs text-muted">{haceTiempo(record.fecha, hoyISO)}</p>
-            )}
-          </div>
-          <span className="glow-blue flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue text-ink">
-            <Trophy className="h-5 w-5" />
-          </span>
-        </section>
-      )}
-
-      <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
         <div className="flex items-center gap-4">
           <motion.span
             animate={rachaCelebrando ? { scale: [1, 1.25, 1] } : { scale: 1 }}
@@ -375,26 +308,73 @@ export function EntrenamientoDashboard({
         </div>
       </section>
 
-      <section className="flex flex-col gap-3 rounded-lg bg-surface p-5">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-          <Target className="h-4 w-4 text-blue-light" />
-          RIR: Reps en reserva
-        </h2>
-        <ul className="flex flex-col gap-1.5 text-sm text-body">
-          <li>
-            <span className="font-bold text-ink">RIR 0:</span> no podés hacer ni una más
-          </li>
-          <li>
-            <span className="font-bold text-ink">RIR 1:</span> podrías hacer 1 más
-          </li>
-          <li>
-            <span className="font-bold text-ink">RIR 2–3:</span> zona óptima para fuerza
-          </li>
-          <li>
-            <span className="font-bold text-ink">RIR 4+:</span> calentamiento / técnica
-          </li>
-        </ul>
-      </section>
+      {record && (
+        <section className="flex items-center justify-between gap-4 rounded-lg bg-surface p-5">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-muted">Récord personal</p>
+            <p className="mt-1 font-display text-4xl uppercase leading-none text-ink">
+              {record.peso}
+              <span className="ml-1 font-sans text-lg font-bold normal-case text-muted">kg</span>
+            </p>
+            <p className="mt-1 text-sm text-body">{record.ejercicio}, serie más pesada</p>
+            {record.fecha && (
+              <p className="text-xs text-muted">{haceTiempo(record.fecha, hoyISO)}</p>
+            )}
+          </div>
+          <span className="glow-blue flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue text-ink">
+            <Trophy className="h-5 w-5" />
+          </span>
+        </section>
+      )}
+
+      {bloqueado ? (
+        <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
+            <Lock className="h-4 w-4" />
+          </span>
+          <p className="text-sm text-body">
+            Tu período de entrenamiento terminó. Hablá con el profe para renovarlo.
+            {periodoInicio && periodoFin && (
+              <span className="block text-xs text-muted">
+                Período habilitado: {fechaCorta(periodoInicio)} al {fechaCorta(periodoFin)}.
+              </span>
+            )}
+          </p>
+        </div>
+      ) : diaSeleccionado.estado === "sin-sesion" ? (
+        <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
+            <Moon className="h-4 w-4" />
+          </span>
+          <p className="text-sm text-body">Descanso. No hay sesión programada este día.</p>
+        </div>
+      ) : !tienePlanContenido ? (
+        <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
+            {esFuturo ? <CalendarClock className="h-4 w-4" /> : <Dumbbell className="h-4 w-4" />}
+          </span>
+          <p className="text-sm text-body">
+            {esFuturo
+              ? "Todavía no hay plan cargado para este día."
+              : "El profe todavía no cargó los ejercicios de este día."}
+          </p>
+        </div>
+      ) : diaSeleccionado.fecha === hoyISO ? (
+        <RegistrarEntrenamiento
+          key={diaSeleccionado.fecha}
+          fecha={diaSeleccionado.fecha}
+          plan={planDelDia}
+          sesion={sesionesDia[diaSeleccionado.fecha]}
+          ultimosRegistros={ultimosRegistros}
+        />
+      ) : (
+        <PlanSoloLectura
+          key={diaSeleccionado.fecha}
+          plan={planDelDia}
+          sesion={sesionesDia[diaSeleccionado.fecha]}
+          esFuturo={esFuturo}
+        />
+      )}
 
       <Link
         href="/entrenamientos/historial"

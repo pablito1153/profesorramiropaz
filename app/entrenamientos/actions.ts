@@ -71,6 +71,8 @@ export async function guardarSesionAction(
 
   const ejercicioIds = new Map<string, string>();
   const seriesPorEjercicio = new Map<string, SerieForm[]>();
+  const rpePorEjercicio = new Map<string, number>();
+  const comentarioPorEjercicio = new Map<string, string>();
 
   for (const [key, value] of formData.entries()) {
     const matchEjercicio = key.match(/^ejercicio-(.+)$/);
@@ -92,14 +94,31 @@ export async function guardarSesionAction(
       if (tipo === "peso") entry.peso = Number(value) || 0;
       else entry.repeticiones = Number(value) || 0;
       seriesPorEjercicio.set(rutinaEjercicioId, lista);
+      continue;
+    }
+
+    const matchRpe = key.match(/^rpe-(.+)$/);
+    if (matchRpe) {
+      const rpe = Number(value);
+      if (rpe >= 1 && rpe <= 10) rpePorEjercicio.set(matchRpe[1], rpe);
+      continue;
+    }
+
+    const matchComentario = key.match(/^comentario-(.+)$/);
+    if (matchComentario) {
+      comentarioPorEjercicio.set(matchComentario[1], String(value).trim());
     }
   }
+
+  const comentarioSesion = String(formData.get("comentarioSesion") ?? "").trim() || null;
 
   const ejercicios = Array.from(seriesPorEjercicio.entries())
     .map(([rutinaEjercicioId, series]) => ({
       rutinaEjercicioId,
       ejercicioId: ejercicioIds.get(rutinaEjercicioId),
       series: series.sort((a, b) => a.numeroSerie - b.numeroSerie),
+      rpe: rpePorEjercicio.get(rutinaEjercicioId) ?? null,
+      comentario: comentarioPorEjercicio.get(rutinaEjercicioId) || null,
     }))
     .filter((e) => e.ejercicioId);
 
@@ -131,7 +150,7 @@ export async function guardarSesionAction(
 
   const { data: sesion, error: errorSesion } = await supabase
     .from("sesiones")
-    .upsert({ alumno_id: user.id, fecha }, { onConflict: "alumno_id,fecha" })
+    .upsert({ alumno_id: user.id, fecha, comentario: comentarioSesion }, { onConflict: "alumno_id,fecha" })
     .select("id")
     .single();
   if (errorSesion || !sesion) {
@@ -149,6 +168,8 @@ export async function guardarSesionAction(
         sesion_id: sesion.id,
         ejercicio_id: ejercicio.ejercicioId,
         rutina_ejercicio_id: ejercicio.rutinaEjercicioId,
+        rpe: ejercicio.rpe,
+        comentario: ejercicio.comentario,
       })
       .select("id")
       .single();

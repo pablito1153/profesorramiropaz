@@ -19,7 +19,10 @@ export async function proxy(request: NextRequest) {
   // basado en cookies) nunca puede ver. Esa página arma su propia sesión
   // del lado del cliente y redirige a /login sola si no hay nada válido
   // (ver app/entrenamientos/actualizar-password/RecuperarSesion.tsx).
-  if (request.nextUrl.pathname === "/entrenamientos/actualizar-password") {
+  if (
+    request.nextUrl.pathname === "/entrenamientos/actualizar-password" ||
+    request.nextUrl.pathname === "/entrenamientos/cuestionario"
+  ) {
     return NextResponse.next();
   }
 
@@ -70,6 +73,28 @@ export async function proxy(request: NextRequest) {
       const loginUrl = new URL("/admin/login", request.url);
       loginUrl.searchParams.set("next", request.nextUrl.pathname);
       return NextResponse.redirect(loginUrl);
+    }
+    return response;
+  }
+
+  // Todo alumno activo tiene que completar el cuestionario inicial antes de
+  // ver cualquier otra pantalla de /entrenamientos. Se consulta junto con
+  // "activo" en una sola vuelta a la base para no gatear a una cuenta que
+  // ni siquiera es de un alumno (ej. un admin que entra a /entrenamientos
+  // por curiosidad) ni pisar la pantalla de "cuenta dada de baja" que ya
+  // maneja app/entrenamientos/page.tsx aparte.
+  const { data: alumno } = await supabase
+    .from("alumnos")
+    .select("activo, alumno_perfiles(alumno_id)")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (alumno?.activo) {
+    const tienePerfil = Array.isArray(alumno.alumno_perfiles)
+      ? alumno.alumno_perfiles.length > 0
+      : Boolean(alumno.alumno_perfiles);
+    if (!tienePerfil) {
+      return NextResponse.redirect(new URL("/entrenamientos/cuestionario", request.url));
     }
   }
 
