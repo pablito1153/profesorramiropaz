@@ -17,18 +17,37 @@ En el panel de Supabase, andá a **SQL Editor → New query**, pegá TODO este b
 
 ```sql
 -- =========================================================
+-- Identidad del cliente (nombre, mail, celular de WhatsApp, DNI),
+-- persistente entre turnos y separada de "alumnos" (clientes de
+-- entrenamiento) — ver lib/turnos.ts.
+-- =========================================================
+create table public.antropometria_clientes (
+  id         uuid primary key default gen_random_uuid(),
+  nombre     text not null,
+  email      text not null,
+  telefono   text not null,
+  dni        text,
+  created_at timestamptz not null default now()
+);
+
+-- Único por DNI, pero permite múltiples NULL.
+create unique index antropometria_clientes_dni_idx on public.antropometria_clientes (dni);
+
+alter table public.antropometria_clientes enable row level security;
+-- Sin policies: cerrado por defecto, solo accesible con service_role
+-- (reservar, buscar y liberar corren server-side, ver más abajo).
+
+-- =========================================================
 -- Tabla principal de turnos
 -- =========================================================
 create table public.turnos_antropometria (
-  id              uuid primary key default gen_random_uuid(),
-  fecha           date not null,
-  hora            time not null,
-  estado          text not null default 'disponible'
-                  check (estado in ('disponible', 'reservado', 'cancelado')),
-  paciente_nombre   text,
-  paciente_telefono text,
-  paciente_email    text,
-  created_at        timestamptz not null default now(),
+  id         uuid primary key default gen_random_uuid(),
+  fecha      date not null,
+  hora       time not null,
+  estado     text not null default 'disponible'
+             check (estado in ('disponible', 'reservado', 'cancelado')),
+  cliente_id uuid references public.antropometria_clientes(id),
+  created_at timestamptz not null default now(),
   unique (fecha, hora)          -- no puede haber dos turnos en el mismo slot
 );
 
@@ -43,12 +62,12 @@ alter table public.turnos_antropometria enable row level security;
 
 -- Cualquiera puede LEER solo los turnos DISPONIBLES (necesario para
 -- mostrar disponibilidad en /turnos sin login). Esas filas nunca tienen
--- datos de paciente (son null hasta que se reservan), así que esta
--- lectura pública no expone PII. Los turnos reservados NO son legibles
--- por esta policy: verlos (admin, o "mi turno" por teléfono) pasa por
--- server actions con la clave service_role (ver app/turnos/actions.ts y
--- app/admin/turnos/actions.ts), que ignora RLS y valida en el propio
--- código quién puede pedir qué.
+-- cliente asociado (cliente_id es null hasta que se reservan), así que
+-- esta lectura pública no expone PII. Los turnos reservados NO son
+-- legibles por esta policy: verlos (admin, o "mi turno" por DNI) pasa
+-- por server actions con la clave service_role (ver
+-- app/turnos/actions.ts y app/admin/turnos/actions.ts), que ignora RLS
+-- y valida en el propio código quién puede pedir qué.
 create policy "lectura publica solo disponibles"
   on public.turnos_antropometria
   for select
@@ -57,34 +76,47 @@ create policy "lectura publica solo disponibles"
 -- No hay policies de INSERT/UPDATE/DELETE para anon/authenticated:
 -- reservar, liberar, reprogramar y las operaciones del panel admin
 -- (generar bloques, borrar día) corren enteramente server-side con
--- service_role. Antes estas se hacían con la clave anon directo desde
--- el navegador, dependiendo de policies abiertas — quedó reemplazado
--- por completo.
+-- service_role.
 
 -- =========================================================
--- Un teléfono no puede tener dos turnos reservados a la vez
+-- Un cliente no puede tener dos turnos reservados a la vez
 -- =========================================================
-create unique index idx_turnos_telefono_reservado
-  on public.turnos_antropometria (paciente_telefono)
+create unique index idx_turnos_cliente_reservado
+  on public.turnos_antropometria (cliente_id)
   where estado = 'reservado';
-```
 
-### Si ya tenías la tabla creada (con `paciente_dni`)
+-- =========================================================
+-- Reprogramar (liberar el viejo + reservar el nuevo) en una sola
+-- transacción, así el cliente nunca se queda sin ningún turno si el
+-- nuevo horario se ocupó justo antes.
+-- =========================================================
+create function public.reprogramar_turno(
+  p_turno_actual_id uuid,
+  p_nuevo_turno_id uuid,
+  p_cliente_id uuid
+) returns text
+language plpgsql
+as $$
+begin
+  update public.turnos_antropometria
+  set estado = 'disponible', cliente_id = null
+  where id = p_turno_actual_id and estado = 'reservado' and cliente_id = p_cliente_id;
 
-No corras el bloque de arriba de nuevo. En vez de eso, migrá la tabla existente:
+  if not found then
+    return 'NO_ENCONTRADO';
+  end if;
 
-```sql
-alter table public.turnos_antropometria
-  rename column paciente_dni to paciente_telefono;
+  update public.turnos_antropometria
+  set estado = 'reservado', cliente_id = p_cliente_id
+  where id = p_nuevo_turno_id and estado = 'disponible';
 
-alter table public.turnos_antropometria
-  add column paciente_email text;
+  if not found then
+    raise exception 'OCUPADO';
+  end if;
 
-drop index if exists idx_turnos_dni_reservado;
-
-create unique index idx_turnos_telefono_reservado
-  on public.turnos_antropometria (paciente_telefono)
-  where estado = 'reservado';
+  return 'OK';
+end;
+$$;
 ```
 
 ## 3. Activar el login de alumnos
@@ -167,7 +199,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...tu-clave-anon...
 
 1. `npm run dev` → abrí `http://localhost:3000/turnos`.
 2. Deberían aparecer los días con turnos disponibles.
-3. Reservá uno → en Supabase, **Table Editor → turnos_antropometria**: la fila debe quedar con `estado = 'reservado'` y los datos del paciente.
+3. Reservá uno → en Supabase, **Table Editor → turnos_antropometria**: la fila debe quedar con `estado = 'reservado'` y un `cliente_id`; el nombre/mail/teléfono/DNI quedan en **antropometria_clientes**.
 4. Abrí `/admin/turnos` → el turno reservado aparece en la lista.
 5. Abrí `/admin/entrenamientos`, dale de alta a un alumno de prueba (tu propio mail) y anotá la contraseña que te muestra.
 6. Abrí `/login` en una ventana privada, entrá con esas credenciales → te debería mandar a `/entrenamientos` ya logueado. Sin login, entrar directo a `/entrenamientos` te manda a `/login`.
@@ -178,5 +210,5 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...tu-clave-anon...
 ## Notas de seguridad
 
 - El panel admin usa cuentas reales de Supabase Auth (tabla `admins`), no un PIN visual. `proxy.ts` protege `/admin/:path*` a nivel de ruta (sesión + fila en `admins`), y cada server action de `app/admin/**` vuelve a chequear `getAdminActual()` por su cuenta (las Server Actions son endpoints propios, invocables sin pasar por la página).
-- `turnos_antropometria` solo permite SELECT público de filas `disponible` (sin PII). Reservar, buscar por teléfono, liberar/reprogramar y todo lo del panel admin corren server-side con `service_role` — la clave `anon` no puede escribir nada en esta tabla.
-- Buscar/cancelar/reprogramar "mi turno" por teléfono (sin login) sigue siendo el único candado de esa parte del flujo: quien tenga el teléfono correcto puede gestionar esa reserva. Es una decisión de producto (sin cuentas para pacientes), no un descuido — pero tenerlo en cuenta si en algún momento se agrega rate limiting.
+- `turnos_antropometria` solo permite SELECT público de filas `disponible` (sin PII, nunca tienen cliente asociado). Reservar, buscar por DNI, liberar/reprogramar y todo lo del panel admin corren server-side con `service_role` — la clave `anon` no puede escribir nada en esta tabla ni leer `antropometria_clientes` (RLS cerrada, sin policies).
+- Buscar/cancelar/reprogramar "mi turno" por DNI (sin login) sigue siendo el único candado de esa parte del flujo: quien tenga el DNI correcto puede gestionar esa reserva. Es una decisión de producto (sin cuentas para clientes), no un descuido — pero tenerlo en cuenta si en algún momento se agrega rate limiting.

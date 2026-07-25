@@ -3,6 +3,7 @@ import { LogOut } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
 import { logout } from "@/app/admin/login/actions";
 import { TurnosPanel } from "./TurnosPanel";
+import { ClientesAntropometria } from "./ClientesAntropometria";
 
 export default async function AdminTurnosPage() {
   const admin = await getAdminActual();
@@ -32,6 +33,7 @@ export default async function AdminTurnosPage() {
         </header>
 
         <TurnosPanel />
+        <ClientesAntropometria />
       </div>
     </main>
   );

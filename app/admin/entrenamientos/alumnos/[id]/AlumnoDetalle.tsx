@@ -12,11 +12,9 @@ import {
   Eye,
   FileText,
   Loader2,
-  Mail,
   Pencil,
   Trash2,
   Trophy,
-  Upload,
   User,
   UserCheck,
   UserX,
@@ -27,6 +25,7 @@ import type { Ejercicio } from "@/app/admin/entrenamientos/constructor/tipos";
 import type { AlumnoResumen, EstadoPeriodo } from "@/lib/rutina-admin";
 import type { BloquePlanificado, HistorialEjercicio, SesionRegistrada } from "@/lib/rutinas";
 import type { Plantilla } from "@/lib/plantillas-admin";
+import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import { ControlDia } from "./ControlDia";
 import type {
   DiasEntrenamientoActual,
@@ -35,6 +34,7 @@ import type {
   PerfilAlumno as PerfilAlumnoData,
 } from "@/lib/perfil-alumno";
 import type { ResultadoAntropometria } from "@/lib/antropometria";
+import { AntropometriaResultados } from "@/components/admin/AntropometriaResultados";
 import {
   actualizarAlumnoAction,
   actualizarPeriodoAction,
@@ -72,6 +72,7 @@ export function AlumnoDetalle({
   masUtilizados,
   entrenados,
   plantillas,
+  plantillasDia,
   rutina,
   sesiones,
   historial,
@@ -84,6 +85,7 @@ export function AlumnoDetalle({
   masUtilizados: Ejercicio[];
   entrenados: Ejercicio[];
   plantillas: Plantilla[];
+  plantillasDia: PlantillaDia[];
   rutina: Record<string, BloquePlanificado[]>;
   sesiones: Record<string, SesionRegistrada>;
   historial: HistorialEjercicio[];
@@ -170,12 +172,25 @@ export function AlumnoDetalle({
           />
           <Records historial={historial} />
           <PerfilAlumnoCard perfil={perfil} />
-          <AntropometriaResultados
-            alumnoId={id}
-            resultados={resultadosAntropometria}
-            confirm={confirm}
-            onCambio={() => listarResultadosAntropometriaAction(id).then(setResultadosAntropometria)}
-          />
+          <section className="flex flex-col gap-4 rounded-lg bg-surface p-5 lg:col-span-2">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+              <FileText className="h-5 w-5 text-blue-light" />
+              Antropometría
+            </h2>
+            <AntropometriaResultados
+              resultados={resultadosAntropometria}
+              confirm={confirm}
+              onSubir={(archivo) => {
+                const formData = new FormData();
+                formData.set("alumnoId", id);
+                formData.set("archivo", archivo);
+                return subirResultadoAntropometriaAction(formData);
+              }}
+              onEnviar={(resultadoId) => enviarResultadoAntropometriaAction(resultadoId)}
+              onEliminar={(resultadoId) => eliminarResultadoAntropometriaAction(resultadoId, id)}
+              onCambio={() => listarResultadosAntropometriaAction(id).then(setResultadosAntropometria)}
+            />
+          </section>
         </div>
       )}
 
@@ -190,6 +205,7 @@ export function AlumnoDetalle({
           masUtilizados={masUtilizados}
           entrenados={entrenados}
           plantillas={plantillas}
+          plantillasDia={plantillasDia}
           selectorFecha={selectorFecha}
         />
       ) : (
@@ -684,131 +700,3 @@ function PerfilAlumnoCard({ perfil }: { perfil: PerfilAlumnoData | null }) {
   );
 }
 
-function AntropometriaResultados({
-  alumnoId,
-  resultados,
-  confirm,
-  onCambio,
-}: {
-  alumnoId: string;
-  resultados: ResultadoAntropometria[];
-  confirm: ReturnType<typeof useConfirm>["confirm"];
-  onCambio: () => void;
-}) {
-  const [subiendo, setSubiendo] = useState(false);
-  const [enviandoId, setEnviandoId] = useState<string | null>(null);
-  const [eliminandoId, setEliminandoId] = useState<string | null>(null);
-  const [enviadoId, setEnviadoId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function subir(e: React.ChangeEvent<HTMLInputElement>) {
-    const archivo = e.target.files?.[0];
-    e.target.value = "";
-    if (!archivo) return;
-    if (archivo.type !== "application/pdf" && !archivo.name.toLowerCase().endsWith(".pdf")) {
-      setError("Solo se pueden subir archivos PDF.");
-      return;
-    }
-    setError(null);
-    setSubiendo(true);
-    const formData = new FormData();
-    formData.set("alumnoId", alumnoId);
-    formData.set("archivo", archivo);
-    const res = await subirResultadoAntropometriaAction(formData);
-    setSubiendo(false);
-    if (res?.ok) onCambio();
-    else setError(res?.error ?? "No se pudo subir el archivo.");
-  }
-
-  async function enviar(id: string) {
-    setEnviandoId(id);
-    setError(null);
-    setEnviadoId(null);
-    const res = await enviarResultadoAntropometriaAction(id);
-    setEnviandoId(null);
-    if (res?.ok) setEnviadoId(id);
-    else setError(res?.error ?? "No se pudo enviar el mail.");
-  }
-
-  async function eliminar(id: string) {
-    const ok = await confirm({
-      title: "¿Eliminar archivo?",
-      description: "Se va a borrar este resultado de antropometría. No se puede deshacer.",
-      confirmLabel: "Eliminar",
-    });
-    if (!ok) return;
-    setEliminandoId(id);
-    const res = await eliminarResultadoAntropometriaAction(id, alumnoId);
-    setEliminandoId(null);
-    if (res?.ok) onCambio();
-    else setError(res?.error ?? "No se pudo eliminar.");
-  }
-
-  return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5 lg:col-span-2">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-          <FileText className="h-5 w-5 text-blue-light" />
-          Antropometría
-        </h2>
-        <label className="flex cursor-pointer items-center gap-1.5 rounded-full bg-blue px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-ink transition-opacity has-[:disabled]:opacity-70">
-          {subiendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-          Subir PDF
-          <input type="file" accept="application/pdf" onChange={subir} disabled={subiendo} className="hidden" />
-        </label>
-      </div>
-
-      {error && (
-        <div className="flex items-center gap-3 rounded-lg bg-surface-high p-3 text-sm text-danger">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {error}
-        </div>
-      )}
-
-      {resultados.length === 0 ? (
-        <p className="text-sm text-muted">Todavía no se cargó ningún resultado.</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {resultados.map((r) => (
-            <li
-              key={r.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-surface-high px-4 py-3 text-sm"
-            >
-              <div className="flex min-w-0 flex-col">
-                <span className="truncate text-ink">{r.nombreArchivo}</span>
-                <span className="text-xs text-muted">
-                  {new Date(r.creadoEn).toLocaleDateString("es-AR")}
-                  {r.enviadoEn && ` · enviado el ${new Date(r.enviadoEn).toLocaleDateString("es-AR")}`}
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => enviar(r.id)}
-                  disabled={enviandoId === r.id}
-                  className="flex items-center gap-1.5 rounded-full border border-blue-light px-3 py-1.5 text-xs font-bold text-blue-light transition-colors hover:bg-blue hover:text-ink disabled:opacity-50"
-                >
-                  {enviandoId === r.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Mail className="h-3.5 w-3.5" />
-                  )}
-                  {enviadoId === r.id ? "Enviado" : "Enviar por mail"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => eliminar(r.id)}
-                  disabled={eliminandoId === r.id}
-                  aria-label="Eliminar"
-                  className="p-1.5 text-muted transition-colors hover:text-danger disabled:opacity-50"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}

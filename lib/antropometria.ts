@@ -69,24 +69,78 @@ export async function eliminarResultadoAntropometria(id: string): Promise<{ ok: 
   return { ok: true };
 }
 
-type ResultadoConAlumno = {
+/**
+ * Mismas operaciones que arriba, pero para un cliente de antropometría
+ * suelto (tabla antropometria_clientes) en vez de un alumno de
+ * entrenamiento — ver lib/turnos.ts. Un cliente puede o no ser también
+ * alumno; esto no depende de eso.
+ */
+export async function listarResultadosAntropometriaCliente(clienteId: string): Promise<ResultadoAntropometria[]> {
+  if (!supabaseAdmin) return [];
+
+  const { data } = await supabaseAdmin
+    .from("antropometria_resultados")
+    .select("id, nombre_archivo, creado_en, enviado_en")
+    .eq("cliente_id", clienteId)
+    .order("creado_en", { ascending: false });
+
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    nombreArchivo: r.nombre_archivo,
+    creadoEn: r.creado_en,
+    enviadoEn: r.enviado_en,
+  }));
+}
+
+export async function subirResultadoAntropometriaCliente(
+  clienteId: string,
+  archivo: Blob,
+  nombreArchivo: string,
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const path = `cliente-${clienteId}/${crypto.randomUUID()}.pdf`;
+  const { error: errorSubida } = await supabaseAdmin.storage
+    .from(BUCKET)
+    .upload(path, archivo, { contentType: "application/pdf" });
+  if (errorSubida) return { error: "No se pudo subir el archivo." };
+
+  const { error } = await supabaseAdmin
+    .from("antropometria_resultados")
+    .insert({ cliente_id: clienteId, storage_path: path, nombre_archivo: nombreArchivo });
+  if (error) {
+    await supabaseAdmin.storage.from(BUCKET).remove([path]);
+    return { error: "No se pudo guardar el registro." };
+  }
+
+  return { ok: true };
+}
+
+type PersonaContacto = { nombre: string; email: string };
+type ResultadoConDestinatario = {
   storage_path: string;
   nombre_archivo: string;
-  alumnos: { nombre: string; email: string } | { nombre: string; email: string }[] | null;
+  alumnos: PersonaContacto | PersonaContacto[] | null;
+  antropometria_clientes: PersonaContacto | PersonaContacto[] | null;
 };
+
+/** El primer objeto de una relación embebida de Supabase (a veces array, a veces objeto según la cardinalidad inferida). */
+function unaSola<T>(valor: T | T[] | null): T | null {
+  return Array.isArray(valor) ? (valor[0] ?? null) : valor;
+}
 
 export async function enviarResultadoPorMailAntropometria(id: string): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
   const { data: resultado } = await supabaseAdmin
     .from("antropometria_resultados")
-    .select("storage_path, nombre_archivo, alumnos(nombre, email)")
+    .select("storage_path, nombre_archivo, alumnos(nombre, email), antropometria_clientes(nombre, email)")
     .eq("id", id)
-    .maybeSingle<ResultadoConAlumno>();
+    .maybeSingle<ResultadoConDestinatario>();
   if (!resultado) return { error: "No se encontró el archivo." };
 
-  const alumno = Array.isArray(resultado.alumnos) ? resultado.alumnos[0] : resultado.alumnos;
-  if (!alumno) return { error: "No se encontró el alumno." };
+  const destinatario = unaSola(resultado.alumnos) ?? unaSola(resultado.antropometria_clientes);
+  if (!destinatario) return { error: "No se encontró el destinatario." };
 
   const { data: archivo, error: errorDescarga } = await supabaseAdmin.storage
     .from(BUCKET)
@@ -95,8 +149,8 @@ export async function enviarResultadoPorMailAntropometria(id: string): Promise<{
 
   try {
     await enviarResultadoAntropometria({
-      nombre: alumno.nombre,
-      email: alumno.email,
+      nombre: destinatario.nombre,
+      email: destinatario.email,
       archivo: Buffer.from(await archivo.arrayBuffer()),
       nombreArchivo: resultado.nombre_archivo,
     });

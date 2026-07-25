@@ -4,12 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
-/** Ruta -> paso anterior. "/" no tiene padre, no se muestra nada ahí. */
+/**
+ * Ruta -> paso anterior. "/entrenamientos", "/antropometria" y "/admin" son
+ * raíces de sus propias verticales, completamente separadas entre sí (ver
+ * app/page.tsx), y no tienen padre, así que no se muestra nada ahí.
+ */
 const PASO_ANTERIOR: Record<string, string> = {
-  "/antropometria": "/",
   "/turnos": "/antropometria",
   "/turnos/mi-turno": "/antropometria",
-  "/admin": "/",
   "/admin/turnos": "/admin",
   "/admin/entrenamientos": "/admin",
   "/admin/entrenamientos/ejercicios": "/admin/entrenamientos",
@@ -17,7 +19,6 @@ const PASO_ANTERIOR: Record<string, string> = {
   "/admin/entrenamientos/admins": "/admin/entrenamientos",
   "/admin/entrenamientos/plantillas": "/admin/entrenamientos",
   "/admin/estadisticas": "/admin",
-  "/entrenamientos": "/",
   "/entrenamientos/historial": "/entrenamientos",
 };
 

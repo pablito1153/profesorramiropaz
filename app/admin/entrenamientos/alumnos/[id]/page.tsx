@@ -11,6 +11,7 @@ import {
   obtenerSesionesAlumno,
 } from "@/lib/rutina-admin";
 import { listarPlantillas } from "@/lib/plantillas-admin";
+import { listarPlantillasDia } from "@/lib/plantillas-dia-admin";
 import { getPerfilAlumnoAdmin } from "@/lib/perfil-alumno";
 import { listarResultadosAntropometria } from "@/lib/antropometria";
 import { AlumnoDetalle } from "./AlumnoDetalle";
@@ -26,19 +27,31 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
   // Todo lo que necesita el constructor se carga acá, en el servidor, y baja
   // como props. El cliente no vuelve a pedir nada: filtra y arma sobre estos
   // mismos datos, y sólo hace una petición al confirmar los cambios.
-  const [catalogo, recientes, masUtilizados, entrenados, plantillas, rutina, sesiones, historial, perfil, resultadosAntropometria] =
-    await Promise.all([
-      listarEjercicios(),
-      listarEjerciciosRecientes(),
-      listarEjerciciosMasUtilizados(),
-      listarEjerciciosEntrenadosAlumno(id),
-      listarPlantillas(),
-      obtenerRutinaAlumno(id),
-      obtenerSesionesAlumno(id),
-      obtenerHistorialEjerciciosAlumno(id),
-      getPerfilAlumnoAdmin(id),
-      listarResultadosAntropometria(id),
-    ]);
+  const [
+    catalogo,
+    recientes,
+    masUtilizados,
+    entrenados,
+    plantillas,
+    plantillasDia,
+    rutina,
+    sesiones,
+    historial,
+    perfil,
+    resultadosAntropometria,
+  ] = await Promise.all([
+    listarEjercicios(),
+    listarEjerciciosRecientes(),
+    listarEjerciciosMasUtilizados(),
+    listarEjerciciosEntrenadosAlumno(id),
+    listarPlantillas(),
+    listarPlantillasDia(),
+    obtenerRutinaAlumno(id),
+    obtenerSesionesAlumno(id),
+    obtenerHistorialEjerciciosAlumno(id),
+    getPerfilAlumnoAdmin(id),
+    listarResultadosAntropometria(id),
+  ]);
 
   return (
     <main className="flex w-full flex-1 flex-col">
@@ -49,6 +62,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
         masUtilizados={masUtilizados}
         entrenados={entrenados}
         plantillas={plantillas}
+        plantillasDia={plantillasDia}
         rutina={rutina}
         sesiones={sesiones}
         historial={historial}

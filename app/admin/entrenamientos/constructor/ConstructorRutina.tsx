@@ -6,7 +6,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   BookmarkPlus,
+  Calendar,
   Check,
+  GripVertical,
   Layers,
   Loader2,
   Plus,
@@ -15,13 +17,15 @@ import {
 } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
 import type { Plantilla } from "@/lib/plantillas-admin";
+import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import { ManijaRedimensionar } from "@/components/admin/ManijaRedimensionar";
 import { useAnchoRedimensionable } from "@/components/admin/useAnchoRedimensionable";
-import { crearPlantillaDesdeBloqueAction, guardarRutinaDiaAction } from "../actions";
+import { crearPlantillaDesdeBloqueAction, crearPlantillaDiaDesdeDiaAction, guardarRutinaDiaAction } from "../actions";
 import { CajonEjercicios } from "./CajonEjercicios";
 import { ModalDemoEjercicio, type DemoEjercicio } from "./ModalDemoEjercicio";
 import { TarjetaEjercicio } from "./TarjetaEjercicio";
 import { useArrastre, type Arrastre } from "./useArrastre";
+import { useArrastreBloque } from "./useArrastreBloque";
 import {
   bloquesDesdePlan,
   mismoContenido,
@@ -55,6 +59,7 @@ export function ConstructorRutina({
   masUtilizados,
   entrenados,
   plantillas: plantillasIniciales,
+  plantillasDia: plantillasDiaIniciales,
   selectorFecha,
 }: {
   alumnoId: string;
@@ -65,12 +70,15 @@ export function ConstructorRutina({
   masUtilizados: Ejercicio[];
   entrenados: Ejercicio[];
   plantillas: Plantilla[];
+  plantillasDia: PlantillaDia[];
   /** Selector de día, va arriba de la columna del medio. */
   selectorFecha?: React.ReactNode;
 }) {
   // Estado propio (no sólo el prop inicial) para que una plantilla creada
-  // desde un bloque aparezca al toque en el cajón, sin recargar la página.
+  // desde un bloque (o un día entero) aparezca al toque en el cajón, sin
+  // recargar la página.
   const [plantillas, setPlantillas] = useState(plantillasIniciales);
+  const [plantillasDia, setPlantillasDia] = useState(plantillasDiaIniciales);
   const { ancho: anchoBiblioteca, alPresionarManija: alPresionarManijaBiblioteca, restaurar: restaurarAnchoBiblioteca } =
     useAnchoRedimensionable({
       clave: "panel-ancho-biblioteca",
@@ -224,6 +232,38 @@ export function ConstructorRutina({
     ]);
   }
 
+  /** Igual que aplicar una plantilla de bloque, pero suma TODOS los bloques de la plantilla de día al final. */
+  function aplicarPlantillaDia(plantilla: PlantillaDia) {
+    setBorrador((prev) => [
+      ...prev,
+      ...plantilla.bloques.map((b) => ({
+        id: null,
+        clave: nuevaClave("bloque"),
+        nombre: b.nombre,
+        ejercicios: b.ejercicios.map((e) => ({
+          id: null,
+          clave: nuevaClave("ej"),
+          ejercicioId: e.ejercicioId,
+          nombre: e.nombre,
+          series: e.series,
+          repeticiones: e.repeticiones,
+          observaciones: null,
+        })),
+      })),
+    ]);
+  }
+
+  function reordenarBloques(desde: number, hasta: number) {
+    setBorrador((prev) => {
+      const copia = [...prev];
+      const [item] = copia.splice(desde, 1);
+      copia.splice(hasta, 0, item);
+      return copia;
+    });
+  }
+
+  const { indiceArrastrado: bloqueArrastrado, alPresionar: alPresionarBloque } = useArrastreBloque(reordenarBloques);
+
   function nuevoDesdeCatalogo(ejercicio: Ejercicio): EjercicioBorrador {
     return {
       id: null,
@@ -255,6 +295,10 @@ export function ConstructorRutina({
 
   function agregarPlantillaCreada(plantilla: Plantilla) {
     setPlantillas((prev) => [...prev, plantilla]);
+  }
+
+  function agregarPlantillaDiaCreada(plantilla: PlantillaDia) {
+    setPlantillasDia((prev) => [...prev, plantilla]);
   }
 
   const totalEjercicios = borrador.reduce((n, b) => n + b.ejercicios.length, 0);
@@ -289,14 +333,21 @@ export function ConstructorRutina({
                   {borrador.length} {borrador.length === 1 ? "bloque" : "bloques"}
                 </span>
               </h3>
-              <button
-                type="button"
-                onClick={agregarBloque}
-                className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Nuevo bloque
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <BotonGuardarDiaComoPlantilla
+                  bloques={borrador}
+                  disabled={totalEjercicios === 0}
+                  onCreada={agregarPlantillaDiaCreada}
+                />
+                <button
+                  type="button"
+                  onClick={agregarBloque}
+                  className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Nuevo bloque
+                </button>
+              </div>
             </div>
 
             {vista.bloques.map((bloque, indiceBloque) => (
@@ -305,6 +356,8 @@ export function ConstructorRutina({
                 bloque={bloque}
                 indice={indiceBloque}
                 arrastre={arrastre}
+                arrastrando={bloqueArrastrado === indiceBloque}
+                onPresionarManija={(e) => alPresionarBloque(e, indiceBloque)}
                 categorias={categorias}
                 mediaPorEjercicio={mediaPorEjercicio}
                 onVerDemo={(ejercicio) =>
@@ -363,6 +416,8 @@ export function ConstructorRutina({
             entrenados={entrenados}
             plantillas={plantillas}
             onAplicarPlantilla={aplicarPlantilla}
+            plantillasDia={plantillasDia}
+            onAplicarPlantillaDia={aplicarPlantillaDia}
             onPresionarEjercicio={presionarDesdeCajon}
             onAgregarEjercicio={agregarAlFinal}
             onVerDemo={(ejercicio) => setDemo({ nombre: ejercicio.nombre, media: ejercicio.media })}
@@ -443,6 +498,8 @@ function BloqueRutina({
   bloque,
   indice,
   arrastre,
+  arrastrando,
+  onPresionarManija,
   categorias,
   mediaPorEjercicio,
   onVerDemo,
@@ -457,6 +514,9 @@ function BloqueRutina({
   bloque: BloqueBorrador;
   indice: number;
   arrastre: Arrastre | null;
+  /** Este bloque es el que se está reordenando ahora mismo (ver useArrastreBloque). */
+  arrastrando: boolean;
+  onPresionarManija: (e: React.PointerEvent) => void;
   categorias: Map<string, string | null>;
   mediaPorEjercicio: Map<string, MediaEjercicio[]>;
   onVerDemo: (ejercicio: EjercicioBorrador) => void;
@@ -472,9 +532,17 @@ function BloqueRutina({
     <div
       data-zona="bloque"
       data-bloque={indice}
-      className="flex flex-col gap-2 rounded-md bg-surface p-3"
+      className={`flex flex-col gap-2 rounded-md bg-surface p-3 transition-opacity ${arrastrando ? "opacity-50" : ""}`}
     >
       <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onPointerDown={onPresionarManija}
+          aria-label={`Mover bloque ${bloque.nombre}`}
+          className="shrink-0 cursor-grab touch-none rounded p-1 text-muted transition-colors hover:text-blue-light active:cursor-grabbing"
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
         <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
           <Layers className="h-3 w-3" />
           {bloque.ejercicios.length > 1 ? "Circuito" : "Bloque"}
@@ -623,6 +691,112 @@ function BotonGuardarPlantilla({
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && guardar()}
+            className="hover-field rounded-md bg-surface px-2.5 py-1.5 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+          />
+          {error && <p className="text-xs text-danger">{error}</p>}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={guardar}
+              disabled={pending}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-blue py-1.5 text-xs font-extrabold text-ink disabled:opacity-70"
+            >
+              {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Guardar"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAbierto(false)}
+              className="rounded-full border border-surface-high px-3 text-xs font-bold text-muted"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Igual que BotonGuardarPlantilla pero para el día entero: guarda todos los
+ * bloques del borrador (con su agrupación) como una plantilla de día, para
+ * cuando un día completo salió tan bien que vale la pena reusarlo entero en
+ * vez de bloque por bloque.
+ */
+function BotonGuardarDiaComoPlantilla({
+  bloques,
+  disabled,
+  onCreada,
+}: {
+  bloques: BloqueBorrador[];
+  disabled: boolean;
+  onCreada: (plantilla: PlantillaDia) => void;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [nombre, setNombre] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const raiz = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!abierto) return;
+    function alHacerClickFuera(e: MouseEvent) {
+      if (raiz.current && !raiz.current.contains(e.target as Node)) setAbierto(false);
+    }
+    document.addEventListener("mousedown", alHacerClickFuera);
+    return () => document.removeEventListener("mousedown", alHacerClickFuera);
+  }, [abierto]);
+
+  function abrir() {
+    setNombre("");
+    setError(null);
+    setAbierto(true);
+  }
+
+  function guardar() {
+    const limpio = nombre.trim();
+    if (!limpio) {
+      setError("Ponele un nombre.");
+      return;
+    }
+    setError(null);
+    const formData = new FormData();
+    formData.set("nombre", limpio);
+    formData.set("borrador", JSON.stringify(serializarBorrador(bloques)));
+
+    startTransition(async () => {
+      const res = await crearPlantillaDiaDesdeDiaAction(undefined, formData);
+      if (res?.ok) {
+        onCreada(res.plantilla);
+        setAbierto(false);
+      } else {
+        setError(res?.error ?? "No se pudo guardar la plantilla.");
+      }
+    });
+  }
+
+  return (
+    <div ref={raiz} className="relative">
+      <button
+        type="button"
+        onClick={abrir}
+        disabled={disabled}
+        className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-surface-high disabled:hover:text-muted"
+      >
+        <Calendar className="h-3.5 w-3.5" />
+        Guardar día como plantilla
+      </button>
+
+      {abierto && (
+        <div className="absolute left-0 top-full z-20 mt-1.5 flex w-64 flex-col gap-2 rounded-md border border-surface-high bg-surface-high p-3 shadow-xl">
+          <span className="text-xs font-bold uppercase tracking-wide text-muted">Guardar día como plantilla</span>
+          <input
+            autoFocus
+            type="text"
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && guardar()}
+            placeholder="Ej: Full body A"
             className="hover-field rounded-md bg-surface px-2.5 py-1.5 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
           />
           {error && <p className="text-xs text-danger">{error}</p>}

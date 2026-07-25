@@ -65,21 +65,22 @@ function ReservaItem({
   return (
     <li className="flex items-center justify-between gap-4 rounded-lg bg-surface p-4">
       <div className="flex flex-col">
-        <span className="font-bold text-ink">{turno.paciente_nombre}</span>
-        <span className="text-sm text-muted">{turno.paciente_telefono}</span>
-        {turno.paciente_email && <span className="text-sm text-muted">{turno.paciente_email}</span>}
+        <span className="font-bold text-ink">{turno.cliente?.nombre}</span>
+        <span className="text-sm text-muted">{turno.cliente?.telefono}</span>
+        {turno.cliente?.dni && <span className="text-sm text-muted">DNI {turno.cliente.dni}</span>}
+        {turno.cliente?.email && <span className="text-sm text-muted">{turno.cliente.email}</span>}
       </div>
       <div className="flex items-center gap-4">
         <div className="text-right">
           <span className="block font-bold text-blue-light">{fechaLegible(turno.fecha)}</span>
           <span className="text-sm text-muted">{turno.hora} hs</span>
         </div>
-        {turno.paciente_telefono && (
+        {turno.cliente?.telefono && (
           <a
-            href={`https://wa.me/549${turno.paciente_telefono}`}
+            href={`https://wa.me/549${turno.cliente.telefono}`}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`Abrir WhatsApp con ${turno.paciente_nombre}`}
+            aria-label={`Abrir WhatsApp con ${turno.cliente.nombre}`}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-night transition-transform hover:scale-110"
           >
             <WhatsappIcon className="h-4 w-4" />
@@ -89,7 +90,7 @@ function ReservaItem({
           type="button"
           onClick={() => onLiberar(turno)}
           disabled={liberando}
-          aria-label={`Liberar turno de ${turno.paciente_nombre}`}
+          aria-label={`Liberar turno de ${turno.cliente?.nombre}`}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-high text-danger transition-colors hover:bg-danger hover:text-night disabled:opacity-60"
         >
           {liberando ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserX className="h-4 w-4" />}
@@ -104,8 +105,8 @@ function HistorialItem({ turno }: { turno: Turno }) {
   return (
     <li className="flex items-center justify-between gap-4 rounded-lg bg-surface p-4">
       <div className="flex flex-col">
-        <span className="font-bold text-ink">{turno.paciente_nombre}</span>
-        <span className="text-sm text-muted">{turno.paciente_telefono}</span>
+        <span className="font-bold text-ink">{turno.cliente?.nombre}</span>
+        <span className="text-sm text-muted">{turno.cliente?.telefono}</span>
       </div>
       <div className="text-right">
         <span className="block font-bold text-blue-light">{fechaLegible(turno.fecha)}</span>
@@ -164,13 +165,16 @@ export function TurnosPanel() {
   const disponibles = useMemo(() => turnos.filter((t) => t.estado === "disponible").length, [turnos]);
 
   // Sin búsqueda, solo los próximos 5 (los más cercanos ya vienen primero,
-  // ordenados por fecha/hora); para ver más, buscar por nombre/teléfono o
+  // ordenados por fecha/hora); para ver más, buscar por nombre/teléfono/DNI o
   // consultar el historial con un rango de fechas.
   const reservadosFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     if (!q) return reservados.slice(0, LIMITE_RESERVADOS);
     return reservados.filter(
-      (t) => t.paciente_nombre?.toLowerCase().includes(q) || t.paciente_telefono?.includes(q),
+      (t) =>
+        t.cliente?.nombre.toLowerCase().includes(q) ||
+        t.cliente?.telefono.includes(q) ||
+        t.cliente?.dni?.includes(q),
     );
   }, [reservados, busqueda]);
 
@@ -277,7 +281,7 @@ export function TurnosPanel() {
   async function liberarReserva(t: Turno) {
     const ok = await confirm({
       title: "Cancelar turno",
-      description: `Se liberará el turno de ${t.paciente_nombre} (${t.paciente_telefono}), del ${fechaLegible(t.fecha)} a las ${t.hora} hs.`,
+      description: `Se liberará el turno de ${t.cliente?.nombre} (${t.cliente?.telefono}), del ${fechaLegible(t.fecha)} a las ${t.hora} hs.`,
       confirmLabel: "Liberar",
     });
     if (!ok) return;
@@ -302,7 +306,7 @@ export function TurnosPanel() {
           "Elegí el horario (desde/hasta) y la duración de cada turno.",
           'Apretá "Generar turnos". Esos horarios aparecen para que la gente los reserve.',
           "El punto verde en un día indica que ya tiene turnos cargados; el tacho rojo te deja borrar los que sigan disponibles.",
-          'En "Turnos reservados" ves quién se anotó, le escribís por WhatsApp o buscás por nombre/teléfono si la lista es larga.',
+          'En "Turnos reservados" ves quién se anotó, le escribís por WhatsApp o buscás por nombre/teléfono/DNI si la lista es larga.',
           'En "Historial" consultás cualquier fecha pasada o futura: un día puntual, un rango, o "Últimos 30 días".',
         ]}
       />
@@ -484,7 +488,7 @@ export function TurnosPanel() {
                 type="text"
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar por nombre o teléfono"
+                placeholder="Buscar por nombre, teléfono o DNI"
                 className="hover-field w-full rounded-md bg-surface-high py-2.5 pl-10 pr-4 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light"
               />
             </div>
@@ -513,7 +517,7 @@ export function TurnosPanel() {
               {!busqueda && reservados.length > LIMITE_RESERVADOS && (
                 <p className="text-center text-xs text-muted">
                   Mostrando los próximos {LIMITE_RESERVADOS} de {reservados.length}. Buscá por
-                  nombre/teléfono acá arriba, o consultá un rango de fechas en el historial.
+                  nombre/teléfono/DNI acá arriba, o consultá un rango de fechas en el historial.
                 </p>
               )}
             </>

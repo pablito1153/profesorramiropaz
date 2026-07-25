@@ -1,10 +1,24 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CircleHelp, Clock, Flame, GripVertical, Layers, Plus, Search, Star, Undo2, User, X } from "lucide-react";
+import {
+  Calendar,
+  CircleHelp,
+  Clock,
+  Flame,
+  GripVertical,
+  Layers,
+  Plus,
+  Search,
+  Star,
+  Undo2,
+  User,
+  X,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { buscarEjercicios, LIMITE_RESULTADOS, partirPorCoincidencia } from "@/lib/buscar-ejercicios";
 import type { Plantilla } from "@/lib/plantillas-admin";
+import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import type { Ejercicio } from "./tipos";
 
 const POR_SECCION = 8;
@@ -46,6 +60,8 @@ export function CajonEjercicios({
   entrenados,
   plantillas,
   onAplicarPlantilla,
+  plantillasDia,
+  onAplicarPlantillaDia,
   onPresionarEjercicio,
   onAgregarEjercicio,
   onVerDemo,
@@ -58,6 +74,8 @@ export function CajonEjercicios({
   entrenados: Ejercicio[];
   plantillas: Plantilla[];
   onAplicarPlantilla: (plantilla: Plantilla) => void;
+  plantillasDia: PlantillaDia[];
+  onAplicarPlantillaDia: (plantilla: PlantillaDia) => void;
   onPresionarEjercicio: (e: React.PointerEvent, ejercicio: Ejercicio) => void;
   onAgregarEjercicio: (ejercicio: Ejercicio) => void;
   onVerDemo: (ejercicio: Ejercicio) => void;
@@ -152,19 +170,53 @@ export function CajonEjercicios({
         </select>
       )}
 
-      {!buscando && plantillas.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {plantillas.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => onAplicarPlantilla(p)}
-              className="flex items-center gap-1.5 rounded-full border border-dashed border-blue-light/50 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light transition-colors hover:border-blue-light"
-            >
-              <Layers className="h-3 w-3" />
-              {p.nombre}
-            </button>
-          ))}
+      {!buscando && (plantillas.length > 0 || plantillasDia.length > 0) && (
+        <div className="flex flex-col gap-2 rounded-md border border-dashed border-surface-high p-2.5 xl:flex-row xl:gap-4 xl:divide-x xl:divide-surface-high">
+          {plantillas.length > 0 && (
+            <div className="flex flex-1 flex-col gap-1.5">
+              <span className="flex items-center gap-1.5 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                <Layers className="h-3 w-3" />
+                Plantillas de bloque
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {plantillas.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => onAplicarPlantilla(p)}
+                    title={`Agregar el bloque "${p.nombre}" al final del día`}
+                    className="flex items-center gap-1.5 rounded-full border border-dashed border-blue-light/50 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light transition-colors hover:border-blue-light"
+                  >
+                    <Layers className="h-3 w-3" />
+                    {p.nombre}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {plantillasDia.length > 0 && (
+            <div className="flex flex-1 flex-col gap-1.5 xl:pl-4">
+              <span className="flex items-center gap-1.5 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                <Calendar className="h-3 w-3" />
+                Días completos
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {plantillasDia.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => onAplicarPlantillaDia(p)}
+                    title={`Agregar los ${p.bloques.length} bloques de "${p.nombre}" al final del día`}
+                    className="flex items-center gap-1.5 rounded-full border border-dashed border-blue-light/50 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light transition-colors hover:border-blue-light"
+                  >
+                    <Calendar className="h-3 w-3" />
+                    {p.nombre}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

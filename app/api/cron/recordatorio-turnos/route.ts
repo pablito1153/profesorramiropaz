@@ -21,17 +21,17 @@ export async function GET(request: Request) {
   const manana = fechaManana();
   const { data: turnos } = await supabaseAdmin
     .from("turnos_antropometria")
-    .select("paciente_nombre, paciente_email, fecha, hora")
+    .select("fecha, hora, antropometria_clientes(nombre, email)")
     .eq("estado", "reservado")
-    .eq("fecha", manana)
-    .not("paciente_email", "is", null);
+    .eq("fecha", manana);
 
   let enviados = 0;
   for (const t of turnos ?? []) {
-    if (!t.paciente_email) continue;
+    const cliente = Array.isArray(t.antropometria_clientes) ? t.antropometria_clientes[0] : t.antropometria_clientes;
+    if (!cliente?.email) continue;
     await enviarRecordatorioTurno({
-      nombre: t.paciente_nombre ?? "",
-      email: t.paciente_email,
+      nombre: cliente.nombre ?? "",
+      email: cliente.email,
       fecha: t.fecha,
       hora: String(t.hora).slice(0, 5),
     }).catch(() => {});

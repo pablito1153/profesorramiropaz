@@ -13,6 +13,12 @@ import {
   type BloqueBorradorPayload,
 } from "@/lib/rutina-admin";
 import { crearPlantillaDesdeEjercicios, listarPlantillas, obtenerPlantillaPorId, type Plantilla } from "@/lib/plantillas-admin";
+import {
+  crearPlantillaDiaDesdeBloques,
+  listarPlantillasDia,
+  obtenerPlantillaDiaPorId,
+  type PlantillaDia,
+} from "@/lib/plantillas-dia-admin";
 import type { BloquePlanificado } from "@/lib/rutinas";
 
 export async function listarAlumnosAction() {
@@ -49,6 +55,11 @@ export async function obtenerRutinaAction(alumnoId: string) {
 export async function listarPlantillasAction() {
   if (!(await getAdminActual())) return [];
   return listarPlantillas();
+}
+
+export async function listarPlantillasDiaAction() {
+  if (!(await getAdminActual())) return [];
+  return listarPlantillasDia();
 }
 
 export type GuardarRutinaDiaState =
@@ -184,6 +195,53 @@ export async function crearPlantillaDesdeBloqueAction(
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   const plantilla = await obtenerPlantillaPorId(resultado.id);
+  if (!plantilla) return { ok: false, error: "La plantilla se creó pero no se pudo volver a leer." };
+
+  revalidatePath("/admin/entrenamientos/plantillas");
+
+  return { ok: true, plantilla };
+}
+
+export type CrearPlantillaDiaState =
+  | { ok: true; plantilla: PlantillaDia }
+  | { ok: false; error: string }
+  | undefined;
+
+/**
+ * Guarda el día completo del constructor (todos sus bloques, con nombre y
+ * ejercicios) como plantilla de día reutilizable. Reusa el mismo parser que
+ * el guardado normal del día (`parsearBorrador`): la forma que viaja es
+ * idéntica, acá sólo se ignoran `id` y `observaciones` porque una plantilla
+ * no referencia filas concretas de `rutina_ejercicios` ni notas puntuales.
+ */
+export async function crearPlantillaDiaDesdeDiaAction(
+  _state: CrearPlantillaDiaState,
+  formData: FormData,
+): Promise<CrearPlantillaDiaState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const nombre = String(formData.get("nombre") ?? "").trim();
+  const crudo = String(formData.get("borrador") ?? "");
+
+  if (!nombre) return { ok: false, error: "Ponele un nombre a la plantilla." };
+
+  const bloques = parsearBorrador(crudo);
+  if (!bloques) return { ok: false, error: "El día llegó incompleto o mal formado." };
+
+  const resultado = await crearPlantillaDiaDesdeBloques(
+    nombre,
+    bloques.map((b) => ({
+      nombre: b.nombre,
+      ejercicios: b.ejercicios.map((e) => ({
+        ejercicioId: e.ejercicioId,
+        series: e.series,
+        repeticiones: e.repeticiones,
+      })),
+    })),
+  );
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  const plantilla = await obtenerPlantillaDiaPorId(resultado.id);
   if (!plantilla) return { ok: false, error: "La plantilla se creó pero no se pudo volver a leer." };
 
   revalidatePath("/admin/entrenamientos/plantillas");

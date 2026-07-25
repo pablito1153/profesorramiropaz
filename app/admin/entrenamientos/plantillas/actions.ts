@@ -12,10 +12,16 @@ import {
   listarPlantillas,
   renombrarPlantilla,
 } from "@/lib/plantillas-admin";
+import { eliminarPlantillaDia, listarPlantillasDia, renombrarPlantillaDia } from "@/lib/plantillas-dia-admin";
 
 export async function listarPlantillasAction() {
   if (!(await getAdminActual())) return [];
   return listarPlantillas();
+}
+
+export async function listarPlantillasDiaAction() {
+  if (!(await getAdminActual())) return [];
+  return listarPlantillasDia();
 }
 
 export async function listarEjerciciosAction() {
@@ -60,6 +66,29 @@ export async function eliminarPlantillaAction(id: string): Promise<AccionState> 
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
   const resultado = await eliminarPlantilla(id);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/plantillas");
+  return { ok: true };
+}
+
+export async function renombrarPlantillaDiaAction(id: string, nombre: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const limpio = nombre.trim();
+  if (!limpio) return { ok: false, error: "El nombre no puede estar vacío." };
+
+  const resultado = await renombrarPlantillaDia(id, limpio);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/plantillas");
+  return { ok: true };
+}
+
+export async function eliminarPlantillaDiaAction(id: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const resultado = await eliminarPlantillaDia(id);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/plantillas");

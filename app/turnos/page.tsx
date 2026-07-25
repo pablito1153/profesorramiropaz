@@ -36,6 +36,7 @@ export default function TurnosPage() {
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [email, setEmail] = useState("");
+  const [dni, setDni] = useState("");
 
   const [enviando, setEnviando] = useState(false);
   const [errorReserva, setErrorReserva] = useState<string | null>(null);
@@ -85,7 +86,8 @@ export default function TurnosPage() {
   const nombreValido = nombre.trim().length >= 3;
   const telefonoValido = /^\d{8,15}$/.test(telefono.trim());
   const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const puedeConfirmar = nombreValido && telefonoValido && emailValido && !enviando;
+  const dniValido = /^\d{7,8}$/.test(dni.trim());
+  const puedeConfirmar = nombreValido && telefonoValido && emailValido && dniValido && !enviando;
 
   function elegirFecha(fecha: string) {
     setFechaSel(fecha);
@@ -100,9 +102,7 @@ export default function TurnosPage() {
     try {
       const ok = await reservarTurnoAction(
         turnoSel.id,
-        nombre.trim(),
-        telefono.trim(),
-        email.trim(),
+        { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), dni: dni.trim() },
         turnoSel.fecha,
         turnoSel.hora,
       );
@@ -123,8 +123,8 @@ export default function TurnosPage() {
       }
     } catch (e) {
       setErrorReserva(
-        e instanceof Error && e.message === "TELEFONO_DUPLICADO"
-          ? "Ese teléfono ya tiene un turno reservado. Buscalo en “Gestionar mi turno” para cancelarlo o cambiarlo antes de reservar uno nuevo."
+        e instanceof Error && e.message === "DNI_DUPLICADO"
+          ? "Ese DNI ya tiene un turno reservado. Buscalo en “Gestionar mi turno” para cancelarlo o cambiarlo antes de reservar uno nuevo."
           : "Algo salió mal al reservar. Probá de nuevo.",
       );
     } finally {
@@ -140,6 +140,7 @@ export default function TurnosPage() {
     setNombre("");
     setTelefono("");
     setEmail("");
+    setDni("");
     setErrorReserva(null);
     cargarTurnos();
   }
@@ -151,9 +152,9 @@ export default function TurnosPage() {
         pasos={[
           "Elegí el día en el que querés hacerte la antropometría.",
           "Elegí el horario disponible que más te convenga.",
-          "Completá tu nombre y tu teléfono.",
+          "Completá tu nombre, mail, teléfono y DNI.",
           "Confirmá y listo, tu turno queda reservado en el momento.",
-          "¿Ya tenés uno reservado? Usá el link de abajo para cancelarlo o cambiarlo de horario.",
+          "¿Ya tenés uno reservado? Usá el link de abajo para cancelarlo o cambiarlo de horario (con tu DNI).",
         ]}
       />
 
@@ -360,6 +361,20 @@ export default function TurnosPage() {
                         autoComplete="email"
                         className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
                       />
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="text-xs font-bold uppercase tracking-wide text-muted">DNI</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={dni}
+                        onChange={(e) => setDni(e.target.value.replace(/\D/g, ""))}
+                        placeholder="30123456"
+                        maxLength={8}
+                        autoComplete="off"
+                        className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
+                      />
+                      <span className="text-xs text-muted">Sin puntos, para identificarte en tu próximo turno.</span>
                     </label>
 
                     {/* Resumen del turno elegido */}
