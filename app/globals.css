@@ -14,9 +14,9 @@
   --color-blue-light: #ed646e;
   --color-danger: #ff5c5c;
 
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-lg: 24px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 }
 
 body {
@@ -96,6 +96,11 @@ h3 {
   /* Mismo principio que glow-blue, para la acción destructiva del ConfirmDialog */
   .glow-danger {
     box-shadow: 0 8px 24px -8px rgb(255 92 92 / 45%);
+  }
+
+  /* Mismo principio que glow-blue, para la acción positiva de terminar el entrenamiento */
+  .glow-emerald {
+    box-shadow: 0 8px 24px -8px rgb(5 150 105 / 45%);
   }
 
   /*

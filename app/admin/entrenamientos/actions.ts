@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import {
+  duplicarRutinaDia,
   guardarRutinaDia,
   listarAlumnos,
   listarEjercicios,
@@ -20,6 +21,7 @@ import {
   type PlantillaDia,
 } from "@/lib/plantillas-dia-admin";
 import type { BloquePlanificado } from "@/lib/rutinas";
+import { repeticionesValidas, sanearRepeticiones, seriesCoincideConRepeticiones } from "@/lib/repeticiones";
 
 export async function listarAlumnosAction() {
   if (!(await getAdminActual())) return [];
@@ -92,9 +94,9 @@ function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
       if (e.id !== null && typeof e.id !== "string") return null;
       if (typeof e.ejercicioId !== "string" || !e.ejercicioId) return null;
       const series = Number(e.series);
-      const repeticiones = Number(e.repeticiones);
+      const repeticiones = sanearRepeticiones(String(e.repeticiones ?? ""));
       if (!Number.isInteger(series) || series <= 0) return null;
-      if (!Number.isInteger(repeticiones) || repeticiones <= 0) return null;
+      if (!repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) return null;
       if (e.observaciones !== null && typeof e.observaciones !== "string") return null;
 
       ejercicios.push({
@@ -141,10 +143,35 @@ export async function guardarRutinaDiaAction(
   return { ok: true, bloques: resultado.bloques };
 }
 
+export type DuplicarRutinaDiaState = { ok: true } | { ok: false; error: string } | undefined;
+
+/**
+ * Copia la rutina ya guardada de un día a otros días del mismo alumno,
+ * reemplazando por completo lo que esos días tuvieran cargado (ver
+ * duplicarRutinaDia en lib/rutina-admin.ts). El día de origen siempre se
+ * lee de la base, nunca del borrador sin guardar del cliente.
+ */
+export async function duplicarRutinaDiaAction(
+  alumnoId: string,
+  fechaOrigen: string,
+  fechasDestino: string[],
+): Promise<DuplicarRutinaDiaState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!alumnoId || !/^\d{4}-\d{2}-\d{2}$/.test(fechaOrigen)) return { ok: false, error: "Faltan datos." };
+  if (fechasDestino.some((f) => !/^\d{4}-\d{2}-\d{2}$/.test(f))) return { ok: false, error: "Fecha inválida." };
+
+  const resultado = await duplicarRutinaDia(alumnoId, fechaOrigen, fechasDestino);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+
+  return { ok: true };
+}
+
 /** Valida la lista de ejercicios de un bloque que se quiere guardar como plantilla. */
 function parsearEjerciciosPlantilla(
   crudo: string,
-): { ejercicioId: string; series: number; repeticiones: number }[] | null {
+): { ejercicioId: string; series: number; repeticiones: string }[] | null {
   let datos: unknown;
   try {
     datos = JSON.parse(crudo);
@@ -153,15 +180,15 @@ function parsearEjerciciosPlantilla(
   }
   if (!Array.isArray(datos)) return null;
 
-  const ejercicios: { ejercicioId: string; series: number; repeticiones: number }[] = [];
+  const ejercicios: { ejercicioId: string; series: number; repeticiones: string }[] = [];
   for (const item of datos) {
     if (typeof item !== "object" || item === null) return null;
     const e = item as Record<string, unknown>;
     if (typeof e.ejercicioId !== "string" || !e.ejercicioId) return null;
     const series = Number(e.series);
-    const repeticiones = Number(e.repeticiones);
+    const repeticiones = sanearRepeticiones(String(e.repeticiones ?? ""));
     if (!Number.isInteger(series) || series <= 0) return null;
-    if (!Number.isInteger(repeticiones) || repeticiones <= 0) return null;
+    if (!repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) return null;
     ejercicios.push({ ejercicioId: e.ejercicioId, series, repeticiones });
   }
   return ejercicios;

@@ -16,9 +16,11 @@ import {
 } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, SesionRegistrada, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
+import { formatearRepeticiones, repeticionesDeLaSerie } from "@/lib/repeticiones";
 import { claseTamanioNombre } from "@/lib/texto";
 import { DESCRIPCION_RPE } from "@/lib/rpe";
 import { CaraRpe } from "@/components/CaraRpe";
+import { IconoBloque } from "@/components/IconoBloque";
 import { SuccessToast } from "@/components/SuccessToast";
 import { guardarSesionAction, type GuardarSesionState } from "./actions";
 
@@ -79,7 +81,7 @@ export function RegistrarEntrenamiento({
           const previaSerie = previa?.series.find((s) => s.numeroSerie === numeroSerie);
           iniciales[`${ej.id}-${numeroSerie}`] = {
             peso: previaSerie ? String(previaSerie.peso) : "",
-            repeticiones: String(previaSerie?.repeticiones ?? ej.repeticiones),
+            repeticiones: String(previaSerie?.repeticiones ?? repeticionesDeLaSerie(ej.repeticiones, numeroSerie)),
           };
         }
       }
@@ -169,7 +171,10 @@ export function RegistrarEntrenamiento({
         .map((bloque) => (
           <details key={bloque.id} className="group rounded-lg bg-surface p-3">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h3>
+              <span className="flex items-center gap-2">
+                <IconoBloque nombre={bloque.nombre} className="h-8 w-8 shrink-0 text-blue-light group-open:hidden" />
+                <h3 className="text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h3>
+              </span>
               <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
             </summary>
 
@@ -195,7 +200,7 @@ export function RegistrarEntrenamiento({
                         <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
                       </span>
                       {ej.observaciones && (
-                        <span className="max-w-[65%] text-right text-xs font-normal italic text-blue-light">
+                        <span className="max-w-[65%] text-right text-xs font-normal italic text-emerald-500">
                           {ej.observaciones}
                         </span>
                       )}
@@ -242,65 +247,73 @@ export function RegistrarEntrenamiento({
                       </div>
                     )}
 
-                    {/* 3. Series, pesos y repeticiones (editable) */}
+                    {/* 3. Series: tabla con serie, repeticiones, kg de la última vez (referencia) y kg de hoy (editable) */}
                     <div className="flex flex-col gap-2">
-                      <span className="px-1 text-xs font-normal uppercase tracking-wide text-muted">
-                        Objetivo: {ej.series}x{ej.repeticiones}
+                      <span className="flex items-center gap-1.5 px-1 text-xs font-normal uppercase tracking-wide text-muted">
+                        Objetivo: {formatearRepeticiones(ej.series, ej.repeticiones)}
+                        {ultimoRegistro && (
+                          <>
+                            <span className="text-surface-high">·</span>
+                            <History className="h-3 w-3 text-blue-light" />
+                            Última vez: {fechaCorta(ultimoRegistro.fecha)}
+                          </>
+                        )}
                       </span>
-                      {Array.from({ length: ej.series }, (_, idx) => {
-                        const numeroSerie = idx + 1;
-                        const clave = `${ej.id}-${numeroSerie}`;
-                        const valor = valores[clave] ?? { peso: "", repeticiones: "" };
+                      <div className="grid grid-cols-4 items-center gap-x-2 gap-y-2 rounded-md bg-surface p-3">
+                        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                          Serie
+                        </span>
+                        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                          Reps
+                        </span>
+                        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                          Últ. vez
+                        </span>
+                        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                          Hoy
+                        </span>
 
-                        return (
-                          <div key={numeroSerie} className="flex items-center gap-2">
-                            <span className="w-14 shrink-0 text-xs font-bold uppercase tracking-wide text-muted">
-                              Serie {numeroSerie}
-                            </span>
-                            <input
-                              type="number"
-                              inputMode="decimal"
-                              step="0.5"
-                              min="0"
-                              name={`peso-${ej.id}-${numeroSerie}`}
-                              value={valor.peso}
-                              onChange={(e) => actualizarValor(clave, "peso", e.target.value)}
-                              placeholder="kg"
-                              className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
-                            />
-                            <input
-                              type="number"
-                              inputMode="numeric"
-                              min="0"
-                              name={`reps-${ej.id}-${numeroSerie}`}
-                              value={valor.repeticiones}
-                              onChange={(e) => actualizarValor(clave, "repeticiones", e.target.value)}
-                              placeholder="reps"
-                              className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
-                            />
-                          </div>
-                        );
-                      })}
+                        {Array.from({ length: ej.series }, (_, idx) => {
+                          const numeroSerie = idx + 1;
+                          const clave = `${ej.id}-${numeroSerie}`;
+                          const valor = valores[clave] ?? { peso: "", repeticiones: "" };
+                          const pesoAnterior = ultimoRegistro?.series.find((s) => s.numeroSerie === numeroSerie)?.peso;
+
+                          return (
+                            <div key={numeroSerie} className="contents">
+                              <span className="text-center text-sm font-bold text-ink">{numeroSerie}</span>
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min="0"
+                                name={`reps-${ej.id}-${numeroSerie}`}
+                                value={valor.repeticiones}
+                                onChange={(e) => actualizarValor(clave, "repeticiones", e.target.value)}
+                                aria-label={`Repeticiones, serie ${numeroSerie} de ${ej.nombre}`}
+                                className="hover-field w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                              />
+                              <span className="w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-muted">
+                                {pesoAnterior !== undefined ? pesoAnterior : "—"}
+                              </span>
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                step="0.5"
+                                min="0"
+                                name={`peso-${ej.id}-${numeroSerie}`}
+                                value={valor.peso}
+                                onChange={(e) => actualizarValor(clave, "peso", e.target.value)}
+                                placeholder="kg"
+                                aria-label={`Kilos, serie ${numeroSerie} de ${ej.nombre}`}
+                                className="hover-field w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
 
-                    {/* 4. Récord de la vez anterior */}
-                    {ultimoRegistro && (
-                      <div className="flex flex-col gap-1 rounded-md bg-surface px-3 py-2">
-                        <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
-                          <History className="h-3.5 w-3.5 text-blue-light" />
-                          Tu último registro ({fechaCorta(ultimoRegistro.fecha)})
-                        </span>
-                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-body">
-                          {ultimoRegistro.series.map((s) => (
-                            <span key={s.numeroSerie}>
-                              {s.peso}kg × {s.repeticiones}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 5. RPE */}
+                    {/* 4. RPE */}
                     <div className="flex flex-col gap-1.5 px-1">
                       <div className="flex items-center justify-between">
                         <label
@@ -326,7 +339,7 @@ export function RegistrarEntrenamiento({
                       />
                     </div>
 
-                    {/* 6. Comentarios del alumno para este ejercicio */}
+                    {/* 5. Comentarios del alumno para este ejercicio */}
                     <div className="flex flex-col gap-2 px-1">
                       <div className="flex items-center justify-between gap-2">
                         <button
@@ -363,7 +376,7 @@ export function RegistrarEntrenamiento({
           </details>
         ))}
 
-      <div className="flex flex-col gap-2 rounded-lg bg-surface p-4">
+      <div className="flex flex-col gap-2 rounded-lg border border-surface-high bg-transparent p-4">
         <label htmlFor="comentarioSesion" className="text-xs font-bold uppercase tracking-wide text-muted">
           ¿Cómo te sentiste hoy?
         </label>
@@ -388,7 +401,7 @@ export function RegistrarEntrenamiento({
       <button
         type="submit"
         disabled={pending}
-        className="flex items-center justify-center gap-2 rounded-full bg-blue py-3 font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:opacity-70 enabled:glow-blue enabled:hover:-translate-y-0.5"
+        className="flex items-center justify-center gap-2 rounded-full bg-emerald-600 py-3 font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:opacity-70 enabled:glow-emerald enabled:hover:-translate-y-0.5"
       >
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dumbbell className="h-4 w-4" />}
         {sesion ? "Actualizar entrenamiento" : "Terminar entrenamiento"}

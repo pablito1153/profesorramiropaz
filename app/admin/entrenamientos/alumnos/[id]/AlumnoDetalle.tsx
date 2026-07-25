@@ -199,6 +199,8 @@ export function AlumnoDetalle({
           key={fechaSeleccionada}
           alumnoId={id}
           fecha={fechaSeleccionada}
+          periodoInicio={alumno.periodoInicio}
+          periodoFin={alumno.periodoFin}
           bloquesIniciales={rutina[fechaSeleccionada] ?? []}
           catalogo={catalogo}
           recientes={recientes}

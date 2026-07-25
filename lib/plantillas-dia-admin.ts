@@ -6,7 +6,8 @@ export type EjercicioPlantillaDia = {
   ejercicioId: string;
   nombre: string;
   series: number;
-  repeticiones: number;
+  /** "10" (igual en todas las series) o "8-8-6-4" (una por serie) — ver lib/repeticiones.ts. */
+  repeticiones: string;
   orden: number;
 };
 
@@ -29,7 +30,7 @@ const SELECT_PLANTILLA_DIA =
 type EjercicioRow = {
   id: string;
   series: number;
-  repeticiones: number;
+  repeticiones: string;
   orden: number;
   ejercicio_id: string;
   ejercicios: { nombre: string } | { nombre: string }[] | null;
@@ -99,7 +100,7 @@ export async function obtenerPlantillaDiaPorId(id: string): Promise<PlantillaDia
  */
 export async function crearPlantillaDiaDesdeBloques(
   nombre: string,
-  bloques: { nombre: string; ejercicios: { ejercicioId: string; series: number; repeticiones: number }[] }[],
+  bloques: { nombre: string; ejercicios: { ejercicioId: string; series: number; repeticiones: string }[] }[],
 ): Promise<{ id: string } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
   const bloquesConEjercicios = bloques.filter((b) => b.ejercicios.length > 0);

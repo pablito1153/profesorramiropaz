@@ -245,7 +245,7 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
   type EjercicioRow = {
     id: string;
     series: number;
-    repeticiones: number;
+    repeticiones: string;
     orden: number;
     observaciones: string | null;
     ejercicio_id: string;
@@ -347,7 +347,8 @@ export type EjercicioBorradorPayload = {
   id: string | null;
   ejercicioId: string;
   series: number;
-  repeticiones: number;
+  /** "10" (igual en todas las series) o "8-8-6-4" (una por serie) — ver lib/repeticiones.ts. */
+  repeticiones: string;
   observaciones: string | null;
 };
 
@@ -399,7 +400,7 @@ export async function guardarRutinaDia(
       ejercicioId: string;
       nombre: string;
       series: number;
-      repeticiones: number;
+      repeticiones: string;
       orden: number;
       observaciones: string | null;
     }[];
@@ -422,6 +423,47 @@ export async function guardarRutinaDia(
   }));
 
   return { bloques: bloquesFrescos };
+}
+
+/**
+ * Duplica la rutina ya guardada de un día a otros días del mismo alumno,
+ * reemplazando por completo lo que esos días tuvieran cargado. Reusa
+ * `guardarRutinaDia` (mismo RPC por diferencia) con `id: null` en todo el
+ * payload: al no matchear ningún id existente en el día destino, la
+ * diferencia inserta todo como nuevo y borra lo que sobra — el destino
+ * termina idéntico al origen. Cada copia queda independiente: editarla
+ * después no afecta al día de origen ni a las demás copias.
+ */
+export async function duplicarRutinaDia(
+  alumnoId: string,
+  fechaOrigen: string,
+  fechasDestino: string[],
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  if (fechasDestino.length === 0) return { error: "Elegí al menos un día." };
+
+  const rutina = await obtenerRutinaAlumno(alumnoId);
+  const bloquesOrigen = rutina[fechaOrigen] ?? [];
+  if (bloquesOrigen.length === 0) return { error: "Ese día no tiene ninguna rutina cargada para duplicar." };
+
+  const payload: BloqueBorradorPayload[] = bloquesOrigen.map((b) => ({
+    id: null,
+    nombre: b.nombre,
+    ejercicios: b.ejercicios.map((e) => ({
+      id: null,
+      ejercicioId: e.ejercicioId,
+      series: e.series,
+      repeticiones: e.repeticiones,
+      observaciones: e.observaciones,
+    })),
+  }));
+
+  for (const fecha of fechasDestino) {
+    const resultado = await guardarRutinaDia(alumnoId, fecha, payload);
+    if ("error" in resultado) return { error: `No se pudo duplicar al ${fecha}: ${resultado.error}` };
+  }
+
+  return { ok: true };
 }
 
 /**

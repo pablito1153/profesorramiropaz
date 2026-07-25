@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Calendar, ChevronDown, Layers, Loader2, Pencil, Trash2 } from "lucide-react";
 import { useConfirm } from "@/components/useConfirm";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
+import { formatearRepeticiones } from "@/lib/repeticiones";
 import { eliminarPlantillaDiaAction, listarPlantillasDiaAction, renombrarPlantillaDiaAction } from "./actions";
 
 /**
@@ -180,7 +181,7 @@ function FilaPlantillaDia({
               <ul className="flex flex-col gap-1 pl-5 text-body">
                 {bloque.ejercicios.map((ej) => (
                   <li key={ej.id}>
-                    {ej.nombre} <span className="text-muted">({ej.series}x{ej.repeticiones})</span>
+                    {ej.nombre} <span className="text-muted">({formatearRepeticiones(ej.series, ej.repeticiones)})</span>
                   </li>
                 ))}
               </ul>

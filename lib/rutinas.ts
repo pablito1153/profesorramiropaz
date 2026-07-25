@@ -11,19 +11,12 @@ export type DiaEntrenamiento = {
   estado: EstadoDia;
 };
 
-export type Desafio = {
-  id: string;
-  texto: string;
-  completado: boolean;
-};
-
 export type ResumenEntrenamiento = {
   hoyISO: string;
   semana: DiaEntrenamiento[];
   sesionesEstaSemana: number;
   sesionesEsteMes: number;
   rachaActual: number;
-  desafios: Desafio[];
 };
 
 export type MediaEjercicio = { id: string; tipo: "imagen" | "youtube"; url: string };
@@ -33,7 +26,8 @@ export type EjercicioPlanificado = {
   ejercicioId: string;
   nombre: string;
   series: number;
-  repeticiones: number;
+  /** "10" (igual en todas las series) o "8-8-6-4" (una por serie) — ver lib/repeticiones.ts. */
+  repeticiones: string;
   orden: number;
   observaciones: string | null;
   media: MediaEjercicio[];
@@ -166,10 +160,6 @@ function resumenDemo(): ResumenEntrenamiento {
     sesionesEstaSemana,
     sesionesEsteMes: 6,
     rachaActual: 3,
-    desafios: [
-      { id: "5-entrenamientos", texto: "Completar 5 entrenamientos", completado: true },
-      { id: "10-seguidos", texto: "Completar 10 entrenamientos seguidos", completado: false },
-    ],
   };
 }
 
@@ -217,12 +207,7 @@ export async function getResumenEntrenamiento(alumno: Alumno | null): Promise<Re
   const sesionesEsteMes = [...fechasConSesion].filter((f) => f >= inicioMesISO).length;
   const rachaActual = calcularRacha(hoy, fechasPlanificadas, fechasConSesion);
 
-  const desafios: Desafio[] = [
-    { id: "5-entrenamientos", texto: "Completar 5 entrenamientos", completado: sesionesEsteMes >= 5 },
-    { id: "10-seguidos", texto: "Completar 10 entrenamientos seguidos", completado: rachaActual >= 10 },
-  ];
-
-  return { hoyISO, semana, sesionesEstaSemana, sesionesEsteMes, rachaActual, desafios };
+  return { hoyISO, semana, sesionesEstaSemana, sesionesEsteMes, rachaActual };
 }
 
 export type EstadoDiaCalendario = "completado" | "incompleto" | "descanso";
@@ -364,7 +349,7 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
   type EjercicioRow = {
     id: string;
     series: number;
-    repeticiones: number;
+    repeticiones: string;
     orden: number;
     observaciones: string | null;
     ejercicio_id: string;

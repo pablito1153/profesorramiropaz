@@ -3,6 +3,8 @@
 import { ChevronDown, CheckCircle2, Dumbbell, Eye } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { claseTamanioNombre } from "@/lib/texto";
+import { formatearRepeticiones } from "@/lib/repeticiones";
+import { IconoBloque } from "@/components/IconoBloque";
 
 /**
  * Vista de solo lectura del plan de un día que no es hoy (ayer o mañana,
@@ -35,7 +37,10 @@ export function PlanSoloLectura({
         .map((bloque) => (
           <details key={bloque.id} className="group rounded-lg bg-surface p-3">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h3>
+              <span className="flex items-center gap-2">
+                <IconoBloque nombre={bloque.nombre} className="h-8 w-8 shrink-0 text-blue-light group-open:hidden" />
+                <h3 className="text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h3>
+              </span>
               <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
             </summary>
 
@@ -49,7 +54,7 @@ export function PlanSoloLectura({
                       <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
                       <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
                       <span className="ml-auto text-xs font-normal normal-case text-muted">
-                        {ej.series}x{ej.repeticiones}
+                        {formatearRepeticiones(ej.series, ej.repeticiones)}
                       </span>
                     </div>
 

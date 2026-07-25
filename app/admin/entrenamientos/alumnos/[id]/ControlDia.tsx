@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, ChevronDown, CircleHelp, Dumbbell, MessageSquare, Moon } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { DESCRIPCION_RPE } from "@/lib/rpe";
+import { formatearRepeticiones } from "@/lib/repeticiones";
 import { CaraRpe } from "@/components/CaraRpe";
+import { IconoBloque } from "@/components/IconoBloque";
 import { ModalDemoEjercicio, type DemoEjercicio } from "../../constructor/ModalDemoEjercicio";
 import type { Ejercicio } from "../../constructor/tipos";
 
@@ -62,7 +64,10 @@ export function ControlDia({
           {bloquesConContenido.map((bloque) => (
             <details key={bloque.id} open className="group rounded-lg bg-surface p-4">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
-                <h4 className="text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h4>
+                <span className="flex items-center gap-2">
+                  <IconoBloque nombre={bloque.nombre} className="h-8 w-8 shrink-0 text-blue-light group-open:hidden" />
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h4>
+                </span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
               </summary>
 
@@ -89,7 +94,7 @@ export function ControlDia({
                           )}
                         </span>
                         <span className="text-xs text-muted">
-                          {ej.series}x{ej.repeticiones} objetivo
+                          {formatearRepeticiones(ej.series, ej.repeticiones)} objetivo
                         </span>
                       </div>
 

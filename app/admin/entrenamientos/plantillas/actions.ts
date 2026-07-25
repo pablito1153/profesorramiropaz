@@ -13,6 +13,7 @@ import {
   renombrarPlantilla,
 } from "@/lib/plantillas-admin";
 import { eliminarPlantillaDia, listarPlantillasDia, renombrarPlantillaDia } from "@/lib/plantillas-dia-admin";
+import { repeticionesValidas, sanearRepeticiones, seriesCoincideConRepeticiones } from "@/lib/repeticiones";
 
 export async function listarPlantillasAction() {
   if (!(await getAdminActual())) return [];
@@ -104,11 +105,11 @@ export async function agregarEjercicioPlantillaAction(
   const plantillaId = String(formData.get("plantillaId") ?? "");
   const ejercicioId = String(formData.get("ejercicioId") ?? "");
   const series = Number(formData.get("series"));
-  const repeticiones = Number(formData.get("repeticiones"));
+  const repeticiones = sanearRepeticiones(String(formData.get("repeticiones") ?? ""));
 
   if (!plantillaId || !ejercicioId) return { ok: false, error: "Faltan datos." };
-  if (!(series > 0) || !(repeticiones > 0)) {
-    return { ok: false, error: "Series y repeticiones tienen que ser mayores a 0." };
+  if (!(series > 0) || !repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) {
+    return { ok: false, error: "Revisá las series y las repeticiones." };
   }
 
   const resultado = await agregarEjercicioPlantilla(plantillaId, ejercicioId, series, repeticiones);
@@ -121,15 +122,16 @@ export async function agregarEjercicioPlantillaAction(
 export async function editarEjercicioPlantillaAction(
   id: string,
   series: number,
-  repeticiones: number,
+  repeticiones: string,
 ): Promise<AccionState> {
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
-  if (!(series > 0) || !(repeticiones > 0)) {
-    return { ok: false, error: "Series y repeticiones tienen que ser mayores a 0." };
+  const repeticionesLimpias = sanearRepeticiones(repeticiones);
+  if (!(series > 0) || !repeticionesValidas(repeticionesLimpias) || !seriesCoincideConRepeticiones(series, repeticionesLimpias)) {
+    return { ok: false, error: "Revisá las series y las repeticiones." };
   }
 
-  const resultado = await editarEjercicioPlantilla(id, series, repeticiones);
+  const resultado = await editarEjercicioPlantilla(id, series, repeticionesLimpias);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/plantillas");

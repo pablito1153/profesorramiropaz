@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { ChevronDown, Layers, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useConfirm } from "@/components/useConfirm";
 import type { EjercicioPlantilla, Plantilla } from "@/lib/plantillas-admin";
+import { formatearRepeticiones, sanearRepeticiones } from "@/lib/repeticiones";
 import {
   agregarEjercicioPlantillaAction,
   crearPlantillaAction,
@@ -186,9 +187,8 @@ function FilaPlantilla({
 
   function guardarEdicionEjercicio(plantillaEjercicioId: string) {
     const s = Number(editSeries);
-    const r = Number(editRepeticiones);
     startTransition(async () => {
-      const res = await editarEjercicioPlantillaAction(plantillaEjercicioId, s, r);
+      const res = await editarEjercicioPlantillaAction(plantillaEjercicioId, s, editRepeticiones);
       if (res?.ok) {
         setEditandoId(null);
         onCambio();
@@ -298,17 +298,26 @@ function FilaPlantilla({
                       type="number"
                       min="1"
                       value={editSeries}
+                      disabled={editRepeticiones.includes("-")}
+                      title={editRepeticiones.includes("-") ? "Se calcula solo por la cantidad de repeticiones cargadas" : undefined}
                       onChange={(e) => setEditSeries(e.target.value)}
-                      className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+                      className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:cursor-not-allowed disabled:opacity-50"
                     />
                   </label>
                   <label className="flex w-full flex-col gap-1">
                     <span className="text-xs font-bold uppercase tracking-wide text-muted">Repeticiones</span>
                     <input
-                      type="number"
-                      min="1"
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="10 u 8-8-6-4"
+                      title="Un número para todas las series (10), o uno por serie separado por guiones (8-8-6-4)"
                       value={editRepeticiones}
-                      onChange={(e) => setEditRepeticiones(e.target.value)}
+                      onChange={(e) => {
+                        const limpio = sanearRepeticiones(e.target.value);
+                        setEditRepeticiones(limpio);
+                        const partes = limpio.split("-").filter(Boolean);
+                        if (partes.length > 1) setEditSeries(String(partes.length));
+                      }}
                       className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
                     />
                   </label>
@@ -335,7 +344,7 @@ function FilaPlantilla({
                 className="flex items-center justify-between gap-3 rounded-md bg-surface-high px-3 py-2 text-sm"
               >
                 <span className="text-ink">
-                  {ej.nombre} <span className="text-muted">({ej.series}x{ej.repeticiones})</span>
+                  {ej.nombre} <span className="text-muted">({formatearRepeticiones(ej.series, ej.repeticiones)})</span>
                 </span>
                 <div className="flex items-center gap-4">
                   <button
@@ -384,17 +393,26 @@ function FilaPlantilla({
                     type="number"
                     min="1"
                     value={series}
+                    disabled={repeticiones.includes("-")}
+                    title={repeticiones.includes("-") ? "Se calcula solo por la cantidad de repeticiones cargadas" : undefined}
                     onChange={(e) => setSeries(e.target.value)}
-                    className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+                    className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </label>
                 <label className="flex w-full flex-col gap-1">
                   <span className="text-xs font-bold uppercase tracking-wide text-muted">Repeticiones</span>
                   <input
-                    type="number"
-                    min="1"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="10 u 8-8-6-4"
+                    title="Un número para todas las series (10), o uno por serie separado por guiones (8-8-6-4)"
                     value={repeticiones}
-                    onChange={(e) => setRepeticiones(e.target.value)}
+                    onChange={(e) => {
+                      const limpio = sanearRepeticiones(e.target.value);
+                      setRepeticiones(limpio);
+                      const partes = limpio.split("-").filter(Boolean);
+                      if (partes.length > 1) setSeries(String(partes.length));
+                    }}
                     className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
                   />
                 </label>

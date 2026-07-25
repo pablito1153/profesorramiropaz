@@ -8,6 +8,9 @@ import {
   BookmarkPlus,
   Calendar,
   Check,
+  ChevronLeft,
+  ChevronRight,
+  CopyPlus,
   GripVertical,
   Layers,
   Loader2,
@@ -18,9 +21,15 @@ import {
 import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
+import { colorDeBloque, esNombreLibre, OPCIONES_BLOQUE, OTRO } from "@/lib/bloque-nombres";
 import { ManijaRedimensionar } from "@/components/admin/ManijaRedimensionar";
 import { useAnchoRedimensionable } from "@/components/admin/useAnchoRedimensionable";
-import { crearPlantillaDesdeBloqueAction, crearPlantillaDiaDesdeDiaAction, guardarRutinaDiaAction } from "../actions";
+import {
+  crearPlantillaDesdeBloqueAction,
+  crearPlantillaDiaDesdeDiaAction,
+  duplicarRutinaDiaAction,
+  guardarRutinaDiaAction,
+} from "../actions";
 import { CajonEjercicios } from "./CajonEjercicios";
 import { ModalDemoEjercicio, type DemoEjercicio } from "./ModalDemoEjercicio";
 import { TarjetaEjercicio } from "./TarjetaEjercicio";
@@ -53,6 +62,8 @@ function fechaLegible(fecha: string): string {
 export function ConstructorRutina({
   alumnoId,
   fecha,
+  periodoInicio,
+  periodoFin,
   bloquesIniciales,
   catalogo,
   recientes,
@@ -64,6 +75,9 @@ export function ConstructorRutina({
 }: {
   alumnoId: string;
   fecha: string;
+  /** Período de acceso del alumno: acota qué días se pueden elegir al duplicar. */
+  periodoInicio: string | null;
+  periodoFin: string | null;
   bloquesIniciales: BloquePlanificado[];
   catalogo: Ejercicio[];
   recientes: Ejercicio[];
@@ -339,6 +353,20 @@ export function ConstructorRutina({
                   disabled={totalEjercicios === 0}
                   onCreada={agregarPlantillaDiaCreada}
                 />
+                <BotonDuplicarDia
+                  alumnoId={alumnoId}
+                  fecha={fecha}
+                  periodoInicio={periodoInicio}
+                  periodoFin={periodoFin}
+                  disabled={totalEjercicios === 0 || hayCambios}
+                  disabledReason={
+                    hayCambios
+                      ? "Guardá los cambios de este día antes de duplicarlo."
+                      : totalEjercicios === 0
+                        ? "Este día no tiene ejercicios para duplicar."
+                        : undefined
+                  }
+                />
                 <button
                   type="button"
                   onClick={agregarBloque}
@@ -547,14 +575,36 @@ function BloqueRutina({
           <Layers className="h-3 w-3" />
           {bloque.ejercicios.length > 1 ? "Circuito" : "Bloque"}
         </span>
-        <input
-          type="text"
-          value={bloque.nombre}
-          onChange={(e) => onRenombrar(e.target.value)}
-          aria-label={`Nombre del bloque ${indice + 1}`}
-          data-sin-arrastre
-          className="hover-field min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-1 text-sm font-bold text-ink outline-none focus:bg-surface-high focus:ring-2 focus:ring-blue-light"
+        <span
+          aria-hidden="true"
+          className="h-2.5 w-2.5 shrink-0 rounded-full border border-surface-high"
+          style={{ backgroundColor: colorDeBloque(bloque.nombre) ?? "transparent" }}
         />
+        <select
+          value={esNombreLibre(bloque.nombre) ? OTRO : bloque.nombre}
+          onChange={(e) => onRenombrar(e.target.value === OTRO ? "" : e.target.value)}
+          aria-label={`Tipo de bloque ${indice + 1}`}
+          data-sin-arrastre
+          className="hover-field shrink-0 rounded-md bg-surface-high px-1.5 py-1 text-sm font-bold text-ink outline-none focus:ring-2 focus:ring-blue-light"
+        >
+          {OPCIONES_BLOQUE.map((o) => (
+            <option key={o.nombre} value={o.nombre}>
+              {o.nombre}
+            </option>
+          ))}
+          <option value={OTRO}>{OTRO}</option>
+        </select>
+        {esNombreLibre(bloque.nombre) && (
+          <input
+            type="text"
+            value={bloque.nombre}
+            onChange={(e) => onRenombrar(e.target.value)}
+            placeholder="Nombre del bloque"
+            aria-label={`Nombre del bloque ${indice + 1}`}
+            data-sin-arrastre
+            className="hover-field min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-1 text-sm font-bold text-ink outline-none focus:bg-surface-high focus:ring-2 focus:ring-blue-light"
+          />
+        )}
         <span className="shrink-0 text-xs text-muted">
           {bloque.ejercicios.length} {bloque.ejercicios.length === 1 ? "ej." : "ejs."}
         </span>
@@ -815,6 +865,218 @@ function BotonGuardarDiaComoPlantilla({
               className="rounded-full border border-surface-high px-3 text-xs font-bold text-muted"
             >
               Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const NOMBRES_MES = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+];
+
+/**
+ * Copia la rutina de este día (ya guardada) a otros días dentro del período
+ * del alumno, reemplazando por completo lo que esos días tuvieran cargado.
+ * Cada destino queda como una copia independiente, editable por separado.
+ */
+function BotonDuplicarDia({
+  alumnoId,
+  fecha,
+  periodoInicio,
+  periodoFin,
+  disabled,
+  disabledReason,
+}: {
+  alumnoId: string;
+  fecha: string;
+  periodoInicio: string | null;
+  periodoFin: string | null;
+  disabled: boolean;
+  disabledReason?: string;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [mesActual, setMesActual] = useState(() => {
+    const [anio, mes] = fecha.split("-").map(Number);
+    return new Date(anio, mes - 1, 1);
+  });
+  const [dias, setDias] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [exito, setExito] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const raiz = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!abierto) return;
+    function alHacerClickFuera(e: MouseEvent) {
+      if (raiz.current && !raiz.current.contains(e.target as Node)) setAbierto(false);
+    }
+    document.addEventListener("mousedown", alHacerClickFuera);
+    return () => document.removeEventListener("mousedown", alHacerClickFuera);
+  }, [abierto]);
+
+  function abrir() {
+    setDias(new Set());
+    setError(null);
+    setExito(null);
+    setAbierto(true);
+  }
+
+  function toggleDia(d: string) {
+    setDias((prev) => {
+      const next = new Set(prev);
+      if (next.has(d)) next.delete(d);
+      else next.add(d);
+      return next;
+    });
+  }
+
+  function confirmar() {
+    if (dias.size === 0) {
+      setError("Elegí al menos un día.");
+      return;
+    }
+    setError(null);
+    setExito(null);
+    startTransition(async () => {
+      const res = await duplicarRutinaDiaAction(alumnoId, fecha, [...dias]);
+      if (res?.ok) {
+        setExito(`Duplicado a ${dias.size} día${dias.size > 1 ? "s" : ""}.`);
+        setDias(new Set());
+      } else {
+        setError(res?.error ?? "No se pudo duplicar.");
+      }
+    });
+  }
+
+  // Grilla del mes mostrado: null = celda de relleno, string = fecha ISO
+  const grilla = useMemo(() => {
+    const anio = mesActual.getFullYear();
+    const mesIdx = mesActual.getMonth();
+    const offset = new Date(anio, mesIdx, 1).getDay();
+    const diasEnMes = new Date(anio, mesIdx + 1, 0).getDate();
+    const celdas: (string | null)[] = Array(offset).fill(null);
+    for (let d = 1; d <= diasEnMes; d++) {
+      celdas.push(`${anio}-${String(mesIdx + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+    }
+    return celdas;
+  }, [mesActual]);
+
+  const nombreMes = `${NOMBRES_MES[mesActual.getMonth()]} ${mesActual.getFullYear()}`;
+
+  return (
+    <div ref={raiz} className="relative">
+      <button
+        type="button"
+        onClick={abrir}
+        disabled={disabled}
+        title={disabled ? disabledReason : undefined}
+        className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-surface-high disabled:hover:text-muted"
+      >
+        <CopyPlus className="h-3.5 w-3.5" />
+        Duplicar a otros días
+      </button>
+
+      {abierto && (
+        <div className="absolute right-0 top-full z-20 mt-1.5 flex w-80 flex-col gap-3 rounded-md border border-surface-high bg-surface-high p-3 shadow-xl">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Duplicar a otros días</span>
+            <span className="text-xs text-muted">
+              El día elegido queda igual a {fechaLegible(fecha)}; se reemplaza lo que ya tuviera cargado.
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setMesActual((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
+              className="rounded-md p-1 text-muted transition-colors hover:bg-surface hover:text-blue-light"
+              aria-label="Mes anterior"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="text-xs font-bold uppercase tracking-wide text-ink">{nombreMes}</span>
+            <button
+              type="button"
+              onClick={() => setMesActual((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
+              className="rounded-md p-1 text-muted transition-colors hover:bg-surface hover:text-blue-light"
+              aria-label="Mes siguiente"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1">
+            {["D", "L", "M", "M", "J", "V", "S"].map((d, i) => (
+              <span key={i} className="pb-0.5 text-center text-[0.65rem] font-bold uppercase text-muted">
+                {d}
+              </span>
+            ))}
+            {grilla.map((d, i) => {
+              if (!d) return <span key={`vacio-${i}`} />;
+              const fueraDePeriodo = (periodoInicio && d < periodoInicio) || (periodoFin && d > periodoFin);
+              const esHoy = d === fecha;
+              const inhabilitado = Boolean(fueraDePeriodo) || esHoy;
+              const seleccionado = dias.has(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={inhabilitado}
+                  onClick={() => toggleDia(d)}
+                  aria-pressed={seleccionado}
+                  title={esHoy ? "Este es el día de origen" : undefined}
+                  className={`aspect-square rounded-md text-xs font-bold transition-colors ${
+                    esHoy
+                      ? "cursor-not-allowed border border-blue-light/40 text-blue-light/70"
+                      : fueraDePeriodo
+                        ? "cursor-not-allowed text-muted/40"
+                        : seleccionado
+                          ? "bg-blue text-ink"
+                          : "bg-surface text-body hover:bg-surface/70"
+                  }`}
+                >
+                  {Number(d.slice(-2))}
+                </button>
+              );
+            })}
+          </div>
+
+          {error && (
+            <p className="flex items-center gap-1.5 text-xs text-danger">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              {error}
+            </p>
+          )}
+          {exito && (
+            <p className="flex items-center gap-1.5 text-xs text-blue-light">
+              <Check className="h-3.5 w-3.5 shrink-0" />
+              {exito}
+            </p>
+          )}
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={confirmar}
+              disabled={pending || dias.size === 0}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-blue py-1.5 text-xs font-extrabold text-ink disabled:opacity-50"
+            >
+              {pending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                `Duplicar${dias.size > 0 ? ` a ${dias.size}` : ""}`
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAbierto(false)}
+              className="rounded-full border border-surface-high px-3 text-xs font-bold text-muted"
+            >
+              Cerrar
             </button>
           </div>
         </div>

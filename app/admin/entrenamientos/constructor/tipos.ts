@@ -1,4 +1,5 @@
 import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
+import { nombreParaBloqueNuevo as nombreParaBloqueNuevoFijo } from "@/lib/bloque-nombres";
 
 export type Ejercicio = {
   id: string;
@@ -20,7 +21,8 @@ export type EjercicioBorrador = {
   ejercicioId: string;
   nombre: string;
   series: number;
-  repeticiones: number;
+  /** "10" (igual en todas las series) o "8-8-6-4" (una por serie) — ver lib/repeticiones.ts. */
+  repeticiones: string;
   observaciones: string | null;
 };
 
@@ -32,7 +34,7 @@ export type BloqueBorrador = {
 };
 
 export const SERIES_POR_DEFECTO = 4;
-export const REPETICIONES_POR_DEFECTO = 10;
+export const REPETICIONES_POR_DEFECTO = "10";
 
 let contadorClaves = 0;
 /** Clave local para elementos que todavía no tienen id en la base. */
@@ -84,14 +86,7 @@ export function mismoContenido(a: BloqueBorrador[], b: BloqueBorrador[]): boolea
   return JSON.stringify(serializarBorrador(a)) === JSON.stringify(serializarBorrador(b));
 }
 
-export const NOMBRES_BLOQUE_SUGERIDOS = ["Activación", "Movilidad", "Bloque 1", "Bloque 2", "Bloque 3"];
-
-/** Nombre para un bloque recién creado por arrastre, evitando repetir los que ya están. */
+/** Nombre para un bloque recién creado (por el botón o por arrastre): la primera opción fija libre. */
 export function nombreParaBloqueNuevo(existentes: BloqueBorrador[]): string {
-  const usados = new Set(existentes.map((b) => b.nombre.toLowerCase()));
-  for (let i = 1; i < 30; i++) {
-    const candidato = `Bloque ${i}`;
-    if (!usados.has(candidato.toLowerCase())) return candidato;
-  }
-  return `Bloque ${existentes.length + 1}`;
+  return nombreParaBloqueNuevoFijo(existentes.map((b) => b.nombre));
 }

@@ -6,7 +6,8 @@ export type EjercicioPlantilla = {
   ejercicioId: string;
   nombre: string;
   series: number;
-  repeticiones: number;
+  /** "10" (igual en todas las series) o "8-8-6-4" (una por serie) — ver lib/repeticiones.ts. */
+  repeticiones: string;
   orden: number;
 };
 
@@ -22,7 +23,7 @@ const SELECT_PLANTILLA =
 type EjercicioRow = {
   id: string;
   series: number;
-  repeticiones: number;
+  repeticiones: string;
   orden: number;
   ejercicio_id: string;
   ejercicios: { nombre: string } | { nombre: string }[] | null;
@@ -87,7 +88,7 @@ export async function crearPlantilla(nombre: string): Promise<{ id: string } | {
  */
 export async function crearPlantillaDesdeEjercicios(
   nombre: string,
-  ejercicios: { ejercicioId: string; series: number; repeticiones: number }[],
+  ejercicios: { ejercicioId: string; series: number; repeticiones: string }[],
 ): Promise<{ id: string } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
   if (ejercicios.length === 0) return { error: "El bloque no tiene ejercicios." };
@@ -136,7 +137,7 @@ export async function agregarEjercicioPlantilla(
   plantillaId: string,
   ejercicioId: string,
   series: number,
-  repeticiones: number,
+  repeticiones: string,
 ): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
@@ -163,7 +164,7 @@ export async function agregarEjercicioPlantilla(
 export async function editarEjercicioPlantilla(
   id: string,
   series: number,
-  repeticiones: number,
+  repeticiones: string,
 ): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 

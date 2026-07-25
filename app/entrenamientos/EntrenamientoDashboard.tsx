@@ -8,10 +8,8 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarDays,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Circle,
   Dumbbell,
   Flame,
   History,
@@ -25,7 +23,6 @@ import type {
   SesionRegistrada,
   UltimoRegistroEjercicio,
 } from "@/lib/rutinas";
-import { vibrar } from "@/lib/haptics";
 import { obtenerSemanaAction } from "./actions";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
@@ -68,7 +65,7 @@ export function EntrenamientoDashboard({
   periodoInicio: string | null;
   periodoFin: string | null;
 }) {
-  const { hoyISO, sesionesEstaSemana, sesionesEsteMes, rachaActual, desafios } = resumen;
+  const { hoyISO, sesionesEstaSemana, sesionesEsteMes, rachaActual } = resumen;
 
   const [semana, setSemana] = useState<DiaEntrenamiento[]>(resumen.semana);
   const [planDia, setPlanDia] = useState(planPorFecha);
@@ -104,25 +101,11 @@ export function EntrenamientoDashboard({
   const diasParaVencer = periodoFin ? diasHasta(periodoFin, hoyISO) : null;
   const porVencer = diasParaVencer !== null && diasParaVencer >= 0 && diasParaVencer <= DIAS_AVISO_VENCIMIENTO;
 
-  // Detecta desafíos que acaban de pasar a completado y la racha que acaba
-  // de subir (comparado contra el resumen anterior) para darles un pulso de
-  // celebración en vez de que el número cambie en silencio.
-  const desafiosKey = desafios.map((d) => `${d.id}:${d.completado}`).join(",");
-  const desafiosPrevios = useRef(new Map(desafios.map((d) => [d.id, d.completado])));
+  // Detecta la racha que acaba de subir (comparada contra el resumen
+  // anterior) para darle un pulso de celebración en vez de que el número
+  // cambie en silencio.
   const rachaPrevia = useRef(rachaActual);
-  const [celebrando, setCelebrando] = useState<Set<string>>(new Set());
   const [rachaCelebrando, setRachaCelebrando] = useState(false);
-
-  useEffect(() => {
-    const nuevos = desafios.filter((d) => d.completado && desafiosPrevios.current.get(d.id) === false);
-    desafiosPrevios.current = new Map(desafios.map((d) => [d.id, d.completado]));
-    if (nuevos.length === 0) return;
-    setCelebrando(new Set(nuevos.map((d) => d.id)));
-    vibrar([10, 40, 10]);
-    const t = setTimeout(() => setCelebrando(new Set()), 1200);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desafiosKey]);
 
   useEffect(() => {
     const subio = rachaActual > rachaPrevia.current;
@@ -170,7 +153,7 @@ export function EntrenamientoDashboard({
         </div>
       )}
 
-      <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
+      <section className="flex flex-col gap-4 rounded-lg border border-surface-high bg-transparent p-5">
         <div className="flex items-center justify-between">
           <button
             type="button"
@@ -239,7 +222,7 @@ export function EntrenamientoDashboard({
           </div>
         )}
 
-        <div className="flex items-center gap-4 text-sm text-body">
+        <div className="flex items-center justify-center gap-4 text-sm text-body">
           <span className="flex items-center gap-1.5">
             <CalendarCheck className="h-4 w-4 text-blue-light" />
             {sesionesEstaSemana} esta semana
@@ -251,7 +234,7 @@ export function EntrenamientoDashboard({
           </span>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center justify-center gap-4">
           <motion.span
             animate={rachaCelebrando ? { scale: [1, 1.25, 1] } : { scale: 1 }}
             transition={{ duration: 0.5, ease: "easeOut" }}
@@ -271,25 +254,6 @@ export function EntrenamientoDashboard({
             </motion.p>
             <p className="text-sm text-muted">Tu racha actual, no la cortes.</p>
           </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {desafios.map((d) => (
-            <motion.span
-              key={d.id}
-              animate={celebrando.has(d.id) ? { scale: [1, 1.2, 1] } : { scale: 1 }}
-              transition={{ duration: 0.5, ease: "easeOut" }}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${
-                d.completado ? "bg-blue text-ink" : "border border-surface-high text-muted"
-              } ${celebrando.has(d.id) ? "glow-blue" : ""}`}
-            >
-              {d.completado ? (
-                <CheckCircle2 className="h-3.5 w-3.5" />
-              ) : (
-                <Circle className="h-3.5 w-3.5" />
-              )}
-              {d.texto}
-            </motion.span>
-          ))}
         </div>
       </section>
 

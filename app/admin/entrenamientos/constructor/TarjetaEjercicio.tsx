@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CircleHelp, GripVertical, StickyNote, Trash2 } from "lucide-react";
 import type { MediaEjercicio } from "@/lib/rutinas";
+import { formatearRepeticiones, sanearRepeticiones } from "@/lib/repeticiones";
 import type { EjercicioBorrador } from "./tipos";
 
 /**
@@ -58,20 +59,21 @@ export function TarjetaEjercicio({
 
         {flotante ? (
           <span className="shrink-0 rounded-md bg-surface px-2 py-1 text-xs text-ink">
-            {ejercicio.series}×{ejercicio.repeticiones}
+            {formatearRepeticiones(ejercicio.series, ejercicio.repeticiones)}
           </span>
         ) : (
           <span className="flex shrink-0 items-center gap-1 text-xs">
             <CampoNumero
               etiqueta={`Series de ${ejercicio.nombre}`}
               valor={ejercicio.series}
+              disabled={ejercicio.repeticiones.includes("-")}
               onCambiar={(v) => onCambiar?.({ series: v })}
             />
             <span className="text-muted">×</span>
-            <CampoNumero
+            <CampoRepeticiones
               etiqueta={`Repeticiones de ${ejercicio.nombre}`}
               valor={ejercicio.repeticiones}
-              onCambiar={(v) => onCambiar?.({ repeticiones: v })}
+              onCambiar={(valor, series) => onCambiar?.(series ? { repeticiones: valor, series } : { repeticiones: valor })}
             />
           </span>
         )}
@@ -126,10 +128,12 @@ export function TarjetaEjercicio({
 function CampoNumero({
   etiqueta,
   valor,
+  disabled,
   onCambiar,
 }: {
   etiqueta: string;
   valor: number;
+  disabled?: boolean;
   onCambiar: (valor: number) => void;
 }) {
   return (
@@ -138,11 +142,45 @@ function CampoNumero({
       min="1"
       value={valor}
       aria-label={etiqueta}
+      disabled={disabled}
+      title={disabled ? "Se calcula solo por la cantidad de repeticiones cargadas" : undefined}
       onChange={(e) => {
         const n = Number(e.target.value);
         onCambiar(Number.isFinite(n) && n > 0 ? Math.floor(n) : 1);
       }}
-      className="hover-field w-11 rounded-md bg-surface px-1.5 py-1 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
+      className="hover-field w-11 rounded-md bg-surface px-1.5 py-1 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:cursor-not-allowed disabled:opacity-50"
+    />
+  );
+}
+
+/**
+ * "10" aplica igual a todas las series; "8-8-6-4" da un valor por serie, y
+ * ahí la cantidad de series pasa a calcularse sola (se lo avisa al padre
+ * devolviendo también `series` en el segundo argumento del callback).
+ */
+function CampoRepeticiones({
+  etiqueta,
+  valor,
+  onCambiar,
+}: {
+  etiqueta: string;
+  valor: string;
+  onCambiar: (valor: string, series?: number) => void;
+}) {
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      value={valor}
+      aria-label={etiqueta}
+      placeholder="10 u 8-8-6-4"
+      title="Un número para todas las series (10), o uno por serie separado por guiones (8-8-6-4)"
+      onChange={(e) => {
+        const limpio = sanearRepeticiones(e.target.value);
+        const partes = limpio.split("-").filter(Boolean);
+        onCambiar(limpio, partes.length > 1 ? partes.length : undefined);
+      }}
+      className="hover-field w-20 rounded-md bg-surface px-1.5 py-1 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
     />
   );
 }
