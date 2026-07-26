@@ -130,6 +130,7 @@ function EnlaceNav({ item, activo, compacto }: { item: Item; activo: boolean; co
     <Link
       href={item.href}
       aria-current={activo ? "page" : undefined}
+      aria-label={item.etiqueta}
       title={compacto ? item.etiqueta : undefined}
       className={`flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-bold transition-colors ${
         activo ? "bg-blue/15 text-blue-light" : "text-muted hover:bg-surface-high hover:text-ink"

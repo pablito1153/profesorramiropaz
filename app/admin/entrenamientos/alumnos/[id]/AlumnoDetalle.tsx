@@ -135,7 +135,7 @@ export function AlumnoDetalle({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setModoEdicion((v) => !v)}

@@ -204,7 +204,7 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
 
       <Pregunta numero={2} texto="¿Cuál es tu peso y tu altura?">
         <div className="flex gap-3">
-          <label className="flex flex-1 flex-col gap-1.5">
+          <label className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Peso (kg)</span>
             <input
               type="number"
@@ -215,10 +215,10 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
               required
               value={peso}
               onChange={(e) => setPeso(e.target.value)}
-              className={CAMPO_CLASE}
+              className={`${CAMPO_CLASE} w-full min-w-0`}
             />
           </label>
-          <label className="flex flex-1 flex-col gap-1.5">
+          <label className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Altura (cm)</span>
             <input
               type="number"
@@ -229,7 +229,7 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
               required
               value={altura}
               onChange={(e) => setAltura(e.target.value)}
-              className={CAMPO_CLASE}
+              className={`${CAMPO_CLASE} w-full min-w-0`}
             />
           </label>
         </div>
@@ -336,7 +336,7 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
 
       <Pregunta numero={12} texto="¿Cuántos días y cuántas horas por semana te gustaría entrenar conmigo?">
         <div className="flex gap-3">
-          <label className="flex flex-1 flex-col gap-1.5">
+          <label className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Días por semana</span>
             <input
               type="number"
@@ -347,10 +347,10 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
               required
               value={diasDeseados}
               onChange={(e) => setDiasDeseados(e.target.value)}
-              className={CAMPO_CLASE}
+              className={`${CAMPO_CLASE} w-full min-w-0`}
             />
           </label>
-          <label className="flex flex-1 flex-col gap-1.5">
+          <label className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Horas por semana</span>
             <input
               type="number"
@@ -362,7 +362,7 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
               required
               value={horasDeseadas}
               onChange={(e) => setHorasDeseadas(e.target.value)}
-              className={CAMPO_CLASE}
+              className={`${CAMPO_CLASE} w-full min-w-0`}
             />
           </label>
         </div>

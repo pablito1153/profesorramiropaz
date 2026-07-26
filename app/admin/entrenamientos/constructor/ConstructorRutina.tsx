@@ -347,7 +347,7 @@ export function ConstructorRutina({
                   {borrador.length} {borrador.length === 1 ? "bloque" : "bloques"}
                 </span>
               </h3>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <BotonGuardarDiaComoPlantilla
                   bloques={borrador}
                   disabled={totalEjercicios === 0}
@@ -498,7 +498,7 @@ function BarraGuardado({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={onDescartar}

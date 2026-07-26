@@ -63,12 +63,12 @@ function ReservaItem({
   liberando: boolean;
 }) {
   return (
-    <li className="flex items-center justify-between gap-4 rounded-lg bg-surface p-4">
-      <div className="flex flex-col">
+    <li className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-surface p-4">
+      <div className="flex min-w-0 flex-col">
         <span className="font-bold text-ink">{turno.cliente?.nombre}</span>
         <span className="text-sm text-muted">{turno.cliente?.telefono}</span>
         {turno.cliente?.dni && <span className="text-sm text-muted">DNI {turno.cliente.dni}</span>}
-        {turno.cliente?.email && <span className="text-sm text-muted">{turno.cliente.email}</span>}
+        {turno.cliente?.email && <span className="break-all text-sm text-muted">{turno.cliente.email}</span>}
       </div>
       <div className="flex items-center gap-4">
         <div className="text-right">
