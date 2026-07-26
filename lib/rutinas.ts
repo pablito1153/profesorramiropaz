@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "./supabase/server";
 import type { Alumno } from "./alumnos";
+import { hoyArgentina, fechaISO } from "./fecha";
 
 export type EstadoDia = "completado" | "hoy" | "pendiente" | "incompleto" | "sin-sesion" | "bloqueado";
 
@@ -59,12 +60,6 @@ export type DetalleSemana = {
 };
 
 const NOMBRES_DIA = ["DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SAB"];
-
-function fechaISO(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
-}
 
 function parsearFecha(fecha: string): Date {
   const [anio, mes, dia] = fecha.split("-").map(Number);
@@ -135,7 +130,7 @@ function calcularRacha(hoy: Date, fechasPlanificadas: Set<string>, fechasConSesi
 }
 
 function resumenDemo(): ResumenEntrenamiento {
-  const hoy = new Date();
+  const hoy = hoyArgentina();
   const hoyISO = fechaISO(hoy);
   const DIAS_DE_ENTRENO = new Set([1, 3, 5]);
 
@@ -169,7 +164,7 @@ export async function getResumenEntrenamiento(alumno: Alumno | null): Promise<Re
   if (!alumno || !supabase) return resumenDemo();
 
   const alumnoId = alumno.id;
-  const hoy = new Date();
+  const hoy = hoyArgentina();
   const hoyISO = fechaISO(hoy);
   const inicioMesISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-01`;
   const desde90 = new Date(hoy);
@@ -233,7 +228,7 @@ export type CalendarioActividadData = {
  * borde aparte, no con un color de estado distinto.
  */
 export async function getCalendarioActividad(alumnoId: string): Promise<CalendarioActividadData> {
-  const hoy = new Date();
+  const hoy = hoyArgentina();
   const hoyISO = fechaISO(hoy);
 
   const supabase = await createClient();
@@ -298,7 +293,7 @@ export async function getSemana(
 
   const referencia = parsearFecha(fechaReferencia);
   const fechas = fechasDeLaSemana(referencia);
-  const hoyISO = fechaISO(new Date());
+  const hoyISO = fechaISO(hoyArgentina());
   const inicio = fechaISO(fechas[0]);
   const fin = fechaISO(fechas[6]);
 

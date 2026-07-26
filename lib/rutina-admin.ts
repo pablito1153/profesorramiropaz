@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
+import { hoyArgentina, fechaISO } from "./fecha";
 import type {
   BloquePlanificado,
   EjercicioPlanificado,
@@ -76,13 +77,13 @@ async function adjuntarMedia(
 export const DIAS_AVISO_VENCIMIENTO = 7;
 
 /** "vencido" si ya pasó, "proximo" si vence dentro de 7 días, "activo" si le queda margen, "sin-periodo" si no tiene fecha de fin. */
-export function calcularEstadoPeriodo(periodoFin: string | null, hoy = new Date()): EstadoPeriodo {
+export function calcularEstadoPeriodo(periodoFin: string | null, hoy = hoyArgentina()): EstadoPeriodo {
   if (!periodoFin) return "sin-periodo";
-  const hoyISO = hoy.toISOString().slice(0, 10);
+  const hoyISO = fechaISO(hoy);
   if (periodoFin < hoyISO) return "vencido";
   const limiteAviso = new Date(hoy);
   limiteAviso.setDate(limiteAviso.getDate() + DIAS_AVISO_VENCIMIENTO);
-  const limiteISO = limiteAviso.toISOString().slice(0, 10);
+  const limiteISO = fechaISO(limiteAviso);
   return periodoFin <= limiteISO ? "proximo" : "activo";
 }
 

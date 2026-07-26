@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDemo, supabase } from "./supabase";
+import { hoyArgentina, fechaISO } from "./fecha";
 
 export type EstadoTurno = "disponible" | "reservado" | "cancelado";
 
@@ -50,12 +51,9 @@ function mapearFilaAdmin(row: FilaTurnoAdmin): Turno {
   return { id: row.id, fecha: row.fecha, hora: horaCorta(row.hora), estado: row.estado, cliente };
 }
 
-/** Fecha de hoy en horario local, formato YYYY-MM-DD. */
+/** Fecha de hoy en Argentina (GMT-3), formato YYYY-MM-DD. */
 export function hoyISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
+  return fechaISO(hoyArgentina());
 }
 
 // ---------------------------------------------------------------------------
@@ -68,14 +66,12 @@ function seedMock(): Turno[] {
   if (mockTurnos) return mockTurnos;
   mockTurnos = [];
   const horas = ["14:00", "14:30", "15:00", "15:30", "16:00", "16:30"];
-  const d = new Date();
+  const d = hoyArgentina();
   let diasAgregados = 0;
   while (diasAgregados < 6) {
     d.setDate(d.getDate() + 1);
     if (d.getDay() === 0 || d.getDay() === 6) continue; // saltear fin de semana
-    const fecha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-      d.getDate(),
-    ).padStart(2, "0")}`;
+    const fecha = fechaISO(d);
     for (const hora of horas) {
       mockTurnos.push({ id: `demo-${fecha}-${hora}`, fecha, hora, estado: "disponible", cliente: null });
     }

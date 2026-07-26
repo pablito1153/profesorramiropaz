@@ -1,0 +1,25 @@
+const ZONA_HORARIA = "America/Argentina/Buenos_Aires";
+
+/**
+ * "Hoy" según el huso horario de Argentina (GMT-3), sin importar en qué huso
+ * corre el servidor (Vercel corre en UTC). El Date que devuelve representa
+ * el día calendario argentino como fecha local: el resto del código puede
+ * seguir usando getFullYear/getMonth/getDate/setDate sobre él con total
+ * normalidad, porque esas operaciones son consistentes entre sí sin
+ * importar el huso real de la máquina.
+ */
+export function hoyArgentina(): Date {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ZONA_HORARIA,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const obtener = (tipo: "year" | "month" | "day") => Number(partes.find((p) => p.type === tipo)?.value);
+  return new Date(obtener("year"), obtener("month") - 1, obtener("day"));
+}
+
+/** Formatea un Date "de calendario" (ver `hoyArgentina`) como "YYYY-MM-DD". */
+export function fechaISO(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}

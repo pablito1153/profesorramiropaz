@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { autorizadoParaCron } from "@/lib/cron-auth";
+import { hoyArgentina, fechaISO } from "@/lib/fecha";
 import { enviarRecordatorioTurno } from "@/lib/resend";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 function fechaManana(): string {
-  const d = new Date();
+  const d = hoyArgentina();
   d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
+  return fechaISO(d);
 }
 
 /** Corre una vez por día (ver vercel.json): recordatorio a quien tiene turno reservado para mañana. */

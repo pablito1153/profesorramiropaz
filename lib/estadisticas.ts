@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
+import { hoyArgentina, fechaISO } from "./fecha";
 
 export type PuntoMensual = { mes: string; cantidad: number };
 export type RankingAlumno = { nombre: string; cantidad: number };
@@ -33,12 +34,6 @@ const NOMBRES_MES_CORTO = [
   "Dic",
 ];
 
-function fechaISO(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
-}
-
 function claveMes(fecha: string): string {
   return fecha.slice(0, 7); // "YYYY-MM"
 }
@@ -70,7 +65,7 @@ function contarPorMes(fechas: string[], meses: string[]): PuntoMensual[] {
 export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
   if (!supabaseAdmin) return null;
 
-  const hoy = new Date();
+  const hoy = hoyArgentina();
   const hoyISO = fechaISO(hoy);
   const inicioMesISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-01`;
   const desde30 = new Date(hoy);

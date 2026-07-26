@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { getDetalleSemana, getSemana } from "@/lib/rutinas";
 import { createClient } from "@/lib/supabase/server";
+import { hoyArgentina, fechaISO } from "@/lib/fecha";
 
 export type CambiarPasswordState = { ok: true } | { ok: false; error: string } | undefined;
 
@@ -43,10 +44,6 @@ export type GuardarSesionState =
 
 type SerieForm = { numeroSerie: number; peso: number; repeticiones: number };
 
-function fechaISO(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 /**
  * Guarda (o reemplaza) el registro de un día de entrenamiento: crea la
  * sesión si no existía y carga peso/repeticiones reales por ejercicio y
@@ -65,7 +62,7 @@ export async function guardarSesionAction(
   if (!fecha) {
     return { ok: false, error: "Falta la fecha del entrenamiento." };
   }
-  if (fecha !== fechaISO(new Date())) {
+  if (fecha !== fechaISO(hoyArgentina())) {
     return { ok: false, error: "Solo podés cargar el entrenamiento del día de hoy." };
   }
 

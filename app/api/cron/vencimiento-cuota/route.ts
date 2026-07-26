@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { autorizadoParaCron } from "@/lib/cron-auth";
+import { hoyArgentina, fechaISO } from "@/lib/fecha";
 import { DIAS_AVISO_VENCIMIENTO } from "@/lib/rutina-admin";
 import { enviarAvisoVencimiento } from "@/lib/resend";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 function fechaEnNDias(n: number): string {
-  const d = new Date();
+  const d = hoyArgentina();
   d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return fechaISO(d);
 }
 
 /**
