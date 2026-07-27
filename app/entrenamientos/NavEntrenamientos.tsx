@@ -163,29 +163,29 @@ function DrawerMobile({
             onClick={(e) => e.stopPropagation()}
             className="flex h-full w-64 flex-col bg-surface-high p-4"
           >
-            <div className="flex items-center justify-between gap-2 pb-4">
-              <span className="font-display text-xl uppercase leading-none tracking-tight text-ink">
-                Entrenamientos
-              </span>
+            <div className="relative pb-5 pt-1">
               <button
                 type="button"
                 onClick={onCerrar}
                 aria-label="Cerrar menú"
-                className="shrink-0 text-muted transition-colors hover:text-blue-light"
+                className="absolute right-0 top-0 shrink-0 text-muted transition-colors hover:text-blue-light"
               >
                 <X className="h-5 w-5" />
               </button>
+              <p className="pt-1 text-center font-display text-3xl uppercase leading-none tracking-tight text-ink">
+                Entrenamientos
+              </p>
             </div>
 
-            <div className="flex flex-col gap-1 border-b border-surface-high pb-4">{children}</div>
+            <div className="flex flex-col gap-1 border-t border-surface-high pt-4">{children}</div>
 
             <div className="mt-auto flex justify-center pt-8">
               <Image
                 src="/logorptransparente.webp"
                 alt="Profesor Ramiro Paz"
-                width={64}
-                height={56}
-                className="h-14 w-auto opacity-80"
+                width={112}
+                height={98}
+                className="h-24 w-auto opacity-80"
               />
             </div>
           </motion.nav>
