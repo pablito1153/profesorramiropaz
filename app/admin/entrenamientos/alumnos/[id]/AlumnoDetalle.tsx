@@ -47,6 +47,7 @@ import {
 } from "../actions";
 import {
   crearDiaAction,
+  eliminarDiaAction,
   listarDiasAlumnoAction,
   obtenerProximaSemanaAction,
   reabrirDiaAction,
@@ -325,6 +326,23 @@ function SelectorSemanaDia({
     });
   }
 
+  async function eliminar(dia: DiaAdmin) {
+    setError(null);
+    const ok = await confirm({
+      title: "¿Borrar este día?",
+      description: `Se va a borrar el Día ${dia.numeroDia} de la Semana ${dia.numeroSemana} junto con sus ejercicios${
+        dia.completado ? " y lo que el alumno haya cargado" : ""
+      }. No se puede deshacer.`,
+      confirmLabel: "Borrar",
+    });
+    if (!ok) return;
+    startTransition(async () => {
+      const res = await eliminarDiaAction(alumnoId, dia.id);
+      if (res?.ok) onCambio();
+      else setError(res?.error ?? "No se pudo borrar el día.");
+    });
+  }
+
   return (
     <section className="flex flex-col gap-3 rounded-lg bg-surface p-3">
       {dialog}
@@ -374,6 +392,16 @@ function SelectorSemanaDia({
                       <RotateCcw className="h-3 w-3" />
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => eliminar(dia)}
+                    disabled={pending}
+                    aria-label={`Borrar Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
+                    title="Borrar día"
+                    className="absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-surface text-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
                 </div>
               );
             })}

@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "./supabase/server";
 import type { Alumno } from "./alumnos";
-import { hoyArgentina, fechaISO, fechaISODesdeTimestamp, inicioDeDiaArgentinaISO } from "./fecha";
+import { hoyArgentina, fechaISO, fechaISODesdeTimestamp, inicioDeDiaArgentinaISO, numeroSemanaActiva } from "./fecha";
 
 export type MediaEjercicio = { id: string; tipo: "imagen" | "youtube"; url: string };
 
@@ -37,16 +37,22 @@ export type EjercicioRegistrado = {
 
 export type SesionRegistrada = { fecha: string; comentario: string | null; ejercicios: EjercicioRegistrado[] };
 
+export type EstadoSemana = "pasada" | "activa" | "futura";
+
 export type EntrenamientoDia = {
   id: string; // entrenamiento_dias id
   numeroDia: number;
   nombre: string | null;
   bloques: BloquePlanificado[];
   sesion: SesionRegistrada | null;
+  /** Semana ya cerrada (pasada) y este día se quedó sin completar: bloqueado para siempre, ni el alumno ni "reabrir día" lo recuperan. */
+  vencido: boolean;
 };
 
 export type EntrenamientoSemana = {
   numeroSemana: number;
+  /** Relativo a hoy: solo la semana "activa" se puede completar; "pasada" y "futura" son de solo lectura. */
+  estado: EstadoSemana;
   dias: EntrenamientoDia[];
 };
 
@@ -54,33 +60,51 @@ export type PlanAlumno = {
   semanas: EntrenamientoSemana[];
   rachaActual: number;
   sesionesEsteMes: number;
+  /** true si el alumno todavía no tiene `periodo_inicio` cargado: sin eso no hay semana activa que calcular, el plan no está operable. */
+  requierePeriodoInicio: boolean;
 };
 
-/** Racha de días completados en fechas reales consecutivas (hacia atrás desde hoy), usando cuándo se completó cada sesión (created_at), no la posición semana/día del plan. Hoy es la excepción: un hueco hoy no corta la racha porque todavía puede entrenar. */
-function calcularRacha(hoy: Date, fechasConSesion: Set<string>): number {
+function estadoDeSemana(numeroSemana: number, semanaActiva: number): EstadoSemana {
+  if (numeroSemana < semanaActiva) return "pasada";
+  if (numeroSemana === semanaActiva) return "activa";
+  return "futura";
+}
+
+/**
+ * Racha de semanas consecutivas completadas al 100% a tiempo, contando hacia
+ * atrás desde la última semana ya cerrada (la semana activa en curso no
+ * cuenta todavía ni corta la racha, mismo principio que "hoy" no cortaba la
+ * racha diaria en el modelo por fecha). Una semana sin ningún día cargado
+ * (el profe nunca la armó) no cuenta como completa.
+ */
+function calcularRachaSemanas(semanas: EntrenamientoSemana[], semanaActiva: number): number {
+  const porNumero = new Map(semanas.map((s) => [s.numeroSemana, s]));
   let racha = 0;
-  const cursor = new Date(hoy);
-  for (let i = 0; i < 365; i++) {
-    const esHoy = i === 0;
-    const fecha = fechaISO(cursor);
-    if (fechasConSesion.has(fecha)) racha++;
-    else if (!esHoy) break;
-    cursor.setDate(cursor.getDate() - 1);
+  for (let n = semanaActiva - 1; n >= 1; n--) {
+    const semana = porNumero.get(n);
+    const completa = Boolean(semana) && semana!.dias.length > 0 && semana!.dias.every((d) => d.sesion);
+    if (!completa) break;
+    racha++;
   }
   return racha;
 }
 
 /**
- * Plan completo del alumno: todas sus semanas y días (visibles desde el
- * inicio, sin gating secuencial), con el plan de ejercicios y, si ya lo
- * completó, la sesión registrada de cada uno. Reemplaza a
- * `getResumenEntrenamiento`/`getSemana`/`getDetalleSemana`: ya no hay "la
- * semana de hoy", el alumno navega su plan entero de una.
+ * Plan completo del alumno: todas sus semanas y días, con el plan de
+ * ejercicios y, si ya la completó, la sesión registrada de cada uno. Solo la
+ * semana activa (calculada a partir de `periodo_inicio` y hoy) se puede
+ * completar; las pasadas y futuras son de solo lectura. Reemplaza a
+ * `getResumenEntrenamiento`/`getSemana`/`getDetalleSemana`.
  */
 export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> {
-  const vacio: PlanAlumno = { semanas: [], rachaActual: 0, sesionesEsteMes: 0 };
+  const vacio: PlanAlumno = { semanas: [], rachaActual: 0, sesionesEsteMes: 0, requierePeriodoInicio: false };
   const supabase = alumno ? await createClient() : null;
   if (!alumno || !supabase) return vacio;
+
+  if (!alumno.periodoInicio) {
+    return { ...vacio, requierePeriodoInicio: true };
+  }
+  const semanaActivaNum = numeroSemanaActiva(alumno.periodoInicio, hoyArgentina());
 
   const [{ data: diaRows }, { data: bloqueRows }, { data: sesionRows }] = await Promise.all([
     supabase
@@ -171,7 +195,6 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
   };
 
   const sesionPorDia = new Map<string, SesionRegistrada>();
-  const fechasConSesion = new Set<string>();
   const inicioMesISO = (() => {
     const hoy = hoyArgentina();
     return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-01`;
@@ -180,7 +203,6 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
 
   for (const row of (sesionRows ?? []) as SesionRow[]) {
     const fecha = fechaISODesdeTimestamp(row.created_at);
-    fechasConSesion.add(fecha);
     if (fecha >= inicioMesISO) sesionesEsteMes++;
 
     sesionPorDia.set(row.dia_id, {
@@ -204,12 +226,15 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
 
   const semanasPorNumero = new Map<number, EntrenamientoDia[]>();
   for (const row of (diaRows ?? []) as { id: string; numero_semana: number; numero_dia: number; nombre: string | null }[]) {
+    const sesion = sesionPorDia.get(row.id) ?? null;
+    const estadoSemana = estadoDeSemana(row.numero_semana, semanaActivaNum);
     const dia: EntrenamientoDia = {
       id: row.id,
       numeroDia: row.numero_dia,
       nombre: row.nombre,
       bloques: bloquesPorDia.get(row.id) ?? [],
-      sesion: sesionPorDia.get(row.id) ?? null,
+      sesion,
+      vencido: estadoSemana === "pasada" && !sesion,
     };
     const lista = semanasPorNumero.get(row.numero_semana) ?? [];
     lista.push(dia);
@@ -218,11 +243,15 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
 
   const semanas: EntrenamientoSemana[] = [...semanasPorNumero.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([numeroSemana, dias]) => ({ numeroSemana, dias: dias.sort((a, b) => a.numeroDia - b.numeroDia) }));
+    .map(([numeroSemana, dias]) => ({
+      numeroSemana,
+      estado: estadoDeSemana(numeroSemana, semanaActivaNum),
+      dias: dias.sort((a, b) => a.numeroDia - b.numeroDia),
+    }));
 
-  const rachaActual = calcularRacha(hoyArgentina(), fechasConSesion);
+  const rachaActual = calcularRachaSemanas(semanas, semanaActivaNum);
 
-  return { semanas, rachaActual, sesionesEsteMes };
+  return { semanas, rachaActual, sesionesEsteMes, requierePeriodoInicio: false };
 }
 
 export type EstadoDiaCalendario = "completado" | "descanso";

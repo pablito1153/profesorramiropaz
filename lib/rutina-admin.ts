@@ -153,6 +153,51 @@ export async function reabrirDia(alumnoId: string, diaId: string): Promise<{ ok:
   return { ok: true };
 }
 
+/**
+ * Borra un día por completo (irreversible): se lleva puestos sus bloques,
+ * ejercicios y, si el alumno ya lo había completado, su sesión — todo vía
+ * `ON DELETE CASCADE` desde `entrenamiento_dias`. Después renumera los días
+ * que quedaron con `numero_dia` mayor en esa misma semana, corriéndolos uno
+ * hacia abajo para no dejar un hueco (ej. borrar el Día 2 de {1,2,3,4} deja
+ * {1,2,3}, no {1,3,4}) — necesario porque `crearDia` calcula "el próximo
+ * libre" como `max(numero_dia) + 1`, y un hueco además de verse raro rompe
+ * el tope de `MAX_DIAS_POR_SEMANA` antes de tiempo.
+ */
+export async function eliminarDia(alumnoId: string, diaId: string): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const { data: dia } = await supabaseAdmin
+    .from("entrenamiento_dias")
+    .select("id, numero_semana, numero_dia")
+    .eq("id", diaId)
+    .eq("alumno_id", alumnoId)
+    .maybeSingle();
+  if (!dia) return { error: "Ese día no pertenece a este alumno." };
+
+  const { error: errorBorrado } = await supabaseAdmin.from("entrenamiento_dias").delete().eq("id", diaId);
+  if (errorBorrado) return { error: "No se pudo borrar el día." };
+
+  const { data: siguientes } = await supabaseAdmin
+    .from("entrenamiento_dias")
+    .select("id, numero_dia")
+    .eq("alumno_id", alumnoId)
+    .eq("numero_semana", dia.numero_semana)
+    .gt("numero_dia", dia.numero_dia)
+    .order("numero_dia", { ascending: true });
+
+  // Secuencial y ascendente a propósito: corrida hacia abajo de a uno para
+  // nunca pisar un numero_dia todavía ocupado (unique(alumno_id,
+  // numero_semana, numero_dia) en la base).
+  for (const siguiente of siguientes ?? []) {
+    await supabaseAdmin
+      .from("entrenamiento_dias")
+      .update({ numero_dia: siguiente.numero_dia - 1 })
+      .eq("id", siguiente.id);
+  }
+
+  return { ok: true };
+}
+
 type MediaRow = { id: string; tipo: "imagen" | "youtube"; valor: string; orden: number };
 
 /** `ejercicio_media.valor` es la URL directa para YouTube, y una key de Storage para imágenes. */

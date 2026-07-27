@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { AlertTriangle, CalendarDays, ChevronDown, Dumbbell, Flame, History, Lock } from "lucide-react";
-import type { EntrenamientoDia, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Flame, History, Lock } from "lucide-react";
+import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
 
@@ -36,25 +36,40 @@ export function EntrenamientoDashboard({
   periodoFin: string | null;
   hoyISO: string;
 }) {
-  const { semanas, rachaActual, sesionesEsteMes } = plan;
+  const { semanas, rachaActual, sesionesEsteMes, requierePeriodoInicio } = plan;
+
+  function primerPendienteDeSemana(semana: EntrenamientoSemana): string | null {
+    return (semana.dias.find((d) => !d.sesion) ?? semana.dias[0])?.id ?? null;
+  }
 
   // Busca el primer día pendiente (sin sesión) recorriendo las semanas en
-  // orden, y la semana a la que pertenece, para que el acordeón arranque
-  // abierto justo en esa semana: si abriéramos siempre semanas[0] pero el
-  // primer pendiente vive en la semana 2+ (ej. semana 1 ya completa),
-  // quedaría un día seleccionado dentro de una semana colapsada.
-  const primerPendiente = useMemo(() => {
+  // orden, y la semana a la que pertenece, para que el navegador arranque
+  // mostrando justo esa semana: si arrancáramos siempre en semanas[0] pero
+  // el primer pendiente vive en la semana 2+ (ej. semana 1 ya completa),
+  // quedaría un día seleccionado que no es el que se está mostrando.
+  const inicial = useMemo(() => {
     for (const semana of semanas) {
       const dia = semana.dias.find((d) => !d.sesion);
       if (dia) return { diaId: dia.id, numeroSemana: semana.numeroSemana };
     }
     const primeraSemana = semanas[0];
     if (!primeraSemana) return null;
-    return { diaId: primeraSemana.dias[0]?.id ?? null, numeroSemana: primeraSemana.numeroSemana };
+    return { diaId: primerPendienteDeSemana(primeraSemana), numeroSemana: primeraSemana.numeroSemana };
   }, [semanas]);
 
-  const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(primerPendiente?.diaId ?? null);
-  const [semanaAbierta, setSemanaAbierta] = useState<number | null>(primerPendiente?.numeroSemana ?? null);
+  const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(inicial?.diaId ?? null);
+  const [numeroSemanaActual, setNumeroSemanaActual] = useState<number | null>(inicial?.numeroSemana ?? null);
+
+  const indiceSemanaActual =
+    numeroSemanaActual === null ? -1 : semanas.findIndex((s) => s.numeroSemana === numeroSemanaActual);
+  const semanaActual = indiceSemanaActual >= 0 ? semanas[indiceSemanaActual] : null;
+
+  function irASemana(indice: number) {
+    const semana = semanas[indice];
+    if (!semana) return;
+    setNumeroSemanaActual(semana.numeroSemana);
+    setDiaSeleccionadoId(primerPendienteDeSemana(semana));
+  }
 
   const diaSeleccionado: EntrenamientoDia | null =
     semanas.flatMap((s) => s.dias).find((d) => d.id === diaSeleccionadoId) ?? null;
@@ -92,8 +107,76 @@ export function EntrenamientoDashboard({
             )}
           </p>
         </div>
+      ) : requierePeriodoInicio ? (
+        <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
+            <Lock className="h-4 w-4" />
+          </span>
+          <p className="text-sm text-body">Tu profe todavía no definió la fecha de inicio de tu ciclo.</p>
+        </div>
       ) : (
         <>
+          {semanas.length === 0 ? (
+            <div className="rounded-lg bg-surface p-8 text-center text-sm text-muted">
+              Todavía no hay ningún plan cargado. Hablá con el profe.
+            </div>
+          ) : (
+            semanaActual && (
+              <section className="flex flex-col gap-3 rounded-lg border border-surface-high bg-transparent p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => irASemana(indiceSemanaActual - 1)}
+                    disabled={indiceSemanaActual <= 0}
+                    aria-label="Semana anterior"
+                    className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light disabled:pointer-events-none disabled:opacity-30"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <span className="text-sm font-bold uppercase tracking-wide text-ink">
+                    Semana {semanaActual.numeroSemana}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => irASemana(indiceSemanaActual + 1)}
+                    disabled={indiceSemanaActual >= semanas.length - 1}
+                    aria-label="Semana siguiente"
+                    className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light disabled:pointer-events-none disabled:opacity-30"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <div className="flex gap-1.5">
+                  {semanaActual.dias.map((dia) => {
+                    const completado = Boolean(dia.sesion);
+                    const bloqueadoPorFecha = dia.vencido || semanaActual.estado === "futura";
+                    const seleccionado = dia.id === diaSeleccionadoId;
+                    return (
+                      <button
+                        key={dia.id}
+                        type="button"
+                        onClick={() => setDiaSeleccionadoId(dia.id)}
+                        aria-pressed={seleccionado}
+                        className={`hover-select flex flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-4 text-center transition-colors ${
+                          completado
+                            ? "bg-emerald-500 text-ink"
+                            : bloqueadoPorFecha
+                              ? "bg-surface-high text-muted opacity-50"
+                              : "bg-surface-high text-body"
+                        } ${seleccionado ? "ring-2 ring-inset ring-blue-light" : ""}`}
+                      >
+                        {bloqueadoPorFecha && <Lock className="h-3 w-3" />}
+                        <span className="text-sm font-extrabold">Día {dia.numeroDia}</span>
+                        {dia.nombre && <span className="truncate text-[0.65rem] opacity-80">{dia.nombre}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )
+          )}
+
           <section className="flex items-center justify-center gap-6 rounded-lg border border-surface-high bg-transparent p-5">
             <div className="flex items-center gap-2">
               <Flame className="h-5 w-5 text-blue-light" />
@@ -112,58 +195,22 @@ export function EntrenamientoDashboard({
             </div>
           </section>
 
-          {semanas.length === 0 ? (
-            <div className="rounded-lg bg-surface p-8 text-center text-sm text-muted">
-              Todavía no hay ningún plan cargado. Hablá con el profe.
-            </div>
-          ) : (
-            <div className="flex flex-col gap-2">
-              {semanas.map((semana) => {
-                const abierta = semanaAbierta === semana.numeroSemana;
-                return (
-                  <div key={semana.numeroSemana} className="flex flex-col gap-2 rounded-lg bg-surface p-3">
-                    <button
-                      type="button"
-                      onClick={() => setSemanaAbierta(abierta ? null : semana.numeroSemana)}
-                      aria-expanded={abierta}
-                      className="flex items-center justify-between gap-2 px-1 py-1 text-left"
-                    >
-                      <span className="text-sm font-bold uppercase tracking-wide text-ink">
-                        Semana {semana.numeroSemana}
-                      </span>
-                      <ChevronDown className={`h-4 w-4 text-muted transition-transform ${abierta ? "rotate-180" : ""}`} />
-                    </button>
-
-                    {abierta && (
-                      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-                        {semana.dias.map((dia) => {
-                          const completado = Boolean(dia.sesion);
-                          const seleccionado = dia.id === diaSeleccionadoId;
-                          return (
-                            <button
-                              key={dia.id}
-                              type="button"
-                              onClick={() => setDiaSeleccionadoId(dia.id)}
-                              aria-pressed={seleccionado}
-                              className={`hover-select flex flex-col items-center gap-0.5 rounded-md p-2 text-center transition-colors ${
-                                completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"
-                              } ${seleccionado ? "ring-2 ring-inset ring-blue-light" : ""}`}
-                            >
-                              <span className="text-sm font-extrabold">Día {dia.numeroDia}</span>
-                              {dia.nombre && <span className="truncate text-[0.65rem] opacity-80">{dia.nombre}</span>}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
           {diaSeleccionado &&
-            (!tienePlanContenido ? (
+            (diaSeleccionado.vencido ? (
+              <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-muted">
+                  <Lock className="h-4 w-4" />
+                </span>
+                <p className="text-sm text-body">No se llegó a completar. Esta semana ya venció.</p>
+              </div>
+            ) : semanaActual?.estado === "futura" ? (
+              <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-muted">
+                  <Lock className="h-4 w-4" />
+                </span>
+                <p className="text-sm text-body">Todavía no llegó esta semana.</p>
+              </div>
+            ) : !tienePlanContenido ? (
               <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
                   <Dumbbell className="h-4 w-4" />

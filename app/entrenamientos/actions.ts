@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { createClient } from "@/lib/supabase/server";
+import { hoyArgentina, numeroSemanaActiva } from "@/lib/fecha";
 
 export type CambiarPasswordState = { ok: true } | { ok: false; error: string } | undefined;
 
@@ -108,7 +109,12 @@ export async function guardarSesionAction(
     .map(([rutinaEjercicioId, series]) => ({
       rutinaEjercicioId,
       ejercicioId: ejercicioIds.get(rutinaEjercicioId),
-      series: series.sort((a, b) => a.numeroSerie - b.numeroSerie),
+      // Solo se guardan las series que el alumno realmente cargó: dejar un
+      // peso o una serie entera en blanco ya no bloquea terminar el
+      // entrenamiento, simplemente esa serie no se registra. `repeticiones`
+      // filtra en > 0 porque así lo exige el check de sesion_series en la
+      // base (`peso` sí admite 0).
+      series: series.filter((s) => s.repeticiones > 0).sort((a, b) => a.numeroSerie - b.numeroSerie),
       rpe: rpePorEjercicio.get(rutinaEjercicioId) ?? null,
       comentario: comentarioPorEjercicio.get(rutinaEjercicioId) || null,
     }))
@@ -116,16 +122,6 @@ export async function guardarSesionAction(
 
   if (ejercicios.length === 0) {
     return { ok: false, error: "No hay ejercicios para terminar." };
-  }
-
-  // Para que el día cuente como completado (y se pinte de verde en la
-  // semana y en el calendario de actividad), tiene que estar TODO cargado:
-  // ningún peso o repetición en blanco. Nada de guardar parcial acá.
-  const faltaCompletar = ejercicios.some(
-    (e) => e.series.length === 0 || e.series.some((s) => !(s.peso > 0 && s.repeticiones > 0)),
-  );
-  if (faltaCompletar) {
-    return { ok: false, error: "Completá todos los pesos y repeticiones antes de terminar el entrenamiento." };
   }
 
   const supabase = await createClient();
@@ -144,9 +140,24 @@ export async function guardarSesionAction(
   // filtra (política "alumno lee sus propios dias"), así que un `maybeSingle`
   // que no encuentra nada es o bien un día ajeno, o un día fuera del período
   // de acceso vigente — mismo mensaje para no filtrar cuál de los dos es.
-  const { data: dia } = await supabase.from("entrenamiento_dias").select("id").eq("id", diaId).maybeSingle();
+  const [{ data: dia }, { data: alumnoRow }] = await Promise.all([
+    supabase.from("entrenamiento_dias").select("id, numero_semana").eq("id", diaId).maybeSingle(),
+    supabase.from("alumnos").select("periodo_inicio").eq("id", user.id).maybeSingle(),
+  ]);
   if (!dia) {
     return { ok: false, error: "Ese día no está disponible." };
+  }
+  if (!alumnoRow?.periodo_inicio) {
+    return { ok: false, error: "Tu profe todavía no definió la fecha de inicio de tu ciclo." };
+  }
+
+  // Solo se puede completar un día de la semana activa (calculada a partir de
+  // periodo_inicio y hoy): una semana ya vencida quedó cerrada para siempre,
+  // y una futura todavía no llegó. Mismo mensaje genérico para ambos casos,
+  // igual que el chequeo de pertenencia de arriba.
+  const semanaActiva = numeroSemanaActiva(alumnoRow.periodo_inicio, hoyArgentina());
+  if (dia.numero_semana !== semanaActiva) {
+    return { ok: false, error: "Ese día ya no está disponible." };
   }
 
   // A diferencia del modelo viejo, un día ya completado no se puede volver a

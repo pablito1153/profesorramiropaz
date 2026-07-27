@@ -54,3 +54,18 @@ export function fechaISODesdeTimestamp(iso: string): string {
 export function inicioDeDiaArgentinaISO(fecha: Date): string {
   return `${fechaISO(fecha)}T00:00:00-03:00`;
 }
+
+/**
+ * Número de semana activa (1-indexed) de un ciclo que arrancó en
+ * `periodoInicio` ("YYYY-MM-DD", el Día 1 de la Semana 1), calculado a partir
+ * de `hoy` (un Date "de calendario", ver `hoyArgentina`). La Semana N ocupa
+ * los 7 días corridos desde `periodoInicio + 7×(N−1)` — no necesariamente
+ * lunes a domingo real, arranca el día de la semana que se haya elegido como
+ * inicio.
+ */
+export function numeroSemanaActiva(periodoInicio: string, hoy: Date): number {
+  const [anio, mes, dia] = periodoInicio.split("-").map(Number);
+  const inicio = new Date(anio, mes - 1, dia);
+  const dias = Math.floor((hoy.getTime() - inicio.getTime()) / (1000 * 60 * 60 * 24));
+  return Math.floor(dias / 7) + 1;
+}

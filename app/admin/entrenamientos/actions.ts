@@ -5,6 +5,7 @@ import { getAdminActual } from "@/lib/admin-auth";
 import {
   crearDia,
   duplicarRutinaDia,
+  eliminarDia,
   guardarRutinaDia,
   listarAlumnos,
   listarDiasAlumno,
@@ -220,6 +221,16 @@ export async function reabrirDiaAction(alumnoId: string, diaId: string): Promise
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
   const resultado = await reabrirDia(alumnoId, diaId);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  return { ok: true };
+}
+
+export async function eliminarDiaAction(alumnoId: string, diaId: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const resultado = await eliminarDia(alumnoId, diaId);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);

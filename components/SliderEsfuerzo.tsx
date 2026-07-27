@@ -1,0 +1,126 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { DESCRIPCION_RPE } from "@/lib/rpe";
+
+const VALOR_MINIMO = 1;
+const VALOR_MAXIMO = 10;
+const VALOR_MEDIO = 5;
+
+/**
+ * 1..10 -> 0..100, con VALOR_MEDIO clavado exacto al 50% del track. La
+ * escala tiene 10 valores (par), así que ninguno cae ahí por matemática
+ * pura con un mapeo lineal simple — por eso el tramo 1-5 y el tramo 5-10 se
+ * reparten cada uno la mitad del ancho, aunque tengan distinta cantidad de
+ * pasos (4 contra 5).
+ */
+function posicionDesdeValor(valor: number): number {
+  if (valor <= VALOR_MEDIO) {
+    return ((valor - VALOR_MINIMO) / (VALOR_MEDIO - VALOR_MINIMO)) * 50;
+  }
+  return 50 + ((valor - VALOR_MEDIO) / (VALOR_MAXIMO - VALOR_MEDIO)) * 50;
+}
+
+function valorDesdeFraccion(fraccion: number): number {
+  const pct = Math.min(1, Math.max(0, fraccion)) * 100;
+  const crudo =
+    pct <= 50
+      ? VALOR_MINIMO + (pct / 50) * (VALOR_MEDIO - VALOR_MINIMO)
+      : VALOR_MEDIO + ((pct - 50) / 50) * (VALOR_MAXIMO - VALOR_MEDIO);
+  return Math.min(VALOR_MAXIMO, Math.max(VALOR_MINIMO, Math.round(crudo)));
+}
+
+/**
+ * Slider de esfuerzo percibido (1 a 10) a medida, no el `<input
+ * type="range">` nativo: el navegador solo sabe posicionar el thumb de
+ * forma lineal según min/max, y con una escala de 10 valores el 5 (el
+ * default) quedaba a 44% del track, no al medio. Este componente fuerza el
+ * 5 al 50% exacto sin sacrificar el 10 como valor máximo. Quien lo usa
+ * sigue mandando `valor`/`onChange` como si fuera un input controlado
+ * cualquiera; la posición del thumb es puramente visual.
+ */
+export function SliderEsfuerzo({
+  id,
+  valor,
+  onChange,
+}: {
+  id: string;
+  valor: number;
+  onChange: (valor: number) => void;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [arrastrando, setArrastrando] = useState(false);
+
+  function valorDesdeEvento(e: { clientX: number }): number {
+    const rect = trackRef.current!.getBoundingClientRect();
+    return valorDesdeFraccion((e.clientX - rect.left) / rect.width);
+  }
+
+  function alPresionar(e: React.PointerEvent<HTMLDivElement>) {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setArrastrando(true);
+    onChange(valorDesdeEvento(e));
+  }
+
+  function alMover(e: React.PointerEvent<HTMLDivElement>) {
+    if (!arrastrando) return;
+    onChange(valorDesdeEvento(e));
+  }
+
+  function alSoltar(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    setArrastrando(false);
+  }
+
+  function alTeclear(e: React.KeyboardEvent) {
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+      e.preventDefault();
+      onChange(Math.min(VALOR_MAXIMO, valor + 1));
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+      e.preventDefault();
+      onChange(Math.max(VALOR_MINIMO, valor - 1));
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      onChange(VALOR_MINIMO);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      onChange(VALOR_MAXIMO);
+    }
+  }
+
+  const posicion = posicionDesdeValor(valor);
+
+  return (
+    <div
+      ref={trackRef}
+      onPointerDown={alPresionar}
+      onPointerMove={alMover}
+      onPointerUp={alSoltar}
+      onPointerCancel={alSoltar}
+      className="relative h-6 w-full touch-none select-none"
+    >
+      <div className="absolute top-1/2 h-1.5 w-full -translate-y-1/2 rounded-full border border-muted" />
+      <div
+        className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-blue-light"
+        style={{ width: `${posicion}%` }}
+      />
+      <div
+        id={id}
+        role="slider"
+        tabIndex={0}
+        aria-valuemin={VALOR_MINIMO}
+        aria-valuemax={VALOR_MAXIMO}
+        aria-valuenow={valor}
+        aria-valuetext={`${valor}, ${DESCRIPCION_RPE[valor]}`}
+        aria-label="Esfuerzo percibido"
+        onKeyDown={alTeclear}
+        style={{ left: `${posicion}%` }}
+        className={`absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-light outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+          arrastrando ? "" : "transition-[left] duration-150"
+        }`}
+      />
+    </div>
+  );
+}

@@ -46,3 +46,8 @@ next-env.d.ts
 
 # git worktrees (superpowers subagent-driven-development)
 /.worktrees/
+
+# skills CLI
+/.agents/
+/.claude/
+skills-lock.json

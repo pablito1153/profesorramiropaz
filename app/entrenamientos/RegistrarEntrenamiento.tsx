@@ -21,6 +21,7 @@ import { claseTamanioNombre } from "@/lib/texto";
 import { DESCRIPCION_RPE } from "@/lib/rpe";
 import { CaraRpe } from "@/components/CaraRpe";
 import { IconoBloque } from "@/components/IconoBloque";
+import { SliderEsfuerzo } from "@/components/SliderEsfuerzo";
 import { SuccessToast } from "@/components/SuccessToast";
 import { guardarSesionAction, type GuardarSesionState } from "./actions";
 
@@ -245,7 +246,7 @@ export function RegistrarEntrenamiento({
                           </>
                         )}
                       </span>
-                      <div className="grid grid-cols-4 items-center gap-x-2 gap-y-2 rounded-md bg-surface p-3">
+                      <div className="grid grid-cols-[0.6fr_0.8fr_1fr_1fr] items-center gap-x-2 gap-y-2 rounded-md bg-surface p-3">
                         <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                           Serie
                         </span>
@@ -267,7 +268,9 @@ export function RegistrarEntrenamiento({
 
                           return (
                             <div key={numeroSerie} className="contents">
-                              <span className="text-center text-sm font-bold text-ink">{numeroSerie}</span>
+                              <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-md bg-blue text-sm font-bold text-ink">
+                                {numeroSerie}
+                              </span>
                               <input
                                 type="number"
                                 inputMode="numeric"
@@ -300,48 +303,40 @@ export function RegistrarEntrenamiento({
                     </div>
 
                     {/* 4. RPE */}
-                    <div className="flex flex-col gap-1.5 px-1">
-                      <div className="flex items-center justify-between">
-                        <label
-                          htmlFor={`rpe-${ej.id}`}
-                          className="text-xs font-bold uppercase tracking-wide text-muted"
-                        >
-                          RPE, esfuerzo percibido
-                        </label>
-                        <span className="text-sm font-extrabold text-blue-light">
-                          {detalle.rpe} · {DESCRIPCION_RPE[detalle.rpe]}
-                        </span>
-                      </div>
-                      <input
+                    <div className="flex flex-col gap-3 px-1">
+                      <label
+                        htmlFor={`rpe-${ej.id}`}
+                        className="text-center text-xs font-bold uppercase tracking-wide text-muted"
+                      >
+                        Esfuerzo percibido
+                      </label>
+                      <input type="hidden" name={`rpe-${ej.id}`} value={detalle.rpe} />
+                      <SliderEsfuerzo
                         id={`rpe-${ej.id}`}
-                        type="range"
-                        min={1}
-                        max={10}
-                        step={1}
-                        name={`rpe-${ej.id}`}
-                        value={detalle.rpe}
-                        onChange={(e) => actualizarDetalle(ej.id, "rpe", Number(e.target.value))}
-                        className="w-full accent-blue-light"
+                        valor={detalle.rpe}
+                        onChange={(valor) => actualizarDetalle(ej.id, "rpe", valor)}
                       />
+                      <div className="grid grid-cols-3 items-center">
+                        <span className="text-2xl font-extrabold text-ink">{detalle.rpe}</span>
+                        <span className="text-center text-sm text-muted">{DESCRIPCION_RPE[detalle.rpe]}</span>
+                        <CaraRpe valor={detalle.rpe} className="h-9 w-9 shrink-0 justify-self-end" />
+                      </div>
                     </div>
 
                     {/* 5. Comentarios del alumno para este ejercicio */}
                     <div className="flex flex-col gap-2 px-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => toggleComentario(ej.id)}
-                          className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          {comentariosAbiertos.has(ej.id)
-                            ? "Ocultar comentario"
-                            : detalle.comentario
-                              ? "Editar comentario"
-                              : "Dejar comentario"}
-                        </button>
-                        <CaraRpe valor={detalle.rpe} className="h-9 w-9 shrink-0" />
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleComentario(ej.id)}
+                        className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        {comentariosAbiertos.has(ej.id)
+                          ? "Ocultar comentario"
+                          : detalle.comentario
+                            ? "Editar comentario"
+                            : "Dejar comentario"}
+                      </button>
                       {/* Se mantiene montado (solo oculto) aunque esté colapsado: así el
                           valor viaja igual en el FormData y no se pierde un comentario
                           cargado antes solo por haber cerrado el acordeón. */}
