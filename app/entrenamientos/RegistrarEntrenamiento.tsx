@@ -14,7 +14,7 @@ import {
   Play,
   X,
 } from "lucide-react";
-import type { BloquePlanificado, MediaEjercicio, SesionRegistrada, UltimoRegistroEjercicio } from "@/lib/rutinas";
+import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
 import { formatearRepeticiones, repeticionesDeLaSerie } from "@/lib/repeticiones";
 import { claseTamanioNombre } from "@/lib/texto";
@@ -34,14 +34,12 @@ function fechaCorta(fecha: string): string {
 }
 
 export function RegistrarEntrenamiento({
-  fecha,
+  diaId,
   plan,
-  sesion,
   ultimosRegistros,
 }: {
-  fecha: string;
+  diaId: string;
   plan: BloquePlanificado[];
-  sesion?: SesionRegistrada;
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
 }) {
   const [state, action, pending] = useActionState<GuardarSesionState, FormData>(
@@ -53,16 +51,7 @@ export function RegistrarEntrenamiento({
   );
   const focoPrevioRef = useRef<HTMLElement | null>(null);
   const cerrarModalRef = useRef<HTMLButtonElement>(null);
-  const [comentariosAbiertos, setComentariosAbiertos] = useState<Set<string>>(() => {
-    const abiertos = new Set<string>();
-    for (const bloque of plan) {
-      for (const ej of bloque.ejercicios) {
-        const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
-        if (previa?.comentario) abiertos.add(ej.id);
-      }
-    }
-    return abiertos;
-  });
+  const [comentariosAbiertos, setComentariosAbiertos] = useState<Set<string>>(() => new Set());
   const [mostrarToast, setMostrarToast] = useState(false);
 
   // Inputs controlados (no defaultValue/uncontrolled): React resetea los
@@ -76,12 +65,10 @@ export function RegistrarEntrenamiento({
     const iniciales: Record<string, { peso: string; repeticiones: string }> = {};
     for (const bloque of plan) {
       for (const ej of bloque.ejercicios) {
-        const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
         for (let numeroSerie = 1; numeroSerie <= ej.series; numeroSerie++) {
-          const previaSerie = previa?.series.find((s) => s.numeroSerie === numeroSerie);
           iniciales[`${ej.id}-${numeroSerie}`] = {
-            peso: previaSerie ? String(previaSerie.peso) : "",
-            repeticiones: String(previaSerie?.repeticiones ?? repeticionesDeLaSerie(ej.repeticiones, numeroSerie)),
+            peso: "",
+            repeticiones: String(repeticionesDeLaSerie(ej.repeticiones, numeroSerie)),
           };
         }
       }
@@ -94,15 +81,14 @@ export function RegistrarEntrenamiento({
       const iniciales: Record<string, { rpe: number; comentario: string }> = {};
       for (const bloque of plan) {
         for (const ej of bloque.ejercicios) {
-          const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
-          iniciales[ej.id] = { rpe: previa?.rpe ?? 5, comentario: previa?.comentario ?? "" };
+          iniciales[ej.id] = { rpe: 5, comentario: "" };
         }
       }
       return iniciales;
     },
   );
 
-  const [comentarioSesion, setComentarioSesion] = useState(sesion?.comentario ?? "");
+  const [comentarioSesion, setComentarioSesion] = useState("");
 
   function actualizarValor(clave: string, campo: "peso" | "repeticiones", valor: string) {
     setValores((prev) => ({
@@ -164,7 +150,7 @@ export function RegistrarEntrenamiento({
   return (
     <>
     <form action={action} className="flex flex-col gap-4">
-      <input type="hidden" name="fecha" value={fecha} />
+      <input type="hidden" name="diaId" value={diaId} />
 
       {plan
         .filter((bloque) => bloque.ejercicios.length > 0)
@@ -404,7 +390,7 @@ export function RegistrarEntrenamiento({
         className="flex items-center justify-center gap-2 rounded-full bg-emerald-600 py-3 font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:opacity-70 enabled:glow-emerald enabled:hover:-translate-y-0.5"
       >
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dumbbell className="h-4 w-4" />}
-        {sesion ? "Actualizar entrenamiento" : "Terminar entrenamiento"}
+        Terminar entrenamiento
       </button>
     </form>
 
@@ -412,7 +398,7 @@ export function RegistrarEntrenamiento({
       {mostrarToast && (
         <SuccessToast
           titulo="¡Entrenamiento terminado!"
-          descripcion={sesion ? "Actualizamos tus datos de hoy." : "Sumaste un entrenamiento más a tu racha."}
+          descripcion="Sumaste un entrenamiento más a tu racha."
           onClose={() => setMostrarToast(false)}
         />
       )}
