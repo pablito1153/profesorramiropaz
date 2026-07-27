@@ -2,9 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAlumnoActual } from "@/lib/alumnos";
-import { getDetalleSemana, getSemana } from "@/lib/rutinas";
 import { createClient } from "@/lib/supabase/server";
-import { hoyArgentina, fechaISO } from "@/lib/fecha";
 
 export type CambiarPasswordState = { ok: true } | { ok: false; error: string } | undefined;
 
@@ -45,25 +43,22 @@ export type GuardarSesionState =
 type SerieForm = { numeroSerie: number; peso: number; repeticiones: number };
 
 /**
- * Guarda (o reemplaza) el registro de un día de entrenamiento: crea la
- * sesión si no existía y carga peso/repeticiones reales por ejercicio y
- * serie. Los campos vienen nombrados `ejercicio-<rutinaEjercicioId>` y
+ * Guarda el registro de un día de entrenamiento: crea la sesión y carga
+ * peso/repeticiones reales por ejercicio y serie. Los campos vienen
+ * nombrados `ejercicio-<rutinaEjercicioId>` y
  * `peso|reps-<rutinaEjercicioId>-<numeroSerie>` (ver RegistrarEntrenamiento).
  *
- * Solo se puede cargar el día de hoy. Ayer y mañana son de solo lectura
- * (ver PlanSoloLectura). Se revalida acá, no solo en la UI, para que no se
- * pueda pisar un día ajeno mandando el form a mano.
+ * Un día ya completado no se puede volver a guardar: es un insert, no un
+ * upsert. La unique constraint en sesiones.dia_id es la última línea de
+ * defensa si dos pestañas mandan el mismo día a la vez.
  */
 export async function guardarSesionAction(
   _state: GuardarSesionState,
   formData: FormData,
 ): Promise<GuardarSesionState> {
-  const fecha = String(formData.get("fecha") ?? "");
-  if (!fecha) {
-    return { ok: false, error: "Falta la fecha del entrenamiento." };
-  }
-  if (fecha !== fechaISO(hoyArgentina())) {
-    return { ok: false, error: "Solo podés cargar el entrenamiento del día de hoy." };
+  const diaId = String(formData.get("diaId") ?? "");
+  if (!diaId) {
+    return { ok: false, error: "Falta el día de entrenamiento." };
   }
 
   const ejercicioIds = new Map<string, string>();
@@ -145,18 +140,30 @@ export async function guardarSesionAction(
     return { ok: false, error: "Sesión expirada. Volvé a iniciar sesión." };
   }
 
-  const { data: sesion, error: errorSesion } = await supabase
-    .from("sesiones")
-    .upsert({ alumno_id: user.id, fecha, comentario: comentarioSesion }, { onConflict: "alumno_id,fecha" })
-    .select("id")
-    .single();
-  if (errorSesion || !sesion) {
-    return { ok: false, error: "No se pudo guardar el entrenamiento." };
+  // Ownership: el día tiene que existir y pertenecer a este alumno. RLS ya lo
+  // filtra (política "alumno lee sus propios dias"), así que un `maybeSingle`
+  // que no encuentra nada es o bien un día ajeno, o un día fuera del período
+  // de acceso vigente — mismo mensaje para no filtrar cuál de los dos es.
+  const { data: dia } = await supabase.from("entrenamiento_dias").select("id").eq("id", diaId).maybeSingle();
+  if (!dia) {
+    return { ok: false, error: "Ese día no está disponible." };
   }
 
-  // Reemplaza lo cargado antes para este día (permite editar/corregir).
-  // sesion_series se borra en cascada al borrar sesion_ejercicios.
-  await supabase.from("sesion_ejercicios").delete().eq("sesion_id", sesion.id);
+  // A diferencia del modelo viejo, un día ya completado no se puede volver a
+  // guardar: es un insert, no un upsert. La unique constraint en
+  // sesiones.dia_id es la última línea de defensa si dos pestañas mandan el
+  // mismo día a la vez.
+  const { data: sesion, error: errorSesion } = await supabase
+    .from("sesiones")
+    .insert({ alumno_id: user.id, dia_id: diaId, comentario: comentarioSesion })
+    .select("id")
+    .single();
+  if (errorSesion) {
+    if (errorSesion.code === "23505") {
+      return { ok: false, error: "Este día ya fue completado." };
+    }
+    return { ok: false, error: "No se pudo guardar el entrenamiento." };
+  }
 
   for (const ejercicio of ejercicios) {
     const { data: sesionEjercicio, error: errorEjercicio } = await supabase
@@ -189,18 +196,4 @@ export async function guardarSesionAction(
 
   revalidatePath("/entrenamientos");
   return { ok: true };
-}
-
-/** Semana + plan/sesiones de esa semana, para navegar a otra semana desde el cliente. */
-export async function obtenerSemanaAction(fechaReferencia: string) {
-  const alumno = await getAlumnoActual();
-  if (!alumno) return null;
-
-  const semana = await getSemana(alumno.id, fechaReferencia, alumno.periodoInicio, alumno.periodoFin);
-  const { planPorFecha, sesionesPorFecha } = await getDetalleSemana(
-    alumno.id,
-    semana.map((d) => d.fecha),
-  );
-
-  return { semana, planPorFecha, sesionesPorFecha };
 }
