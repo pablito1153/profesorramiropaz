@@ -41,3 +41,16 @@ export function fechaISODesdeTimestamp(iso: string): string {
   const obtener = (tipo: "year" | "month" | "day") => partes.find((p) => p.type === tipo)?.value;
   return `${obtener("year")}-${obtener("month")}-${obtener("day")}`;
 }
+
+/**
+ * ISO de un instante real (no de un "Date de calendario"): las 00:00:00 del
+ * día `fecha` en huso horario de Argentina (GMT-3, sin horario de verano, por
+ * eso el offset fijo `-03:00`). A diferencia de `fecha.toISOString()` —que
+ * interpretaría `fecha` como medianoche en el huso del servidor (UTC en
+ * Vercel), corriendo el instante 3hs— esto da el límite de día correcto en
+ * Argentina. Se usa para armar límites `gte`/`lt` sobre columnas
+ * timestamptz (ej. `sesiones.created_at`).
+ */
+export function inicioDeDiaArgentinaISO(fecha: Date): string {
+  return `${fechaISO(fecha)}T00:00:00-03:00`;
+}

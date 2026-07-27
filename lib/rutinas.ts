@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "./supabase/server";
 import type { Alumno } from "./alumnos";
-import { hoyArgentina, fechaISO, fechaISODesdeTimestamp } from "./fecha";
+import { hoyArgentina, fechaISO, fechaISODesdeTimestamp, inicioDeDiaArgentinaISO } from "./fecha";
 
 export type MediaEjercicio = { id: string; tipo: "imagen" | "youtube"; url: string };
 
@@ -102,7 +102,8 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
       .select(
         "dia_id, comentario, created_at, sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
       )
-      .eq("alumno_id", alumno.id),
+      .eq("alumno_id", alumno.id)
+      .order("created_at", { ascending: true }),
   ]);
 
   type EjercicioRow = {
@@ -252,13 +253,21 @@ export async function getCalendarioActividad(alumnoId: string): Promise<Calendar
 
   const desde = new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1);
   const finDeMesActual = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+  const manana = new Date(hoy);
+  manana.setDate(manana.getDate() + 1);
 
+  // Límites como instantes reales del día calendario en Argentina (no
+  // `desde.toISOString()`/`hoy.getTime()`: esos tratarían la medianoche de
+  // `desde`/`hoy` como medianoche en el huso del servidor —UTC en Vercel—,
+  // corriendo el límite 3hs y excluyendo sesiones cargadas de noche "hoy"
+  // en Argentina). El límite superior es excluyente y es el inicio de
+  // mañana, así entra cualquier instante de hoy sin importar la hora.
   const { data: sesionRows } = await supabase
     .from("sesiones")
     .select("created_at")
     .eq("alumno_id", alumnoId)
-    .gte("created_at", desde.toISOString())
-    .lte("created_at", new Date(hoy.getTime() + 24 * 60 * 60 * 1000).toISOString());
+    .gte("created_at", inicioDeDiaArgentinaISO(desde))
+    .lt("created_at", inicioDeDiaArgentinaISO(manana));
 
   const fechasConSesion = new Set<string>(
     (sesionRows ?? []).map((r: { created_at: string }) => fechaISODesdeTimestamp(r.created_at)),
