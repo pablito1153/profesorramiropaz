@@ -1,0 +1,309 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { ClipboardList, History, KeyRound, LogOut, Menu, Salad, X } from "lucide-react";
+import { logout } from "@/app/login/actions";
+import { CambiarPassword } from "./CambiarPassword";
+
+type ModalAbierto = "recomendaciones" | "password" | null;
+
+const ITEM_CLASE = (activo: boolean) =>
+  `flex items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-bold transition-colors ${
+    activo ? "bg-blue-light/20 text-blue-light" : "text-body hover:bg-surface-high hover:text-blue-light"
+  }`;
+
+/**
+ * Nav del área del alumno: sidebar fija en desktop (`lg:flex`, siempre
+ * visible), drawer deslizante en mobile (oculto por defecto, se abre con el
+ * botón hamburguesa). Vive en `layout.tsx` para estar presente en todas las
+ * páginas del alumno (dashboard, historial, mis datos) sin repetirse. Los
+ * items que son páginas (Historial, Mis datos) navegan con `Link`; los que
+ * son contenido puntual (Recomendaciones, Cambiar contraseña) abren un modal
+ * acá mismo en vez de una ruta nueva.
+ */
+export function NavEntrenamientos() {
+  const pathname = usePathname();
+  const [mobileAbierto, setMobileAbierto] = useState(false);
+  const [modal, setModal] = useState<ModalAbierto>(null);
+
+  function abrirModal(cual: ModalAbierto) {
+    setMobileAbierto(false);
+    setModal(cual);
+  }
+
+  // El nav vive en el layout compartido, así que sobrevive a la navegación
+  // entre /entrenamientos, /historial y /cuestionario (no se remonta). Sin
+  // esto, un drawer o modal abierto quedaría abierto encima de la página de
+  // destino si se navega por atrás/adelante del navegador en vez de por los
+  // propios botones de cerrar. Ajustado durante el render (no en un efecto,
+  // mismo patrón que `RegistrarEntrenamiento`) para no disparar un
+  // set-state-en-efecto solo para reflejar algo que ya sabemos acá.
+  const [pathnamePrevio, setPathnamePrevio] = useState(pathname);
+  if (pathname !== pathnamePrevio) {
+    setPathnamePrevio(pathname);
+    setMobileAbierto(false);
+    setModal(null);
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setMobileAbierto(true)}
+        aria-label="Abrir menú"
+        className="fixed right-4 top-4 z-40 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors hover:text-blue-light lg:hidden"
+      >
+        <Menu className="h-5 w-5" />
+      </button>
+
+      <nav className="sticky top-0 hidden h-fit w-56 shrink-0 flex-col gap-1 py-8 pr-4 lg:flex">
+        <ItemsNav pathname={pathname} onAbrirModal={abrirModal} onNavegar={() => {}} />
+      </nav>
+
+      <DrawerMobile abierto={mobileAbierto} onCerrar={() => setMobileAbierto(false)}>
+        <ItemsNav
+          pathname={pathname}
+          onAbrirModal={abrirModal}
+          onNavegar={() => setMobileAbierto(false)}
+        />
+      </DrawerMobile>
+
+      <ModalRecomendaciones abierto={modal === "recomendaciones"} onCerrar={() => setModal(null)} />
+      <ModalCambiarPassword abierto={modal === "password"} onCerrar={() => setModal(null)} />
+    </>
+  );
+}
+
+function ItemsNav({
+  pathname,
+  onAbrirModal,
+  onNavegar,
+}: {
+  pathname: string;
+  onAbrirModal: (cual: ModalAbierto) => void;
+  onNavegar: () => void;
+}) {
+  return (
+    <>
+      <Link
+        href="/entrenamientos/historial"
+        onClick={onNavegar}
+        className={ITEM_CLASE(pathname === "/entrenamientos/historial")}
+      >
+        <History className="h-4 w-4 shrink-0" />
+        Historial
+      </Link>
+      <button type="button" onClick={() => onAbrirModal("recomendaciones")} className={ITEM_CLASE(false)}>
+        <Salad className="h-4 w-4 shrink-0" />
+        Recomendaciones alimenticias
+      </button>
+      <Link
+        href="/entrenamientos/cuestionario"
+        onClick={onNavegar}
+        className={ITEM_CLASE(pathname === "/entrenamientos/cuestionario")}
+      >
+        <ClipboardList className="h-4 w-4 shrink-0" />
+        Mis datos
+      </Link>
+      <button type="button" onClick={() => onAbrirModal("password")} className={ITEM_CLASE(false)}>
+        <KeyRound className="h-4 w-4 shrink-0" />
+        Cambiar contraseña
+      </button>
+      <form action={logout}>
+        <button type="submit" className={`w-full ${ITEM_CLASE(false)}`}>
+          <LogOut className="h-4 w-4 shrink-0" />
+          Cerrar sesión
+        </button>
+      </form>
+    </>
+  );
+}
+
+function DrawerMobile({
+  abierto,
+  onCerrar,
+  children,
+}: {
+  abierto: boolean;
+  onCerrar: () => void;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    if (!abierto) return;
+    function alTeclear(e: KeyboardEvent) {
+      if (e.key === "Escape") onCerrar();
+    }
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [abierto, onCerrar]);
+
+  return (
+    <AnimatePresence>
+      {abierto && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menú"
+          onClick={onCerrar}
+          className="fixed inset-0 z-[70] bg-night/90 lg:hidden"
+        >
+          <motion.nav
+            initial={{ x: "-100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "-100%" }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full w-64 flex-col bg-surface-high p-4"
+          >
+            <div className="flex items-center justify-between gap-2 pb-4">
+              <span className="font-display text-xl uppercase leading-none tracking-tight text-ink">
+                Entrenamientos
+              </span>
+              <button
+                type="button"
+                onClick={onCerrar}
+                aria-label="Cerrar menú"
+                className="shrink-0 text-muted transition-colors hover:text-blue-light"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-1 border-b border-surface-high pb-4">{children}</div>
+
+            <div className="mt-auto flex justify-center pt-8">
+              <Image
+                src="/logorptransparente.webp"
+                alt="Profesor Ramiro Paz"
+                width={64}
+                height={56}
+                className="h-14 w-auto opacity-80"
+              />
+            </div>
+          </motion.nav>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function ModalRecomendaciones({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
+  useEffect(() => {
+    if (!abierto) return;
+    function alTeclear(e: KeyboardEvent) {
+      if (e.key === "Escape") onCerrar();
+    }
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [abierto, onCerrar]);
+
+  return (
+    <AnimatePresence>
+      {abierto && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Recomendaciones alimenticias"
+          onClick={onCerrar}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-night/90 p-4"
+        >
+          <button
+            type="button"
+            onClick={onCerrar}
+            aria-label="Cerrar"
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors hover:text-blue-light"
+          >
+            <X className="h-5 w-5" />
+          </button>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.97 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-[min(90vw,26rem)] flex-col gap-4 rounded-lg bg-surface-high p-6"
+          >
+            <p className="flex items-center gap-2 font-bold text-ink">
+              <Salad className="h-5 w-5 text-blue-light" />
+              Recomendaciones alimenticias
+            </p>
+
+            <ul className="flex flex-col gap-2.5 text-sm text-body">
+              <li>• Tomá agua durante todo el día, no solo en el entreno.</li>
+              <li>• Sumá una fuente de proteína en cada comida principal.</li>
+              <li>• Comé algo liviano 1-2h antes de entrenar, y proteína + carbos después.</li>
+              <li>• Priorizá comida real por sobre suplementos.</li>
+              <li>• Dormí bien: es parte de la recuperación.</li>
+            </ul>
+
+            <p className="text-xs italic text-muted">
+              Pronto vas a poder descargar acá la guía completa en PDF.
+            </p>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function ModalCambiarPassword({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
+  useEffect(() => {
+    if (!abierto) return;
+    function alTeclear(e: KeyboardEvent) {
+      if (e.key === "Escape") onCerrar();
+    }
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [abierto, onCerrar]);
+
+  return (
+    <AnimatePresence>
+      {abierto && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cambiar contraseña"
+          onClick={onCerrar}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-night/90 p-4"
+        >
+          <button
+            type="button"
+            onClick={onCerrar}
+            aria-label="Cerrar"
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors hover:text-blue-light"
+          >
+            <X className="h-5 w-5" />
+          </button>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.97 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-[min(90vw,26rem)]"
+          >
+            <CambiarPassword abiertoPorDefecto />
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

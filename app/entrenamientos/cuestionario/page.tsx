@@ -8,6 +8,7 @@ import { CuestionarioForm } from "./CuestionarioForm";
 export default async function CuestionarioPage() {
   const alumno = await getAlumnoActual();
   if (!alumno) redirect("/login");
+  if (!alumno.activo) redirect("/entrenamientos");
 
   const perfil = await getPerfilAlumno(alumno.id);
 

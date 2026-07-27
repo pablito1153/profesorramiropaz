@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Flame, History, Lock } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Flame, Lock } from "lucide-react";
 import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
@@ -233,16 +232,6 @@ export function EntrenamientoDashboard({
             ))}
         </>
       )}
-
-      <Link
-        href="/entrenamientos/historial"
-        className="flex items-center justify-between gap-3 rounded-lg bg-surface p-4 text-sm text-body transition-colors hover:text-blue-light"
-      >
-        <span className="flex items-center gap-2">
-          <History className="h-4 w-4" />
-          Historial completo
-        </span>
-      </Link>
     </div>
   );
 }

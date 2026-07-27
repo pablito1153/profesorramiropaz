@@ -1,10 +1,8 @@
-import Link from "next/link";
-import { ClipboardList, Lock, LogOut } from "lucide-react";
+import { Lock, LogOut } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { getPlanAlumno, getUltimosRegistros } from "@/lib/rutinas";
 import { logout } from "@/app/login/actions";
-import { CambiarPassword } from "./CambiarPassword";
 import { EntrenamientoDashboard } from "./EntrenamientoDashboard";
 
 export default async function EntrenamientosPage() {
@@ -45,22 +43,9 @@ export default async function EntrenamientosPage() {
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
           Profesor Ramiro Paz
         </p>
-        <div className="flex items-start justify-between gap-4">
-          <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
-            Entrenamientos
-          </h1>
-          {alumno && (
-            <form action={logout}>
-              <button
-                type="submit"
-                className="flex shrink-0 items-center gap-1.5 rounded-full border border-surface-high px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Salir
-              </button>
-            </form>
-          )}
-        </div>
+        <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
+          Entrenamientos
+        </h1>
         {alumno && <p className="text-body">Hola, {alumno.nombre}.</p>}
       </header>
 
@@ -71,19 +56,6 @@ export default async function EntrenamientosPage() {
         periodoFin={alumno?.periodoFin ?? null}
         hoyISO={fechaISO(hoyArgentina())}
       />
-
-      {alumno && (
-        <div className="flex flex-col items-center gap-3">
-          <Link
-            href="/entrenamientos/cuestionario"
-            className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
-          >
-            <ClipboardList className="h-3.5 w-3.5" />
-            Mis datos
-          </Link>
-          <CambiarPassword />
-        </div>
-      )}
     </main>
   );
 }

@@ -44,6 +44,9 @@ export async function guardarPerfilAction(
   if (!alumno) {
     return { ok: false, error: "Sesión expirada. Volvé a iniciar sesión." };
   }
+  if (!alumno.activo) {
+    return { ok: false, error: "Tu acceso fue desactivado. Consultá con el profe." };
+  }
 
   const fechaNacimiento = texto(formData, "fechaNacimiento");
   const peso = numero(formData, "peso");
