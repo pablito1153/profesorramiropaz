@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ClipboardList, Lock, LogOut } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
+import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { getPlanAlumno, getUltimosRegistros } from "@/lib/rutinas";
 import { logout } from "@/app/login/actions";
 import { CambiarPassword } from "./CambiarPassword";
@@ -68,6 +69,7 @@ export default async function EntrenamientosPage() {
         ultimosRegistros={ultimosRegistros}
         periodoInicio={alumno?.periodoInicio ?? null}
         periodoFin={alumno?.periodoFin ?? null}
+        hoyISO={fechaISO(hoyArgentina())}
       />
 
       {alumno && (

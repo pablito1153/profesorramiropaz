@@ -28,33 +28,38 @@ export function EntrenamientoDashboard({
   ultimosRegistros,
   periodoInicio,
   periodoFin,
+  hoyISO,
 }: {
   plan: PlanAlumno;
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   periodoInicio: string | null;
   periodoFin: string | null;
+  hoyISO: string;
 }) {
   const { semanas, rachaActual, sesionesEsteMes } = plan;
 
+  // Busca el primer día pendiente (sin sesión) recorriendo las semanas en
+  // orden, y la semana a la que pertenece, para que el acordeón arranque
+  // abierto justo en esa semana: si abriéramos siempre semanas[0] pero el
+  // primer pendiente vive en la semana 2+ (ej. semana 1 ya completa),
+  // quedaría un día seleccionado dentro de una semana colapsada.
   const primerPendiente = useMemo(() => {
     for (const semana of semanas) {
       const dia = semana.dias.find((d) => !d.sesion);
-      if (dia) return dia.id;
+      if (dia) return { diaId: dia.id, numeroSemana: semana.numeroSemana };
     }
-    return semanas[0]?.dias[0]?.id ?? null;
+    const primeraSemana = semanas[0];
+    if (!primeraSemana) return null;
+    return { diaId: primeraSemana.dias[0]?.id ?? null, numeroSemana: primeraSemana.numeroSemana };
   }, [semanas]);
 
-  const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(primerPendiente);
-  const [semanaAbierta, setSemanaAbierta] = useState<number | null>(semanas[0]?.numeroSemana ?? null);
+  const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(primerPendiente?.diaId ?? null);
+  const [semanaAbierta, setSemanaAbierta] = useState<number | null>(primerPendiente?.numeroSemana ?? null);
 
   const diaSeleccionado: EntrenamientoDia | null =
     semanas.flatMap((s) => s.dias).find((d) => d.id === diaSeleccionadoId) ?? null;
   const tienePlanContenido = (diaSeleccionado?.bloques ?? []).some((b) => b.ejercicios.length > 0);
 
-  const hoyISO = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }, []);
   const diasParaVencer = periodoFin ? diasHasta(periodoFin, hoyISO) : null;
   const porVencer = diasParaVencer !== null && diasParaVencer >= 0 && diasParaVencer <= DIAS_AVISO_VENCIMIENTO;
   const cuentaVencida = diasParaVencer !== null && diasParaVencer < 0;
