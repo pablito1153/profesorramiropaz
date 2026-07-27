@@ -23,3 +23,21 @@ export function hoyArgentina(): Date {
 export function fechaISO(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+/**
+ * Igual que `fechaISO(hoyArgentina())` pero para un timestamp cualquiera (ej.
+ * `sesiones.created_at`): convierte ese instante a su día calendario en
+ * Argentina (GMT-3), no en el huso del servidor. Se usa para el heatmap y la
+ * racha, que ahora se calculan sobre cuándo se completó realmente un día
+ * (created_at) en vez de una fecha planificada.
+ */
+export function fechaISODesdeTimestamp(iso: string): string {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ZONA_HORARIA,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(iso));
+  const obtener = (tipo: "year" | "month" | "day") => partes.find((p) => p.type === tipo)?.value;
+  return `${obtener("year")}-${obtener("month")}-${obtener("day")}`;
+}
