@@ -31,7 +31,7 @@ Solo `app/admin/entrenamientos/constructor/TarjetaEjercicio.tsx` (los inputs
   se toca su código en esta ronda, así que ahí persiste el mismo problema de
   no poder escribir un guion desde el teclado numérico de un celular. Queda
   como trabajo pendiente conocido: extraer la lógica equivalente a
-  `EditorRepeticiones`/`PanelRepeticiones` (ver sección "Diseño" más abajo) a
+  `BadgeRepeticiones`/`PanelRepeticiones` (ver sección "Diseño" más abajo) a
   un componente compartido para que `GestionPlantillas.tsx` la reutilice, en
   vez de duplicar el arreglo ahí también.
 
@@ -52,30 +52,34 @@ deshabilita solo cuando `repeticiones` ya es variable) + `CampoRepeticiones`
 
 ### Después
 
-Un solo control, siguiendo el mismo patrón que ya usa la tarjeta para las
-observaciones (botón que abre una fila editable debajo, dentro de la misma
-tarjeta, ver `notaAbierta`):
+Dos piezas — `BadgeRepeticiones` (en la fila de cabecera) y `PanelRepeticiones`
+(debajo, sibling de esa fila) — coordinadas por un único estado `seriesAbierta`
+levantado en `TarjetaEjercicio`, siguiendo el mismo patrón que ya usa la tarjeta
+para las observaciones (`notaAbierta`: un botón en la cabecera que abre una fila
+editable de ancho completo debajo, no anidada dentro de la cabecera):
 
-- **Colapsado** (estado por defecto): un badge de solo lectura con
+- **Colapsado** (estado por defecto): `BadgeRepeticiones`, de solo lectura, con
   `formatearRepeticiones(series, repeticiones)` (`"4×10"` o `"8-8-6-4"`),
   clickeable (hover), con un ícono al lado (filas apiladas, p. ej. `Rows3` de
   lucide) que señala "editar por serie". Reemplaza tanto a `CampoNumero` como a
   `CampoRepeticiones` — ya no hay un campo de "series" separado, porque hoy ese
   campo ya termina siendo puramente derivado de la cantidad de valores de
   repeticiones en modo variable.
-- **Expandido** (al tocar el badge o el ícono, toggle igual que
-  `notaAbierta`): aparece debajo, dentro de la tarjeta, una fila con una cajita
-  numérica por serie (`inputMode="numeric"`, cada una un único entero — nunca
-  hace falta escribir un guion), más:
+- **Expandido** (al tocar el badge, toggle igual que `notaAbierta`):
+  `PanelRepeticiones` aparece como sibling de la fila de cabecera (mismo nivel
+  que el input de `notaAbierta`, no anidado dentro de la cabecera — así
+  `overflow-x-auto` tiene ancho de sobra para scrollear en vez de desbordar la
+  tarjeta), con una cajita numérica por serie (`inputMode="numeric"`, cada una
+  un único entero — nunca hace falta escribir un guion), más:
   - Botón `+` al final: agrega una serie, clonando el valor de la última cajita
     (o `10` si no hay ninguna).
   - Botón `–` al final: quita la última serie. Deshabilitado/oculto cuando
     queda 1 sola serie (mínimo).
-  - Tocar el badge de nuevo colapsa el editor.
+  - Tocar el badge de nuevo colapsa el panel.
 
   Cada cajita usa el mismo estilo visual (`w-11`, `bg-surface`) que el
-  `CampoNumero` actual, en una fila con `overflow-x-auto` para esquemas largos
-  (p. ej. 6-8 series) sin romper el layout de la tarjeta.
+  `CampoNumero` actual, en una fila de ancho completo con `overflow-x-auto`
+  para esquemas largos (p. ej. 6-8 series) sin romper el layout de la tarjeta.
 
 - **Estado flotante (arrastrando)**: sin cambios — sigue mostrando solo el
   badge de `formatearRepeticiones`, sin controles.
