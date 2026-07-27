@@ -43,3 +43,16 @@ export function repeticionesDeLaSerie(repeticiones: string, numeroSerie: number)
   const valores = parsearRepeticiones(repeticiones);
   return valores[numeroSerie - 1] ?? valores[0] ?? 0;
 }
+
+/** El array completo de reps objetivo, una entrada por serie — expande el valor uniforme si hace falta. */
+export function valoresPorSerie(series: number, repeticiones: string): number[] {
+  if (esRepeticionesVariable(repeticiones)) return parsearRepeticiones(repeticiones);
+  const valor = parsearRepeticiones(repeticiones)[0] ?? 0;
+  return Array.from({ length: series }, () => valor);
+}
+
+/** El string a guardar a partir de un array editado a mano: uniforme si todos los valores coinciden, variable si no. */
+export function arregloARepeticiones(valores: number[]): string {
+  const distintos = new Set(valores);
+  return distintos.size <= 1 ? String(valores[0] ?? 0) : valores.join("-");
+}
