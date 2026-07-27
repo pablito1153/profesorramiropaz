@@ -3,14 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import {
+  crearDia,
   duplicarRutinaDia,
   guardarRutinaDia,
   listarAlumnos,
+  listarDiasAlumno,
   listarEjercicios,
   listarEjerciciosEntrenadosAlumno,
   listarEjerciciosMasUtilizados,
   listarEjerciciosRecientes,
+  obtenerProximaSemana,
   obtenerRutinaAlumno,
+  reabrirDia,
+  renombrarDia,
   type BloqueBorradorPayload,
 } from "@/lib/rutina-admin";
 import { crearPlantillaDesdeEjercicios, listarPlantillas, obtenerPlantillaPorId, type Plantilla } from "@/lib/plantillas-admin";
@@ -125,17 +130,17 @@ export async function guardarRutinaDiaAction(
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
   const alumnoId = String(formData.get("alumnoId") ?? "");
-  const fecha = String(formData.get("fecha") ?? "");
+  const diaId = String(formData.get("diaId") ?? "");
   const crudo = String(formData.get("borrador") ?? "");
 
-  if (!alumnoId || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+  if (!alumnoId || !diaId) {
     return { ok: false, error: "Faltan datos." };
   }
 
   const bloques = parsearBorrador(crudo);
   if (!bloques) return { ok: false, error: "El borrador llegó incompleto o mal formado." };
 
-  const resultado = await guardarRutinaDia(alumnoId, fecha, bloques);
+  const resultado = await guardarRutinaDia(alumnoId, diaId, bloques);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
@@ -146,25 +151,78 @@ export async function guardarRutinaDiaAction(
 export type DuplicarRutinaDiaState = { ok: true } | { ok: false; error: string } | undefined;
 
 /**
- * Copia la rutina ya guardada de un día a otros días del mismo alumno,
- * reemplazando por completo lo que esos días tuvieran cargado (ver
- * duplicarRutinaDia en lib/rutina-admin.ts). El día de origen siempre se
- * lee de la base, nunca del borrador sin guardar del cliente.
+ * Copia la rutina ya guardada de un día a otras semanas del mismo alumno,
+ * creando un día nuevo en cada una (ver duplicarRutinaDia en
+ * lib/rutina-admin.ts). El día de origen siempre se lee de la base, nunca
+ * del borrador sin guardar del cliente.
  */
 export async function duplicarRutinaDiaAction(
   alumnoId: string,
-  fechaOrigen: string,
-  fechasDestino: string[],
+  diaIdOrigen: string,
+  numerosSemanaDestino: number[],
 ): Promise<DuplicarRutinaDiaState> {
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
-  if (!alumnoId || !/^\d{4}-\d{2}-\d{2}$/.test(fechaOrigen)) return { ok: false, error: "Faltan datos." };
-  if (fechasDestino.some((f) => !/^\d{4}-\d{2}-\d{2}$/.test(f))) return { ok: false, error: "Fecha inválida." };
+  if (!alumnoId || !diaIdOrigen) return { ok: false, error: "Faltan datos." };
+  if (numerosSemanaDestino.some((n) => !Number.isInteger(n) || n < 1)) {
+    return { ok: false, error: "Semana inválida." };
+  }
 
-  const resultado = await duplicarRutinaDia(alumnoId, fechaOrigen, fechasDestino);
+  const resultado = await duplicarRutinaDia(alumnoId, diaIdOrigen, numerosSemanaDestino);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
 
+  return { ok: true };
+}
+
+export async function listarDiasAlumnoAction(alumnoId: string) {
+  if (!(await getAdminActual())) return [];
+  return listarDiasAlumno(alumnoId);
+}
+
+export async function obtenerProximaSemanaAction(alumnoId: string) {
+  if (!(await getAdminActual())) return 1;
+  return obtenerProximaSemana(alumnoId);
+}
+
+export type CrearDiaState = { ok: true; id: string } | { ok: false; error: string } | undefined;
+
+export async function crearDiaAction(
+  alumnoId: string,
+  numeroSemana: number,
+  numeroDia: number | null,
+): Promise<CrearDiaState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!alumnoId || !Number.isInteger(numeroSemana) || numeroSemana < 1) {
+    return { ok: false, error: "Datos inválidos." };
+  }
+
+  const resultado = await crearDia(alumnoId, numeroSemana, numeroDia, null);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  return { ok: true, id: resultado.id };
+}
+
+export type AccionState = { ok: true } | { ok: false; error: string } | undefined;
+
+export async function renombrarDiaAction(alumnoId: string, diaId: string, nombre: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const resultado = await renombrarDia(diaId, nombre.trim() || null);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  return { ok: true };
+}
+
+export async function reabrirDiaAction(alumnoId: string, diaId: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const resultado = await reabrirDia(diaId);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
   return { ok: true };
 }
 
