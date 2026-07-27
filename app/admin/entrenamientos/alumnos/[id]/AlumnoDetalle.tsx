@@ -4,15 +4,14 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
-  Calendar,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ClipboardList,
   Eye,
   FileText,
   Loader2,
   Pencil,
+  Plus,
+  RotateCcw,
   Trash2,
   Trophy,
   User,
@@ -22,7 +21,7 @@ import {
 import { useConfirm } from "@/components/useConfirm";
 import { ConstructorRutina } from "@/app/admin/entrenamientos/constructor/ConstructorRutina";
 import type { Ejercicio } from "@/app/admin/entrenamientos/constructor/tipos";
-import type { AlumnoResumen, EstadoPeriodo } from "@/lib/rutina-admin";
+import type { AlumnoResumen, DiaAdmin, EstadoPeriodo } from "@/lib/rutina-admin";
 import type { BloquePlanificado, HistorialEjercicio, SesionRegistrada } from "@/lib/rutinas";
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
@@ -46,17 +45,13 @@ import {
   obtenerAlumnoAction,
   subirResultadoAntropometriaAction,
 } from "../actions";
-
-const DIAS_SEMANA = ["D", "L", "M", "M", "J", "V", "S"];
-
-function fechaISO(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function parsearFecha(fecha: string): Date {
-  const [anio, mes, dia] = fecha.split("-").map(Number);
-  return new Date(anio, mes - 1, dia);
-}
+import {
+  crearDiaAction,
+  listarDiasAlumnoAction,
+  obtenerProximaSemanaAction,
+  reabrirDiaAction,
+  renombrarDiaAction,
+} from "../../actions";
 
 const ESTADO_INFO: Record<EstadoPeriodo, { label: string; className: string }> = {
   vencido: { label: "Vencido", className: "bg-danger/15 text-danger" },
@@ -78,6 +73,7 @@ export function AlumnoDetalle({
   historial,
   perfil,
   resultadosAntropometriaInicial,
+  dias: diasIniciales,
 }: {
   alumnoInicial: AlumnoResumen;
   catalogo: Ejercicio[];
@@ -91,15 +87,24 @@ export function AlumnoDetalle({
   historial: HistorialEjercicio[];
   perfil: PerfilAlumnoData | null;
   resultadosAntropometriaInicial: ResultadoAntropometria[];
+  dias: DiaAdmin[];
 }) {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
 
   const [alumno, setAlumno] = useState(alumnoInicial);
   const [resultadosAntropometria, setResultadosAntropometria] = useState(resultadosAntropometriaInicial);
-  // Arranca en hoy: siempre hay un día abierto, así el constructor nunca
+  const [dias, setDias] = useState(diasIniciales);
+  // Arranca en el primer día pendiente (o el primero que haya, si no queda
+  // ninguno pendiente): siempre hay un día abierto, así el constructor nunca
   // aparece vacío esperando que elijas algo.
-  const [fechaSeleccionada, setFechaSeleccionada] = useState<string>(() => fechaISO(new Date()));
+  const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(
+    () => dias.find((d) => !d.completado)?.id ?? dias[0]?.id ?? null,
+  );
+
+  function recargarDias() {
+    listarDiasAlumnoAction(id).then(setDias);
+  }
   const [fichaAbierta, setFichaAbierta] = useState(false);
   // Arranca en modo "control" (solo lectura, para ver el rendimiento del
   // alumno) y no en edición: evita tocar la rutina sin querer solo por
@@ -109,8 +114,14 @@ export function AlumnoDetalle({
   const id = alumno.id;
   const estado = ESTADO_INFO[alumno.estadoPeriodo];
 
-  const selectorFecha = (
-    <SelectorSemana rutina={rutina} fechaSeleccionada={fechaSeleccionada} onSeleccionar={setFechaSeleccionada} />
+  const selectorDia = (
+    <SelectorSemanaDia
+      alumnoId={id}
+      dias={dias}
+      diaSeleccionadoId={diaSeleccionadoId}
+      onSeleccionar={setDiaSeleccionadoId}
+      onCambio={recargarDias}
+    />
   );
 
   return (
@@ -194,29 +205,37 @@ export function AlumnoDetalle({
         </div>
       )}
 
-      {modoEdicion ? (
+      {!diaSeleccionadoId ? (
+        <div className="flex flex-col gap-3">
+          {selectorDia}
+          <p className="rounded-lg bg-surface p-5 text-center text-sm text-muted">
+            Todavía no hay ningún día cargado. Agregá la primera semana arriba.
+          </p>
+        </div>
+      ) : modoEdicion ? (
         <ConstructorRutina
-          key={fechaSeleccionada}
+          key={diaSeleccionadoId}
           alumnoId={id}
-          fecha={fechaSeleccionada}
-          periodoInicio={alumno.periodoInicio}
-          periodoFin={alumno.periodoFin}
-          bloquesIniciales={rutina[fechaSeleccionada] ?? []}
+          diaId={diaSeleccionadoId}
+          dia={dias.find((d) => d.id === diaSeleccionadoId)!}
+          bloquesIniciales={rutina[diaSeleccionadoId] ?? []}
           catalogo={catalogo}
           recientes={recientes}
           masUtilizados={masUtilizados}
           entrenados={entrenados}
           plantillas={plantillas}
           plantillasDia={plantillasDia}
-          selectorFecha={selectorFecha}
+          semanasDisponibles={[...new Set(dias.map((d) => d.numeroSemana))]}
+          selectorDia={selectorDia}
+          onRenombrado={recargarDias}
         />
       ) : (
         <ControlDia
-          fecha={fechaSeleccionada}
-          plan={rutina[fechaSeleccionada] ?? []}
-          sesion={sesiones[fechaSeleccionada]}
+          dia={dias.find((d) => d.id === diaSeleccionadoId)!}
+          plan={rutina[diaSeleccionadoId] ?? []}
+          sesion={sesiones[diaSeleccionadoId]}
           catalogo={catalogo}
-          selectorFecha={selectorFecha}
+          selectorDia={selectorDia}
         />
       )}
     </div>
@@ -224,135 +243,146 @@ export function AlumnoDetalle({
 }
 
 /**
- * Selector de día: tira de 7 días navegable por semana, con un ícono de
- * calendario para saltar a cualquier fecha puntual. Mismo lenguaje visual que
- * el carrusel de `/entrenamientos` (EntrenamientoDashboard.tsx) del lado del
- * alumno, en vez de la grilla de mes completo que antes se comía todo el
- * ancho con celdas gigantes.
+ * Navegación semana → día: reemplaza la tira de 7 días por fecha calendario.
+ * Cada semana es colapsable; dentro, los días (completados en verde,
+ * pendientes en gris) con acciones para agregar el siguiente día/semana,
+ * renombrar y reabrir un día completado.
  */
-function SelectorSemana({
-  rutina,
-  fechaSeleccionada,
+function SelectorSemanaDia({
+  alumnoId,
+  dias,
+  diaSeleccionadoId,
   onSeleccionar,
+  onCambio,
 }: {
-  rutina: Record<string, BloquePlanificado[]>;
-  fechaSeleccionada: string;
-  onSeleccionar: (fecha: string) => void;
+  alumnoId: string;
+  dias: DiaAdmin[];
+  diaSeleccionadoId: string | null;
+  onSeleccionar: (id: string) => void;
+  onCambio: () => void;
 }) {
-  const hoy = fechaISO(new Date());
-  // Ancla de qué semana se muestra: arranca en la fecha seleccionada, pero
-  // después vive sola (moverSemana la cambia sin tocar fechaSeleccionada),
-  // así "mirar" la semana que viene no fuerza a elegir un día todavía.
-  const [ancla, setAncla] = useState(fechaSeleccionada);
-  const [pickerAbierto, setPickerAbierto] = useState(false);
+  const { confirm, dialog } = useConfirm();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
-  const dias = useMemo(() => {
-    const referencia = parsearFecha(ancla);
-    const inicio = new Date(referencia);
-    inicio.setDate(referencia.getDate() - referencia.getDay());
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(inicio);
-      d.setDate(inicio.getDate() + i);
-      return d;
-    });
-  }, [ancla]);
-
-  const rangoLabel = useMemo(() => {
-    const primero = dias[0];
-    const ultimo = dias[6];
-    const mesUltimo = ultimo.toLocaleDateString("es-AR", { month: "short" });
-    return primero.getMonth() === ultimo.getMonth()
-      ? `${primero.getDate()}–${ultimo.getDate()} ${mesUltimo}`
-      : `${primero.getDate()} ${primero.toLocaleDateString("es-AR", { month: "short" })} – ${ultimo.getDate()} ${mesUltimo}`;
+  const semanas = useMemo(() => {
+    const porSemana = new Map<number, DiaAdmin[]>();
+    for (const d of dias) {
+      const lista = porSemana.get(d.numeroSemana) ?? [];
+      lista.push(d);
+      porSemana.set(d.numeroSemana, lista);
+    }
+    return [...porSemana.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([numeroSemana, dias]) => ({ numeroSemana, dias: dias.sort((a, b) => a.numeroDia - b.numeroDia) }));
   }, [dias]);
 
-  function moverSemana(delta: number) {
-    const d = parsearFecha(ancla);
-    d.setDate(d.getDate() + delta * 7);
-    setAncla(fechaISO(d));
+  function agregarDia(numeroSemana: number) {
+    setError(null);
+    startTransition(async () => {
+      const res = await crearDiaAction(alumnoId, numeroSemana, null);
+      if (res?.ok) {
+        onCambio();
+        onSeleccionar(res.id);
+      } else {
+        setError(res?.error ?? "No se pudo crear el día.");
+      }
+    });
   }
 
-  function elegir(fecha: string) {
-    onSeleccionar(fecha);
-    setAncla(fecha);
-    setPickerAbierto(false);
+  function agregarSemana() {
+    setError(null);
+    startTransition(async () => {
+      const proxima = await obtenerProximaSemanaAction(alumnoId);
+      const res = await crearDiaAction(alumnoId, proxima, 1);
+      if (res?.ok) {
+        onCambio();
+        onSeleccionar(res.id);
+      } else {
+        setError(res?.error ?? "No se pudo crear la semana.");
+      }
+    });
+  }
+
+  async function reabrir(dia: DiaAdmin) {
+    const ok = await confirm({
+      title: "¿Reabrir este día?",
+      description: `Se va a borrar lo que el alumno cargó para el Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}. No se puede deshacer.`,
+      confirmLabel: "Reabrir",
+    });
+    if (!ok) return;
+    startTransition(async () => {
+      const res = await reabrirDiaAction(alumnoId, dia.id);
+      if (res?.ok) onCambio();
+      else setError(res?.error ?? "No se pudo reabrir el día.");
+    });
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-lg bg-surface p-3">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => moverSemana(-1)}
-          className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
-          aria-label="Semana anterior"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
+    <section className="flex flex-col gap-3 rounded-lg bg-surface p-3">
+      {dialog}
+      {error && <p className="text-xs text-danger">{error}</p>}
 
-        <div className="relative flex items-center gap-1.5">
-          <span className="text-sm font-bold uppercase tracking-wide text-ink">{rangoLabel}</span>
-          <button
-            type="button"
-            onClick={() => setPickerAbierto((v) => !v)}
-            aria-label="Ir a una fecha puntual"
-            aria-expanded={pickerAbierto}
-            className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
-          >
-            <Calendar className="h-3.5 w-3.5" />
-          </button>
-          {pickerAbierto && (
-            <input
-              type="date"
-              autoFocus
-              value={fechaSeleccionada}
-              onChange={(e) => e.target.value && elegir(e.target.value)}
-              onBlur={() => setPickerAbierto(false)}
-              className="hover-field absolute left-1/2 top-full z-10 mt-1.5 -translate-x-1/2 rounded-md bg-surface-high px-2 py-1.5 text-xs text-ink outline-none focus:ring-2 focus:ring-blue-light"
-            />
-          )}
+      {semanas.map((semana) => (
+        <div key={semana.numeroSemana} className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Semana {semana.numeroSemana}</span>
+            {semana.dias.length < 5 && (
+              <button
+                type="button"
+                onClick={() => agregarDia(semana.numeroSemana)}
+                disabled={pending}
+                className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light disabled:opacity-50"
+              >
+                <Plus className="h-3 w-3" />
+                Día
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-5 gap-1.5">
+            {semana.dias.map((dia) => {
+              const seleccionado = dia.id === diaSeleccionadoId;
+              return (
+                <div key={dia.id} className="group relative">
+                  <button
+                    type="button"
+                    onClick={() => onSeleccionar(dia.id)}
+                    aria-pressed={seleccionado}
+                    title={dia.nombre ?? undefined}
+                    className={`hover-select flex w-full flex-col items-center gap-0.5 rounded-md p-1.5 text-center transition-colors ${
+                      dia.completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"
+                    } ${seleccionado ? "ring-2 ring-inset ring-blue-light" : ""}`}
+                  >
+                    <span className="text-sm font-extrabold">{dia.numeroDia}</span>
+                  </button>
+                  {dia.completado && (
+                    <button
+                      type="button"
+                      onClick={() => reabrir(dia)}
+                      disabled={pending}
+                      aria-label={`Reabrir Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
+                      title="Reabrir día"
+                      className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-surface text-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
+      ))}
 
-        <button
-          type="button"
-          onClick={() => moverSemana(1)}
-          className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light"
-          aria-label="Semana siguiente"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
-
-      <div className="grid grid-cols-7 gap-1.5">
-        {dias.map((d) => {
-          const fecha = fechaISO(d);
-          const esHoy = fecha === hoy;
-          const seleccionada = fecha === fechaSeleccionada;
-          const tieneRutina = (rutina[fecha] ?? []).some((b) => b.ejercicios.length > 0);
-          return (
-            <button
-              key={fecha}
-              type="button"
-              onClick={() => elegir(fecha)}
-              aria-pressed={seleccionada}
-              aria-current={esHoy ? "date" : undefined}
-              className={`hover-select flex flex-col items-center gap-0.5 rounded-md p-1.5 text-center transition-colors ${
-                seleccionada
-                  ? "glow-blue bg-blue text-ink"
-                  : `bg-surface-high text-body ${esHoy ? "ring-1 ring-inset ring-blue-light" : ""}`
-              }`}
-            >
-              <span className="text-[0.6rem] font-bold uppercase tracking-wide opacity-70">
-                {DIAS_SEMANA[d.getDay()]}
-              </span>
-              <span className="text-sm font-extrabold">{d.getDate()}</span>
-              {tieneRutina && (
-                <span className={`h-1 w-1 rounded-full ${seleccionada ? "bg-ink" : "bg-blue-light"}`} />
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <button
+        type="button"
+        onClick={agregarSemana}
+        disabled={pending}
+        className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-surface-high py-2 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
+      >
+        <Plus className="h-3.5 w-3.5" />
+        Agregar semana
+      </button>
     </section>
   );
 }
