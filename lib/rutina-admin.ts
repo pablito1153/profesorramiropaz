@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
-import { hoyArgentina, fechaISO } from "./fecha";
+import { hoyArgentina, fechaISO, fechaISODesdeTimestamp } from "./fecha";
 import type {
   BloquePlanificado,
   EjercicioPlanificado,
@@ -27,6 +27,107 @@ export type Ejercicio = {
   favorito: boolean;
   media: MediaEjercicio[];
 };
+
+export type DiaAdmin = {
+  id: string;
+  numeroSemana: number;
+  numeroDia: number;
+  nombre: string | null;
+  completado: boolean;
+};
+
+const MAX_DIAS_POR_SEMANA = 5;
+
+/** Todos los días del plan de un alumno, con si ya están completados (existe sesión). */
+export async function listarDiasAlumno(alumnoId: string): Promise<DiaAdmin[]> {
+  if (!supabaseAdmin) return [];
+
+  const [{ data: diaRows }, { data: sesionRows }] = await Promise.all([
+    supabaseAdmin
+      .from("entrenamiento_dias")
+      .select("id, numero_semana, numero_dia, nombre")
+      .eq("alumno_id", alumnoId)
+      .order("numero_semana", { ascending: true })
+      .order("numero_dia", { ascending: true }),
+    supabaseAdmin.from("sesiones").select("dia_id").eq("alumno_id", alumnoId),
+  ]);
+
+  const diasCompletados = new Set((sesionRows ?? []).map((s: { dia_id: string }) => s.dia_id));
+
+  return (diaRows ?? []).map((d: { id: string; numero_semana: number; numero_dia: number; nombre: string | null }) => ({
+    id: d.id,
+    numeroSemana: d.numero_semana,
+    numeroDia: d.numero_dia,
+    nombre: d.nombre,
+    completado: diasCompletados.has(d.id),
+  }));
+}
+
+/**
+ * Crea un día nuevo. Si `numeroDia` es null, usa el próximo libre de esa
+ * semana (tope `MAX_DIAS_POR_SEMANA`). Se usa tanto para "+ Agregar día"
+ * (semana existente) como "+ Agregar semana" (numeroSemana = max + 1,
+ * numeroDia = null → sale 1).
+ */
+export async function crearDia(
+  alumnoId: string,
+  numeroSemana: number,
+  numeroDia: number | null,
+  nombre: string | null,
+): Promise<{ id: string } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  let dia = numeroDia;
+  if (dia === null) {
+    const { data } = await supabaseAdmin
+      .from("entrenamiento_dias")
+      .select("numero_dia")
+      .eq("alumno_id", alumnoId)
+      .eq("numero_semana", numeroSemana)
+      .order("numero_dia", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    dia = Number(data?.numero_dia ?? 0) + 1;
+  }
+  if (dia > MAX_DIAS_POR_SEMANA) return { error: `Esta semana ya tiene el máximo de ${MAX_DIAS_POR_SEMANA} días.` };
+
+  const { data, error } = await supabaseAdmin
+    .from("entrenamiento_dias")
+    .insert({ alumno_id: alumnoId, numero_semana: numeroSemana, numero_dia: dia, nombre })
+    .select("id")
+    .single();
+  if (error || !data) return { error: "No se pudo crear el día." };
+
+  return { id: data.id };
+}
+
+/** Próximo número de semana para "+ Agregar semana" (1 si el alumno no tiene ninguna todavía). */
+export async function obtenerProximaSemana(alumnoId: string): Promise<number> {
+  if (!supabaseAdmin) return 1;
+  const { data } = await supabaseAdmin
+    .from("entrenamiento_dias")
+    .select("numero_semana")
+    .eq("alumno_id", alumnoId)
+    .order("numero_semana", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data?.numero_semana ?? 0) + 1;
+}
+
+export async function renombrarDia(diaId: string, nombre: string | null): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  const { error } = await supabaseAdmin.from("entrenamiento_dias").update({ nombre }).eq("id", diaId);
+  if (error) return { error: "No se pudo renombrar el día." };
+  return { ok: true };
+}
+
+/** Borra la sesión del día (irreversible): lo que el alumno cargó se pierde y el día vuelve a estar disponible para completarse de nuevo. */
+export async function reabrirDia(diaId: string): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  const { error } = await supabaseAdmin.from("sesiones").delete().eq("dia_id", diaId);
+  if (error) return { error: "No se pudo reabrir el día." };
+  return { ok: true };
+}
 
 type MediaRow = { id: string; tipo: "imagen" | "youtube"; valor: string; orden: number };
 
@@ -229,17 +330,16 @@ export async function listarEjerciciosEntrenadosAlumno(
   return adjuntarMedia(data ?? []);
 }
 
-/** Plan de un alumno (bloques con sus ejercicios) agrupado por fecha puntual ("YYYY-MM-DD"). */
+/** Plan de un alumno (bloques con sus ejercicios) agrupado por día (`dia_id`). */
 export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<string, BloquePlanificado[]>> {
   if (!supabaseAdmin) return {};
 
   const { data } = await supabaseAdmin
     .from("rutina_bloques")
     .select(
-      "id, fecha, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, ejercicio_id, ejercicios(nombre))",
+      "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, ejercicio_id, ejercicios(nombre))",
     )
     .eq("alumno_id", alumnoId)
-    .order("fecha", { ascending: true })
     .order("orden", { ascending: true })
     .order("orden", { referencedTable: "rutina_ejercicios", ascending: true });
 
@@ -253,11 +353,11 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
     ejercicios: { nombre: string } | { nombre: string }[] | null;
   };
 
-  const porFecha: Record<string, BloquePlanificado[]> = {};
+  const porDia: Record<string, BloquePlanificado[]> = {};
   for (const row of data ?? []) {
     const r = row as {
       id: string;
-      fecha: string;
+      dia_id: string;
       nombre: string;
       orden: number;
       rutina_ejercicios: EjercicioRow[] | null;
@@ -279,16 +379,16 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
       })
       .sort((a, b) => a.orden - b.orden);
 
-    (porFecha[r.fecha] ??= []).push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
+    (porDia[r.dia_id] ??= []).push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
   }
-  return porFecha;
+  return porDia;
 }
 
 /**
  * Lo que el alumno efectivamente registró (peso/reps/RPE/comentario por
- * ejercicio y serie, más el comentario del día), para todas las fechas,
- * agrupado por fecha puntual. Es el equivalente admin de las sesiones que
- * `getDetalleSemana` (lib/rutinas.ts) trae para el propio alumno, con
+ * ejercicio y serie, más el comentario del día), para todos los días,
+ * agrupado por `dia_id`. Es el equivalente admin de las sesiones que
+ * `getPlanAlumno` (lib/rutinas.ts) trae para el propio alumno, con
  * `supabaseAdmin` en vez del cliente con RLS. Se usa en el modo "control"
  * del panel de admin, para ver el rendimiento sin entrar a editar.
  */
@@ -298,14 +398,14 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
   const { data } = await supabaseAdmin
     .from("sesiones")
     .select(
-      "fecha, comentario, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+      "dia_id, comentario, created_at, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
     )
-    .eq("alumno_id", alumnoId)
-    .order("fecha", { ascending: true });
+    .eq("alumno_id", alumnoId);
 
   type Row = {
-    fecha: string;
+    dia_id: string;
     comentario: string | null;
+    created_at: string;
     sesion_ejercicios: {
       ejercicio_id: string;
       rutina_ejercicio_id: string | null;
@@ -316,10 +416,10 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
     }[];
   };
 
-  const porFecha: Record<string, SesionRegistrada> = {};
+  const porDia: Record<string, SesionRegistrada> = {};
   for (const row of (data ?? []) as Row[]) {
-    porFecha[row.fecha] = {
-      fecha: row.fecha,
+    porDia[row.dia_id] = {
+      fecha: fechaISODesdeTimestamp(row.created_at),
       comentario: row.comentario,
       ejercicios: (row.sesion_ejercicios ?? []).map((se) => {
         const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
@@ -341,7 +441,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
     };
   }
 
-  return porFecha;
+  return porDia;
 }
 
 export type EjercicioBorradorPayload = {
@@ -371,18 +471,19 @@ export type BloqueBorradorPayload = {
  * La diferencia (update de lo existente conservando el id, insert de lo nuevo,
  * delete de lo sobrante al final) vive en el RPC `guardar_rutina_dia`: el
  * cliente JS de Supabase no puede abrir una transacción multi-statement, así
- * que la atomicidad tiene que estar del lado de Postgres.
+ * que la atomicidad tiene que estar del lado de Postgres. El RPC rechaza el
+ * guardado si el día ya tiene una sesión (ya fue completado).
  */
 export async function guardarRutinaDia(
   alumnoId: string,
-  fecha: string,
+  diaId: string,
   bloques: BloqueBorradorPayload[],
 ): Promise<{ bloques: BloquePlanificado[] } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
   const { data, error } = await supabaseAdmin.rpc("guardar_rutina_dia", {
     p_alumno_id: alumnoId,
-    p_fecha: fecha,
+    p_dia_id: diaId,
     p_bloques: bloques,
   });
 
@@ -427,24 +528,22 @@ export async function guardarRutinaDia(
 }
 
 /**
- * Duplica la rutina ya guardada de un día a otros días del mismo alumno,
- * reemplazando por completo lo que esos días tuvieran cargado. Reusa
+ * Duplica la rutina ya guardada de un día del alumno a otras semanas,
+ * creando SIEMPRE un día nuevo (nunca sobreescribe uno existente, completado
+ * o no) en el próximo número de día libre de cada semana destino. Reusa
  * `guardarRutinaDia` (mismo RPC por diferencia) con `id: null` en todo el
- * payload: al no matchear ningún id existente en el día destino, la
- * diferencia inserta todo como nuevo y borra lo que sobra — el destino
- * termina idéntico al origen. Cada copia queda independiente: editarla
- * después no afecta al día de origen ni a las demás copias.
+ * payload, sobre el día recién creado.
  */
 export async function duplicarRutinaDia(
   alumnoId: string,
-  fechaOrigen: string,
-  fechasDestino: string[],
+  diaIdOrigen: string,
+  numerosSemanaDestino: number[],
 ): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
-  if (fechasDestino.length === 0) return { error: "Elegí al menos un día." };
+  if (numerosSemanaDestino.length === 0) return { error: "Elegí al menos una semana." };
 
   const rutina = await obtenerRutinaAlumno(alumnoId);
-  const bloquesOrigen = rutina[fechaOrigen] ?? [];
+  const bloquesOrigen = rutina[diaIdOrigen] ?? [];
   if (bloquesOrigen.length === 0) return { error: "Ese día no tiene ninguna rutina cargada para duplicar." };
 
   const payload: BloqueBorradorPayload[] = bloquesOrigen.map((b) => ({
@@ -459,9 +558,12 @@ export async function duplicarRutinaDia(
     })),
   }));
 
-  for (const fecha of fechasDestino) {
-    const resultado = await guardarRutinaDia(alumnoId, fecha, payload);
-    if ("error" in resultado) return { error: `No se pudo duplicar al ${fecha}: ${resultado.error}` };
+  for (const numeroSemana of numerosSemanaDestino) {
+    const nuevoDia = await crearDia(alumnoId, numeroSemana, null, null);
+    if ("error" in nuevoDia) return { error: `No se pudo duplicar a la semana ${numeroSemana}: ${nuevoDia.error}` };
+
+    const resultado = await guardarRutinaDia(alumnoId, nuevoDia.id, payload);
+    if ("error" in resultado) return { error: `No se pudo duplicar a la semana ${numeroSemana}: ${resultado.error}` };
   }
 
   return { ok: true };
@@ -478,13 +580,13 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
   const { data } = await supabaseAdmin
     .from("sesiones")
     .select(
-      "fecha, sesion_ejercicios(ejercicio_id, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+      "created_at, sesion_ejercicios(ejercicio_id, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
     )
     .eq("alumno_id", alumnoId)
-    .order("fecha", { ascending: false });
+    .order("created_at", { ascending: false });
 
   type Row = {
-    fecha: string;
+    created_at: string;
     sesion_ejercicios: {
       ejercicio_id: string;
       ejercicios: { nombre: string } | { nombre: string }[] | null;
@@ -495,6 +597,7 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
   const porEjercicio = new Map<string, HistorialEjercicio>();
 
   for (const row of (data ?? []) as Row[]) {
+    const fecha = fechaISODesdeTimestamp(row.created_at);
     for (const se of row.sesion_ejercicios ?? []) {
       const series = (se.sesion_series ?? [])
         .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
@@ -507,14 +610,14 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
 
       const entrada = porEjercicio.get(se.ejercicio_id);
       if (entrada) {
-        entrada.sesiones.push({ fecha: row.fecha, series });
+        entrada.sesiones.push({ fecha, series });
         entrada.mejorPeso = Math.max(entrada.mejorPeso, maxSerie);
       } else {
         porEjercicio.set(se.ejercicio_id, {
           ejercicioId: se.ejercicio_id,
           nombre,
           mejorPeso: maxSerie,
-          sesiones: [{ fecha: row.fecha, series }],
+          sesiones: [{ fecha, series }],
         });
       }
     }
