@@ -33,6 +33,7 @@ export function TarjetaEjercicio({
   flotante?: boolean;
 }) {
   const [notaAbierta, setNotaAbierta] = useState(Boolean(ejercicio.observaciones));
+  const [seriesAbierta, setSeriesAbierta] = useState(false);
 
   return (
     <div
@@ -62,11 +63,12 @@ export function TarjetaEjercicio({
             {formatearRepeticiones(ejercicio.series, ejercicio.repeticiones)}
           </span>
         ) : (
-          <EditorRepeticiones
+          <BadgeRepeticiones
             nombreEjercicio={ejercicio.nombre}
             series={ejercicio.series}
             repeticiones={ejercicio.repeticiones}
-            onCambiar={(series, repeticiones) => onCambiar?.({ series, repeticiones })}
+            abierto={seriesAbierta}
+            onToggle={() => setSeriesAbierta((v) => !v)}
           />
         )}
 
@@ -101,6 +103,15 @@ export function TarjetaEjercicio({
         )}
       </div>
 
+      {!flotante && seriesAbierta && (
+        <PanelRepeticiones
+          nombreEjercicio={ejercicio.nombre}
+          series={ejercicio.series}
+          repeticiones={ejercicio.repeticiones}
+          onCambiar={(series, repeticiones) => onCambiar?.({ series, repeticiones })}
+        />
+      )}
+
       {!flotante && notaAbierta && (
         <input
           type="text"
@@ -118,14 +129,53 @@ export function TarjetaEjercicio({
 }
 
 /**
- * Badge colapsado con el resumen ("4×10" o "8-8-6-4"); al tocarlo se abre
- * una cajita numérica por serie debajo, dentro de la misma tarjeta — mismo
- * patrón que el campo de observaciones (ver `notaAbierta` más arriba). Cada
- * cajita es un entero simple: nunca hace falta escribir un guion a mano
- * (antes era el único punto de entrada del formato variable, y en el
- * teclado numérico de un celular no hay tecla de guion).
+ * Badge colapsado con el resumen ("4×10" o "8-8-6-4"), vive en la fila de
+ * cabecera de la tarjeta. Al tocarlo abre `PanelRepeticiones` — pero ese
+ * panel se renderiza como hermano de la fila de cabecera, no adentro (mismo
+ * lugar donde aparece el input de observaciones cuando `notaAbierta` está
+ * activo), para que pueda ocupar todo el ancho de la tarjeta. El estado
+ * `abierto` vive en `TarjetaEjercicio` junto a `notaAbierta` para que ambas
+ * piezas se mantengan coordinadas.
  */
-function EditorRepeticiones({
+function BadgeRepeticiones({
+  nombreEjercicio,
+  series,
+  repeticiones,
+  abierto,
+  onToggle,
+}: {
+  nombreEjercicio: string;
+  series: number;
+  repeticiones: string;
+  abierto: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={abierto}
+      aria-label={`Editar series y repeticiones de ${nombreEjercicio}`}
+      className={`flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors ${
+        abierto ? "bg-blue-light/20 text-blue-light" : "bg-surface text-ink hover:text-blue-light"
+      }`}
+    >
+      {formatearRepeticiones(series, repeticiones)}
+      <Rows3 className="h-3 w-3" />
+    </button>
+  );
+}
+
+/**
+ * Cajita numérica por serie, una vez que `BadgeRepeticiones` se tocó. Se
+ * renderiza a todo el ancho de la tarjeta (hermano de la fila de cabecera,
+ * no adentro) para que `overflow-x-auto` tenga espacio real donde scrollear
+ * si hay más series de las que entran. Cada cajita es un entero simple:
+ * nunca hace falta escribir un guion a mano (antes era el único punto de
+ * entrada del formato variable, y en el teclado numérico de un celular no
+ * hay tecla de guion).
+ */
+function PanelRepeticiones({
   nombreEjercicio,
   series,
   repeticiones,
@@ -136,7 +186,6 @@ function EditorRepeticiones({
   repeticiones: string;
   onCambiar: (series: number, repeticiones: string) => void;
 }) {
-  const [abierto, setAbierto] = useState(false);
   const valores = valoresPorSerie(series, repeticiones);
 
   function cambiarValor(indice: number, nuevoValor: number) {
@@ -156,56 +205,39 @@ function EditorRepeticiones({
   }
 
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1.5">
+    <div className="scroll-blue flex w-full items-center gap-1 overflow-x-auto rounded-md bg-surface p-1.5">
+      {valores.map((valor, indice) => (
+        <input
+          key={indice}
+          type="number"
+          inputMode="numeric"
+          min="1"
+          value={valor}
+          aria-label={`Serie ${indice + 1} de ${nombreEjercicio}`}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            cambiarValor(indice, Number.isFinite(n) && n > 0 ? Math.floor(n) : 1);
+          }}
+          className="hover-field w-11 shrink-0 rounded-md bg-surface-high px-1 py-1 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
+        />
+      ))}
       <button
         type="button"
-        onClick={() => setAbierto((v) => !v)}
-        aria-pressed={abierto}
-        aria-label={`Editar series y repeticiones de ${nombreEjercicio}`}
-        className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors ${
-          abierto ? "bg-blue-light/20 text-blue-light" : "bg-surface text-ink hover:text-blue-light"
-        }`}
+        onClick={quitarSerie}
+        disabled={valores.length <= 1}
+        aria-label="Quitar última serie"
+        className="shrink-0 rounded-md p-1 text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
       >
-        {formatearRepeticiones(series, repeticiones)}
-        <Rows3 className="h-3 w-3" />
+        <Minus className="h-3.5 w-3.5" />
       </button>
-
-      {abierto && (
-        <div className="scroll-blue flex items-center gap-1 overflow-x-auto rounded-md bg-surface p-1.5">
-          {valores.map((valor, indice) => (
-            <input
-              key={indice}
-              type="number"
-              inputMode="numeric"
-              min="1"
-              value={valor}
-              aria-label={`Serie ${indice + 1} de ${nombreEjercicio}`}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                cambiarValor(indice, Number.isFinite(n) && n > 0 ? Math.floor(n) : 1);
-              }}
-              className="hover-field w-11 shrink-0 rounded-md bg-surface-high px-1 py-1 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
-            />
-          ))}
-          <button
-            type="button"
-            onClick={quitarSerie}
-            disabled={valores.length <= 1}
-            aria-label="Quitar última serie"
-            className="shrink-0 rounded-md p-1 text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={agregarSerie}
-            aria-label="Agregar serie"
-            className="shrink-0 rounded-md p-1 text-muted transition-colors hover:text-blue-light"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+      <button
+        type="button"
+        onClick={agregarSerie}
+        aria-label="Agregar serie"
+        className="shrink-0 rounded-md p-1 text-muted transition-colors hover:text-blue-light"
+      >
+        <Plus className="h-3.5 w-3.5" />
+      </button>
     </div>
   );
 }

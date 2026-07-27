@@ -14,14 +14,26 @@ usar la función que ya existe.
 ## Alcance
 
 Solo `app/admin/entrenamientos/constructor/TarjetaEjercicio.tsx` (los inputs
-`CampoNumero` y `CampoRepeticiones`). Confirmado que es el único componente que
-edita `series`/`repeticiones` en toda la app:
+`CampoNumero` y `CampoRepeticiones`).
 
 - Las plantillas de día se crean *desde* el constructor ("Guardar día como
   plantilla"), no tienen su propio editor.
 - `ControlDia.tsx`, `PlanSoloLectura.tsx`, `RegistrarEntrenamiento.tsx` y
   `GestionPlantillasDia.tsx` solo muestran el valor ya guardado, con
   `formatearRepeticiones` / `repeticionesDeLaSerie`.
+- **No es el único punto de edición de `series`/`repeticiones` en la app**:
+  `app/admin/entrenamientos/plantillas/GestionPlantillas.tsx` ("Plantillas de
+  bloque") tiene dos copias del mismo patrón viejo — un campo de texto de
+  repeticiones (`type="text" inputMode="numeric"`) más un campo de series que
+  se deshabilita solo cuando las repeticiones ya son variables — en su
+  formulario de agregar ejercicio (~líneas 392-418) y en el de editar ejercicio
+  (~líneas 297-322). Ese archivo queda **fuera de alcance de este cambio**: no
+  se toca su código en esta ronda, así que ahí persiste el mismo problema de
+  no poder escribir un guion desde el teclado numérico de un celular. Queda
+  como trabajo pendiente conocido: extraer la lógica equivalente a
+  `EditorRepeticiones`/`PanelRepeticiones` (ver sección "Diseño" más abajo) a
+  un componente compartido para que `GestionPlantillas.tsx` la reutilice, en
+  vez de duplicar el arreglo ahí también.
 
 **Sin cambios de datos ni de servidor**: `EjercicioBorrador.repeticiones` sigue
 siendo `string` en el mismo formato, y la validación existente en
