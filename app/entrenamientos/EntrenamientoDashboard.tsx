@@ -1,29 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import {
-  AlertTriangle,
-  CalendarCheck,
-  CalendarClock,
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Dumbbell,
-  Flame,
-  History,
-  Lock,
-  Moon,
-} from "lucide-react";
-import type {
-  BloquePlanificado,
-  DiaEntrenamiento,
-  ResumenEntrenamiento,
-  SesionRegistrada,
-  UltimoRegistroEjercicio,
-} from "@/lib/rutinas";
-import { obtenerSemanaAction } from "./actions";
+import { useMemo, useState } from "react";
+import { AlertTriangle, CalendarDays, ChevronDown, Dumbbell, Flame, History, Lock } from "lucide-react";
+import type { EntrenamientoDia, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
 
@@ -32,112 +12,52 @@ function parsearFecha(fecha: string): Date {
   return new Date(anio, mes - 1, dia);
 }
 
-function sumarDias(fecha: string, dias: number): string {
-  const d = parsearFecha(fecha);
-  d.setDate(d.getDate() + dias);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 function fechaCorta(fecha: string): string {
   return parsearFecha(fecha).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" });
 }
 
 const DIAS_AVISO_VENCIMIENTO = 7;
 
-/** Días hasta que venza el período (puede dar 0 o negativo si ya venció). */
 function diasHasta(fecha: string, hoyISO: string): number {
   const MS_POR_DIA = 1000 * 60 * 60 * 24;
   return Math.round((parsearFecha(fecha).getTime() - parsearFecha(hoyISO).getTime()) / MS_POR_DIA);
 }
 
 export function EntrenamientoDashboard({
-  resumen,
-  planPorFecha,
-  sesionesPorFecha,
+  plan,
   ultimosRegistros,
   periodoInicio,
   periodoFin,
 }: {
-  resumen: ResumenEntrenamiento;
-  planPorFecha: Record<string, BloquePlanificado[]>;
-  sesionesPorFecha: Record<string, SesionRegistrada>;
+  plan: PlanAlumno;
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   periodoInicio: string | null;
   periodoFin: string | null;
 }) {
-  const { hoyISO, sesionesEstaSemana, sesionesEsteMes, rachaActual } = resumen;
+  const { semanas, rachaActual, sesionesEsteMes } = plan;
 
-  const [semana, setSemana] = useState<DiaEntrenamiento[]>(resumen.semana);
-  const [planDia, setPlanDia] = useState(planPorFecha);
-  const [sesionesDia, setSesionesDia] = useState(sesionesPorFecha);
-  const [cargandoSemana, setCargandoSemana] = useState(false);
-
-  const hoy = resumen.semana.find((d) => d.fecha === hoyISO);
-  const [seleccionada, setSeleccionada] = useState(hoy?.fecha ?? resumen.semana[0].fecha);
-
-  // `semana`/`planDia`/`sesionesDia` arrancan del resumen inicial pero después
-  // viven solas (irASemana las reemplaza al navegar a otra semana), así que
-  // un `resumen` nuevo por revalidación (ej. después de terminar el
-  // entrenamiento de hoy) no las toca solo. Si seguimos mirando la misma
-  // semana que describe `resumen` (no navegamos), las resincronizamos acá
-  // para que el día recién terminado se pinte sin recargar la página.
-  const [resumenAnterior, setResumenAnterior] = useState(resumen);
-  if (resumen !== resumenAnterior) {
-    const mismaSemana = semana[0]?.fecha === resumenAnterior.semana[0]?.fecha;
-    setResumenAnterior(resumen);
-    if (mismaSemana) {
-      setSemana(resumen.semana);
-      setPlanDia(planPorFecha);
-      setSesionesDia(sesionesPorFecha);
+  const primerPendiente = useMemo(() => {
+    for (const semana of semanas) {
+      const dia = semana.dias.find((d) => !d.sesion);
+      if (dia) return dia.id;
     }
-  }
+    return semanas[0]?.dias[0]?.id ?? null;
+  }, [semanas]);
 
-  const diaSeleccionado = semana.find((d) => d.fecha === seleccionada) ?? semana[0];
-  const planDelDia = planDia[diaSeleccionado.fecha] ?? [];
-  const tienePlanContenido = planDelDia.some((b) => b.ejercicios.length > 0);
-  const esFuturo = diaSeleccionado.fecha > hoyISO;
-  const bloqueado = diaSeleccionado.estado === "bloqueado";
+  const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(primerPendiente);
+  const [semanaAbierta, setSemanaAbierta] = useState<number | null>(semanas[0]?.numeroSemana ?? null);
 
+  const diaSeleccionado: EntrenamientoDia | null =
+    semanas.flatMap((s) => s.dias).find((d) => d.id === diaSeleccionadoId) ?? null;
+  const tienePlanContenido = (diaSeleccionado?.bloques ?? []).some((b) => b.ejercicios.length > 0);
+
+  const hoyISO = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }, []);
   const diasParaVencer = periodoFin ? diasHasta(periodoFin, hoyISO) : null;
   const porVencer = diasParaVencer !== null && diasParaVencer >= 0 && diasParaVencer <= DIAS_AVISO_VENCIMIENTO;
-
-  // Detecta la racha que acaba de subir (comparada contra el resumen
-  // anterior) para darle un pulso de celebración en vez de que el número
-  // cambie en silencio.
-  const rachaPrevia = useRef(rachaActual);
-  const [rachaCelebrando, setRachaCelebrando] = useState(false);
-
-  useEffect(() => {
-    const subio = rachaActual > rachaPrevia.current;
-    rachaPrevia.current = rachaActual;
-    if (!subio) return;
-    setRachaCelebrando(true);
-    const t = setTimeout(() => setRachaCelebrando(false), 1200);
-    return () => clearTimeout(t);
-  }, [rachaActual]);
-
-  const rangoLabel = useMemo(() => {
-    if (semana.some((d) => d.fecha === hoyISO)) return "Esta semana";
-    const primero = parsearFecha(semana[0].fecha);
-    const ultimo = parsearFecha(semana[6].fecha);
-    const mesUltimo = ultimo.toLocaleDateString("es-AR", { month: "short" });
-    return primero.getMonth() === ultimo.getMonth()
-      ? `${primero.getDate()}–${ultimo.getDate()} ${mesUltimo}`
-      : `${primero.getDate()} ${primero.toLocaleDateString("es-AR", { month: "short" })} – ${ultimo.getDate()} ${mesUltimo}`;
-  }, [semana, hoyISO]);
-
-  async function irASemana(fechaReferencia: string) {
-    setCargandoSemana(true);
-    const datos = await obtenerSemanaAction(fechaReferencia);
-    if (datos) {
-      setSemana(datos.semana);
-      setPlanDia(datos.planPorFecha);
-      setSesionesDia(datos.sesionesPorFecha);
-      const hoyEnNueva = datos.semana.find((d) => d.fecha === hoyISO);
-      setSeleccionada(hoyEnNueva?.fecha ?? datos.semana[0].fecha);
-    }
-    setCargandoSemana(false);
-  }
+  const cuentaVencida = diasParaVencer !== null && diasParaVencer < 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -153,111 +73,7 @@ export function EntrenamientoDashboard({
         </div>
       )}
 
-      <section className="flex flex-col gap-4 rounded-lg border border-surface-high bg-transparent p-5">
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => irASemana(sumarDias(semana[0].fecha, -7))}
-            disabled={cargandoSemana}
-            aria-label="Semana anterior"
-            className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light disabled:opacity-50"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <h2 className="text-lg font-bold text-ink">{rangoLabel}</h2>
-          <button
-            type="button"
-            onClick={() => irASemana(sumarDias(semana[0].fecha, 7))}
-            disabled={cargandoSemana}
-            aria-label="Semana siguiente"
-            className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light disabled:opacity-50"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
-        </div>
-
-        {cargandoSemana ? (
-          <div className="grid grid-cols-7 gap-1.5">
-            {Array.from({ length: 7 }, (_, i) => (
-              <div key={i} className="h-[68px] animate-pulse rounded-md bg-surface-high sm:h-[76px]" />
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-7 gap-1.5">
-            {semana.map((dia) => {
-              const esSeleccionada = dia.fecha === seleccionada;
-              const base = "hover-select flex flex-col items-center gap-1 rounded-md p-2 text-center transition-colors sm:p-3";
-              // Verde/rojo acá para que coincida con el calendario de actividad
-              // de /historial (mismo lenguaje visual: entrenaste vs. no
-              // completaste), aunque el resto de la app use el rojo de marca
-              // como acento "positivo".
-              const porEstado =
-                dia.estado === "completado"
-                  ? "bg-emerald-500 text-ink"
-                  : dia.estado === "incompleto"
-                    ? "bg-danger text-night"
-                    : dia.estado === "hoy"
-                      ? "border border-blue-light bg-surface-high text-ink"
-                      : dia.estado === "pendiente"
-                        ? "bg-surface-high text-body"
-                        : "text-muted opacity-60";
-              // ring-inset (no outline): un outline con offset se corta contra los
-              // bordes del contenedor con overflow-x-auto (clipea también en Y).
-              const anillo = esSeleccionada ? "ring-2 ring-inset ring-blue-light" : "";
-
-              return (
-                <button
-                  key={dia.fecha}
-                  onClick={() => setSeleccionada(dia.fecha)}
-                  className={`${base} ${porEstado} ${anillo}`}
-                >
-                  <span className="text-[0.65rem] font-bold uppercase tracking-wide opacity-80">
-                    {dia.diaSemana}
-                  </span>
-                  <span className="text-lg font-extrabold">{dia.numero}</span>
-                  {dia.estado === "pendiente" && <span className="h-1.5 w-1.5 rounded-full bg-blue-light" />}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="flex items-center justify-center gap-4 text-sm text-body">
-          <span className="flex items-center gap-1.5">
-            <CalendarCheck className="h-4 w-4 text-blue-light" />
-            {sesionesEstaSemana} esta semana
-          </span>
-          <span className="h-1 w-1 rounded-full bg-surface-high" />
-          <span className="flex items-center gap-1.5">
-            <CalendarDays className="h-4 w-4 text-blue-light" />
-            {sesionesEsteMes} este mes
-          </span>
-        </div>
-
-        <div className="flex items-center justify-center gap-4">
-          <motion.span
-            animate={rachaCelebrando ? { scale: [1, 1.25, 1] } : { scale: 1 }}
-            transition={{ duration: 0.5, ease: "easeOut" }}
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-blue-light ${
-              rachaCelebrando ? "glow-blue bg-blue text-ink" : "bg-surface-high"
-            }`}
-          >
-            <Flame className="h-5 w-5" />
-          </motion.span>
-          <div>
-            <motion.p
-              animate={rachaCelebrando ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-              transition={{ duration: 0.5, ease: "easeOut" }}
-              className="font-bold text-ink"
-            >
-              {rachaActual} entrenamientos seguidos
-            </motion.p>
-            <p className="text-sm text-muted">Tu racha actual, no la cortes.</p>
-          </div>
-        </div>
-      </section>
-
-      {bloqueado ? (
+      {cuentaVencida ? (
         <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
             <Lock className="h-4 w-4" />
@@ -271,39 +87,98 @@ export function EntrenamientoDashboard({
             )}
           </p>
         </div>
-      ) : diaSeleccionado.estado === "sin-sesion" ? (
-        <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
-            <Moon className="h-4 w-4" />
-          </span>
-          <p className="text-sm text-body">Descanso. No hay sesión programada este día.</p>
-        </div>
-      ) : !tienePlanContenido ? (
-        <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
-            {esFuturo ? <CalendarClock className="h-4 w-4" /> : <Dumbbell className="h-4 w-4" />}
-          </span>
-          <p className="text-sm text-body">
-            {esFuturo
-              ? "Todavía no hay plan cargado para este día."
-              : "El profe todavía no cargó los ejercicios de este día."}
-          </p>
-        </div>
-      ) : diaSeleccionado.fecha === hoyISO ? (
-        <RegistrarEntrenamiento
-          key={diaSeleccionado.fecha}
-          fecha={diaSeleccionado.fecha}
-          plan={planDelDia}
-          sesion={sesionesDia[diaSeleccionado.fecha]}
-          ultimosRegistros={ultimosRegistros}
-        />
       ) : (
-        <PlanSoloLectura
-          key={diaSeleccionado.fecha}
-          plan={planDelDia}
-          sesion={sesionesDia[diaSeleccionado.fecha]}
-          esFuturo={esFuturo}
-        />
+        <>
+          <section className="flex items-center justify-center gap-6 rounded-lg border border-surface-high bg-transparent p-5">
+            <div className="flex items-center gap-2">
+              <Flame className="h-5 w-5 text-blue-light" />
+              <div>
+                <p className="font-bold text-ink">{rachaActual} seguidos</p>
+                <p className="text-xs text-muted">Racha actual</p>
+              </div>
+            </div>
+            <span className="h-8 w-px bg-surface-high" />
+            <div className="flex items-center gap-2">
+              <CalendarDays className="h-5 w-5 text-blue-light" />
+              <div>
+                <p className="font-bold text-ink">{sesionesEsteMes}</p>
+                <p className="text-xs text-muted">Este mes</p>
+              </div>
+            </div>
+          </section>
+
+          {semanas.length === 0 ? (
+            <div className="rounded-lg bg-surface p-8 text-center text-sm text-muted">
+              Todavía no hay ningún plan cargado. Hablá con el profe.
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {semanas.map((semana) => {
+                const abierta = semanaAbierta === semana.numeroSemana;
+                return (
+                  <div key={semana.numeroSemana} className="flex flex-col gap-2 rounded-lg bg-surface p-3">
+                    <button
+                      type="button"
+                      onClick={() => setSemanaAbierta(abierta ? null : semana.numeroSemana)}
+                      className="flex items-center justify-between gap-2 px-1 py-1 text-left"
+                    >
+                      <span className="text-sm font-bold uppercase tracking-wide text-ink">
+                        Semana {semana.numeroSemana}
+                      </span>
+                      <ChevronDown className={`h-4 w-4 text-muted transition-transform ${abierta ? "rotate-180" : ""}`} />
+                    </button>
+
+                    {abierta && (
+                      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+                        {semana.dias.map((dia) => {
+                          const completado = Boolean(dia.sesion);
+                          const seleccionado = dia.id === diaSeleccionadoId;
+                          return (
+                            <button
+                              key={dia.id}
+                              type="button"
+                              onClick={() => setDiaSeleccionadoId(dia.id)}
+                              aria-pressed={seleccionado}
+                              className={`hover-select flex flex-col items-center gap-0.5 rounded-md p-2 text-center transition-colors ${
+                                completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"
+                              } ${seleccionado ? "ring-2 ring-inset ring-blue-light" : ""}`}
+                            >
+                              <span className="text-sm font-extrabold">Día {dia.numeroDia}</span>
+                              {dia.nombre && <span className="truncate text-[0.65rem] opacity-80">{dia.nombre}</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {diaSeleccionado &&
+            (!tienePlanContenido ? (
+              <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
+                  <Dumbbell className="h-4 w-4" />
+                </span>
+                <p className="text-sm text-body">El profe todavía no cargó los ejercicios de este día.</p>
+              </div>
+            ) : diaSeleccionado.sesion ? (
+              <PlanSoloLectura
+                key={diaSeleccionado.id}
+                plan={diaSeleccionado.bloques}
+                sesion={diaSeleccionado.sesion}
+              />
+            ) : (
+              <RegistrarEntrenamiento
+                key={diaSeleccionado.id}
+                diaId={diaSeleccionado.id}
+                plan={diaSeleccionado.bloques}
+                ultimosRegistros={ultimosRegistros}
+              />
+            ))}
+        </>
       )}
 
       <Link
@@ -314,7 +189,6 @@ export function EntrenamientoDashboard({
           <History className="h-4 w-4" />
           Historial completo
         </span>
-        <ChevronRight className="h-4 w-4" />
       </Link>
     </div>
   );

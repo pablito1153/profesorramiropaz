@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ClipboardList, Lock, LogOut } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
-import { getDetalleSemana, getResumenEntrenamiento, getUltimosRegistros } from "@/lib/rutinas";
+import { getPlanAlumno, getUltimosRegistros } from "@/lib/rutinas";
 import { logout } from "@/app/login/actions";
 import { CambiarPassword } from "./CambiarPassword";
 import { EntrenamientoDashboard } from "./EntrenamientoDashboard";
@@ -32,18 +32,11 @@ export default async function EntrenamientosPage() {
     );
   }
 
-  const resumen = await getResumenEntrenamiento(alumno);
-  const { planPorFecha, sesionesPorFecha } = alumno
-    ? await getDetalleSemana(
-        alumno.id,
-        resumen.semana.map((d) => d.fecha),
-      )
-    : { planPorFecha: {}, sesionesPorFecha: {} };
-
-  const ejerciciosHoy = (planPorFecha[resumen.hoyISO] ?? []).flatMap((b) => b.ejercicios.map((e) => e.ejercicioId));
-  const ultimosRegistros = alumno
-    ? await getUltimosRegistros(alumno.id, ejerciciosHoy, resumen.hoyISO)
-    : {};
+  const plan = await getPlanAlumno(alumno);
+  const ejerciciosDelPlan = plan.semanas.flatMap((s) =>
+    s.dias.flatMap((d) => d.bloques.flatMap((b) => b.ejercicios.map((e) => e.ejercicioId))),
+  );
+  const ultimosRegistros = alumno ? await getUltimosRegistros(alumno.id, ejerciciosDelPlan) : {};
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-8 px-4 py-8 sm:py-12 lg:max-w-2xl">
@@ -71,9 +64,7 @@ export default async function EntrenamientosPage() {
       </header>
 
       <EntrenamientoDashboard
-        resumen={resumen}
-        planPorFecha={planPorFecha}
-        sesionesPorFecha={sesionesPorFecha}
+        plan={plan}
         ultimosRegistros={ultimosRegistros}
         periodoInicio={alumno?.periodoInicio ?? null}
         periodoFin={alumno?.periodoFin ?? null}
