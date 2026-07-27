@@ -15,6 +15,12 @@ import { NavEntrenamientos } from "./NavEntrenamientos";
  * propósito, y páginas como `cuestionario` no tienen su propio chequeo de
  * `activo` — si el nav se mostrara ahí, "Mis datos" quedaría funcionando
  * para alguien que no debería poder seguir editando su perfil.
+ *
+ * Sin `mx-auto max-w-*` a propósito (mismo criterio que
+ * `app/admin/entrenamientos/layout.tsx`): así el nav queda pegado al borde
+ * izquierdo real de la pantalla en vez de centrado junto con el contenido.
+ * Cada página sigue centrando su propio `<main>` en el espacio que le
+ * queda a la derecha del nav.
  */
 export default async function EntrenamientosLayout({ children }: { children: React.ReactNode }) {
   const alumno = await getAlumnoActual();
@@ -22,9 +28,9 @@ export default async function EntrenamientosLayout({ children }: { children: Rea
   if (!alumno || !alumno.activo) return <>{children}</>;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1">
-      <NavEntrenamientos />
-      <div className="flex flex-1 flex-col">{children}</div>
+    <div className="flex w-full flex-1 flex-col lg:flex-row">
+      <NavEntrenamientos alumno={{ nombre: alumno.nombre, email: alumno.email }} />
+      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }

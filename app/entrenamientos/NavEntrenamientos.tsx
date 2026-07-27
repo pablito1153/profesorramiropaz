@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ClipboardList, History, KeyRound, LogOut, Menu, Salad, X } from "lucide-react";
+import { ClipboardList, Dumbbell, History, KeyRound, LogOut, Menu, Salad, X } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { CambiarPassword } from "./CambiarPassword";
 
@@ -18,14 +18,16 @@ const ITEM_CLASE = (activo: boolean) =>
 
 /**
  * Nav del área del alumno: sidebar fija en desktop (`lg:flex`, siempre
- * visible), drawer deslizante en mobile (oculto por defecto, se abre con el
- * botón hamburguesa). Vive en `layout.tsx` para estar presente en todas las
- * páginas del alumno (dashboard, historial, mis datos) sin repetirse. Los
- * items que son páginas (Historial, Mis datos) navegan con `Link`; los que
- * son contenido puntual (Recomendaciones, Cambiar contraseña) abren un modal
- * acá mismo en vez de una ruta nueva.
+ * visible, pegada al borde izquierdo — mismo tratamiento visual que
+ * `NavegacionAdmin`, aunque sin el redimensionado/modo compacto de esa: acá
+ * el ancho es fijo), drawer deslizante en mobile (oculto por defecto, se
+ * abre con el botón hamburguesa). Vive en `layout.tsx` para estar presente
+ * en todas las páginas del alumno (dashboard, historial, mis datos) sin
+ * repetirse. Los items que son páginas (Historial, Mis datos) navegan con
+ * `Link`; los que son contenido puntual (Recomendaciones, Cambiar
+ * contraseña) abren un modal acá mismo en vez de una ruta nueva.
  */
-export function NavEntrenamientos() {
+export function NavEntrenamientos({ alumno }: { alumno: { nombre: string; email: string } }) {
   const pathname = usePathname();
   const [mobileAbierto, setMobileAbierto] = useState(false);
   const [modal, setModal] = useState<ModalAbierto>(null);
@@ -60,8 +62,27 @@ export function NavEntrenamientos() {
         <Menu className="h-5 w-5" />
       </button>
 
-      <nav className="sticky top-0 hidden h-fit w-56 shrink-0 flex-col gap-1 py-8 pr-4 lg:flex">
-        <ItemsNav pathname={pathname} onAbrirModal={abrirModal} onNavegar={() => {}} />
+      <nav className="hidden shrink-0 flex-col border-r border-surface-high bg-surface/60 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:overflow-y-auto">
+        <div className="flex items-center gap-2 px-5 pb-4 pt-6">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue text-ink">
+            <Dumbbell className="h-4 w-4" />
+          </span>
+          <span className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
+            Entrenamientos
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-1 px-3">
+          <ItemsNav pathname={pathname} onAbrirModal={abrirModal} onNavegar={() => {}} />
+        </div>
+
+        <div className="mt-auto flex flex-col gap-2 border-t border-surface-high px-3 pb-4 pt-3">
+          <div className="flex min-w-0 flex-col px-3">
+            <span className="truncate text-sm font-bold text-ink">{alumno.nombre}</span>
+            <span className="truncate text-xs text-muted">{alumno.email}</span>
+          </div>
+          <BotonSalir />
+        </div>
       </nav>
 
       <DrawerMobile abierto={mobileAbierto} onCerrar={() => setMobileAbierto(false)}>
@@ -113,13 +134,21 @@ function ItemsNav({
         <KeyRound className="h-4 w-4 shrink-0" />
         Cambiar contraseña
       </button>
-      <form action={logout}>
-        <button type="submit" className={`w-full ${ITEM_CLASE(false)}`}>
-          <LogOut className="h-4 w-4 shrink-0" />
-          Cerrar sesión
-        </button>
-      </form>
     </>
+  );
+}
+
+/** "Cerrar sesión": aparte de `ItemsNav` porque en el sidebar de desktop va
+ * pegado al bloque de nombre/email, no mezclado en la lista de secciones
+ * (mismo criterio que `NavegacionAdmin`). */
+function BotonSalir() {
+  return (
+    <form action={logout}>
+      <button type="submit" className={`w-full ${ITEM_CLASE(false)}`}>
+        <LogOut className="h-4 w-4 shrink-0" />
+        Cerrar sesión
+      </button>
+    </form>
   );
 }
 
@@ -177,7 +206,10 @@ function DrawerMobile({
               </p>
             </div>
 
-            <div className="flex flex-col gap-1 border-t border-surface-high pt-4">{children}</div>
+            <div className="flex flex-col gap-1 border-t border-surface-high pt-4">
+              {children}
+              <BotonSalir />
+            </div>
 
             <div className="mt-auto flex justify-center pt-8">
               <Image
