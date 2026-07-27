@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { CircleHelp, GripVertical, StickyNote, Trash2 } from "lucide-react";
+import { CircleHelp, GripVertical, Minus, Plus, Rows3, StickyNote, Trash2 } from "lucide-react";
 import type { MediaEjercicio } from "@/lib/rutinas";
-import { formatearRepeticiones, sanearRepeticiones } from "@/lib/repeticiones";
+import { arregloARepeticiones, formatearRepeticiones, valoresPorSerie } from "@/lib/repeticiones";
 import type { EjercicioBorrador } from "./tipos";
 
 /**
@@ -62,20 +62,12 @@ export function TarjetaEjercicio({
             {formatearRepeticiones(ejercicio.series, ejercicio.repeticiones)}
           </span>
         ) : (
-          <span className="flex shrink-0 items-center gap-1 text-xs">
-            <CampoNumero
-              etiqueta={`Series de ${ejercicio.nombre}`}
-              valor={ejercicio.series}
-              disabled={ejercicio.repeticiones.includes("-")}
-              onCambiar={(v) => onCambiar?.({ series: v })}
-            />
-            <span className="text-muted">×</span>
-            <CampoRepeticiones
-              etiqueta={`Repeticiones de ${ejercicio.nombre}`}
-              valor={ejercicio.repeticiones}
-              onCambiar={(valor, series) => onCambiar?.(series ? { repeticiones: valor, series } : { repeticiones: valor })}
-            />
-          </span>
+          <EditorRepeticiones
+            nombreEjercicio={ejercicio.nombre}
+            series={ejercicio.series}
+            repeticiones={ejercicio.repeticiones}
+            onCambiar={(series, repeticiones) => onCambiar?.({ series, repeticiones })}
+          />
         )}
 
         {categoria && (
@@ -125,62 +117,95 @@ export function TarjetaEjercicio({
   );
 }
 
-function CampoNumero({
-  etiqueta,
-  valor,
-  disabled,
-  onCambiar,
-}: {
-  etiqueta: string;
-  valor: number;
-  disabled?: boolean;
-  onCambiar: (valor: number) => void;
-}) {
-  return (
-    <input
-      type="number"
-      min="1"
-      value={valor}
-      aria-label={etiqueta}
-      disabled={disabled}
-      title={disabled ? "Se calcula solo por la cantidad de repeticiones cargadas" : undefined}
-      onChange={(e) => {
-        const n = Number(e.target.value);
-        onCambiar(Number.isFinite(n) && n > 0 ? Math.floor(n) : 1);
-      }}
-      className="hover-field w-11 rounded-md bg-surface px-1.5 py-1 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:cursor-not-allowed disabled:opacity-50"
-    />
-  );
-}
-
 /**
- * "10" aplica igual a todas las series; "8-8-6-4" da un valor por serie, y
- * ahí la cantidad de series pasa a calcularse sola (se lo avisa al padre
- * devolviendo también `series` en el segundo argumento del callback).
+ * Badge colapsado con el resumen ("4×10" o "8-8-6-4"); al tocarlo se abre
+ * una cajita numérica por serie debajo, dentro de la misma tarjeta — mismo
+ * patrón que el campo de observaciones (ver `notaAbierta` más arriba). Cada
+ * cajita es un entero simple: nunca hace falta escribir un guion a mano
+ * (antes era el único punto de entrada del formato variable, y en el
+ * teclado numérico de un celular no hay tecla de guion).
  */
-function CampoRepeticiones({
-  etiqueta,
-  valor,
+function EditorRepeticiones({
+  nombreEjercicio,
+  series,
+  repeticiones,
   onCambiar,
 }: {
-  etiqueta: string;
-  valor: string;
-  onCambiar: (valor: string, series?: number) => void;
+  nombreEjercicio: string;
+  series: number;
+  repeticiones: string;
+  onCambiar: (series: number, repeticiones: string) => void;
 }) {
+  const [abierto, setAbierto] = useState(false);
+  const valores = valoresPorSerie(series, repeticiones);
+
+  function cambiarValor(indice: number, nuevoValor: number) {
+    const siguientes = valores.map((v, i) => (i === indice ? nuevoValor : v));
+    onCambiar(siguientes.length, arregloARepeticiones(siguientes));
+  }
+
+  function agregarSerie() {
+    const siguientes = [...valores, valores[valores.length - 1] ?? 10];
+    onCambiar(siguientes.length, arregloARepeticiones(siguientes));
+  }
+
+  function quitarSerie() {
+    if (valores.length <= 1) return;
+    const siguientes = valores.slice(0, -1);
+    onCambiar(siguientes.length, arregloARepeticiones(siguientes));
+  }
+
   return (
-    <input
-      type="text"
-      inputMode="numeric"
-      value={valor}
-      aria-label={etiqueta}
-      placeholder="10 u 8-8-6-4"
-      title="Un número para todas las series (10), o uno por serie separado por guiones (8-8-6-4)"
-      onChange={(e) => {
-        const limpio = sanearRepeticiones(e.target.value);
-        const partes = limpio.split("-").filter(Boolean);
-        onCambiar(limpio, partes.length > 1 ? partes.length : undefined);
-      }}
-      className="hover-field w-20 rounded-md bg-surface px-1.5 py-1 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
-    />
+    <div className="flex shrink-0 flex-col items-end gap-1.5">
+      <button
+        type="button"
+        onClick={() => setAbierto((v) => !v)}
+        aria-pressed={abierto}
+        aria-label={`Editar series y repeticiones de ${nombreEjercicio}`}
+        className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors ${
+          abierto ? "bg-blue-light/20 text-blue-light" : "bg-surface text-ink hover:text-blue-light"
+        }`}
+      >
+        {formatearRepeticiones(series, repeticiones)}
+        <Rows3 className="h-3 w-3" />
+      </button>
+
+      {abierto && (
+        <div className="scroll-blue flex items-center gap-1 overflow-x-auto rounded-md bg-surface p-1.5">
+          {valores.map((valor, indice) => (
+            <input
+              key={indice}
+              type="number"
+              inputMode="numeric"
+              min="1"
+              value={valor}
+              aria-label={`Serie ${indice + 1} de ${nombreEjercicio}`}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                cambiarValor(indice, Number.isFinite(n) && n > 0 ? Math.floor(n) : 1);
+              }}
+              className="hover-field w-11 shrink-0 rounded-md bg-surface-high px-1 py-1 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
+            />
+          ))}
+          <button
+            type="button"
+            onClick={quitarSerie}
+            disabled={valores.length <= 1}
+            aria-label="Quitar última serie"
+            className="shrink-0 rounded-md p-1 text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={agregarSerie}
+            aria-label="Agregar serie"
+            className="shrink-0 rounded-md p-1 text-muted transition-colors hover:text-blue-light"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
