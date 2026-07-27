@@ -9,13 +9,7 @@ import { CaraRpe } from "@/components/CaraRpe";
 import { IconoBloque } from "@/components/IconoBloque";
 import { ModalDemoEjercicio, type DemoEjercicio } from "../../constructor/ModalDemoEjercicio";
 import type { Ejercicio } from "../../constructor/tipos";
-
-function fechaLegible(fecha: string): string {
-  const [anio, mes, dia] = fecha.split("-").map(Number);
-  const d = new Date(anio, mes - 1, dia);
-  const texto = d.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
+import type { DiaAdmin } from "@/lib/rutina-admin";
 
 /**
  * Vista de solo lectura para un día puntual: lo planificado contra lo que
@@ -30,17 +24,17 @@ function fechaLegible(fecha: string): string {
  * conviene verlo todo de una y poder colapsar lo que ya se revisó.
  */
 export function ControlDia({
-  fecha,
+  dia,
   plan,
   sesion,
   catalogo,
-  selectorFecha,
+  selectorDia,
 }: {
-  fecha: string;
+  dia: DiaAdmin;
   plan: BloquePlanificado[];
   sesion?: SesionRegistrada;
   catalogo: Ejercicio[];
-  selectorFecha?: React.ReactNode;
+  selectorDia?: React.ReactNode;
 }) {
   const bloquesConContenido = plan.filter((b) => b.ejercicios.length > 0);
   const mediaPorEjercicio = useMemo(() => new Map(catalogo.map((e) => [e.id, e.media])), [catalogo]);
@@ -48,9 +42,12 @@ export function ControlDia({
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3">
-      {selectorFecha}
+      {selectorDia}
 
-      <h3 className="px-1 font-bold text-ink">{fechaLegible(fecha)}</h3>
+      <h3 className="px-1 font-bold text-ink">
+        Semana {dia.numeroSemana} · Día {dia.numeroDia}
+        {dia.nombre && <span className="ml-2 text-blue-light">{dia.nombre}</span>}
+      </h3>
 
       {bloquesConContenido.length === 0 ? (
         <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
