@@ -1,24 +1,7 @@
 import "server-only";
 import { createClient } from "./supabase/server";
 import type { Alumno } from "./alumnos";
-import { hoyArgentina, fechaISO } from "./fecha";
-
-export type EstadoDia = "completado" | "hoy" | "pendiente" | "incompleto" | "sin-sesion" | "bloqueado";
-
-export type DiaEntrenamiento = {
-  fecha: string; // "YYYY-MM-DD"
-  diaSemana: string; // "LUN"
-  numero: number; // 16
-  estado: EstadoDia;
-};
-
-export type ResumenEntrenamiento = {
-  hoyISO: string;
-  semana: DiaEntrenamiento[];
-  sesionesEstaSemana: number;
-  sesionesEsteMes: number;
-  rachaActual: number;
-};
+import { hoyArgentina, fechaISO, fechaISODesdeTimestamp } from "./fecha";
 
 export type MediaEjercicio = { id: string; tipo: "imagen" | "youtube"; url: string };
 
@@ -54,291 +37,72 @@ export type EjercicioRegistrado = {
 
 export type SesionRegistrada = { fecha: string; comentario: string | null; ejercicios: EjercicioRegistrado[] };
 
-export type DetalleSemana = {
-  planPorFecha: Record<string, BloquePlanificado[]>;
-  sesionesPorFecha: Record<string, SesionRegistrada>;
+export type EntrenamientoDia = {
+  id: string; // entrenamiento_dias id
+  numeroDia: number;
+  nombre: string | null;
+  bloques: BloquePlanificado[];
+  sesion: SesionRegistrada | null;
 };
 
-const NOMBRES_DIA = ["DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SAB"];
+export type EntrenamientoSemana = {
+  numeroSemana: number;
+  dias: EntrenamientoDia[];
+};
 
-function parsearFecha(fecha: string): Date {
-  const [anio, mes, dia] = fecha.split("-").map(Number);
-  return new Date(anio, mes - 1, dia);
-}
+export type PlanAlumno = {
+  semanas: EntrenamientoSemana[];
+  rachaActual: number;
+  sesionesEsteMes: number;
+};
 
-function inicioDeSemana(referencia: Date): Date {
-  const d = new Date(referencia);
-  d.setDate(referencia.getDate() - referencia.getDay());
-  return d;
-}
-
-function fechasDeLaSemana(referencia: Date): Date[] {
-  const inicio = inicioDeSemana(referencia);
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(inicio);
-    d.setDate(inicio.getDate() + i);
-    return d;
-  });
-}
-
-/** Un día está bloqueado si cae fuera del período de acceso vigente del alumno (o no tiene período asignado aún, en cuyo caso nunca bloquea). */
-function estaBloqueado(fecha: string, periodoInicio: string | null, periodoFin: string | null): boolean {
-  if (periodoInicio && fecha < periodoInicio) return true;
-  if (periodoFin && fecha > periodoFin) return true;
-  return false;
-}
-
-function construirSemana(
-  fechas: Date[],
-  hoyISO: string,
-  fechasPlanificadas: Set<string>,
-  fechasConSesion: Set<string>,
-  periodoInicio: string | null,
-  periodoFin: string | null,
-): DiaEntrenamiento[] {
-  return fechas.map((d, i) => {
-    const fecha = fechaISO(d);
-    const tienePlan = fechasPlanificadas.has(fecha);
-
-    let estado: EstadoDia;
-    if (estaBloqueado(fecha, periodoInicio, periodoFin)) estado = "bloqueado";
-    else if (!tienePlan) estado = "sin-sesion";
-    else if (fechasConSesion.has(fecha)) estado = "completado";
-    else if (fecha === hoyISO) estado = "hoy";
-    else if (fecha < hoyISO) estado = "incompleto"; // ya pasó, tenía plan, no se registró sesión
-    else estado = "pendiente"; // todavía no llega, no se puede juzgar
-
-    return { fecha, diaSemana: NOMBRES_DIA[i], numero: d.getDate(), estado };
-  });
-}
-
-/** Racha de entrenamientos: fechas planificadas consecutivas (hacia atrás desde hoy) con sesión registrada. */
-function calcularRacha(hoy: Date, fechasPlanificadas: Set<string>, fechasConSesion: Set<string>): number {
+/** Racha de días completados en fechas reales consecutivas (hacia atrás desde hoy), usando cuándo se completó cada sesión (created_at), no la posición semana/día del plan. Hoy es la excepción: un hueco hoy no corta la racha porque todavía puede entrenar. */
+function calcularRacha(hoy: Date, fechasConSesion: Set<string>): number {
   let racha = 0;
   const cursor = new Date(hoy);
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 365; i++) {
     const esHoy = i === 0;
     const fecha = fechaISO(cursor);
-    if (fechasPlanificadas.has(fecha)) {
-      const hecho = fechasConSesion.has(fecha);
-      if (hecho) racha++;
-      else if (!esHoy) break; // fecha planificada sin sesión: se cortó la racha (hoy es la excepción, todavía puede entrenar)
-    }
+    if (fechasConSesion.has(fecha)) racha++;
+    else if (!esHoy) break;
     cursor.setDate(cursor.getDate() - 1);
   }
   return racha;
 }
 
-function resumenDemo(): ResumenEntrenamiento {
-  const hoy = hoyArgentina();
-  const hoyISO = fechaISO(hoy);
-  const DIAS_DE_ENTRENO = new Set([1, 3, 5]);
-
-  const semana: DiaEntrenamiento[] = fechasDeLaSemana(hoy).map((d, i) => {
-    const fecha = fechaISO(d);
-    const esDiaDeEntreno = DIAS_DE_ENTRENO.has(i);
-
-    let estado: EstadoDia;
-    if (!esDiaDeEntreno) estado = "sin-sesion";
-    else if (fecha === hoyISO) estado = "hoy";
-    else if (i < hoy.getDay()) estado = "completado";
-    else estado = "pendiente";
-
-    return { fecha, diaSemana: NOMBRES_DIA[i], numero: d.getDate(), estado };
-  });
-
-  const sesionesEstaSemana = semana.filter((d) => d.estado === "completado").length;
-
-  return {
-    hoyISO,
-    semana,
-    sesionesEstaSemana,
-    sesionesEsteMes: 6,
-    rachaActual: 3,
-  };
-}
-
-/** Resumen de entrenamiento del alumno actual, calculado a partir de rutina_ejercicios/sesiones reales. */
-export async function getResumenEntrenamiento(alumno: Alumno | null): Promise<ResumenEntrenamiento> {
+/**
+ * Plan completo del alumno: todas sus semanas y días (visibles desde el
+ * inicio, sin gating secuencial), con el plan de ejercicios y, si ya lo
+ * completó, la sesión registrada de cada uno. Reemplaza a
+ * `getResumenEntrenamiento`/`getSemana`/`getDetalleSemana`: ya no hay "la
+ * semana de hoy", el alumno navega su plan entero de una.
+ */
+export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> {
+  const vacio: PlanAlumno = { semanas: [], rachaActual: 0, sesionesEsteMes: 0 };
   const supabase = alumno ? await createClient() : null;
-  if (!alumno || !supabase) return resumenDemo();
+  if (!alumno || !supabase) return vacio;
 
-  const alumnoId = alumno.id;
-  const hoy = hoyArgentina();
-  const hoyISO = fechaISO(hoy);
-  const inicioMesISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-01`;
-  const desde90 = new Date(hoy);
-  desde90.setDate(desde90.getDate() - 90);
-  const finSemana = fechasDeLaSemana(hoy).at(-1)!;
-
-  const [{ data: planRows }, { data: sesionRows }] = await Promise.all([
+  const [{ data: diaRows }, { data: bloqueRows }, { data: sesionRows }] = await Promise.all([
     supabase
-      .from("rutina_ejercicios")
-      .select("fecha")
-      .eq("alumno_id", alumnoId)
-      .gte("fecha", fechaISO(desde90))
-      .lte("fecha", fechaISO(finSemana)),
-    supabase
-      .from("sesiones")
-      .select("fecha")
-      .eq("alumno_id", alumnoId)
-      .gte("fecha", fechaISO(desde90))
-      .lte("fecha", hoyISO),
-  ]);
-
-  const fechasPlanificadas = new Set<string>((planRows ?? []).map((r: { fecha: string }) => r.fecha));
-  const fechasConSesion = new Set<string>((sesionRows ?? []).map((r: { fecha: string }) => r.fecha));
-
-  const semana = construirSemana(
-    fechasDeLaSemana(hoy),
-    hoyISO,
-    fechasPlanificadas,
-    fechasConSesion,
-    alumno.periodoInicio,
-    alumno.periodoFin,
-  );
-
-  const sesionesEstaSemana = semana.filter((d) => fechasConSesion.has(d.fecha)).length;
-  const sesionesEsteMes = [...fechasConSesion].filter((f) => f >= inicioMesISO).length;
-  const rachaActual = calcularRacha(hoy, fechasPlanificadas, fechasConSesion);
-
-  return { hoyISO, semana, sesionesEstaSemana, sesionesEsteMes, rachaActual };
-}
-
-export type EstadoDiaCalendario = "completado" | "incompleto" | "descanso";
-
-export type DiaCalendario = {
-  fecha: string; // "YYYY-MM-DD"
-  estado: EstadoDiaCalendario;
-};
-
-export type CalendarioActividadData = {
-  hoyISO: string;
-  dias: DiaCalendario[];
-};
-
-/**
- * Calendario tipo "heatmap" de los últimos 3 meses calendario completos
- * (contando el actual: en julio muestra desde el 1 de mayo hasta el 31 de
- * julio, aunque todavía no haya llegado). Para cada día pasado dice si el
- * alumno entrenó (había plan y se registró sesión), no entrenó (había
- * plan y no hay sesión) o era descanso (no había plan cargado ese día).
- * Hoy y los días futuros del mes en curso nunca se marcan "incompleto"
- * (el día no terminó / no llegó todavía) — la UI marca cuál es hoy con un
- * borde aparte, no con un color de estado distinto.
- */
-export async function getCalendarioActividad(alumnoId: string): Promise<CalendarioActividadData> {
-  const hoy = hoyArgentina();
-  const hoyISO = fechaISO(hoy);
-
-  const supabase = await createClient();
-  if (!supabase) return { hoyISO, dias: [] };
-
-  const desde = new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1);
-  const finDeMesActual = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
-
-  const [{ data: planRows }, { data: sesionRows }] = await Promise.all([
-    supabase
-      .from("rutina_ejercicios")
-      .select("fecha")
-      .eq("alumno_id", alumnoId)
-      .gte("fecha", fechaISO(desde))
-      .lte("fecha", hoyISO),
-    supabase
-      .from("sesiones")
-      .select("fecha")
-      .eq("alumno_id", alumnoId)
-      .gte("fecha", fechaISO(desde))
-      .lte("fecha", hoyISO),
-  ]);
-
-  const fechasPlanificadas = new Set<string>((planRows ?? []).map((r: { fecha: string }) => r.fecha));
-  const fechasConSesion = new Set<string>((sesionRows ?? []).map((r: { fecha: string }) => r.fecha));
-
-  const dias: DiaCalendario[] = [];
-  const cursor = new Date(desde);
-  while (cursor <= finDeMesActual) {
-    const fecha = fechaISO(cursor);
-    let estado: EstadoDiaCalendario;
-    if (fecha >= hoyISO) {
-      // Hoy y el futuro: todavía no se puede juzgar como "incompleto".
-      estado = fechasConSesion.has(fecha) ? "completado" : "descanso";
-    } else if (!fechasPlanificadas.has(fecha)) {
-      estado = "descanso";
-    } else if (fechasConSesion.has(fecha)) {
-      estado = "completado";
-    } else {
-      estado = "incompleto";
-    }
-    dias.push({ fecha, estado });
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return { hoyISO, dias };
-}
-
-/**
- * Tira de 7 días (con estado) para la semana que contiene `fechaReferencia`.
- * A diferencia de `getResumenEntrenamiento` (siempre la semana real de hoy,
- * para las métricas generales), esta se usa para navegar a otras semanas
- * sin recalcular récord/racha/mes.
- */
-export async function getSemana(
-  alumnoId: string,
-  fechaReferencia: string,
-  periodoInicio: string | null,
-  periodoFin: string | null,
-): Promise<DiaEntrenamiento[]> {
-  const supabase = await createClient();
-  if (!supabase) return [];
-
-  const referencia = parsearFecha(fechaReferencia);
-  const fechas = fechasDeLaSemana(referencia);
-  const hoyISO = fechaISO(hoyArgentina());
-  const inicio = fechaISO(fechas[0]);
-  const fin = fechaISO(fechas[6]);
-
-  const [{ data: planRows }, { data: sesionRows }] = await Promise.all([
-    supabase
-      .from("rutina_ejercicios")
-      .select("fecha")
-      .eq("alumno_id", alumnoId)
-      .gte("fecha", inicio)
-      .lte("fecha", fin),
-    supabase.from("sesiones").select("fecha").eq("alumno_id", alumnoId).gte("fecha", inicio).lte("fecha", fin),
-  ]);
-
-  const fechasPlanificadas = new Set<string>((planRows ?? []).map((r: { fecha: string }) => r.fecha));
-  const fechasConSesion = new Set<string>((sesionRows ?? []).map((r: { fecha: string }) => r.fecha));
-
-  return construirSemana(fechas, hoyISO, fechasPlanificadas, fechasConSesion, periodoInicio, periodoFin);
-}
-
-/**
- * Plan de ejercicios (por fecha puntual) y sesiones ya registradas para las
- * fechas dadas. Se usa para mostrar/editar el detalle de un día en el
- * dashboard del alumno.
- */
-export async function getDetalleSemana(alumnoId: string, fechas: string[]): Promise<DetalleSemana> {
-  const supabase = await createClient();
-  if (!supabase) return { planPorFecha: {}, sesionesPorFecha: {} };
-
-  const [{ data: planRows }, { data: sesionRows }] = await Promise.all([
+      .from("entrenamiento_dias")
+      .select("id, numero_semana, numero_dia, nombre")
+      .eq("alumno_id", alumno.id)
+      .order("numero_semana", { ascending: true })
+      .order("numero_dia", { ascending: true }),
     supabase
       .from("rutina_bloques")
       .select(
-        "id, fecha, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))",
+        "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))",
       )
-      .eq("alumno_id", alumnoId)
-      .in("fecha", fechas)
+      .eq("alumno_id", alumno.id)
       .order("orden", { ascending: true })
       .order("orden", { referencedTable: "rutina_ejercicios", ascending: true }),
     supabase
       .from("sesiones")
       .select(
-        "fecha, comentario, sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+        "dia_id, comentario, created_at, sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
       )
-      .eq("alumno_id", alumnoId)
-      .in("fecha", fechas),
+      .eq("alumno_id", alumno.id),
   ]);
 
   type EjercicioRow = {
@@ -354,16 +118,15 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
       | null;
   };
 
-  const planPorFecha: Record<string, BloquePlanificado[]> = {};
-  for (const row of planRows ?? []) {
+  const bloquesPorDia = new Map<string, BloquePlanificado[]>();
+  for (const row of bloqueRows ?? []) {
     const r = row as {
       id: string;
-      fecha: string;
+      dia_id: string;
       nombre: string;
       orden: number;
       rutina_ejercicios: EjercicioRow[] | null;
     };
-
     const ejercicios: EjercicioPlanificado[] = (r.rutina_ejercicios ?? [])
       .map((re) => {
         const ejercicio = Array.isArray(re.ejercicios) ? re.ejercicios[0] : re.ejercicios;
@@ -387,28 +150,42 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
       })
       .sort((a, b) => a.orden - b.orden);
 
-    (planPorFecha[r.fecha] ??= []).push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
+    const lista = bloquesPorDia.get(r.dia_id) ?? [];
+    lista.push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
+    bloquesPorDia.set(r.dia_id, lista);
   }
 
-  const sesionesPorFecha: Record<string, SesionRegistrada> = {};
-  for (const row of sesionRows ?? []) {
-    const s = row as {
-      fecha: string;
+  type SesionRow = {
+    dia_id: string;
+    comentario: string | null;
+    created_at: string;
+    sesion_ejercicios: {
+      ejercicio_id: string;
+      rutina_ejercicio_id: string | null;
+      rpe: number | null;
       comentario: string | null;
-      sesion_ejercicios: {
-        ejercicio_id: string;
-        rutina_ejercicio_id: string | null;
-        rpe: number | null;
-        comentario: string | null;
-        ejercicios: { nombre: string } | { nombre: string }[] | null;
-        sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
-      }[];
-    };
+      ejercicios: { nombre: string } | { nombre: string }[] | null;
+      sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
+    }[];
+  };
 
-    sesionesPorFecha[s.fecha] = {
-      fecha: s.fecha,
-      comentario: s.comentario,
-      ejercicios: (s.sesion_ejercicios ?? []).map((se) => {
+  const sesionPorDia = new Map<string, SesionRegistrada>();
+  const fechasConSesion = new Set<string>();
+  const inicioMesISO = (() => {
+    const hoy = hoyArgentina();
+    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-01`;
+  })();
+  let sesionesEsteMes = 0;
+
+  for (const row of (sesionRows ?? []) as SesionRow[]) {
+    const fecha = fechaISODesdeTimestamp(row.created_at);
+    fechasConSesion.add(fecha);
+    if (fecha >= inicioMesISO) sesionesEsteMes++;
+
+    sesionPorDia.set(row.dia_id, {
+      fecha,
+      comentario: row.comentario,
+      ejercicios: (row.sesion_ejercicios ?? []).map((se) => {
         const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
         return {
           rutinaEjercicioId: se.rutina_ejercicio_id,
@@ -417,32 +194,97 @@ export async function getDetalleSemana(alumnoId: string, fechas: string[]): Prom
           rpe: se.rpe,
           comentario: se.comentario,
           series: (se.sesion_series ?? [])
-            .map((ss) => ({
-              numeroSerie: ss.numero_serie,
-              peso: Number(ss.peso),
-              repeticiones: ss.repeticiones,
-            }))
+            .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
             .sort((a, b) => a.numeroSerie - b.numeroSerie),
         };
       }),
-    };
+    });
   }
 
-  return { planPorFecha, sesionesPorFecha };
+  const semanasPorNumero = new Map<number, EntrenamientoDia[]>();
+  for (const row of (diaRows ?? []) as { id: string; numero_semana: number; numero_dia: number; nombre: string | null }[]) {
+    const dia: EntrenamientoDia = {
+      id: row.id,
+      numeroDia: row.numero_dia,
+      nombre: row.nombre,
+      bloques: bloquesPorDia.get(row.id) ?? [],
+      sesion: sesionPorDia.get(row.id) ?? null,
+    };
+    const lista = semanasPorNumero.get(row.numero_semana) ?? [];
+    lista.push(dia);
+    semanasPorNumero.set(row.numero_semana, lista);
+  }
+
+  const semanas: EntrenamientoSemana[] = [...semanasPorNumero.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([numeroSemana, dias]) => ({ numeroSemana, dias: dias.sort((a, b) => a.numeroDia - b.numeroDia) }));
+
+  const rachaActual = calcularRacha(hoyArgentina(), fechasConSesion);
+
+  return { semanas, rachaActual, sesionesEsteMes };
+}
+
+export type EstadoDiaCalendario = "completado" | "descanso";
+
+export type DiaCalendario = {
+  fecha: string; // "YYYY-MM-DD"
+  estado: EstadoDiaCalendario;
+};
+
+export type CalendarioActividadData = {
+  hoyISO: string;
+  dias: DiaCalendario[];
+};
+
+/**
+ * Calendario tipo "heatmap" de los últimos 3 meses calendario completos
+ * (contando el actual, hasta su último día aunque todavía no haya llegado).
+ * Ya no distingue "incompleto" (había plan, no se hizo): sin fecha
+ * planificada por día, esa distinción no existe más — sólo si ese día real
+ * el alumno completó algún entrenamiento o no.
+ */
+export async function getCalendarioActividad(alumnoId: string): Promise<CalendarioActividadData> {
+  const hoy = hoyArgentina();
+  const hoyISO = fechaISO(hoy);
+
+  const supabase = await createClient();
+  if (!supabase) return { hoyISO, dias: [] };
+
+  const desde = new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1);
+  const finDeMesActual = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+
+  const { data: sesionRows } = await supabase
+    .from("sesiones")
+    .select("created_at")
+    .eq("alumno_id", alumnoId)
+    .gte("created_at", desde.toISOString())
+    .lte("created_at", new Date(hoy.getTime() + 24 * 60 * 60 * 1000).toISOString());
+
+  const fechasConSesion = new Set<string>(
+    (sesionRows ?? []).map((r: { created_at: string }) => fechaISODesdeTimestamp(r.created_at)),
+  );
+
+  const dias: DiaCalendario[] = [];
+  const cursor = new Date(desde);
+  while (cursor <= finDeMesActual) {
+    const fecha = fechaISO(cursor);
+    dias.push({ fecha, estado: fechasConSesion.has(fecha) ? "completado" : "descanso" });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return { hoyISO, dias };
 }
 
 export type UltimoRegistroEjercicio = { fecha: string; series: SerieHistorial[] };
 
 /**
  * Para cada ejercicio de `ejercicioIds`, el registro más reciente que el
- * alumno cargó *antes* de `antesDeFecha` (típicamente "hoy"), si existe. Se
- * usa para mostrarle al alumno su récord de la vez anterior mientras
- * entrena, sin tener que ir al historial completo.
+ * alumno cargó (en cualquier semana/día), si existe. Ya no hay "antes de
+ * hoy": como un día pendiente nunca tiene sesión propia todavía, no hay
+ * ambigüedad que evitar con un corte de fecha.
  */
 export async function getUltimosRegistros(
   alumnoId: string,
   ejercicioIds: string[],
-  antesDeFecha: string,
 ): Promise<Record<string, UltimoRegistroEjercicio>> {
   const resultado: Record<string, UltimoRegistroEjercicio> = {};
   if (ejercicioIds.length === 0) return resultado;
@@ -452,15 +294,12 @@ export async function getUltimosRegistros(
 
   const { data } = await supabase
     .from("sesiones")
-    .select(
-      "fecha, sesion_ejercicios(ejercicio_id, sesion_series(numero_serie, peso, repeticiones))",
-    )
+    .select("created_at, sesion_ejercicios(ejercicio_id, sesion_series(numero_serie, peso, repeticiones))")
     .eq("alumno_id", alumnoId)
-    .lt("fecha", antesDeFecha)
-    .order("fecha", { ascending: false });
+    .order("created_at", { ascending: false });
 
   type Row = {
-    fecha: string;
+    created_at: string;
     sesion_ejercicios: {
       ejercicio_id: string;
       sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
@@ -475,7 +314,7 @@ export async function getUltimosRegistros(
         .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
         .sort((a, b) => a.numeroSerie - b.numeroSerie);
       if (series.length === 0) continue;
-      resultado[se.ejercicio_id] = { fecha: row.fecha, series };
+      resultado[se.ejercicio_id] = { fecha: fechaISODesdeTimestamp(row.created_at), series };
     }
     if (Object.keys(resultado).length === idsBuscados.size) break;
   }
@@ -504,13 +343,13 @@ export async function getHistorialEjercicios(alumnoId: string): Promise<Historia
   const { data } = await supabase
     .from("sesiones")
     .select(
-      "fecha, sesion_ejercicios(ejercicio_id, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+      "created_at, sesion_ejercicios(ejercicio_id, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
     )
     .eq("alumno_id", alumnoId)
-    .order("fecha", { ascending: false });
+    .order("created_at", { ascending: false });
 
   type Row = {
-    fecha: string;
+    created_at: string;
     sesion_ejercicios: {
       ejercicio_id: string;
       ejercicios: { nombre: string } | { nombre: string }[] | null;
@@ -521,6 +360,7 @@ export async function getHistorialEjercicios(alumnoId: string): Promise<Historia
   const porEjercicio = new Map<string, HistorialEjercicio>();
 
   for (const row of (data ?? []) as Row[]) {
+    const fecha = fechaISODesdeTimestamp(row.created_at);
     for (const se of row.sesion_ejercicios ?? []) {
       const series = (se.sesion_series ?? [])
         .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
@@ -533,14 +373,14 @@ export async function getHistorialEjercicios(alumnoId: string): Promise<Historia
 
       const entrada = porEjercicio.get(se.ejercicio_id);
       if (entrada) {
-        entrada.sesiones.push({ fecha: row.fecha, series });
+        entrada.sesiones.push({ fecha, series });
         entrada.mejorPeso = Math.max(entrada.mejorPeso, maxSerie);
       } else {
         porEjercicio.set(se.ejercicio_id, {
           ejercicioId: se.ejercicio_id,
           nombre,
           mejorPeso: maxSerie,
-          sesiones: [{ fecha: row.fecha, series }],
+          sesiones: [{ fecha, series }],
         });
       }
     }
