@@ -178,6 +178,14 @@ export async function guardarSesionAction(
       .select("id")
       .single();
     if (errorEjercicio || !sesionEjercicio) {
+      // El insert de `sesiones` ya actuó como lock del día: si lo dejamos así,
+      // el alumno queda trabado con un día a medio cargar y sin forma de
+      // reintentar (sólo el profe "reabriendo" el día, que además borra lo
+      // poco que se llegó a guardar). Mejor deshacer ese lock acá: el fallo
+      // deja de ser autobloqueante y el alumno puede simplemente reintentar.
+      // Best-effort: si el delete en sí falla, igual devolvemos el error
+      // original, no el de limpieza.
+      await supabase.from("sesiones").delete().eq("id", sesion.id);
       return { ok: false, error: "No se pudo guardar uno de los ejercicios." };
     }
 
@@ -190,6 +198,7 @@ export async function guardarSesionAction(
       })),
     );
     if (errorSeries) {
+      await supabase.from("sesiones").delete().eq("id", sesion.id);
       return { ok: false, error: "No se pudieron guardar las series." };
     }
   }

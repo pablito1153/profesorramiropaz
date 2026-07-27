@@ -125,6 +125,7 @@ export function EntrenamientoDashboard({
                     <button
                       type="button"
                       onClick={() => setSemanaAbierta(abierta ? null : semana.numeroSemana)}
+                      aria-expanded={abierta}
                       className="flex items-center justify-between gap-2 px-1 py-1 text-left"
                     >
                       <span className="text-sm font-bold uppercase tracking-wide text-ink">

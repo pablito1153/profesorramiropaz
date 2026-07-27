@@ -362,6 +362,7 @@ export function ConstructorRutina({
                         ? "Este día no tiene ejercicios para duplicar."
                         : undefined
                   }
+                  onDuplicado={onRenombrado}
                 />
                 <button
                   type="button"
@@ -880,12 +881,15 @@ function BotonDuplicarDia({
   semanasDisponibles,
   disabled,
   disabledReason,
+  onDuplicado,
 }: {
   alumnoId: string;
   diaId: string;
   semanasDisponibles: number[];
   disabled: boolean;
   disabledReason?: string;
+  /** Avisa al padre que refresque su lista de días: los nuevos días duplicados no aparecen solos. */
+  onDuplicado: () => void;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [semanas, setSemanas] = useState<Set<number>>(new Set());
@@ -931,6 +935,7 @@ function BotonDuplicarDia({
       if (res?.ok) {
         setExito(`Duplicado a ${semanas.size} semana${semanas.size > 1 ? "s" : ""}.`);
         setSemanas(new Set());
+        onDuplicado();
       } else {
         setError(res?.error ?? "No se pudo duplicar.");
       }
@@ -1037,6 +1042,12 @@ function BotonRenombrarDia({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
+  function abrir() {
+    setNombre(dia.nombre ?? "");
+    setError(null);
+    setAbierto(true);
+  }
+
   function guardar() {
     setError(null);
     startTransition(async () => {
@@ -1054,7 +1065,7 @@ function BotonRenombrarDia({
     <div className="relative">
       <button
         type="button"
-        onClick={() => setAbierto((v) => !v)}
+        onClick={() => (abierto ? setAbierto(false) : abrir())}
         className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
       >
         Nombrar día

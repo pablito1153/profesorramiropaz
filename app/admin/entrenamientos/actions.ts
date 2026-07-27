@@ -209,7 +209,7 @@ export type AccionState = { ok: true } | { ok: false; error: string } | undefine
 export async function renombrarDiaAction(alumnoId: string, diaId: string, nombre: string): Promise<AccionState> {
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
-  const resultado = await renombrarDia(diaId, nombre.trim() || null);
+  const resultado = await renombrarDia(alumnoId, diaId, nombre.trim() || null);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
@@ -219,7 +219,7 @@ export async function renombrarDiaAction(alumnoId: string, diaId: string, nombre
 export async function reabrirDiaAction(alumnoId: string, diaId: string): Promise<AccionState> {
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
-  const resultado = await reabrirDia(diaId);
+  const resultado = await reabrirDia(alumnoId, diaId);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);

@@ -102,8 +102,9 @@ export function AlumnoDetalle({
     () => dias.find((d) => !d.completado)?.id ?? dias[0]?.id ?? null,
   );
 
-  function recargarDias() {
-    listarDiasAlumnoAction(id).then(setDias);
+  async function recargarDias() {
+    const nuevos = await listarDiasAlumnoAction(id);
+    setDias(nuevos);
   }
   const [fichaAbierta, setFichaAbierta] = useState(false);
   // Arranca en modo "control" (solo lectura, para ver el rendimiento del
@@ -113,6 +114,11 @@ export function AlumnoDetalle({
 
   const id = alumno.id;
   const estado = ESTADO_INFO[alumno.estadoPeriodo];
+  // Puede no estar en `dias` todavía si `onCambio()` no terminó de recargar
+  // (ver recargarDias): se guarda contra eso más abajo, mostrando el mismo
+  // estado vacío que cuando no hay ningún día seleccionado, en vez de
+  // reventar con un `dia` undefined.
+  const diaActual = dias.find((d) => d.id === diaSeleccionadoId);
 
   const selectorDia = (
     <SelectorSemanaDia
@@ -205,7 +211,7 @@ export function AlumnoDetalle({
         </div>
       )}
 
-      {!diaSeleccionadoId ? (
+      {!diaSeleccionadoId || !diaActual ? (
         <div className="flex flex-col gap-3">
           {selectorDia}
           <p className="rounded-lg bg-surface p-5 text-center text-sm text-muted">
@@ -217,7 +223,7 @@ export function AlumnoDetalle({
           key={diaSeleccionadoId}
           alumnoId={id}
           diaId={diaSeleccionadoId}
-          dia={dias.find((d) => d.id === diaSeleccionadoId)!}
+          dia={diaActual}
           bloquesIniciales={rutina[diaSeleccionadoId] ?? []}
           catalogo={catalogo}
           recientes={recientes}
@@ -231,7 +237,7 @@ export function AlumnoDetalle({
         />
       ) : (
         <ControlDia
-          dia={dias.find((d) => d.id === diaSeleccionadoId)!}
+          dia={diaActual}
           plan={rutina[diaSeleccionadoId] ?? []}
           sesion={sesiones[diaSeleccionadoId]}
           catalogo={catalogo}
@@ -282,7 +288,7 @@ function SelectorSemanaDia({
     startTransition(async () => {
       const res = await crearDiaAction(alumnoId, numeroSemana, null);
       if (res?.ok) {
-        onCambio();
+        await onCambio();
         onSeleccionar(res.id);
       } else {
         setError(res?.error ?? "No se pudo crear el día.");
@@ -296,7 +302,7 @@ function SelectorSemanaDia({
       const proxima = await obtenerProximaSemanaAction(alumnoId);
       const res = await crearDiaAction(alumnoId, proxima, 1);
       if (res?.ok) {
-        onCambio();
+        await onCambio();
         onSeleccionar(res.id);
       } else {
         setError(res?.error ?? "No se pudo crear la semana.");
@@ -305,6 +311,7 @@ function SelectorSemanaDia({
   }
 
   async function reabrir(dia: DiaAdmin) {
+    setError(null);
     const ok = await confirm({
       title: "¿Reabrir este día?",
       description: `Se va a borrar lo que el alumno cargó para el Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}. No se puede deshacer.`,

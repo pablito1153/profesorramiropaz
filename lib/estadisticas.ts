@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
-import { hoyArgentina, fechaISO } from "./fecha";
+import { hoyArgentina, fechaISO, fechaISODesdeTimestamp, inicioDeDiaArgentinaISO } from "./fecha";
 
 export type PuntoMensual = { mes: string; cantidad: number };
 export type RankingAlumno = { nombre: string; cantidad: number };
@@ -71,7 +71,8 @@ export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
   const desde30 = new Date(hoy);
   desde30.setDate(desde30.getDate() - 30);
   const meses = ultimosMeses(hoy, 6);
-  const desde6MesesISO = fechaISO(new Date(hoy.getFullYear(), hoy.getMonth() - 5, 1));
+  const desde6Meses = new Date(hoy.getFullYear(), hoy.getMonth() - 5, 1);
+  const desde6MesesISO = fechaISO(desde6Meses);
 
   const [
     { count: alumnosTotal },
@@ -84,14 +85,17 @@ export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
   ] = await Promise.all([
     supabaseAdmin.from("alumnos").select("*", { count: "exact", head: true }),
     supabaseAdmin.from("alumnos").select("created_at"),
-    supabaseAdmin.from("sesiones").select("alumno_id, fecha, alumnos(nombre)").gte("fecha", fechaISO(desde30)),
+    supabaseAdmin
+      .from("sesiones")
+      .select("alumno_id, created_at, alumnos(nombre)")
+      .gte("created_at", inicioDeDiaArgentinaISO(desde30)),
     supabaseAdmin
       .from("turnos_antropometria")
       .select("fecha")
       .eq("estado", "reservado")
       .gte("fecha", desde6MesesISO)
       .lte("fecha", hoyISO),
-    supabaseAdmin.from("sesiones").select("fecha").gte("fecha", desde6MesesISO),
+    supabaseAdmin.from("sesiones").select("created_at").gte("created_at", inicioDeDiaArgentinaISO(desde6Meses)),
     supabaseAdmin
       .from("turnos_antropometria")
       .select("*", { count: "exact", head: true })
@@ -111,7 +115,7 @@ export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
     meses,
   );
   const entrenamientosPorMes = contarPorMes(
-    (sesionesHistorial ?? []).map((s: { fecha: string }) => s.fecha),
+    (sesionesHistorial ?? []).map((s: { created_at: string }) => fechaISODesdeTimestamp(s.created_at)),
     meses,
   );
 

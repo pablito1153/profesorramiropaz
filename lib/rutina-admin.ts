@@ -114,16 +114,40 @@ export async function obtenerProximaSemana(alumnoId: string): Promise<number> {
   return (data?.numero_semana ?? 0) + 1;
 }
 
-export async function renombrarDia(diaId: string, nombre: string | null): Promise<{ ok: true } | { error: string }> {
+export async function renombrarDia(
+  alumnoId: string,
+  diaId: string,
+  nombre: string | null,
+): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
-  const { error } = await supabaseAdmin.from("entrenamiento_dias").update({ nombre }).eq("id", diaId);
+  // Defensa en profundidad: `diaId` ya viene de un selector poblado con los
+  // días del propio alumno, pero scopear también por `alumno_id` evita que un
+  // id de otro alumno (bug de UI, id manipulado a mano) pueda tocar un día
+  // ajeno.
+  const { error } = await supabaseAdmin
+    .from("entrenamiento_dias")
+    .update({ nombre })
+    .eq("id", diaId)
+    .eq("alumno_id", alumnoId);
   if (error) return { error: "No se pudo renombrar el día." };
   return { ok: true };
 }
 
 /** Borra la sesión del día (irreversible): lo que el alumno cargó se pierde y el día vuelve a estar disponible para completarse de nuevo. */
-export async function reabrirDia(diaId: string): Promise<{ ok: true } | { error: string }> {
+export async function reabrirDia(alumnoId: string, diaId: string): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  // `sesiones` no tiene su propia columna alumno_id relevante acá más allá de
+  // la propia sesión, así que primero se confirma que el día sea del alumno
+  // antes de borrar su sesión (mismo motivo de defensa en profundidad que en
+  // renombrarDia).
+  const { data: dia } = await supabaseAdmin
+    .from("entrenamiento_dias")
+    .select("id")
+    .eq("id", diaId)
+    .eq("alumno_id", alumnoId)
+    .maybeSingle();
+  if (!dia) return { error: "Ese día no pertenece a este alumno." };
+
   const { error } = await supabaseAdmin.from("sesiones").delete().eq("dia_id", diaId);
   if (error) return { error: "No se pudo reabrir el día." };
   return { ok: true };
