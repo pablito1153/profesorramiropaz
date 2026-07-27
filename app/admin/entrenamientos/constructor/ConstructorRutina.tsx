@@ -8,8 +8,6 @@ import {
   BookmarkPlus,
   Calendar,
   Check,
-  ChevronLeft,
-  ChevronRight,
   CopyPlus,
   GripVertical,
   Layers,
@@ -21,6 +19,7 @@ import {
 import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
+import type { DiaAdmin } from "@/lib/rutina-admin";
 import { colorDeBloque, esNombreLibre, OPCIONES_BLOQUE, OTRO } from "@/lib/bloque-nombres";
 import { ManijaRedimensionar } from "@/components/admin/ManijaRedimensionar";
 import { useAnchoRedimensionable } from "@/components/admin/useAnchoRedimensionable";
@@ -29,6 +28,7 @@ import {
   crearPlantillaDiaDesdeDiaAction,
   duplicarRutinaDiaAction,
   guardarRutinaDiaAction,
+  renombrarDiaAction,
 } from "../actions";
 import { CajonEjercicios } from "./CajonEjercicios";
 import { ModalDemoEjercicio, type DemoEjercicio } from "./ModalDemoEjercicio";
@@ -52,18 +52,10 @@ const ANCHO_BIBLIOTECA_DEFECTO = 368; // 23rem, lo que medía antes de ser redim
 const ANCHO_BIBLIOTECA_MINIMO = 288; // 18rem
 const ANCHO_BIBLIOTECA_MAXIMO = 576; // 36rem: nombres largos y compuestos entran sin cortarse
 
-function fechaLegible(fecha: string): string {
-  const [anio, mes, dia] = fecha.split("-").map(Number);
-  const d = new Date(anio, mes - 1, dia);
-  const texto = d.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
-
 export function ConstructorRutina({
   alumnoId,
-  fecha,
-  periodoInicio,
-  periodoFin,
+  diaId,
+  dia,
   bloquesIniciales,
   catalogo,
   recientes,
@@ -71,13 +63,13 @@ export function ConstructorRutina({
   entrenados,
   plantillas: plantillasIniciales,
   plantillasDia: plantillasDiaIniciales,
-  selectorFecha,
+  semanasDisponibles,
+  selectorDia,
+  onRenombrado,
 }: {
   alumnoId: string;
-  fecha: string;
-  /** Período de acceso del alumno: acota qué días se pueden elegir al duplicar. */
-  periodoInicio: string | null;
-  periodoFin: string | null;
+  diaId: string;
+  dia: DiaAdmin;
   bloquesIniciales: BloquePlanificado[];
   catalogo: Ejercicio[];
   recientes: Ejercicio[];
@@ -85,8 +77,11 @@ export function ConstructorRutina({
   entrenados: Ejercicio[];
   plantillas: Plantilla[];
   plantillasDia: PlantillaDia[];
-  /** Selector de día, va arriba de la columna del medio. */
-  selectorFecha?: React.ReactNode;
+  /** Semanas ya existentes del alumno, para el selector de destino al duplicar. */
+  semanasDisponibles: number[];
+  /** Selector de semana/día, va arriba de la columna del medio. */
+  selectorDia?: React.ReactNode;
+  onRenombrado: () => void;
 }) {
   // Estado propio (no sólo el prop inicial) para que una plantilla creada
   // desde un bloque (o un día entero) aparezca al toque en el cajón, sin
@@ -319,7 +314,7 @@ export function ConstructorRutina({
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3">
-      {selectorFecha}
+      {selectorDia}
 
       <BarraGuardado
         hayCambios={hayCambios}
@@ -330,7 +325,7 @@ export function ConstructorRutina({
 
       <form id="constructor-rutina" action={enviar} className="contents">
         <input type="hidden" name="alumnoId" value={alumnoId} />
-        <input type="hidden" name="fecha" value={fecha} />
+        <input type="hidden" name="diaId" value={diaId} />
         <input type="hidden" name="borrador" value={JSON.stringify(serializarBorrador(borrador))} />
 
         <div
@@ -341,13 +336,15 @@ export function ConstructorRutina({
           <div className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-baseline gap-2 font-bold text-ink">
-                {fechaLegible(fecha)}
+                Semana {dia.numeroSemana} · Día {dia.numeroDia}
+                {dia.nombre && <span className="text-blue-light">{dia.nombre}</span>}
                 <span className="text-xs font-normal text-muted">
                   {totalEjercicios} {totalEjercicios === 1 ? "ejercicio" : "ejercicios"} ·{" "}
                   {borrador.length} {borrador.length === 1 ? "bloque" : "bloques"}
                 </span>
               </h3>
               <div className="flex flex-wrap items-center gap-2">
+                <BotonRenombrarDia alumnoId={alumnoId} dia={dia} onRenombrado={onRenombrado} />
                 <BotonGuardarDiaComoPlantilla
                   bloques={borrador}
                   disabled={totalEjercicios === 0}
@@ -355,9 +352,8 @@ export function ConstructorRutina({
                 />
                 <BotonDuplicarDia
                   alumnoId={alumnoId}
-                  fecha={fecha}
-                  periodoInicio={periodoInicio}
-                  periodoFin={periodoFin}
+                  diaId={diaId}
+                  semanasDisponibles={semanasDisponibles}
                   disabled={totalEjercicios === 0 || hayCambios}
                   disabledReason={
                     hayCambios
@@ -873,37 +869,26 @@ function BotonGuardarDiaComoPlantilla({
   );
 }
 
-const NOMBRES_MES = [
-  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
-];
-
 /**
- * Copia la rutina de este día (ya guardada) a otros días dentro del período
- * del alumno, reemplazando por completo lo que esos días tuvieran cargado.
- * Cada destino queda como una copia independiente, editable por separado.
+ * Copia la rutina ya guardada de este día a otras semanas, creando SIEMPRE un
+ * día nuevo en cada una (nunca sobreescribe un día existente) en el próximo
+ * número de día libre de esa semana.
  */
 function BotonDuplicarDia({
   alumnoId,
-  fecha,
-  periodoInicio,
-  periodoFin,
+  diaId,
+  semanasDisponibles,
   disabled,
   disabledReason,
 }: {
   alumnoId: string;
-  fecha: string;
-  periodoInicio: string | null;
-  periodoFin: string | null;
+  diaId: string;
+  semanasDisponibles: number[];
   disabled: boolean;
   disabledReason?: string;
 }) {
   const [abierto, setAbierto] = useState(false);
-  const [mesActual, setMesActual] = useState(() => {
-    const [anio, mes] = fecha.split("-").map(Number);
-    return new Date(anio, mes - 1, 1);
-  });
-  const [dias, setDias] = useState<Set<string>>(new Set());
+  const [semanas, setSemanas] = useState<Set<number>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -919,53 +904,38 @@ function BotonDuplicarDia({
   }, [abierto]);
 
   function abrir() {
-    setDias(new Set());
+    setSemanas(new Set());
     setError(null);
     setExito(null);
     setAbierto(true);
   }
 
-  function toggleDia(d: string) {
-    setDias((prev) => {
+  function toggleSemana(n: number) {
+    setSemanas((prev) => {
       const next = new Set(prev);
-      if (next.has(d)) next.delete(d);
-      else next.add(d);
+      if (next.has(n)) next.delete(n);
+      else next.add(n);
       return next;
     });
   }
 
   function confirmar() {
-    if (dias.size === 0) {
-      setError("Elegí al menos un día.");
+    if (semanas.size === 0) {
+      setError("Elegí al menos una semana.");
       return;
     }
     setError(null);
     setExito(null);
     startTransition(async () => {
-      const res = await duplicarRutinaDiaAction(alumnoId, fecha, [...dias]);
+      const res = await duplicarRutinaDiaAction(alumnoId, diaId, [...semanas]);
       if (res?.ok) {
-        setExito(`Duplicado a ${dias.size} día${dias.size > 1 ? "s" : ""}.`);
-        setDias(new Set());
+        setExito(`Duplicado a ${semanas.size} semana${semanas.size > 1 ? "s" : ""}.`);
+        setSemanas(new Set());
       } else {
         setError(res?.error ?? "No se pudo duplicar.");
       }
     });
   }
-
-  // Grilla del mes mostrado: null = celda de relleno, string = fecha ISO
-  const grilla = useMemo(() => {
-    const anio = mesActual.getFullYear();
-    const mesIdx = mesActual.getMonth();
-    const offset = new Date(anio, mesIdx, 1).getDay();
-    const diasEnMes = new Date(anio, mesIdx + 1, 0).getDate();
-    const celdas: (string | null)[] = Array(offset).fill(null);
-    for (let d = 1; d <= diasEnMes; d++) {
-      celdas.push(`${anio}-${String(mesIdx + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
-    }
-    return celdas;
-  }, [mesActual]);
-
-  const nombreMes = `${NOMBRES_MES[mesActual.getMonth()]} ${mesActual.getFullYear()}`;
 
   return (
     <div ref={raiz} className="relative">
@@ -977,69 +947,32 @@ function BotonDuplicarDia({
         className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-surface-high disabled:hover:text-muted"
       >
         <CopyPlus className="h-3.5 w-3.5" />
-        Duplicar a otros días
+        Duplicar a otras semanas
       </button>
 
       {abierto && (
-        <div className="absolute right-0 top-full z-20 mt-1.5 flex w-80 flex-col gap-3 rounded-md border border-surface-high bg-surface-high p-3 shadow-xl">
+        <div className="absolute right-0 top-full z-20 mt-1.5 flex w-72 flex-col gap-3 rounded-md border border-surface-high bg-surface-high p-3 shadow-xl">
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-bold uppercase tracking-wide text-muted">Duplicar a otros días</span>
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Duplicar a otras semanas</span>
             <span className="text-xs text-muted">
-              El día elegido queda igual a {fechaLegible(fecha)}; se reemplaza lo que ya tuviera cargado.
+              Se crea un día nuevo (con el mismo contenido) en cada semana elegida, en su próximo número de día libre.
             </span>
           </div>
 
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setMesActual((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
-              className="rounded-md p-1 text-muted transition-colors hover:bg-surface hover:text-blue-light"
-              aria-label="Mes anterior"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="text-xs font-bold uppercase tracking-wide text-ink">{nombreMes}</span>
-            <button
-              type="button"
-              onClick={() => setMesActual((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
-              className="rounded-md p-1 text-muted transition-colors hover:bg-surface hover:text-blue-light"
-              aria-label="Mes siguiente"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1">
-            {["D", "L", "M", "M", "J", "V", "S"].map((d, i) => (
-              <span key={i} className="pb-0.5 text-center text-[0.65rem] font-bold uppercase text-muted">
-                {d}
-              </span>
-            ))}
-            {grilla.map((d, i) => {
-              if (!d) return <span key={`vacio-${i}`} />;
-              const fueraDePeriodo = (periodoInicio && d < periodoInicio) || (periodoFin && d > periodoFin);
-              const esHoy = d === fecha;
-              const inhabilitado = Boolean(fueraDePeriodo) || esHoy;
-              const seleccionado = dias.has(d);
+          <div className="flex flex-wrap gap-1.5">
+            {semanasDisponibles.map((n) => {
+              const seleccionada = semanas.has(n);
               return (
                 <button
-                  key={d}
+                  key={n}
                   type="button"
-                  disabled={inhabilitado}
-                  onClick={() => toggleDia(d)}
-                  aria-pressed={seleccionado}
-                  title={esHoy ? "Este es el día de origen" : undefined}
-                  className={`aspect-square rounded-md text-xs font-bold transition-colors ${
-                    esHoy
-                      ? "cursor-not-allowed border border-blue-light/40 text-blue-light/70"
-                      : fueraDePeriodo
-                        ? "cursor-not-allowed text-muted/40"
-                        : seleccionado
-                          ? "bg-blue text-ink"
-                          : "bg-surface text-body hover:bg-surface/70"
+                  onClick={() => toggleSemana(n)}
+                  aria-pressed={seleccionada}
+                  className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+                    seleccionada ? "bg-blue text-ink" : "bg-surface text-body hover:bg-surface/70"
                   }`}
                 >
-                  {Number(d.slice(-2))}
+                  Semana {n}
                 </button>
               );
             })}
@@ -1062,13 +995,13 @@ function BotonDuplicarDia({
             <button
               type="button"
               onClick={confirmar}
-              disabled={pending || dias.size === 0}
+              disabled={pending || semanas.size === 0}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-blue py-1.5 text-xs font-extrabold text-ink disabled:opacity-50"
             >
               {pending ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                `Duplicar${dias.size > 0 ? ` a ${dias.size}` : ""}`
+                `Duplicar${semanas.size > 0 ? ` a ${semanas.size}` : ""}`
               )}
             </button>
             <button
@@ -1077,6 +1010,82 @@ function BotonDuplicarDia({
               className="rounded-full border border-surface-high px-3 text-xs font-bold text-muted"
             >
               Cerrar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Cambia el apodo del día (por ejemplo "Piernas") sin tocar su ubicación en
+ * la grilla semana/día. Popover chico, igual patrón que las otras acciones
+ * de este header.
+ */
+function BotonRenombrarDia({
+  alumnoId,
+  dia,
+  onRenombrado,
+}: {
+  alumnoId: string;
+  dia: DiaAdmin;
+  onRenombrado: () => void;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [nombre, setNombre] = useState(dia.nombre ?? "");
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function guardar() {
+    setError(null);
+    startTransition(async () => {
+      const res = await renombrarDiaAction(alumnoId, dia.id, nombre);
+      if (res?.ok) {
+        setAbierto(false);
+        onRenombrado();
+      } else {
+        setError(res?.error ?? "No se pudo renombrar.");
+      }
+    });
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setAbierto((v) => !v)}
+        className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+      >
+        Nombrar día
+      </button>
+      {abierto && (
+        <div className="absolute left-0 top-full z-20 mt-1.5 flex w-56 flex-col gap-2 rounded-md border border-surface-high bg-surface-high p-3 shadow-xl">
+          <input
+            autoFocus
+            type="text"
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && guardar()}
+            placeholder="Ej: Piernas"
+            className="hover-field rounded-md bg-surface px-2.5 py-1.5 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+          />
+          {error && <p className="text-xs text-danger">{error}</p>}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={guardar}
+              disabled={pending}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-blue py-1.5 text-xs font-extrabold text-ink disabled:opacity-70"
+            >
+              {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Guardar"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAbierto(false)}
+              className="rounded-full border border-surface-high px-3 text-xs font-bold text-muted"
+            >
+              Cancelar
             </button>
           </div>
         </div>
