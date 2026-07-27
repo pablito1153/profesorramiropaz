@@ -18,13 +18,11 @@ function fechaLegible(fecha: string): string {
 
 const CLASE_POR_ESTADO: Record<EstadoDiaCalendario, string> = {
   completado: "bg-emerald-500",
-  incompleto: "bg-danger",
   descanso: "bg-surface-high",
 };
 
 const ETIQUETA_POR_ESTADO: Record<EstadoDiaCalendario, string> = {
   completado: "Entrenaste",
-  incompleto: "No completado",
   descanso: "Descanso",
 };
 
@@ -122,10 +120,6 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-sm bg-emerald-500" />
           Entrenaste
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm bg-danger" />
-          No completado
         </span>
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-sm bg-surface-high" />
