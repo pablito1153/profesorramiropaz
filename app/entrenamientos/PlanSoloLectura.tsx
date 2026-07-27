@@ -19,17 +19,15 @@ import { IconoBloque } from "@/components/IconoBloque";
 export function PlanSoloLectura({
   plan,
   sesion,
-  esFuturo,
 }: {
   plan: BloquePlanificado[];
-  sesion?: SesionRegistrada;
-  esFuturo: boolean;
+  sesion: SesionRegistrada;
 }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
         <Eye className="h-3.5 w-3.5" />
-        {esFuturo ? "Vista previa, todavía no llegó este día" : "Solo lectura, ya pasó este día"}
+        Completado, solo lectura
       </p>
 
       {plan
@@ -58,8 +56,7 @@ export function PlanSoloLectura({
                       </span>
                     </div>
 
-                    {!esFuturo &&
-                      (previa ? (
+                    {previa ? (
                         <div className="flex flex-col gap-1.5">
                           {previa.series.map((s) => (
                             <div key={s.numeroSerie} className="flex items-center gap-2 text-sm">
@@ -75,7 +72,7 @@ export function PlanSoloLectura({
                         </div>
                       ) : (
                         <p className="text-sm text-muted">No registraste este entrenamiento.</p>
-                      ))}
+                      )}
                   </div>
                 );
               })}
