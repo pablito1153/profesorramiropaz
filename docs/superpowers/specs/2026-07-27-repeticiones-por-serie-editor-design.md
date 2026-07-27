@@ -50,39 +50,47 @@ Dos inputs siempre visibles y siempre editables: `CampoNumero` (series, se
 deshabilita solo cuando `repeticiones` ya es variable) + `CampoRepeticiones`
 (texto libre `"10"` o `"8-8-6-4"`).
 
-### Después
+### Después (revisión 2: modal en vez de panel inline)
 
-Dos piezas — `BadgeRepeticiones` (en la fila de cabecera) y `PanelRepeticiones`
-(debajo, sibling de esa fila) — coordinadas por un único estado `seriesAbierta`
-levantado en `TarjetaEjercicio`, siguiendo el mismo patrón que ya usa la tarjeta
-para las observaciones (`notaAbierta`: un botón en la cabecera que abre una fila
-editable de ancho completo debajo, no anidada dentro de la cabecera):
+La primera versión implementada usaba un panel inline (`PanelRepeticiones`,
+sibling de la fila de cabecera). Tras ver el resultado real en pantalla, se
+prefirió un modal aparte: con esquemas variables largos el detalle por serie
+no entraba cómodo ni quedaba claro ("10 8 9 12" pelado, sin indicar qué
+número es cuál) en el espacio angosto de la tarjeta. El modal da lugar a una
+etiqueta ("Serie N") por cada cajita, en una lista vertical sin pelear por
+espacio horizontal.
 
-- **Colapsado** (estado por defecto): `BadgeRepeticiones`, de solo lectura, con
+Dos piezas — `BadgeRepeticiones` (en la fila de cabecera) y `ModalRepeticiones`
+(modal aparte, montado como sibling de la tarjeta en el nivel superior de
+`TarjetaEjercicio`) — coordinadas por un único estado `seriesAbierta` en
+`TarjetaEjercicio`:
+
+- **Cerrado** (estado por defecto): `BadgeRepeticiones`, de solo lectura, con
   `formatearRepeticiones(series, repeticiones)` (`"4×10"` o `"8-8-6-4"`),
   clickeable (hover), con un ícono al lado (filas apiladas, p. ej. `Rows3` de
   lucide) que señala "editar por serie". Reemplaza tanto a `CampoNumero` como a
   `CampoRepeticiones` — ya no hay un campo de "series" separado, porque hoy ese
   campo ya termina siendo puramente derivado de la cantidad de valores de
   repeticiones en modo variable.
-- **Expandido** (al tocar el badge, toggle igual que `notaAbierta`):
-  `PanelRepeticiones` aparece como sibling de la fila de cabecera (mismo nivel
-  que el input de `notaAbierta`, no anidado dentro de la cabecera — así
-  `overflow-x-auto` tiene ancho de sobra para scrollear en vez de desbordar la
-  tarjeta), con una cajita numérica por serie (`inputMode="numeric"`, cada una
-  un único entero — nunca hace falta escribir un guion), más:
-  - Botón `+` al final: agrega una serie, clonando el valor de la última cajita
-    (o `10` si no hay ninguna).
-  - Botón `–` al final: quita la última serie. Deshabilitado/oculto cuando
-    queda 1 sola serie (mínimo).
-  - Tocar el badge de nuevo colapsa el panel.
+- **Abierto** (al tocar el badge): `ModalRepeticiones` — mismo lenguaje visual
+  que `ModalDemoEjercicio` (fondo oscuro `bg-night/90`, tarjeta centrada,
+  Escape/click en el fondo cierran, botón `X` arriba a la derecha). Adentro:
+  título con el nombre del ejercicio, una fila por serie con su etiqueta
+  ("Serie 1", "Serie 2", ...) y su cajita numérica (`inputMode="numeric"`, un
+  único entero — nunca hace falta escribir un guion), y debajo:
+  - Botón "Quitar" (ícono `Minus`): quita la última serie. Deshabilitado
+    cuando queda 1 sola serie (mínimo).
+  - Botón "Agregar" (ícono `Plus`): agrega una serie, clonando el valor de la
+    última cajita (o `10` si no hay ninguna).
+  - Botón "Listo" al final: cierra el modal.
 
-  Cada cajita usa el mismo estilo visual (`w-11`, `bg-surface`) que el
-  `CampoNumero` actual, en una fila de ancho completo con `overflow-x-auto`
-  para esquemas largos (p. ej. 6-8 series) sin romper el layout de la tarjeta.
+  Como el modal no está anidado dentro del `<div>` arrastrable de la tarjeta
+  (es un sibling en el nivel superior del componente), no interfiere en
+  absoluto con el gesto de arrastre de `useArrastre`.
 
 - **Estado flotante (arrastrando)**: sin cambios — sigue mostrando solo el
-  badge de `formatearRepeticiones`, sin controles.
+  badge de `formatearRepeticiones`, sin controles, y el modal no se monta
+  (`{!flotante && (<ModalRepeticiones ... />)}`).
 
 ### Serialización
 
@@ -103,24 +111,29 @@ tocar la validación del servidor.
 
 ### Accesibilidad
 
-Mismo patrón que el botón de notas: `aria-pressed` en el badge/ícono que abre el
-editor, `aria-label` descriptivo por cajita (`Serie 1 de <nombre ejercicio>`,
-etc.), y los botones `+`/`–` con `aria-label` explícito ("Agregar serie",
-"Quitar última serie").
+`aria-label` en el badge (`"Editar series y repeticiones de <nombre>"`); el
+modal usa `role="dialog"` + `aria-modal="true"` + `aria-label` con el nombre
+del ejercicio (mismo patrón que `ModalDemoEjercicio`), `aria-label`
+descriptivo por cajita (`Serie 1 de <nombre ejercicio>`, etc.), y los botones
+"Agregar"/"Quitar" con `aria-label` explícito.
 
 ### Testing
 
-- Manual en el navegador (dev server): abrir el constructor, expandir el editor
-  en un ejercicio, cargar un esquema piramidal (`10, 10, 8, 6`), colapsar y
-  confirmar que el badge muestra `8-8-6-4`... es decir el formato correcto sin
-  redundancia. Guardar la rutina y confirmar que persiste (recargar y volver a
-  abrir el constructor).
+- Manual en el navegador (dev server): abrir el constructor, tocar el badge de
+  un ejercicio para abrir el modal, cargar un esquema piramidal (`10, 10, 8,
+  6`), cerrar con "Listo" y confirmar que el badge muestra `8-8-6-4` — el
+  formato correcto sin redundancia. Guardar la rutina y confirmar que persiste
+  (recargar y volver a abrir el constructor).
 - Confirmar en `RegistrarEntrenamiento` (vista del alumno) que la cantidad de
   inputs de reps por ejercicio coincide con las series cargadas y que el
   objetivo de reps mostrado por serie es el correcto (usa
   `repeticionesDeLaSerie`, ya probado, no debería requerir cambios).
 - Probar el caso uniforme simple (dejar el default 4×10 sin tocar nada) para
   confirmar que no se rompió el camino más común.
-- Probar el mínimo (quitar hasta que quede 1 serie, confirmar que `–` se
-  deshabilita) y agregar varias series seguidas (7-8) para confirmar que el
-  `overflow-x-auto` funciona bien en mobile.
+- Probar el mínimo (quitar hasta que quede 1 serie, confirmar que "Quitar" se
+  deshabilita) y agregar varias series seguidas (7-8) para confirmar que la
+  lista vertical del modal sigue siendo legible y no corta contra los bordes
+  de la pantalla en mobile.
+- Confirmar que el modal no interfiere con el arrastre de la tarjeta (no debe
+  disparar un drag al tocar cualquier control adentro) y que Escape / click en
+  el fondo oscuro lo cierran igual que el botón "Listo".

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { CircleHelp, GripVertical, Minus, Plus, Rows3, StickyNote, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { CircleHelp, GripVertical, Minus, Plus, Rows3, StickyNote, Trash2, X } from "lucide-react";
 import type { MediaEjercicio } from "@/lib/rutinas";
 import { arregloARepeticiones, formatearRepeticiones, valoresPorSerie } from "@/lib/repeticiones";
 import type { EjercicioBorrador } from "./tipos";
@@ -36,129 +37,122 @@ export function TarjetaEjercicio({
   const [seriesAbierta, setSeriesAbierta] = useState(false);
 
   return (
-    <div
-      onPointerDown={onPointerDown}
-      className={`flex flex-col gap-1.5 rounded-md bg-surface-high px-2.5 py-2 ${
-        flotante ? "shadow-2xl shadow-night/60 ring-2 ring-blue-light/60" : "cursor-grab active:cursor-grabbing"
-      }`}
-    >
-      <div className="flex items-center gap-2">
-        <GripVertical className="h-4 w-4 shrink-0 text-muted/60" />
+    <>
+      <div
+        onPointerDown={onPointerDown}
+        className={`flex flex-col gap-1.5 rounded-md bg-surface-high px-2.5 py-2 ${
+          flotante ? "shadow-2xl shadow-night/60 ring-2 ring-blue-light/60" : "cursor-grab active:cursor-grabbing"
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <GripVertical className="h-4 w-4 shrink-0 text-muted/60" />
 
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{ejercicio.nombre}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{ejercicio.nombre}</span>
 
-        {!flotante && media && media.length > 0 && onVerDemo && (
-          <button
-            type="button"
-            onClick={onVerDemo}
-            aria-label={`Ver demostración de ${ejercicio.nombre}`}
-            className="shrink-0 text-muted transition-colors hover:text-blue-light"
-          >
-            <CircleHelp className="h-4 w-4" />
-          </button>
-        )}
+          {!flotante && media && media.length > 0 && onVerDemo && (
+            <button
+              type="button"
+              onClick={onVerDemo}
+              aria-label={`Ver demostración de ${ejercicio.nombre}`}
+              className="shrink-0 text-muted transition-colors hover:text-blue-light"
+            >
+              <CircleHelp className="h-4 w-4" />
+            </button>
+          )}
 
-        {flotante ? (
-          <span className="shrink-0 rounded-md bg-surface px-2 py-1 text-xs text-ink">
-            {formatearRepeticiones(ejercicio.series, ejercicio.repeticiones)}
-          </span>
-        ) : (
-          <BadgeRepeticiones
-            nombreEjercicio={ejercicio.nombre}
-            series={ejercicio.series}
-            repeticiones={ejercicio.repeticiones}
-            abierto={seriesAbierta}
-            onToggle={() => setSeriesAbierta((v) => !v)}
+          {flotante ? (
+            <span className="shrink-0 rounded-md bg-surface px-2 py-1 text-xs text-ink">
+              {formatearRepeticiones(ejercicio.series, ejercicio.repeticiones)}
+            </span>
+          ) : (
+            <BadgeRepeticiones
+              nombreEjercicio={ejercicio.nombre}
+              series={ejercicio.series}
+              repeticiones={ejercicio.repeticiones}
+              onAbrir={() => setSeriesAbierta(true)}
+            />
+          )}
+
+          {categoria && (
+            <span className="hidden shrink-0 rounded-full bg-surface px-2 py-1 text-[0.65rem] font-bold text-muted sm:inline">
+              {categoria}
+            </span>
+          )}
+
+          {!flotante && (
+            <>
+              <button
+                type="button"
+                onClick={() => setNotaAbierta((v) => !v)}
+                aria-label={`Nota de ${ejercicio.nombre}`}
+                aria-pressed={notaAbierta}
+                className={`shrink-0 transition-colors hover:text-blue-light ${
+                  ejercicio.observaciones ? "text-blue-light" : "text-muted"
+                }`}
+              >
+                <StickyNote className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onEliminar}
+                aria-label={`Quitar ${ejercicio.nombre}`}
+                className="shrink-0 text-muted transition-colors hover:text-danger"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </>
+          )}
+        </div>
+
+        {!flotante && notaAbierta && (
+          <input
+            type="text"
+            value={ejercicio.observaciones ?? ""}
+            onChange={(e) => onCambiar?.({ observaciones: e.target.value || null })}
+            placeholder="Observaciones (ej: bajar lento)"
+            className="hover-field ml-6 rounded-md bg-surface px-2.5 py-1.5 text-xs italic text-blue-light outline-none placeholder:not-italic placeholder:text-muted focus:ring-2 focus:ring-blue-light"
           />
         )}
-
-        {categoria && (
-          <span className="hidden shrink-0 rounded-full bg-surface px-2 py-1 text-[0.65rem] font-bold text-muted sm:inline">
-            {categoria}
-          </span>
-        )}
-
-        {!flotante && (
-          <>
-            <button
-              type="button"
-              onClick={() => setNotaAbierta((v) => !v)}
-              aria-label={`Nota de ${ejercicio.nombre}`}
-              aria-pressed={notaAbierta}
-              className={`shrink-0 transition-colors hover:text-blue-light ${
-                ejercicio.observaciones ? "text-blue-light" : "text-muted"
-              }`}
-            >
-              <StickyNote className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onEliminar}
-              aria-label={`Quitar ${ejercicio.nombre}`}
-              className="shrink-0 text-muted transition-colors hover:text-danger"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </>
+        {flotante && ejercicio.observaciones && (
+          <p className="ml-6 truncate text-xs italic text-blue-light">{ejercicio.observaciones}</p>
         )}
       </div>
 
-      {!flotante && seriesAbierta && (
-        <PanelRepeticiones
+      {!flotante && (
+        <ModalRepeticiones
+          abierto={seriesAbierta}
           nombreEjercicio={ejercicio.nombre}
           series={ejercicio.series}
           repeticiones={ejercicio.repeticiones}
+          onCerrar={() => setSeriesAbierta(false)}
           onCambiar={(series, repeticiones) => onCambiar?.({ series, repeticiones })}
         />
       )}
-
-      {!flotante && notaAbierta && (
-        <input
-          type="text"
-          value={ejercicio.observaciones ?? ""}
-          onChange={(e) => onCambiar?.({ observaciones: e.target.value || null })}
-          placeholder="Observaciones (ej: bajar lento)"
-          className="hover-field ml-6 rounded-md bg-surface px-2.5 py-1.5 text-xs italic text-blue-light outline-none placeholder:not-italic placeholder:text-muted focus:ring-2 focus:ring-blue-light"
-        />
-      )}
-      {flotante && ejercicio.observaciones && (
-        <p className="ml-6 truncate text-xs italic text-blue-light">{ejercicio.observaciones}</p>
-      )}
-    </div>
+    </>
   );
 }
 
 /**
  * Badge colapsado con el resumen ("4×10" o "8-8-6-4"), vive en la fila de
- * cabecera de la tarjeta. Al tocarlo abre `PanelRepeticiones` — pero ese
- * panel se renderiza como hermano de la fila de cabecera, no adentro (mismo
- * lugar donde aparece el input de observaciones cuando `notaAbierta` está
- * activo), para que pueda ocupar todo el ancho de la tarjeta. El estado
- * `abierto` vive en `TarjetaEjercicio` junto a `notaAbierta` para que ambas
- * piezas se mantengan coordinadas.
+ * cabecera de la tarjeta. Al tocarlo abre `ModalRepeticiones`.
  */
 function BadgeRepeticiones({
   nombreEjercicio,
   series,
   repeticiones,
-  abierto,
-  onToggle,
+  onAbrir,
 }: {
   nombreEjercicio: string;
   series: number;
   repeticiones: string;
-  abierto: boolean;
-  onToggle: () => void;
+  onAbrir: () => void;
 }) {
   return (
     <button
       type="button"
-      onClick={onToggle}
-      aria-pressed={abierto}
+      onClick={onAbrir}
       aria-label={`Editar series y repeticiones de ${nombreEjercicio}`}
-      className={`flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors ${
-        abierto ? "bg-blue-light/20 text-blue-light" : "bg-surface text-ink hover:text-blue-light"
-      }`}
+      className="flex shrink-0 items-center gap-1 rounded-md bg-surface px-2 py-1 text-xs text-ink transition-colors hover:text-blue-light"
     >
       {formatearRepeticiones(series, repeticiones)}
       <Rows3 className="h-3 w-3" />
@@ -167,26 +161,41 @@ function BadgeRepeticiones({
 }
 
 /**
- * Cajita numérica por serie, una vez que `BadgeRepeticiones` se tocó. Se
- * renderiza a todo el ancho de la tarjeta (hermano de la fila de cabecera,
- * no adentro) para que `overflow-x-auto` tenga espacio real donde scrollear
- * si hay más series de las que entran. Cada cajita es un entero simple:
+ * Detalle de series/repeticiones en un modal aparte (mismo lenguaje visual
+ * que `ModalDemoEjercicio`: fondo oscuro, tarjeta centrada, Escape/backdrop
+ * cierran). Una fila por serie con su propia etiqueta ("Serie N") — se eligió
+ * modal en vez de un panel inline en la tarjeta porque con esquemas
+ * variables largos el detalle por serie no entraba cómodo ni quedaba claro
+ * en el espacio angosto de la tarjeta. Cada cajita es un entero simple:
  * nunca hace falta escribir un guion a mano (antes era el único punto de
  * entrada del formato variable, y en el teclado numérico de un celular no
  * hay tecla de guion).
  */
-function PanelRepeticiones({
+function ModalRepeticiones({
+  abierto,
   nombreEjercicio,
   series,
   repeticiones,
+  onCerrar,
   onCambiar,
 }: {
+  abierto: boolean;
   nombreEjercicio: string;
   series: number;
   repeticiones: string;
+  onCerrar: () => void;
   onCambiar: (series: number, repeticiones: string) => void;
 }) {
   const valores = valoresPorSerie(series, repeticiones);
+
+  useEffect(() => {
+    if (!abierto) return;
+    function alTeclear(e: KeyboardEvent) {
+      if (e.key === "Escape") onCerrar();
+    }
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [abierto, onCerrar]);
 
   function cambiarValor(indice: number, nuevoValor: number) {
     const siguientes = valores.map((v, i) => (i === indice ? nuevoValor : v));
@@ -205,39 +214,91 @@ function PanelRepeticiones({
   }
 
   return (
-    <div className="scroll-blue flex w-full items-center gap-1 overflow-x-auto rounded-md bg-surface p-1.5">
-      {valores.map((valor, indice) => (
-        <input
-          key={indice}
-          type="number"
-          inputMode="numeric"
-          min="1"
-          value={valor}
-          aria-label={`Serie ${indice + 1} de ${nombreEjercicio}`}
-          onChange={(e) => {
-            const n = Number(e.target.value);
-            cambiarValor(indice, Number.isFinite(n) && n > 0 ? Math.floor(n) : 1);
-          }}
-          className="hover-field w-11 shrink-0 rounded-md bg-surface-high px-1 py-1 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
-        />
-      ))}
-      <button
-        type="button"
-        onClick={quitarSerie}
-        disabled={valores.length <= 1}
-        aria-label="Quitar última serie"
-        className="shrink-0 rounded-md p-1 text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
-      >
-        <Minus className="h-3.5 w-3.5" />
-      </button>
-      <button
-        type="button"
-        onClick={agregarSerie}
-        aria-label="Agregar serie"
-        className="shrink-0 rounded-md p-1 text-muted transition-colors hover:text-blue-light"
-      >
-        <Plus className="h-3.5 w-3.5" />
-      </button>
-    </div>
+    <AnimatePresence>
+      {abierto && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Series y repeticiones de ${nombreEjercicio}`}
+          onClick={onCerrar}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-night/90 p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.97 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-[min(90vw,20rem)] flex-col gap-4 rounded-lg bg-surface-high p-5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-sm font-bold uppercase tracking-wide text-ink">{nombreEjercicio}</p>
+              <button
+                type="button"
+                onClick={onCerrar}
+                aria-label="Cerrar"
+                className="shrink-0 text-muted transition-colors hover:text-blue-light"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="scroll-blue flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
+              {valores.map((valor, indice) => (
+                <div key={indice} className="flex items-center justify-between gap-3">
+                  <span className="text-sm text-muted">Serie {indice + 1}</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    value={valor}
+                    aria-label={`Serie ${indice + 1} de ${nombreEjercicio}`}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      cambiarValor(indice, Number.isFinite(n) && n > 0 ? Math.floor(n) : 1);
+                    }}
+                    className="hover-field w-16 rounded-md bg-surface px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={quitarSerie}
+                disabled={valores.length <= 1}
+                aria-label="Quitar última serie"
+                className="flex items-center gap-1 rounded-md bg-surface px-3 py-1.5 text-xs text-muted transition-colors hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <Minus className="h-3.5 w-3.5" />
+                Quitar
+              </button>
+              <button
+                type="button"
+                onClick={agregarSerie}
+                aria-label="Agregar serie"
+                className="flex items-center gap-1 rounded-md bg-surface px-3 py-1.5 text-xs text-muted transition-colors hover:text-blue-light"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Agregar
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onCerrar}
+              className="rounded-full bg-blue-light py-2 text-sm font-bold text-night transition-colors hover:brightness-110"
+            >
+              Listo
+            </button>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
