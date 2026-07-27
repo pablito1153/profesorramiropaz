@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getAdminActual } from "@/lib/admin-auth";
 import {
+  listarDiasAlumno,
   listarEjercicios,
   listarEjerciciosEntrenadosAlumno,
   listarEjerciciosMasUtilizados,
@@ -39,6 +40,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     historial,
     perfil,
     resultadosAntropometria,
+    dias,
   ] = await Promise.all([
     listarEjercicios(),
     listarEjerciciosRecientes(),
@@ -51,6 +53,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     obtenerHistorialEjerciciosAlumno(id),
     getPerfilAlumnoAdmin(id),
     listarResultadosAntropometria(id),
+    listarDiasAlumno(id),
   ]);
 
   return (
@@ -68,6 +71,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
         historial={historial}
         perfil={perfil}
         resultadosAntropometriaInicial={resultadosAntropometria}
+        dias={dias}
       />
     </main>
   );
