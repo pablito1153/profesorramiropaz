@@ -237,7 +237,9 @@ export function RegistrarEntrenamiento({
                     {/* 3. Series: tabla con serie, repeticiones, kg de la última vez (referencia) y kg de hoy (editable) */}
                     <div className="flex flex-col gap-2">
                       <span className="flex items-center gap-1.5 px-1 text-xs font-normal uppercase tracking-wide text-muted">
-                        Objetivo: {formatearRepeticiones(ej.series, ej.repeticiones)}
+                        <span className="text-yellow-400">
+                          Objetivo: {formatearRepeticiones(ej.series, ej.repeticiones)}
+                        </span>
                         {ultimoRegistro && (
                           <>
                             <span className="text-surface-high">·</span>
