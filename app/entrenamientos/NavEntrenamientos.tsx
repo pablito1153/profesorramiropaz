@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -63,31 +62,13 @@ export function NavEntrenamientos({ alumno }: { alumno: { nombre: string; email:
       </button>
 
       <nav className="hidden shrink-0 flex-col border-r border-surface-high bg-surface/60 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:overflow-y-auto">
-        <div className="flex items-center gap-2 px-5 pb-4 pt-6">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue text-ink">
-            <Dumbbell className="h-4 w-4" />
-          </span>
-          <span className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
-            Entrenamientos
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-1 px-3">
-          <ItemsNav pathname={pathname} onAbrirModal={abrirModal} onNavegar={() => {}} />
-        </div>
-
-        <div className="mt-auto flex flex-col gap-2 border-t border-surface-high px-3 pb-4 pt-3">
-          <div className="flex min-w-0 flex-col px-3">
-            <span className="truncate text-sm font-bold text-ink">{alumno.nombre}</span>
-            <span className="truncate text-xs text-muted">{alumno.email}</span>
-          </div>
-          <BotonSalir />
-        </div>
+        <ContenidoNav pathname={pathname} alumno={alumno} onAbrirModal={abrirModal} onNavegar={() => {}} />
       </nav>
 
       <DrawerMobile abierto={mobileAbierto} onCerrar={() => setMobileAbierto(false)}>
-        <ItemsNav
+        <ContenidoNav
           pathname={pathname}
+          alumno={alumno}
           onAbrirModal={abrirModal}
           onNavegar={() => setMobileAbierto(false)}
         />
@@ -95,6 +76,49 @@ export function NavEntrenamientos({ alumno }: { alumno: { nombre: string; email:
 
       <ModalRecomendaciones abierto={modal === "recomendaciones"} onCerrar={() => setModal(null)} />
       <ModalCambiarPassword abierto={modal === "password"} onCerrar={() => setModal(null)} />
+    </>
+  );
+}
+
+/**
+ * Cuerpo del nav — marca arriba, items, nombre/email + "Cerrar sesión"
+ * abajo — compartido tal cual entre la sidebar de desktop y el drawer de
+ * mobile (a pedido: "usa exactamente la misma navbar"), para que ambas
+ * queden visualmente idénticas y no haya dos versiones para mantener.
+ */
+function ContenidoNav({
+  pathname,
+  alumno,
+  onAbrirModal,
+  onNavegar,
+}: {
+  pathname: string;
+  alumno: { nombre: string; email: string };
+  onAbrirModal: (cual: ModalAbierto) => void;
+  onNavegar: () => void;
+}) {
+  return (
+    <>
+      <div className="flex items-center gap-2 px-5 pb-4 pt-6">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue text-ink">
+          <Dumbbell className="h-4 w-4" />
+        </span>
+        <span className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
+          Entrenamientos
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-1 px-3">
+        <ItemsNav pathname={pathname} onAbrirModal={onAbrirModal} onNavegar={onNavegar} />
+      </div>
+
+      <div className="mt-auto flex flex-col gap-2 border-t border-surface-high px-3 pb-4 pt-3">
+        <div className="flex min-w-0 flex-col px-3">
+          <span className="truncate text-sm font-bold text-ink">{alumno.nombre}</span>
+          <span className="truncate text-xs text-muted">{alumno.email}</span>
+        </div>
+        <BotonSalir />
+      </div>
     </>
   );
 }
@@ -190,36 +214,17 @@ function DrawerMobile({
             exit={{ x: "-100%" }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-64 flex-col bg-surface-high p-4"
+            className="relative flex h-full w-64 flex-col bg-surface-high"
           >
-            <div className="relative pb-5 pt-1">
-              <button
-                type="button"
-                onClick={onCerrar}
-                aria-label="Cerrar menú"
-                className="absolute right-0 top-0 shrink-0 text-muted transition-colors hover:text-blue-light"
-              >
-                <X className="h-5 w-5" />
-              </button>
-              <p className="pt-1 text-center font-display text-3xl uppercase leading-none tracking-tight text-ink">
-                Entrenamientos
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-1 border-t border-surface-high pt-4">
-              {children}
-              <BotonSalir />
-            </div>
-
-            <div className="mt-auto flex justify-center pt-8">
-              <Image
-                src="/logorptransparente.webp"
-                alt="Profesor Ramiro Paz"
-                width={112}
-                height={98}
-                className="h-24 w-auto opacity-80"
-              />
-            </div>
+            <button
+              type="button"
+              onClick={onCerrar}
+              aria-label="Cerrar menú"
+              className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:text-blue-light"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            {children}
           </motion.nav>
         </motion.div>
       )}
