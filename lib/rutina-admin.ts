@@ -41,6 +41,65 @@ export type DiaAdmin = {
 
 const MAX_DIAS_POR_SEMANA = 5;
 
+/** Todos los números de semana que existen para el alumno, incluidas las semanas vacías (sin ningún día todavía). */
+export async function listarSemanasAlumno(alumnoId: string): Promise<number[]> {
+  if (!supabaseAdmin) return [];
+  const { data } = await supabaseAdmin
+    .from("entrenamiento_semanas")
+    .select("numero_semana")
+    .eq("alumno_id", alumnoId)
+    .order("numero_semana", { ascending: true });
+  return (data ?? []).map((s: { numero_semana: number }) => s.numero_semana);
+}
+
+/**
+ * Crea la próxima semana (siguiente número libre, o 1 si el alumno no tiene
+ * ninguna todavía) SIN ningún día — a diferencia del modelo viejo, "agregar
+ * semana" ya no crea un Día 1 de arranque. Así el profe puede duplicarle un
+ * día ya armado (de otra semana) directo a esta semana nueva sin que quede
+ * un Día 1 vacío ocupando el lugar del contenido real.
+ */
+export async function crearSemana(alumnoId: string): Promise<{ numeroSemana: number } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const { data } = await supabaseAdmin
+    .from("entrenamiento_semanas")
+    .select("numero_semana")
+    .eq("alumno_id", alumnoId)
+    .order("numero_semana", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const numeroSemana = (data?.numero_semana ?? 0) + 1;
+
+  const { error } = await supabaseAdmin
+    .from("entrenamiento_semanas")
+    .insert({ alumno_id: alumnoId, numero_semana: numeroSemana });
+  if (error) return { error: "No se pudo crear la semana." };
+
+  return { numeroSemana };
+}
+
+/** Borra una semana, sólo si no tiene ningún día cargado (si tiene, hay que borrar sus días primero). */
+export async function eliminarSemana(alumnoId: string, numeroSemana: number): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const { count } = await supabaseAdmin
+    .from("entrenamiento_dias")
+    .select("*", { count: "exact", head: true })
+    .eq("alumno_id", alumnoId)
+    .eq("numero_semana", numeroSemana);
+  if ((count ?? 0) > 0) return { error: "Esta semana todavía tiene días cargados." };
+
+  const { error } = await supabaseAdmin
+    .from("entrenamiento_semanas")
+    .delete()
+    .eq("alumno_id", alumnoId)
+    .eq("numero_semana", numeroSemana);
+  if (error) return { error: "No se pudo borrar la semana." };
+
+  return { ok: true };
+}
+
 /** Todos los días del plan de un alumno, con si ya están completados (existe sesión). */
 export async function listarDiasAlumno(alumnoId: string): Promise<DiaAdmin[]> {
   if (!supabaseAdmin) return [];
@@ -68,9 +127,13 @@ export async function listarDiasAlumno(alumnoId: string): Promise<DiaAdmin[]> {
 
 /**
  * Crea un día nuevo. Si `numeroDia` es null, usa el próximo libre de esa
- * semana (tope `MAX_DIAS_POR_SEMANA`). Se usa tanto para "+ Agregar día"
- * (semana existente) como "+ Agregar semana" (numeroSemana = max + 1,
- * numeroDia = null → sale 1).
+ * semana (tope `MAX_DIAS_POR_SEMANA`). Se usa tanto para "+ Agregar día" en
+ * una semana existente (vacía o no) como desde `duplicarRutinaDia`.
+ *
+ * Asegura de paso que exista la fila de `entrenamiento_semanas` para esa
+ * semana (upsert silencioso): normalmente ya existe (toda semana se crea
+ * primero vía `crearSemana`), pero esto la deja consistente si algún día
+ * hay una que no pasó por ese camino.
  */
 export async function crearDia(
   alumnoId: string,
@@ -79,6 +142,10 @@ export async function crearDia(
   nombre: string | null,
 ): Promise<{ id: string } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  await supabaseAdmin
+    .from("entrenamiento_semanas")
+    .upsert({ alumno_id: alumnoId, numero_semana: numeroSemana }, { onConflict: "alumno_id,numero_semana" });
 
   let dia = numeroDia;
   if (dia === null) {
@@ -102,19 +169,6 @@ export async function crearDia(
   if (error || !data) return { error: "No se pudo crear el día." };
 
   return { id: data.id };
-}
-
-/** Próximo número de semana para "+ Agregar semana" (1 si el alumno no tiene ninguna todavía). */
-export async function obtenerProximaSemana(alumnoId: string): Promise<number> {
-  if (!supabaseAdmin) return 1;
-  const { data } = await supabaseAdmin
-    .from("entrenamiento_dias")
-    .select("numero_semana")
-    .eq("alumno_id", alumnoId)
-    .order("numero_semana", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return (data?.numero_semana ?? 0) + 1;
 }
 
 export async function renombrarDia(

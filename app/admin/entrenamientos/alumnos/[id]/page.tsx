@@ -6,6 +6,7 @@ import {
   listarEjerciciosEntrenadosAlumno,
   listarEjerciciosMasUtilizados,
   listarEjerciciosRecientes,
+  listarSemanasAlumno,
   obtenerAlumnoPorId,
   obtenerHistorialEjerciciosAlumno,
   obtenerRutinaAlumno,
@@ -41,6 +42,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     perfil,
     resultadosAntropometria,
     dias,
+    semanas,
   ] = await Promise.all([
     listarEjercicios(),
     listarEjerciciosRecientes(),
@@ -54,6 +56,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     getPerfilAlumnoAdmin(id),
     listarResultadosAntropometria(id),
     listarDiasAlumno(id),
+    listarSemanasAlumno(id),
   ]);
 
   return (
@@ -72,6 +75,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
         perfil={perfil}
         resultadosAntropometriaInicial={resultadosAntropometria}
         dias={dias}
+        semanas={semanas}
       />
     </main>
   );

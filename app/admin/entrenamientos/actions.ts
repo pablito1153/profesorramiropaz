@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import {
   crearDia,
+  crearSemana,
   duplicarRutinaDia,
   eliminarDia,
+  eliminarSemana,
   guardarRutinaDia,
   listarAlumnos,
   listarDiasAlumno,
@@ -13,7 +15,7 @@ import {
   listarEjerciciosEntrenadosAlumno,
   listarEjerciciosMasUtilizados,
   listarEjerciciosRecientes,
-  obtenerProximaSemana,
+  listarSemanasAlumno,
   obtenerRutinaAlumno,
   reabrirDia,
   renombrarDia,
@@ -194,9 +196,32 @@ export async function listarDiasAlumnoAction(alumnoId: string) {
   return listarDiasAlumno(alumnoId);
 }
 
-export async function obtenerProximaSemanaAction(alumnoId: string) {
-  if (!(await getAdminActual())) return 1;
-  return obtenerProximaSemana(alumnoId);
+export async function listarSemanasAlumnoAction(alumnoId: string) {
+  if (!(await getAdminActual())) return [];
+  return listarSemanasAlumno(alumnoId);
+}
+
+export type CrearSemanaState = { ok: true; numeroSemana: number } | { ok: false; error: string } | undefined;
+
+export async function crearSemanaAction(alumnoId: string): Promise<CrearSemanaState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!alumnoId) return { ok: false, error: "Falta el alumno." };
+
+  const resultado = await crearSemana(alumnoId);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  return { ok: true, numeroSemana: resultado.numeroSemana };
+}
+
+export async function eliminarSemanaAction(alumnoId: string, numeroSemana: number): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const resultado = await eliminarSemana(alumnoId, numeroSemana);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  return { ok: true };
 }
 
 export type CrearDiaState = { ok: true; id: string } | { ok: false; error: string } | undefined;

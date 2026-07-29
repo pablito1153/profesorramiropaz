@@ -47,9 +47,11 @@ import {
 } from "../actions";
 import {
   crearDiaAction,
+  crearSemanaAction,
   eliminarDiaAction,
+  eliminarSemanaAction,
   listarDiasAlumnoAction,
-  obtenerProximaSemanaAction,
+  listarSemanasAlumnoAction,
   reabrirDiaAction,
   renombrarDiaAction,
 } from "../../actions";
@@ -75,6 +77,7 @@ export function AlumnoDetalle({
   perfil,
   resultadosAntropometriaInicial,
   dias: diasIniciales,
+  semanas: semanasIniciales,
 }: {
   alumnoInicial: AlumnoResumen;
   catalogo: Ejercicio[];
@@ -89,6 +92,7 @@ export function AlumnoDetalle({
   perfil: PerfilAlumnoData | null;
   resultadosAntropometriaInicial: ResultadoAntropometria[];
   dias: DiaAdmin[];
+  semanas: number[];
 }) {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
@@ -96,6 +100,7 @@ export function AlumnoDetalle({
   const [alumno, setAlumno] = useState(alumnoInicial);
   const [resultadosAntropometria, setResultadosAntropometria] = useState(resultadosAntropometriaInicial);
   const [dias, setDias] = useState(diasIniciales);
+  const [semanas, setSemanas] = useState(semanasIniciales);
   // Arranca en el primer día pendiente (o el primero que haya, si no queda
   // ninguno pendiente): siempre hay un día abierto, así el constructor nunca
   // aparece vacío esperando que elijas algo.
@@ -103,9 +108,14 @@ export function AlumnoDetalle({
     () => dias.find((d) => !d.completado)?.id ?? dias[0]?.id ?? null,
   );
 
-  async function recargarDias() {
-    const nuevos = await listarDiasAlumnoAction(id);
-    setDias(nuevos);
+  /** Refresca días y semanas juntos: crear/borrar una semana vacía no cambia los días, pero crear/borrar/duplicar un día tampoco cambia qué semanas existen — más simple pedir siempre las dos que llevar la cuenta de cuál cambió. */
+  async function recargarPlan() {
+    const [nuevosDias, nuevasSemanas] = await Promise.all([
+      listarDiasAlumnoAction(id),
+      listarSemanasAlumnoAction(id),
+    ]);
+    setDias(nuevosDias);
+    setSemanas(nuevasSemanas);
   }
   const [fichaAbierta, setFichaAbierta] = useState(false);
   // Arranca en modo "control" (solo lectura, para ver el rendimiento del
@@ -125,9 +135,10 @@ export function AlumnoDetalle({
     <SelectorSemanaDia
       alumnoId={id}
       dias={dias}
+      semanasExistentes={semanas}
       diaSeleccionadoId={diaSeleccionadoId}
       onSeleccionar={setDiaSeleccionadoId}
-      onCambio={recargarDias}
+      onCambio={recargarPlan}
     />
   );
 
@@ -216,7 +227,7 @@ export function AlumnoDetalle({
         <div className="flex flex-col gap-3">
           {selectorDia}
           <p className="rounded-lg bg-surface p-5 text-center text-sm text-muted">
-            Todavía no hay ningún día cargado. Agregá la primera semana arriba.
+            Todavía no hay ningún día cargado. Agregá una semana y despues un día arriba.
           </p>
         </div>
       ) : modoEdicion ? (
@@ -232,9 +243,9 @@ export function AlumnoDetalle({
           entrenados={entrenados}
           plantillas={plantillas}
           plantillasDia={plantillasDia}
-          semanasDisponibles={[...new Set(dias.map((d) => d.numeroSemana))]}
+          semanasDisponibles={semanas}
           selectorDia={selectorDia}
-          onRenombrado={recargarDias}
+          onRenombrado={recargarPlan}
         />
       ) : (
         <ControlDia
@@ -258,12 +269,15 @@ export function AlumnoDetalle({
 function SelectorSemanaDia({
   alumnoId,
   dias,
+  semanasExistentes,
   diaSeleccionadoId,
   onSeleccionar,
   onCambio,
 }: {
   alumnoId: string;
   dias: DiaAdmin[];
+  /** Todos los números de semana que existen, incluidas las vacías (sin días todavía) — ver lib/rutina-admin.ts:listarSemanasAlumno. */
+  semanasExistentes: number[];
   diaSeleccionadoId: string | null;
   onSeleccionar: (id: string) => void;
   onCambio: () => void;
@@ -274,6 +288,7 @@ function SelectorSemanaDia({
 
   const semanas = useMemo(() => {
     const porSemana = new Map<number, DiaAdmin[]>();
+    for (const numeroSemana of semanasExistentes) porSemana.set(numeroSemana, []);
     for (const d of dias) {
       const lista = porSemana.get(d.numeroSemana) ?? [];
       lista.push(d);
@@ -282,7 +297,7 @@ function SelectorSemanaDia({
     return [...porSemana.entries()]
       .sort(([a], [b]) => a - b)
       .map(([numeroSemana, dias]) => ({ numeroSemana, dias: dias.sort((a, b) => a.numeroDia - b.numeroDia) }));
-  }, [dias]);
+  }, [dias, semanasExistentes]);
 
   function agregarDia(numeroSemana: number) {
     setError(null);
@@ -297,17 +312,25 @@ function SelectorSemanaDia({
     });
   }
 
+  /** Crea la semana sin ningún día — el profe le agrega días o le duplica un día de otra semana desde el constructor. */
   function agregarSemana() {
     setError(null);
     startTransition(async () => {
-      const proxima = await obtenerProximaSemanaAction(alumnoId);
-      const res = await crearDiaAction(alumnoId, proxima, 1);
+      const res = await crearSemanaAction(alumnoId);
       if (res?.ok) {
         await onCambio();
-        onSeleccionar(res.id);
       } else {
         setError(res?.error ?? "No se pudo crear la semana.");
       }
+    });
+  }
+
+  function borrarSemanaVacia(numeroSemana: number) {
+    setError(null);
+    startTransition(async () => {
+      const res = await eliminarSemanaAction(alumnoId, numeroSemana);
+      if (res?.ok) onCambio();
+      else setError(res?.error ?? "No se pudo borrar la semana.");
     });
   }
 
@@ -352,20 +375,39 @@ function SelectorSemanaDia({
         <div key={semana.numeroSemana} className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Semana {semana.numeroSemana}</span>
-            {semana.dias.length < 5 && (
-              <button
-                type="button"
-                onClick={() => agregarDia(semana.numeroSemana)}
-                disabled={pending}
-                className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light disabled:opacity-50"
-              >
-                <Plus className="h-3 w-3" />
-                Día
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {semana.dias.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => borrarSemanaVacia(semana.numeroSemana)}
+                  disabled={pending}
+                  aria-label={`Borrar Semana ${semana.numeroSemana} (vacía)`}
+                  title="Borrar semana vacía"
+                  className="text-muted transition-colors hover:text-danger disabled:opacity-50"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+              {semana.dias.length < 5 && (
+                <button
+                  type="button"
+                  onClick={() => agregarDia(semana.numeroSemana)}
+                  disabled={pending}
+                  className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light disabled:opacity-50"
+                >
+                  <Plus className="h-3 w-3" />
+                  Día
+                </button>
+              )}
+            </div>
           </div>
-          <div className="grid grid-cols-5 gap-1.5">
-            {semana.dias.map((dia) => {
+          {semana.dias.length === 0 ? (
+            <p className="rounded-md border border-dashed border-surface-high py-2 text-center text-xs text-muted">
+              Semana vacía — agregale un día o duplicale uno de otra semana.
+            </p>
+          ) : (
+            <div className="grid grid-cols-5 gap-1.5">
+              {semana.dias.map((dia) => {
               const seleccionado = dia.id === diaSeleccionadoId;
               return (
                 <div key={dia.id} className="group relative">
@@ -405,7 +447,8 @@ function SelectorSemanaDia({
                 </div>
               );
             })}
-          </div>
+            </div>
+          )}
         </div>
       ))}
 
