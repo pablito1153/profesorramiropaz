@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CircleHelp, GripVertical, Minus, Plus, Rows3, StickyNote, Trash2, X } from "lucide-react";
+import { CircleHelp, GripVertical, Minus, Plus, Repeat2, Rows3, StickyNote, Timer, Trash2, X } from "lucide-react";
 import type { MediaEjercicio } from "@/lib/rutinas";
-import { arregloARepeticiones, formatearRepeticiones, valoresPorSerie } from "@/lib/repeticiones";
+import { arregloARepeticiones, formatearRepeticiones, sufijoMedida, valoresPorSerie, type TipoMedida } from "@/lib/repeticiones";
 import type { EjercicioBorrador } from "./tipos";
 
 /**
@@ -62,13 +62,18 @@ export function TarjetaEjercicio({
 
           {flotante ? (
             <span className="shrink-0 rounded-md bg-surface px-2 py-1 text-xs text-ink">
-              {formatearRepeticiones(ejercicio.series, ejercicio.repeticiones)}
+              {formatearRepeticiones(ejercicio.series, ejercicio.repeticiones, {
+                porLado: ejercicio.porLado,
+                tipoMedida: ejercicio.tipoMedida,
+              })}
             </span>
           ) : (
             <BadgeRepeticiones
               nombreEjercicio={ejercicio.nombre}
               series={ejercicio.series}
               repeticiones={ejercicio.repeticiones}
+              porLado={ejercicio.porLado}
+              tipoMedida={ejercicio.tipoMedida}
               onAbrir={() => setSeriesAbierta(true)}
             />
           )}
@@ -124,8 +129,11 @@ export function TarjetaEjercicio({
           nombreEjercicio={ejercicio.nombre}
           series={ejercicio.series}
           repeticiones={ejercicio.repeticiones}
+          porLado={ejercicio.porLado}
+          tipoMedida={ejercicio.tipoMedida}
           onCerrar={() => setSeriesAbierta(false)}
           onCambiar={(series, repeticiones) => onCambiar?.({ series, repeticiones })}
+          onCambiarMedida={(cambios) => onCambiar?.(cambios)}
         />
       )}
     </>
@@ -140,11 +148,15 @@ function BadgeRepeticiones({
   nombreEjercicio,
   series,
   repeticiones,
+  porLado,
+  tipoMedida,
   onAbrir,
 }: {
   nombreEjercicio: string;
   series: number;
   repeticiones: string;
+  porLado: boolean;
+  tipoMedida: TipoMedida;
   onAbrir: () => void;
 }) {
   return (
@@ -154,7 +166,7 @@ function BadgeRepeticiones({
       aria-label={`Editar series y repeticiones de ${nombreEjercicio}`}
       className="flex shrink-0 items-center gap-1 rounded-md bg-surface px-2 py-1 text-xs text-ink transition-colors hover:text-blue-light"
     >
-      {formatearRepeticiones(series, repeticiones)}
+      {formatearRepeticiones(series, repeticiones, { porLado, tipoMedida })}
       <Rows3 className="h-3 w-3" />
     </button>
   );
@@ -176,17 +188,24 @@ function ModalRepeticiones({
   nombreEjercicio,
   series,
   repeticiones,
+  porLado,
+  tipoMedida,
   onCerrar,
   onCambiar,
+  onCambiarMedida,
 }: {
   abierto: boolean;
   nombreEjercicio: string;
   series: number;
   repeticiones: string;
+  porLado: boolean;
+  tipoMedida: TipoMedida;
   onCerrar: () => void;
   onCambiar: (series: number, repeticiones: string) => void;
+  onCambiarMedida: (cambios: { porLado?: boolean; tipoMedida?: TipoMedida }) => void;
 }) {
   const valores = valoresPorSerie(series, repeticiones);
+  const sufijo = sufijoMedida({ porLado, tipoMedida });
 
   useEffect(() => {
     if (!abierto) return;
@@ -247,22 +266,50 @@ function ModalRepeticiones({
               </button>
             </div>
 
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onCambiarMedida({ porLado: !porLado })}
+                aria-pressed={porLado}
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
+                  porLado ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
+                }`}
+              >
+                <Repeat2 className="h-3.5 w-3.5" />
+                Por lado
+              </button>
+              <button
+                type="button"
+                onClick={() => onCambiarMedida({ tipoMedida: tipoMedida === "tiempo" ? "repeticiones" : "tiempo" })}
+                aria-pressed={tipoMedida === "tiempo"}
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
+                  tipoMedida === "tiempo" ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
+                }`}
+              >
+                <Timer className="h-3.5 w-3.5" />
+                Por tiempo
+              </button>
+            </div>
+
             <div className="scroll-blue flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
               {valores.map((valor, indice) => (
                 <div key={indice} className="flex items-center justify-between gap-3">
                   <span className="text-sm text-muted">Serie {indice + 1}</span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min="1"
-                    value={valor}
-                    aria-label={`Serie ${indice + 1} de ${nombreEjercicio}`}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      cambiarValor(indice, Number.isFinite(n) && n > 0 ? Math.floor(n) : 1);
-                    }}
-                    className="hover-field w-16 rounded-md bg-surface px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      value={valor}
+                      aria-label={`Serie ${indice + 1} de ${nombreEjercicio}`}
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        cambiarValor(indice, Number.isFinite(n) && n > 0 ? Math.floor(n) : 1);
+                      }}
+                      className="hover-field w-16 rounded-md bg-surface px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
+                    />
+                    {sufijo && <span className="w-8 shrink-0 text-xs text-muted">{sufijo}</span>}
+                  </div>
                 </div>
               ))}
             </div>
