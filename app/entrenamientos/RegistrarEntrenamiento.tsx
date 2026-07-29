@@ -173,6 +173,8 @@ export function RegistrarEntrenamiento({
                 return (
                   <fieldset key={ej.id} className="flex flex-col gap-3 rounded-md bg-surface-high p-4">
                     <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
+                    <input type="hidden" name={`porLado-${ej.id}`} value={ej.porLado ? "1" : "0"} />
+                    <input type="hidden" name={`tipoMedida-${ej.id}`} value={ej.tipoMedida} />
 
                     {/* 1. Nombre + observaciones del profesor. Div normal, no <legend>: un
                         <legend> se posiciona por fuera del flujo normal del fieldset (se
@@ -238,7 +240,11 @@ export function RegistrarEntrenamiento({
                     <div className="flex flex-col gap-2">
                       <span className="flex items-center gap-1.5 px-1 text-xs font-normal uppercase tracking-wide text-muted">
                         <span className="text-yellow-400">
-                          Objetivo: {formatearRepeticiones(ej.series, ej.repeticiones)}
+                          Objetivo:{" "}
+                          {formatearRepeticiones(ej.series, ej.repeticiones, {
+                            porLado: ej.porLado,
+                            tipoMedida: ej.tipoMedida,
+                          })}
                         </span>
                         {ultimoRegistro && (
                           <>
@@ -253,7 +259,7 @@ export function RegistrarEntrenamiento({
                           Serie
                         </span>
                         <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                          Reps
+                          {ej.tipoMedida === "tiempo" ? "Seg" : "Reps"}
                         </span>
                         <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                           Últ. vez
@@ -280,7 +286,7 @@ export function RegistrarEntrenamiento({
                                 name={`reps-${ej.id}-${numeroSerie}`}
                                 value={valor.repeticiones}
                                 onChange={(e) => actualizarValor(clave, "repeticiones", e.target.value)}
-                                aria-label={`Repeticiones, serie ${numeroSerie} de ${ej.nombre}`}
+                                aria-label={`${ej.tipoMedida === "tiempo" ? "Segundos" : "Repeticiones"}, serie ${numeroSerie} de ${ej.nombre}`}
                                 className="hover-field w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
                               />
                               <span className="w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-muted">
