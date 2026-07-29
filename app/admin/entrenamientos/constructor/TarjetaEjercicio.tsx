@@ -4,7 +4,14 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CircleHelp, GripVertical, Minus, Plus, Repeat2, Rows3, StickyNote, Timer, Trash2, X } from "lucide-react";
 import type { MediaEjercicio } from "@/lib/rutinas";
-import { arregloARepeticiones, formatearRepeticiones, sufijoMedida, valoresPorSerie, type TipoMedida } from "@/lib/repeticiones";
+import {
+  conCantidadDeSeriesCambiada,
+  conValorDeSerieCambiado,
+  formatearRepeticiones,
+  sufijoMedida,
+  valoresPorSerie,
+  type TipoMedida,
+} from "@/lib/repeticiones";
 import type { EjercicioBorrador } from "./tipos";
 
 /**
@@ -217,19 +224,19 @@ function ModalRepeticiones({
   }, [abierto, onCerrar]);
 
   function cambiarValor(indice: number, nuevoValor: number) {
-    const siguientes = valores.map((v, i) => (i === indice ? nuevoValor : v));
-    onCambiar(siguientes.length, arregloARepeticiones(siguientes));
+    const cambio = conValorDeSerieCambiado(series, repeticiones, indice, nuevoValor);
+    onCambiar(cambio.series, cambio.repeticiones);
   }
 
   function agregarSerie() {
-    const siguientes = [...valores, valores[valores.length - 1] ?? 10];
-    onCambiar(siguientes.length, arregloARepeticiones(siguientes));
+    const cambio = conCantidadDeSeriesCambiada(series, repeticiones, valores.length + 1);
+    onCambiar(cambio.series, cambio.repeticiones);
   }
 
   function quitarSerie() {
     if (valores.length <= 1) return;
-    const siguientes = valores.slice(0, -1);
-    onCambiar(siguientes.length, arregloARepeticiones(siguientes));
+    const cambio = conCantidadDeSeriesCambiada(series, repeticiones, valores.length - 1);
+    onCambiar(cambio.series, cambio.repeticiones);
   }
 
   return (

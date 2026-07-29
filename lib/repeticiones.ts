@@ -82,3 +82,31 @@ export function arregloARepeticiones(valores: number[]): string {
   const distintos = new Set(valores);
   return distintos.size <= 1 ? String(valores[0] ?? 0) : valores.join("-");
 }
+
+/** Cambia el valor objetivo de una serie puntual (0-indexada), preservando el resto. */
+export function conValorDeSerieCambiado(
+  series: number,
+  repeticiones: string,
+  indice: number,
+  nuevoValor: number,
+): { series: number; repeticiones: string } {
+  const valores = valoresPorSerie(series, repeticiones).map((v, i) => (i === indice ? nuevoValor : v));
+  return { series: valores.length, repeticiones: arregloARepeticiones(valores) };
+}
+
+/**
+ * Cambia la cantidad de series a `nuevaCantidad` (mínimo 1): si crece, las
+ * series nuevas repiten el valor de la última existente; si se achica,
+ * trunca desde el final.
+ */
+export function conCantidadDeSeriesCambiada(
+  series: number,
+  repeticiones: string,
+  nuevaCantidad: number,
+): { series: number; repeticiones: string } {
+  const cantidad = Math.max(1, Math.floor(nuevaCantidad) || 1);
+  const valores = valoresPorSerie(series, repeticiones);
+  const ultimo = valores[valores.length - 1] ?? 10;
+  const nuevos = Array.from({ length: cantidad }, (_, i) => valores[i] ?? ultimo);
+  return { series: nuevos.length, repeticiones: arregloARepeticiones(nuevos) };
+}

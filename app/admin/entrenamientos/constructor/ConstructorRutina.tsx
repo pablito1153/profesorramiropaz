@@ -14,6 +14,7 @@ import {
   Loader2,
   Plus,
   RotateCcw,
+  Table2,
   Trash2,
 } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
@@ -32,6 +33,7 @@ import {
 } from "../actions";
 import { CajonEjercicios } from "./CajonEjercicios";
 import { ModalDemoEjercicio, type DemoEjercicio } from "./ModalDemoEjercicio";
+import { ModalEditarSeriesDia } from "./ModalEditarSeriesDia";
 import { TarjetaEjercicio } from "./TarjetaEjercicio";
 import { useArrastre, type Arrastre } from "./useArrastre";
 import { useArrastreBloque } from "./useArrastreBloque";
@@ -113,6 +115,7 @@ export function ConstructorRutina({
     [catalogo],
   );
   const [demo, setDemo] = useState<DemoEjercicio>(null);
+  const [editorSeriesAbierto, setEditorSeriesAbierto] = useState(false);
   // Lo último confirmado contra la base. Se actualiza al guardar, y es contra
   // esto que se decide si hay cambios sin guardar.
   const [referencia, setReferencia] = useState<BloqueBorrador[]>(guardado);
@@ -310,6 +313,17 @@ export function ConstructorRutina({
     });
   }
 
+  /** Igual que `onCambiarEjercicio` de `BloqueRutina`, pero sin depender de un índice de bloque fijo: la usa `ModalEditarSeriesDia`, que edita ejercicios de cualquier bloque del día. */
+  function actualizarEjercicioEnBloque(bloqueClave: string, ejercicioClave: string, cambios: Partial<EjercicioBorrador>) {
+    setBorrador((prev) =>
+      prev.map((b) =>
+        b.clave === bloqueClave
+          ? { ...b, ejercicios: b.ejercicios.map((e) => (e.clave === ejercicioClave ? { ...e, ...cambios } : e)) }
+          : b,
+      ),
+    );
+  }
+
   function agregarPlantillaCreada(plantilla: Plantilla) {
     setPlantillas((prev) => [...prev, plantilla]);
   }
@@ -358,6 +372,15 @@ export function ConstructorRutina({
                   disabled={totalEjercicios === 0}
                   onCreada={agregarPlantillaDiaCreada}
                 />
+                <button
+                  type="button"
+                  onClick={() => setEditorSeriesAbierto(true)}
+                  disabled={totalEjercicios === 0}
+                  className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-surface-high disabled:hover:text-muted"
+                >
+                  <Table2 className="h-3.5 w-3.5" />
+                  Editar repeticiones/tiempos
+                </button>
                 <BotonDuplicarDia
                   alumnoId={alumnoId}
                   diaId={diaId}
@@ -465,6 +488,12 @@ export function ConstructorRutina({
         categoria={arrastre ? categorias.get(arrastre.ejercicio.ejercicioId) : null}
       />
       <ModalDemoEjercicio demo={demo} onCerrar={() => setDemo(null)} />
+      <ModalEditarSeriesDia
+        abierto={editorSeriesAbierto}
+        bloques={borrador}
+        onCerrar={() => setEditorSeriesAbierto(false)}
+        onCambiarEjercicio={actualizarEjercicioEnBloque}
+      />
     </div>
   );
 }
