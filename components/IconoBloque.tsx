@@ -1,4 +1,4 @@
-import { Dumbbell, HeartPulse, Layers, Move, Rocket, Wind, Zap } from "lucide-react";
+import { Dumbbell, HeartPulse, Layers, Move, Rocket, Zap } from "lucide-react";
 
 const NUMERO_BLOQUE: Record<string, number> = {
   "Bloque 1": 1,
@@ -16,6 +16,31 @@ function CirculoNumero({ numero }: { numero: number }) {
       <text x="12" y="16" textAnchor="middle" fontSize="10.5" fontWeight="700" stroke="none" fill="currentColor">
         {numero}
       </text>
+    </svg>
+  );
+}
+
+/** "Aeróbico": figura corriendo con líneas de velocidad — no hay icono así en lucide. */
+function Corredor() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-full w-full"
+    >
+      <circle cx="15" cy="4" r="1.75" />
+      <path d="M15 6.5 12.5 11.5" />
+      <path d="M13 8.5 16.5 7" />
+      <path d="M13 8.5 10 11" />
+      <path d="M12.5 11.5 15.5 14.5 14 18.5" />
+      <path d="M12.5 11.5 9 13.5 10.5 17.5" />
+      <path d="M4 9h3.5" />
+      <path d="M3.5 12.5h4" />
+      <path d="M4.5 16h3.5" />
     </svg>
   );
 }
@@ -45,7 +70,7 @@ export function IconoBloque({ nombre, className }: { nombre: string; className?:
       ) : nombre === "Potencia" ? (
         <Rocket className="h-full w-full" />
       ) : nombre === "Aeróbico" ? (
-        <Wind className="h-full w-full" />
+        <Corredor />
       ) : (
         <Layers className="h-full w-full" />
       )}

@@ -20,6 +20,8 @@ export type AlumnoResumen = {
   periodoInicio: string | null;
   periodoFin: string | null;
   estadoPeriodo: EstadoPeriodo;
+  /** Meta de entrenamientos por semana que carga el profe; null si todavía no la cargó. */
+  entrenamientosPorSemana: number | null;
 };
 export type Ejercicio = {
   id: string;
@@ -262,7 +264,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
   if (!supabaseAdmin) return [];
   const { data } = await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana")
     .order("nombre");
   return (data ?? []).map((a) => ({
     id: a.id,
@@ -272,6 +274,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
     periodoInicio: a.periodo_inicio,
     periodoFin: a.periodo_fin,
     estadoPeriodo: calcularEstadoPeriodo(a.periodo_fin),
+    entrenamientosPorSemana: a.entrenamientos_por_semana,
   }));
 }
 
@@ -279,7 +282,7 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
   if (!supabaseAdmin) return null;
   const { data } = await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana")
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
@@ -291,6 +294,7 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
     periodoInicio: data.periodo_inicio,
     periodoFin: data.periodo_fin,
     estadoPeriodo: calcularEstadoPeriodo(data.periodo_fin),
+    entrenamientosPorSemana: data.entrenamientos_por_semana,
   };
 }
 

@@ -124,6 +124,12 @@ export function GestionEjercicios() {
             placeholder="Categoría (opcional)"
             className="hover-field w-full rounded-md bg-surface-high px-4 py-3 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light sm:max-w-[45%]"
           />
+          <input
+            type="url"
+            name="youtubeUrl"
+            placeholder="Link de YouTube (opcional)"
+            className="hover-field w-full rounded-md bg-surface-high px-4 py-3 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light sm:max-w-[45%]"
+          />
           <button
             type="submit"
             disabled={pending}

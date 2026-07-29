@@ -438,6 +438,9 @@ function InfoPersonal({
   const [email, setEmail] = useState(alumno.email);
   const [inicio, setInicio] = useState(alumno.periodoInicio ?? "");
   const [fin, setFin] = useState(alumno.periodoFin ?? "");
+  const [metaSemanal, setMetaSemanal] = useState(
+    alumno.entrenamientosPorSemana != null ? String(alumno.entrenamientosPorSemana) : "",
+  );
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [guardadoPeriodo, setGuardadoPeriodo] = useState(false);
@@ -468,6 +471,7 @@ function InfoPersonal({
     formData.set("alumnoId", alumno.id);
     formData.set("periodoInicio", inicio);
     formData.set("periodoFin", fin);
+    formData.set("entrenamientosPorSemana", metaSemanal);
     startTransition(async () => {
       const res = await actualizarPeriodoAction(undefined, formData);
       if (res?.ok) {
@@ -578,6 +582,18 @@ function InfoPersonal({
             />
           </label>
         </div>
+        <label className="flex w-full flex-col gap-1 sm:w-1/2">
+          <span className="text-xs text-muted">Entrenamientos por semana (para la meta del mes)</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min="1"
+            placeholder="Ej: 4"
+            value={metaSemanal}
+            onChange={(e) => setMetaSemanal(e.target.value)}
+            className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+          />
+        </label>
         <div className="flex items-center gap-3">
           <button
             type="button"

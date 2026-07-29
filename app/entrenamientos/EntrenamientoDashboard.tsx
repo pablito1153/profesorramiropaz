@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Flame, Lock } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Lock } from "lucide-react";
 import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
@@ -35,7 +35,7 @@ export function EntrenamientoDashboard({
   periodoFin: string | null;
   hoyISO: string;
 }) {
-  const { semanas, rachaActual, sesionesEsteMes, requierePeriodoInicio } = plan;
+  const { semanas, sesionesEsteMes, metaEsteMes, requierePeriodoInicio } = plan;
 
   function primerPendienteDeSemana(semana: EntrenamientoSemana): string | null {
     return (semana.dias.find((d) => !d.sesion) ?? semana.dias[0])?.id ?? null;
@@ -163,7 +163,7 @@ export function EntrenamientoDashboard({
                             : bloqueadoPorFecha
                               ? "bg-surface-high text-muted opacity-50"
                               : "bg-surface-high text-body"
-                        } ${seleccionado ? "ring-2 ring-inset ring-blue-light" : ""}`}
+                        } ${seleccionado ? "dia-seleccionado" : ""}`}
                       >
                         {bloqueadoPorFecha && <Lock className="h-3 w-3" />}
                         <span className="text-sm font-extrabold">Día {dia.numeroDia}</span>
@@ -176,21 +176,14 @@ export function EntrenamientoDashboard({
             )
           )}
 
-          <section className="flex items-center justify-center gap-6 rounded-lg border border-surface-high bg-transparent p-5">
-            <div className="flex items-center gap-2">
-              <Flame className="h-5 w-5 text-blue-light" />
-              <div>
-                <p className="font-bold text-ink">{rachaActual} seguidos</p>
-                <p className="text-xs text-muted">Racha actual</p>
-              </div>
-            </div>
-            <span className="h-8 w-px bg-surface-high" />
-            <div className="flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-blue-light" />
-              <div>
-                <p className="font-bold text-ink">{sesionesEsteMes}</p>
-                <p className="text-xs text-muted">Este mes</p>
-              </div>
+          <section className="flex items-center justify-center gap-2 rounded-lg border border-surface-high bg-transparent p-5">
+            <CalendarDays className="h-5 w-5 text-blue-light" />
+            <div>
+              <p className="font-bold text-ink">
+                {sesionesEsteMes}
+                {metaEsteMes !== null && <span className="text-muted">/{metaEsteMes}</span>}
+              </p>
+              <p className="text-xs text-muted">Entrenamientos completados este mes</p>
             </div>
           </section>
 

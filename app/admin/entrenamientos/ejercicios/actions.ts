@@ -10,6 +10,7 @@ import {
   editarEjercicio,
   eliminarEjercicio,
   eliminarMedia,
+  extraerYoutubeId,
   listarCategorias,
   listarEjerciciosConMedia,
 } from "@/lib/ejercicios-admin";
@@ -34,10 +35,21 @@ export async function crearEjercicioAction(
 
   const nombre = String(formData.get("nombre") ?? "").trim();
   const categoria = String(formData.get("categoria") ?? "").trim();
+  const youtubeUrl = String(formData.get("youtubeUrl") ?? "").trim();
   if (!nombre) return { ok: false, error: "Escribí un nombre." };
+  if (youtubeUrl && !extraerYoutubeId(youtubeUrl)) {
+    return { ok: false, error: "Ese link de YouTube no es válido." };
+  }
 
   const resultado = await crearEjercicio(nombre, categoria || null);
   if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  if (youtubeUrl) {
+    const media = await agregarMediaYoutube(resultado.id, youtubeUrl);
+    if ("error" in media) {
+      return { ok: false, error: `El ejercicio se creó, pero no se pudo agregar el video: ${media.error}` };
+    }
+  }
 
   revalidatePath("/admin/entrenamientos/ejercicios");
   return { ok: true };

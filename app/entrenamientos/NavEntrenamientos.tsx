@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ClipboardList, Dumbbell, History, KeyRound, LogOut, Menu, Salad, X } from "lucide-react";
+import { CircleCheck, ClipboardList, Dumbbell, History, KeyRound, LogOut, Menu, Salad, X } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { CambiarPassword } from "./CambiarPassword";
 
@@ -232,6 +232,14 @@ function DrawerMobile({
   );
 }
 
+const RECOMENDACIONES_ALIMENTICIAS = [
+  "Tomá agua durante todo el día, no solo en el entreno.",
+  "Sumá una fuente de proteína en cada comida principal.",
+  "Comé algo liviano 1-2h antes de entrenar, y proteína + carbos después.",
+  "Priorizá comida real por sobre suplementos.",
+  "Dormí bien: es parte de la recuperación.",
+];
+
 function ModalRecomendaciones({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
   useEffect(() => {
     if (!abierto) return;
@@ -271,19 +279,20 @@ function ModalRecomendaciones({ abierto, onCerrar }: { abierto: boolean; onCerra
             exit={{ opacity: 0, scale: 0.97 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
-            className="flex w-[min(90vw,26rem)] flex-col gap-4 rounded-lg bg-surface-high p-6"
+            className="flex w-[min(90vw,26rem)] flex-col gap-4 rounded-lg border border-blue-light/30 bg-surface-high p-6 shadow-[0_0_40px_-14px_rgb(237_100_110_/_0.5)]"
           >
             <p className="flex items-center gap-2 font-bold text-ink">
               <Salad className="h-5 w-5 text-blue-light" />
               Recomendaciones alimenticias
             </p>
 
-            <ul className="flex flex-col gap-2.5 text-sm text-body">
-              <li>• Tomá agua durante todo el día, no solo en el entreno.</li>
-              <li>• Sumá una fuente de proteína en cada comida principal.</li>
-              <li>• Comé algo liviano 1-2h antes de entrenar, y proteína + carbos después.</li>
-              <li>• Priorizá comida real por sobre suplementos.</li>
-              <li>• Dormí bien: es parte de la recuperación.</li>
+            <ul className="flex flex-col gap-3 text-sm text-body">
+              {RECOMENDACIONES_ALIMENTICIAS.map((texto) => (
+                <li key={texto} className="flex items-start gap-2.5">
+                  <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-light" />
+                  <span>{texto}</span>
+                </li>
+              ))}
             </ul>
 
             <p className="text-xs italic text-muted">

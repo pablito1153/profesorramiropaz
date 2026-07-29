@@ -33,11 +33,11 @@ export function PlanSoloLectura({
       {plan
         .filter((bloque) => bloque.ejercicios.length > 0)
         .map((bloque) => (
-          <details key={bloque.id} className="group rounded-lg bg-surface p-3">
+          <details key={bloque.id} name="bloques-dia" className="group rounded-lg bg-surface p-3">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
               <span className="flex items-center gap-2">
                 <IconoBloque nombre={bloque.nombre} className="h-8 w-8 shrink-0 text-blue-light group-open:hidden" />
-                <h3 className="text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h3>
+                <h3 className="text-xs font-bold uppercase tracking-wide text-body">{bloque.nombre}</h3>
               </span>
               <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
             </summary>
@@ -60,15 +60,19 @@ export function PlanSoloLectura({
                     </div>
 
                     {previa ? (
-                        <div className="flex flex-col gap-1.5">
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                           {previa.series.map((s) => (
-                            <div key={s.numeroSerie} className="flex items-center gap-2 text-sm">
-                              <span className="w-14 shrink-0 text-xs font-bold uppercase tracking-wide text-muted">
+                            <div
+                              key={s.numeroSerie}
+                              className="flex flex-col items-center gap-1 rounded-md bg-surface p-2.5"
+                            >
+                              <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                                <CheckCircle2 className="h-3 w-3 shrink-0 text-blue-light" />
                                 Serie {s.numeroSerie}
                               </span>
-                              <span className="flex items-center gap-1.5 text-ink">
-                                <CheckCircle2 className="h-3.5 w-3.5 text-blue-light" />
-                                {s.peso}kg × {s.repeticiones}
+                              <span className="text-lg font-extrabold text-ink">{s.peso}kg</span>
+                              <span className="text-xs text-muted">
+                                × {s.repeticiones}
                                 {previa.tipoMedida === "tiempo" ? "s" : ""}
                               </span>
                             </div>

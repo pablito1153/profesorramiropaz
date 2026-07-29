@@ -18,7 +18,7 @@ import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from 
 import { vibrar } from "@/lib/haptics";
 import { formatearRepeticiones, repeticionesDeLaSerie } from "@/lib/repeticiones";
 import { claseTamanioNombre } from "@/lib/texto";
-import { DESCRIPCION_RPE } from "@/lib/rpe";
+import { CARA_RPE, DESCRIPCION_RPE } from "@/lib/rpe";
 import { CaraRpe } from "@/components/CaraRpe";
 import { IconoBloque } from "@/components/IconoBloque";
 import { SliderEsfuerzo } from "@/components/SliderEsfuerzo";
@@ -156,11 +156,11 @@ export function RegistrarEntrenamiento({
       {plan
         .filter((bloque) => bloque.ejercicios.length > 0)
         .map((bloque) => (
-          <details key={bloque.id} className="group rounded-lg bg-surface p-3">
+          <details key={bloque.id} name="bloques-dia" className="group rounded-lg bg-surface p-3">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
               <span className="flex items-center gap-2">
                 <IconoBloque nombre={bloque.nombre} className="h-8 w-8 shrink-0 text-blue-light group-open:hidden" />
-                <h3 className="text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h3>
+                <h3 className="text-xs font-bold uppercase tracking-wide text-body">{bloque.nombre}</h3>
               </span>
               <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
             </summary>
@@ -264,7 +264,7 @@ export function RegistrarEntrenamiento({
                         <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                           Últ. vez
                         </span>
-                        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">
                           Hoy
                         </span>
 
@@ -289,7 +289,7 @@ export function RegistrarEntrenamiento({
                                 aria-label={`${ej.tipoMedida === "tiempo" ? "Segundos" : "Repeticiones"}, serie ${numeroSerie} de ${ej.nombre}`}
                                 className="hover-field w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
                               />
-                              <span className="w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-muted">
+                              <span className="w-full rounded-md bg-transparent px-2 py-1.5 text-center text-sm italic text-muted">
                                 {pesoAnterior !== undefined ? pesoAnterior : "—"}
                               </span>
                               <input
@@ -302,7 +302,7 @@ export function RegistrarEntrenamiento({
                                 onChange={(e) => actualizarValor(clave, "peso", e.target.value)}
                                 placeholder="kg"
                                 aria-label={`Kilos, serie ${numeroSerie} de ${ej.nombre}`}
-                                className="hover-field w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                                className="hover-field w-full rounded-md border border-blue-light/50 bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
                               />
                             </div>
                           );
@@ -325,7 +325,9 @@ export function RegistrarEntrenamiento({
                         onChange={(valor) => actualizarDetalle(ej.id, "rpe", valor)}
                       />
                       <div className="grid grid-cols-3 items-center">
-                        <span className="text-2xl font-extrabold text-ink">{detalle.rpe}</span>
+                        <span className="text-2xl font-extrabold" style={{ color: CARA_RPE[detalle.rpe].color }}>
+                          {detalle.rpe}
+                        </span>
                         <span className="text-center text-sm text-muted">{DESCRIPCION_RPE[detalle.rpe]}</span>
                         <CaraRpe valor={detalle.rpe} className="h-9 w-9 shrink-0 justify-self-end" />
                       </div>

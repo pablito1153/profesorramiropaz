@@ -66,8 +66,15 @@ export type EntrenamientoSemana = {
 
 export type PlanAlumno = {
   semanas: EntrenamientoSemana[];
-  rachaActual: number;
   sesionesEsteMes: number;
+  /**
+   * Meta de entrenamientos para el mes calendario actual, a partir de
+   * `entrenamientosPorSemana` que carga el profe (ver `lib/alumnos.ts`);
+   * `null` si todavía no la cargó. Reemplaza a la vieja "racha de semanas":
+   * con el modelo semana/día (sin fecha calendario asignada) una racha por
+   * fecha no tiene sentido, pero una meta mensual sí.
+   */
+  metaEsteMes: number | null;
   /** true si el alumno todavía no tiene `periodo_inicio` cargado: sin eso no hay semana activa que calcular, el plan no está operable. */
   requierePeriodoInicio: boolean;
 };
@@ -78,23 +85,9 @@ function estadoDeSemana(numeroSemana: number, semanaActiva: number): EstadoSeman
   return "futura";
 }
 
-/**
- * Racha de semanas consecutivas completadas al 100% a tiempo, contando hacia
- * atrás desde la última semana ya cerrada (la semana activa en curso no
- * cuenta todavía ni corta la racha, mismo principio que "hoy" no cortaba la
- * racha diaria en el modelo por fecha). Una semana sin ningún día cargado
- * (el profe nunca la armó) no cuenta como completa.
- */
-function calcularRachaSemanas(semanas: EntrenamientoSemana[], semanaActiva: number): number {
-  const porNumero = new Map(semanas.map((s) => [s.numeroSemana, s]));
-  let racha = 0;
-  for (let n = semanaActiva - 1; n >= 1; n--) {
-    const semana = porNumero.get(n);
-    const completa = Boolean(semana) && semana!.dias.length > 0 && semana!.dias.every((d) => d.sesion);
-    if (!completa) break;
-    racha++;
-  }
-  return racha;
+/** Días del mes calendario que contiene `fecha` (28-31). */
+function diasEnElMes(fecha: Date): number {
+  return new Date(fecha.getFullYear(), fecha.getMonth() + 1, 0).getDate();
 }
 
 /**
@@ -105,7 +98,7 @@ function calcularRachaSemanas(semanas: EntrenamientoSemana[], semanaActiva: numb
  * `getResumenEntrenamiento`/`getSemana`/`getDetalleSemana`.
  */
 export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> {
-  const vacio: PlanAlumno = { semanas: [], rachaActual: 0, sesionesEsteMes: 0, requierePeriodoInicio: false };
+  const vacio: PlanAlumno = { semanas: [], sesionesEsteMes: 0, metaEsteMes: null, requierePeriodoInicio: false };
   const supabase = alumno ? await createClient() : null;
   if (!alumno || !supabase) return vacio;
 
@@ -265,9 +258,11 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
       dias: dias.sort((a, b) => a.numeroDia - b.numeroDia),
     }));
 
-  const rachaActual = calcularRachaSemanas(semanas, semanaActivaNum);
+  const metaEsteMes = alumno.entrenamientosPorSemana
+    ? Math.round((alumno.entrenamientosPorSemana * diasEnElMes(hoyArgentina())) / 7)
+    : null;
 
-  return { semanas, rachaActual, sesionesEsteMes, requierePeriodoInicio: false };
+  return { semanas, sesionesEsteMes, metaEsteMes, requierePeriodoInicio: false };
 }
 
 export type EstadoDiaCalendario = "completado" | "descanso";

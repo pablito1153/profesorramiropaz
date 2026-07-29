@@ -110,16 +110,29 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
   const alumnoId = String(formData.get("alumnoId") ?? "");
   const inicio = String(formData.get("periodoInicio") ?? "").trim();
   const fin = String(formData.get("periodoFin") ?? "").trim();
+  const metaCruda = String(formData.get("entrenamientosPorSemana") ?? "").trim();
 
   if (!alumnoId) return { ok: false, error: "Falta el alumno." };
   if (inicio && fin && inicio > fin) {
     return { ok: false, error: "La fecha de inicio no puede ser posterior a la de fin." };
   }
+  let entrenamientosPorSemana: number | null = null;
+  if (metaCruda) {
+    const n = Number(metaCruda);
+    if (!Number.isInteger(n) || n <= 0) {
+      return { ok: false, error: "Los entrenamientos por semana tienen que ser un número entero mayor a 0." };
+    }
+    entrenamientosPorSemana = n;
+  }
   if (!supabaseAdmin) return { ok: false, error: "Falta configurar Supabase." };
 
   const { error } = await supabaseAdmin
     .from("alumnos")
-    .update({ periodo_inicio: inicio || null, periodo_fin: fin || null })
+    .update({
+      periodo_inicio: inicio || null,
+      periodo_fin: fin || null,
+      entrenamientos_por_semana: entrenamientosPorSemana,
+    })
     .eq("id", alumnoId);
 
   if (error) return { ok: false, error: "No se pudo guardar el período." };
