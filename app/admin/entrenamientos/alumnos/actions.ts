@@ -19,6 +19,7 @@ import {
   obtenerHistorialEjerciciosAlumno,
 } from "@/lib/rutina-admin";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { fechaFinDesdeSemanas } from "@/lib/fecha";
 
 export async function listarAlumnosAction() {
   if (!(await getAdminActual())) return [];
@@ -109,13 +110,26 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
 
   const alumnoId = String(formData.get("alumnoId") ?? "");
   const inicio = String(formData.get("periodoInicio") ?? "").trim();
-  const fin = String(formData.get("periodoFin") ?? "").trim();
+  const cantidadSemanasCruda = String(formData.get("cantidadSemanas") ?? "").trim();
   const metaCruda = String(formData.get("entrenamientosPorSemana") ?? "").trim();
 
   if (!alumnoId) return { ok: false, error: "Falta el alumno." };
-  if (inicio && fin && inicio > fin) {
-    return { ok: false, error: "La fecha de inicio no puede ser posterior a la de fin." };
+
+  // La fecha fin ya no la elige el profe directamente: se calcula a partir
+  // de inicio + cantidad de semanas (ver fechaFinDesdeSemanas en lib/fecha.ts,
+  // mismo ancho de semana que usa numeroSemanaActiva). Sin fecha de inicio no
+  // hay período: se limpian inicio/fin/semanas juntos.
+  let cantidadSemanas: number | null = null;
+  let fin: string | null = null;
+  if (inicio) {
+    const n = Number(cantidadSemanasCruda);
+    if (!Number.isInteger(n) || n <= 0) {
+      return { ok: false, error: "Elegí una cantidad de semanas válida (mayor a 0)." };
+    }
+    cantidadSemanas = n;
+    fin = fechaFinDesdeSemanas(inicio, cantidadSemanas);
   }
+
   let entrenamientosPorSemana: number | null = null;
   if (metaCruda) {
     const n = Number(metaCruda);
@@ -130,7 +144,8 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
     .from("alumnos")
     .update({
       periodo_inicio: inicio || null,
-      periodo_fin: fin || null,
+      periodo_fin: fin,
+      cantidad_semanas: cantidadSemanas,
       entrenamientos_por_semana: entrenamientosPorSemana,
     })
     .eq("id", alumnoId);

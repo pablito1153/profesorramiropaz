@@ -69,3 +69,17 @@ export function numeroSemanaActiva(periodoInicio: string, hoy: Date): number {
   const dias = Math.floor((hoy.getTime() - inicio.getTime()) / (1000 * 60 * 60 * 24));
   return Math.floor(dias / 7) + 1;
 }
+
+/**
+ * Último día de acceso para un ciclo de `cantidadSemanas` semanas que
+ * arranca en `periodoInicio` ("YYYY-MM-DD") — el último de los 7 días de la
+ * Semana `cantidadSemanas`, mismo ancho de semana que usa `numeroSemanaActiva`
+ * (así el período de acceso siempre cierra justo al final de la última
+ * semana planificada, ni un día antes ni uno de más).
+ */
+export function fechaFinDesdeSemanas(periodoInicio: string, cantidadSemanas: number): string {
+  const [anio, mes, dia] = periodoInicio.split("-").map(Number);
+  const fin = new Date(anio, mes - 1, dia);
+  fin.setDate(fin.getDate() + cantidadSemanas * 7 - 1);
+  return fechaISO(fin);
+}

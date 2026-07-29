@@ -33,6 +33,7 @@ import type {
   PerfilAlumno as PerfilAlumnoData,
 } from "@/lib/perfil-alumno";
 import type { ResultadoAntropometria } from "@/lib/antropometria";
+import { fechaFinDesdeSemanas } from "@/lib/fecha";
 import { AntropometriaResultados } from "@/components/admin/AntropometriaResultados";
 import {
   actualizarAlumnoAction,
@@ -480,7 +481,9 @@ function InfoPersonal({
   const [nombre, setNombre] = useState(alumno.nombre);
   const [email, setEmail] = useState(alumno.email);
   const [inicio, setInicio] = useState(alumno.periodoInicio ?? "");
-  const [fin, setFin] = useState(alumno.periodoFin ?? "");
+  const [cantidadSemanas, setCantidadSemanas] = useState(
+    alumno.cantidadSemanas != null ? String(alumno.cantidadSemanas) : "",
+  );
   const [metaSemanal, setMetaSemanal] = useState(
     alumno.entrenamientosPorSemana != null ? String(alumno.entrenamientosPorSemana) : "",
   );
@@ -507,13 +510,25 @@ function InfoPersonal({
     });
   }
 
+  // Ya no se elige la fecha fin directamente: sale de inicio + cantidad de
+  // semanas (mismo ancho de semana que usa el resto de la app para calcular
+  // la semana activa — ver lib/fecha.ts:fechaFinDesdeSemanas). Se recalcula
+  // acá para mostrarla de una, sin esperar a guardar.
+  const semanasNum = Number(cantidadSemanas);
+  const finCalculado =
+    inicio && Number.isInteger(semanasNum) && semanasNum > 0 ? fechaFinDesdeSemanas(inicio, semanasNum) : null;
+
   function guardarPeriodo() {
     setError(null);
     setGuardadoPeriodo(false);
+    if (inicio && !finCalculado) {
+      setError("Elegí una cantidad de semanas válida (mayor a 0).");
+      return;
+    }
     const formData = new FormData();
     formData.set("alumnoId", alumno.id);
     formData.set("periodoInicio", inicio);
-    formData.set("periodoFin", fin);
+    formData.set("cantidadSemanas", cantidadSemanas);
     formData.set("entrenamientosPorSemana", metaSemanal);
     startTransition(async () => {
       const res = await actualizarPeriodoAction(undefined, formData);
@@ -616,15 +631,25 @@ function InfoPersonal({
             />
           </label>
           <label className="flex w-full flex-col gap-1">
-            <span className="text-xs text-muted">Fin</span>
+            <span className="text-xs text-muted">Cantidad de semanas</span>
             <input
-              type="date"
-              value={fin}
-              onChange={(e) => setFin(e.target.value)}
+              type="number"
+              inputMode="numeric"
+              min="1"
+              placeholder="Ej: 8"
+              value={cantidadSemanas}
+              onChange={(e) => setCantidadSemanas(e.target.value)}
               className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
             />
           </label>
         </div>
+        {inicio && (
+          <p className="text-xs text-muted">
+            {finCalculado
+              ? `Acceso hasta el ${new Date(`${finCalculado}T00:00:00`).toLocaleDateString("es-AR")}.`
+              : "Elegí la cantidad de semanas para calcular hasta cuándo tiene acceso."}
+          </p>
+        )}
         <label className="flex w-full flex-col gap-1 sm:w-1/2">
           <span className="text-xs text-muted">Entrenamientos por semana (para la meta del mes)</span>
           <input
