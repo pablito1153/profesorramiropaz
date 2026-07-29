@@ -63,7 +63,7 @@ export function ModalEditarSeriesDia({
             exit={{ opacity: 0, scale: 0.97 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[85vh] w-[min(95vw,52rem)] flex-col gap-4 rounded-lg bg-surface-high p-5"
+            className="flex max-h-[85vh] w-[min(95vw,68rem)] flex-col gap-4 rounded-lg bg-surface-high p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-bold uppercase tracking-wide text-ink">Editar repeticiones/tiempos</p>
@@ -88,7 +88,7 @@ export function ModalEditarSeriesDia({
                       {bloque.nombre}
                     </h4>
 
-                    <div className="grid grid-cols-[minmax(9rem,1.2fr)_3.5rem_1fr_5.5rem_5.5rem_5.5rem] items-center gap-x-3 gap-y-2">
+                    <div className="grid grid-cols-[minmax(8rem,1fr)_3.5rem_minmax(0,3fr)_5.5rem_5.5rem_5.5rem] items-center gap-x-3 gap-y-2">
                       <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">Ejercicio</span>
                       <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                         Series
@@ -169,14 +169,14 @@ function FilaEjercicio({
         className="hover-field w-14 justify-self-center rounded-md bg-surface-high px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
       />
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="grid grid-cols-8 gap-1.5">
         {valores.map((valor, indice) => (
           <InputNumeroSerie
             key={indice}
             valor={valor}
             onCommit={(n) => cambiarValorDeSerie(indice, n)}
             ariaLabel={`Serie ${indice + 1} de ${ejercicio.nombre}`}
-            className="hover-field w-11 shrink-0 rounded-md bg-surface-high px-1 py-1.5 text-center text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+            className="hover-field w-full min-w-0 rounded-md bg-surface-high px-1 py-1.5 text-center text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
           />
         ))}
       </div>
