@@ -261,7 +261,7 @@ Expected: `nulos = 0`, `por_defecto = total` (every pre-existing row keeps today
 - Modify: `lib/repeticiones.ts`
 
 **Interfaces:**
-- Produces: `export type TipoMedida = "repeticiones" | "tiempo";`, `export function sufijoMedida(opciones?: { porLado?: boolean; tipoMedida?: TipoMedida }): string`, `formatearRepeticiones(series: number, repeticiones: string, opciones?: { porLado?: boolean; tipoMedida?: TipoMedida }): string` (same name, new optional 3rd param — old 2-arg call sites keep compiling and keep producing the exact same output).
+- Produces: `export type TipoMedida = "repeticiones" | "tiempo";`, `export function parsearTipoMedida(valor: unknown): TipoMedida | null` (validates an unknown FormData/JSON value — the one shared implementation Tasks 6 and 7 both import instead of redeclaring), `export function sufijoMedida(opciones?: { porLado?: boolean; tipoMedida?: TipoMedida }): string`, `formatearRepeticiones(series: number, repeticiones: string, opciones?: { porLado?: boolean; tipoMedida?: TipoMedida }): string` (same name, new optional 3rd param — old 2-arg call sites keep compiling and keep producing the exact same output).
 - Consumes: nothing new (pure functions, no imports added).
 
 - [ ] **Step 1: Add `TipoMedida` and `sufijoMedida`, extend `formatearRepeticiones`**
@@ -269,6 +269,15 @@ Expected: `nulos = 0`, `por_defecto = total` (every pre-existing row keeps today
 Add near the top of the file, after the doc comment block (after line 8):
 ```ts
 export type TipoMedida = "repeticiones" | "tiempo";
+
+const TIPOS_MEDIDA_VALIDOS: readonly TipoMedida[] = ["repeticiones", "tiempo"];
+
+/** Valida un valor de forma desconocida (ej. FormData/JSON) como TipoMedida; null si no matchea. */
+export function parsearTipoMedida(valor: unknown): TipoMedida | null {
+  return typeof valor === "string" && (TIPOS_MEDIDA_VALIDOS as readonly string[]).includes(valor)
+    ? (valor as TipoMedida)
+    : null;
+}
 
 type OpcionesMedida = { porLado?: boolean; tipoMedida?: TipoMedida };
 
@@ -1281,7 +1290,7 @@ git commit -m "Agregar porLado/tipoMedida a plantillas de bloque y de dia"
 - Consumes: `EjercicioBorradorPayload` (Task 4, now requires `porLado`/`tipoMedida`), `TipoMedida` (Task 2), `crearPlantillaDesdeEjercicios`/`crearPlantillaDiaDesdeBloques` (Task 5, now require `porLado`/`tipoMedida` per ejercicio).
 - Produces: `parsearBorrador` and `parsearEjerciciosPlantilla` now require (and validate) `porLado`/`tipoMedida` in the incoming JSON — consumed by Task 8's `serializarBorrador` on the client, which must send those keys.
 
-- [ ] **Step 1: Import `TipoMedida`**
+- [ ] **Step 1: Import `TipoMedida` and the shared `parsearTipoMedida` validator**
 
 Change:
 ```ts
@@ -1289,16 +1298,15 @@ import { repeticionesValidas, sanearRepeticiones, seriesCoincideConRepeticiones 
 ```
 to:
 ```ts
-import { repeticionesValidas, sanearRepeticiones, seriesCoincideConRepeticiones, type TipoMedida } from "@/lib/repeticiones";
-
-const TIPOS_MEDIDA_VALIDOS: readonly TipoMedida[] = ["repeticiones", "tiempo"];
-
-function parsearTipoMedida(valor: unknown): TipoMedida | null {
-  return typeof valor === "string" && (TIPOS_MEDIDA_VALIDOS as readonly string[]).includes(valor)
-    ? (valor as TipoMedida)
-    : null;
-}
+import {
+  parsearTipoMedida,
+  repeticionesValidas,
+  sanearRepeticiones,
+  seriesCoincideConRepeticiones,
+  type TipoMedida,
+} from "@/lib/repeticiones";
 ```
+(`parsearTipoMedida` is defined once in `lib/repeticiones.ts`, Task 2 — do not redeclare it here or in Task 7's file.)
 
 - [ ] **Step 2: `parsearBorrador` — read `porLado`/`tipoMedida`**
 
@@ -1464,10 +1472,10 @@ git commit -m "Parsear y propagar porLado/tipoMedida en las acciones del constru
 - Modify: `app/admin/entrenamientos/plantillas/actions.ts`
 
 **Interfaces:**
-- Consumes: `agregarEjercicioPlantilla`/`editarEjercicioPlantilla` (Task 5, new required params), `TipoMedida` (Task 2).
+- Consumes: `agregarEjercicioPlantilla`/`editarEjercicioPlantilla` (Task 5, new required params), `TipoMedida`/`parsearTipoMedida` (Task 2).
 - Produces: `agregarEjercicioPlantillaAction(_state, formData)` now reads `formData.get("porLado")`/`formData.get("tipoMedida")`; `editarEjercicioPlantillaAction(id, series, repeticiones, porLado, tipoMedida)` — consumed by Task 10 (`GestionPlantillas.tsx`).
 
-- [ ] **Step 1: Import `TipoMedida` and reuse the same parse helper pattern**
+- [ ] **Step 1: Import `TipoMedida` and the shared `parsearTipoMedida` validator**
 
 Change:
 ```ts
@@ -1475,16 +1483,15 @@ import { repeticionesValidas, sanearRepeticiones, seriesCoincideConRepeticiones 
 ```
 to:
 ```ts
-import { repeticionesValidas, sanearRepeticiones, seriesCoincideConRepeticiones, type TipoMedida } from "@/lib/repeticiones";
-
-const TIPOS_MEDIDA_VALIDOS: readonly TipoMedida[] = ["repeticiones", "tiempo"];
-
-function parsearTipoMedida(valor: unknown): TipoMedida | null {
-  return typeof valor === "string" && (TIPOS_MEDIDA_VALIDOS as readonly string[]).includes(valor)
-    ? (valor as TipoMedida)
-    : null;
-}
+import {
+  parsearTipoMedida,
+  repeticionesValidas,
+  sanearRepeticiones,
+  seriesCoincideConRepeticiones,
+  type TipoMedida,
+} from "@/lib/repeticiones";
 ```
+(same shared helper Task 6 imports — defined once in `lib/repeticiones.ts`, Task 2. Do not redeclare it here.)
 
 - [ ] **Step 2: `agregarEjercicioPlantillaAction` — read the new fields from `FormData`**
 
