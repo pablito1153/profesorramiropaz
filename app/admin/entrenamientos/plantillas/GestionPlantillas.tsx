@@ -140,12 +140,14 @@ function FilaPlantilla({
   const [repeticiones, setRepeticiones] = useState("10");
   const [porLado, setPorLado] = useState(false);
   const [tipoMedida, setTipoMedida] = useState<TipoMedida>("repeticiones");
+  const [sinPeso, setSinPeso] = useState(false);
 
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [editSeries, setEditSeries] = useState("");
   const [editRepeticiones, setEditRepeticiones] = useState("");
   const [editPorLado, setEditPorLado] = useState(false);
   const [editTipoMedida, setEditTipoMedida] = useState<TipoMedida>("repeticiones");
+  const [editSinPeso, setEditSinPeso] = useState(false);
 
   function guardarNombre() {
     const limpio = nombre.trim();
@@ -188,6 +190,7 @@ function FilaPlantilla({
     setEditRepeticiones(String(ej.repeticiones));
     setEditPorLado(ej.porLado);
     setEditTipoMedida(ej.tipoMedida);
+    setEditSinPeso(ej.sinPeso);
     setError(null);
   }
 
@@ -200,6 +203,7 @@ function FilaPlantilla({
         editRepeticiones,
         editPorLado,
         editTipoMedida,
+        editSinPeso,
       );
       if (res?.ok) {
         setEditandoId(null);
@@ -223,6 +227,7 @@ function FilaPlantilla({
     formData.set("repeticiones", repeticiones);
     formData.set("porLado", porLado ? "1" : "0");
     formData.set("tipoMedida", tipoMedida);
+    formData.set("sinPeso", sinPeso ? "1" : "0");
 
     startTransition(async () => {
       const res = await agregarEjercicioPlantillaAction(undefined, formData);
@@ -230,6 +235,7 @@ function FilaPlantilla({
         setEjercicioId("");
         setPorLado(false);
         setTipoMedida("repeticiones");
+        setSinPeso(false);
         setAgregando(false);
         onCambio();
       } else {
@@ -351,6 +357,10 @@ function FilaPlantilla({
                     />
                     Por tiempo
                   </label>
+                  <label className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-surface px-2 py-1.5 font-bold text-muted">
+                    <input type="checkbox" checked={editSinPeso} onChange={(e) => setEditSinPeso(e.target.checked)} />
+                    Sin peso
+                  </label>
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -376,7 +386,8 @@ function FilaPlantilla({
                 <span className="text-ink">
                   {ej.nombre}{" "}
                   <span className="text-muted">
-                    ({formatearRepeticiones(ej.series, ej.repeticiones, { porLado: ej.porLado, tipoMedida: ej.tipoMedida })})
+                    ({formatearRepeticiones(ej.series, ej.repeticiones, { porLado: ej.porLado, tipoMedida: ej.tipoMedida })}
+                    {ej.sinPeso ? ", sin peso" : ""})
                   </span>
                 </span>
                 <div className="flex items-center gap-4">
@@ -462,6 +473,10 @@ function FilaPlantilla({
                     onChange={(e) => setTipoMedida(e.target.checked ? "tiempo" : "repeticiones")}
                   />
                   Por tiempo
+                </label>
+                <label className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-surface px-2 py-1.5 font-bold text-muted">
+                  <input type="checkbox" checked={sinPeso} onChange={(e) => setSinPeso(e.target.checked)} />
+                  Sin peso
                 </label>
               </div>
               <div className="flex gap-2">

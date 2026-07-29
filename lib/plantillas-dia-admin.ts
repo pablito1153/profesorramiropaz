@@ -12,6 +12,7 @@ export type EjercicioPlantillaDia = {
   orden: number;
   porLado: boolean;
   tipoMedida: TipoMedida;
+  sinPeso: boolean;
 };
 
 export type BloquePlantillaDia = {
@@ -28,7 +29,7 @@ export type PlantillaDia = {
 };
 
 const SELECT_PLANTILLA_DIA =
-  "id, nombre, plantilla_dia_bloques(id, nombre, orden, plantilla_dia_ejercicios(id, series, repeticiones, orden, por_lado, tipo_medida, ejercicio_id, ejercicios(nombre)))";
+  "id, nombre, plantilla_dia_bloques(id, nombre, orden, plantilla_dia_ejercicios(id, series, repeticiones, orden, por_lado, tipo_medida, sin_peso, ejercicio_id, ejercicios(nombre)))";
 
 type EjercicioRow = {
   id: string;
@@ -37,6 +38,7 @@ type EjercicioRow = {
   orden: number;
   por_lado: boolean;
   tipo_medida: TipoMedida;
+  sin_peso: boolean;
   ejercicio_id: string;
   ejercicios: { nombre: string } | { nombre: string }[] | null;
 };
@@ -66,6 +68,7 @@ function mapearFilaPlantillaDia(row: { id: string; nombre: string; plantilla_dia
             orden: pe.orden,
             porLado: pe.por_lado,
             tipoMedida: pe.tipo_medida,
+            sinPeso: pe.sin_peso,
           };
         })
         .sort((a, c) => a.orden - c.orden),
@@ -109,7 +112,14 @@ export async function crearPlantillaDiaDesdeBloques(
   nombre: string,
   bloques: {
     nombre: string;
-    ejercicios: { ejercicioId: string; series: number; repeticiones: string; porLado: boolean; tipoMedida: TipoMedida }[];
+    ejercicios: {
+      ejercicioId: string;
+      series: number;
+      repeticiones: string;
+      porLado: boolean;
+      tipoMedida: TipoMedida;
+      sinPeso: boolean;
+    }[];
   }[],
 ): Promise<{ id: string } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
@@ -153,6 +163,7 @@ export async function crearPlantillaDiaDesdeBloques(
       orden: j + 1,
       por_lado: e.porLado,
       tipo_medida: e.tipoMedida,
+      sin_peso: e.sinPeso,
     }));
   });
 

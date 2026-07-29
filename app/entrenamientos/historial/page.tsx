@@ -67,7 +67,8 @@ export default async function HistorialPage() {
                             key={serie.numeroSerie}
                             className="rounded-md bg-surface-high px-2.5 py-1 text-xs text-body"
                           >
-                            {serie.peso}kg × {serie.repeticiones}
+                            {s.sinPeso ? "" : `${serie.peso}kg × `}
+                            {serie.repeticiones}
                             {s.tipoMedida === "tiempo" ? "s" : ""}
                           </span>
                         ))}

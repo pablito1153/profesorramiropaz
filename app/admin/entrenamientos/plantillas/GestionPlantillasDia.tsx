@@ -183,7 +183,8 @@ function FilaPlantillaDia({
                   <li key={ej.id}>
                     {ej.nombre}{" "}
                     <span className="text-muted">
-                      ({formatearRepeticiones(ej.series, ej.repeticiones, { porLado: ej.porLado, tipoMedida: ej.tipoMedida })})
+                      ({formatearRepeticiones(ej.series, ej.repeticiones, { porLado: ej.porLado, tipoMedida: ej.tipoMedida })}
+                      {ej.sinPeso ? ", sin peso" : ""})
                     </span>
                   </li>
                 ))}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CircleHelp, GripVertical, Minus, Plus, Repeat2, Rows3, StickyNote, Timer, Trash2, X } from "lucide-react";
+import { CircleHelp, Feather, GripVertical, Minus, Plus, Repeat2, Rows3, StickyNote, Timer, Trash2, X } from "lucide-react";
 import type { MediaEjercicio } from "@/lib/rutinas";
 import {
   conCantidadDeSeriesCambiada,
@@ -139,6 +139,7 @@ export function TarjetaEjercicio({
           repeticiones={ejercicio.repeticiones}
           porLado={ejercicio.porLado}
           tipoMedida={ejercicio.tipoMedida}
+          sinPeso={ejercicio.sinPeso}
           onCerrar={() => setSeriesAbierta(false)}
           onCambiar={(series, repeticiones) => onCambiar?.({ series, repeticiones })}
           onCambiarMedida={(cambios) => onCambiar?.(cambios)}
@@ -198,6 +199,7 @@ function ModalRepeticiones({
   repeticiones,
   porLado,
   tipoMedida,
+  sinPeso,
   onCerrar,
   onCambiar,
   onCambiarMedida,
@@ -208,9 +210,10 @@ function ModalRepeticiones({
   repeticiones: string;
   porLado: boolean;
   tipoMedida: TipoMedida;
+  sinPeso: boolean;
   onCerrar: () => void;
   onCambiar: (series: number, repeticiones: string) => void;
-  onCambiarMedida: (cambios: { porLado?: boolean; tipoMedida?: TipoMedida }) => void;
+  onCambiarMedida: (cambios: { porLado?: boolean; tipoMedida?: TipoMedida; sinPeso?: boolean }) => void;
 }) {
   const valores = valoresPorSerie(series, repeticiones);
   const sufijo = sufijoMedida({ porLado, tipoMedida });
@@ -296,6 +299,17 @@ function ModalRepeticiones({
               >
                 <Timer className="h-3.5 w-3.5" />
                 Por tiempo
+              </button>
+              <button
+                type="button"
+                onClick={() => onCambiarMedida({ sinPeso: !sinPeso })}
+                aria-pressed={sinPeso}
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
+                  sinPeso ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
+                }`}
+              >
+                <Feather className="h-3.5 w-3.5" />
+                Sin peso
               </button>
             </div>
 

@@ -46,6 +46,7 @@ import {
   REPETICIONES_POR_DEFECTO,
   SERIES_POR_DEFECTO,
   serializarBorrador,
+  SIN_PESO_POR_DEFECTO,
   TIPO_MEDIDA_POR_DEFECTO,
   type BloqueBorrador,
   type Ejercicio,
@@ -243,6 +244,7 @@ export function ConstructorRutina({
           observaciones: null,
           porLado: e.porLado,
           tipoMedida: e.tipoMedida,
+          sinPeso: e.sinPeso,
         })),
       },
     ]);
@@ -266,6 +268,7 @@ export function ConstructorRutina({
           observaciones: null,
           porLado: e.porLado,
           tipoMedida: e.tipoMedida,
+          sinPeso: e.sinPeso,
         })),
       })),
     ]);
@@ -293,6 +296,7 @@ export function ConstructorRutina({
       observaciones: null,
       porLado: POR_LADO_POR_DEFECTO,
       tipoMedida: TIPO_MEDIDA_POR_DEFECTO,
+      sinPeso: SIN_PESO_POR_DEFECTO,
     };
   }
 
@@ -740,6 +744,7 @@ function BotonGuardarPlantilla({
           repeticiones: e.repeticiones,
           porLado: e.porLado,
           tipoMedida: e.tipoMedida,
+          sinPeso: e.sinPeso,
         })),
       ),
     );

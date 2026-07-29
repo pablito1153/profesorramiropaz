@@ -175,6 +175,7 @@ export function RegistrarEntrenamiento({
                     <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
                     <input type="hidden" name={`porLado-${ej.id}`} value={ej.porLado ? "1" : "0"} />
                     <input type="hidden" name={`tipoMedida-${ej.id}`} value={ej.tipoMedida} />
+                    <input type="hidden" name={`sinPeso-${ej.id}`} value={ej.sinPeso ? "1" : "0"} />
 
                     {/* 1. Nombre + observaciones del profesor. Div normal, no <legend>: un
                         <legend> se posiciona por fuera del flujo normal del fieldset (se
@@ -261,10 +262,14 @@ export function RegistrarEntrenamiento({
                         <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                           {ej.tipoMedida === "tiempo" ? "Seg" : "Reps"}
                         </span>
-                        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                        <span
+                          className={`text-center text-[0.65rem] font-bold uppercase tracking-wide ${ej.sinPeso ? "text-muted/50" : "text-muted"}`}
+                        >
                           Últ. vez
                         </span>
-                        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">
+                        <span
+                          className={`text-center text-[0.65rem] font-bold uppercase tracking-wide ${ej.sinPeso ? "text-muted/50" : "text-blue-light"}`}
+                        >
                           Hoy
                         </span>
 
@@ -290,7 +295,7 @@ export function RegistrarEntrenamiento({
                                 className="hover-field w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
                               />
                               <span className="w-full rounded-md bg-transparent px-2 py-1.5 text-center text-sm italic text-muted">
-                                {pesoAnterior !== undefined ? pesoAnterior : "—"}
+                                {ej.sinPeso ? "—" : pesoAnterior !== undefined ? pesoAnterior : "—"}
                               </span>
                               <input
                                 type="number"
@@ -300,9 +305,14 @@ export function RegistrarEntrenamiento({
                                 name={`peso-${ej.id}-${numeroSerie}`}
                                 value={valor.peso}
                                 onChange={(e) => actualizarValor(clave, "peso", e.target.value)}
-                                placeholder="kg"
+                                disabled={ej.sinPeso}
+                                placeholder={ej.sinPeso ? "—" : "kg"}
                                 aria-label={`Kilos, serie ${numeroSerie} de ${ej.nombre}`}
-                                className="hover-field w-full rounded-md border border-blue-light/50 bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                                className={`hover-field w-full rounded-md px-2 py-1.5 text-center text-sm outline-none transition-shadow focus:ring-2 focus:ring-blue-light ${
+                                  ej.sinPeso
+                                    ? "cursor-not-allowed border border-surface-high bg-surface text-muted opacity-50"
+                                    : "border border-blue-light/50 bg-surface-high text-ink"
+                                }`}
                               />
                             </div>
                           );

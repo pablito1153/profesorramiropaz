@@ -70,11 +70,20 @@ export function PlanSoloLectura({
                                 <CheckCircle2 className="h-3 w-3 shrink-0 text-blue-light" />
                                 Serie {s.numeroSerie}
                               </span>
-                              <span className="text-lg font-extrabold text-ink">{s.peso}kg</span>
-                              <span className="text-xs text-muted">
-                                × {s.repeticiones}
-                                {previa.tipoMedida === "tiempo" ? "s" : ""}
-                              </span>
+                              {previa.sinPeso ? (
+                                <span className="text-lg font-extrabold text-ink">
+                                  {s.repeticiones}
+                                  {previa.tipoMedida === "tiempo" ? "s" : ""}
+                                </span>
+                              ) : (
+                                <>
+                                  <span className="text-lg font-extrabold text-ink">{s.peso}kg</span>
+                                  <span className="text-xs text-muted">
+                                    × {s.repeticiones}
+                                    {previa.tipoMedida === "tiempo" ? "s" : ""}
+                                  </span>
+                                </>
+                              )}
                             </div>
                           ))}
                         </div>

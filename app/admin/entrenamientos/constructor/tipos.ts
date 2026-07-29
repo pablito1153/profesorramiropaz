@@ -27,6 +27,7 @@ export type EjercicioBorrador = {
   observaciones: string | null;
   porLado: boolean;
   tipoMedida: TipoMedida;
+  sinPeso: boolean;
 };
 
 export type BloqueBorrador = {
@@ -40,6 +41,7 @@ export const SERIES_POR_DEFECTO = 4;
 export const REPETICIONES_POR_DEFECTO = "10";
 export const POR_LADO_POR_DEFECTO = false;
 export const TIPO_MEDIDA_POR_DEFECTO: TipoMedida = "repeticiones";
+export const SIN_PESO_POR_DEFECTO = false;
 
 let contadorClaves = 0;
 /** Clave local para elementos que todavía no tienen id en la base. */
@@ -69,6 +71,7 @@ export function bloquesDesdePlan(bloques: BloquePlanificado[]): BloqueBorrador[]
           observaciones: e.observaciones,
           porLado: e.porLado,
           tipoMedida: e.tipoMedida,
+          sinPeso: e.sinPeso,
         })),
     }));
 }
@@ -86,6 +89,7 @@ export function serializarBorrador(bloques: BloqueBorrador[]) {
       observaciones: e.observaciones,
       porLado: e.porLado,
       tipoMedida: e.tipoMedida,
+      sinPeso: e.sinPeso,
     })),
   }));
 }

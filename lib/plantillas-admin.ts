@@ -12,6 +12,7 @@ export type EjercicioPlantilla = {
   orden: number;
   porLado: boolean;
   tipoMedida: TipoMedida;
+  sinPeso: boolean;
 };
 
 export type Plantilla = {
@@ -21,7 +22,7 @@ export type Plantilla = {
 };
 
 const SELECT_PLANTILLA =
-  "id, nombre, plantilla_ejercicios(id, series, repeticiones, orden, por_lado, tipo_medida, ejercicio_id, ejercicios(nombre))";
+  "id, nombre, plantilla_ejercicios(id, series, repeticiones, orden, por_lado, tipo_medida, sin_peso, ejercicio_id, ejercicios(nombre))";
 
 type EjercicioRow = {
   id: string;
@@ -30,6 +31,7 @@ type EjercicioRow = {
   orden: number;
   por_lado: boolean;
   tipo_medida: TipoMedida;
+  sin_peso: boolean;
   ejercicio_id: string;
   ejercicios: { nombre: string } | { nombre: string }[] | null;
 };
@@ -47,6 +49,7 @@ function mapearFilaPlantilla(row: { id: string; nombre: string; plantilla_ejerci
         orden: pe.orden,
         porLado: pe.por_lado,
         tipoMedida: pe.tipo_medida,
+        sinPeso: pe.sin_peso,
       };
     })
     .sort((a, b) => a.orden - b.orden);
@@ -95,7 +98,14 @@ export async function crearPlantilla(nombre: string): Promise<{ id: string } | {
  */
 export async function crearPlantillaDesdeEjercicios(
   nombre: string,
-  ejercicios: { ejercicioId: string; series: number; repeticiones: string; porLado: boolean; tipoMedida: TipoMedida }[],
+  ejercicios: {
+    ejercicioId: string;
+    series: number;
+    repeticiones: string;
+    porLado: boolean;
+    tipoMedida: TipoMedida;
+    sinPeso: boolean;
+  }[],
 ): Promise<{ id: string } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
   if (ejercicios.length === 0) return { error: "El bloque no tiene ejercicios." };
@@ -115,6 +125,7 @@ export async function crearPlantillaDesdeEjercicios(
     orden: i + 1,
     por_lado: e.porLado,
     tipo_medida: e.tipoMedida,
+    sin_peso: e.sinPeso,
   }));
 
   const { error: errorEjercicios } = await supabaseAdmin.from("plantilla_ejercicios").insert(filas);
@@ -149,6 +160,7 @@ export async function agregarEjercicioPlantilla(
   repeticiones: string,
   porLado: boolean,
   tipoMedida: TipoMedida,
+  sinPeso: boolean,
 ): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
@@ -169,6 +181,7 @@ export async function agregarEjercicioPlantilla(
     orden: siguienteOrden,
     por_lado: porLado,
     tipo_medida: tipoMedida,
+    sin_peso: sinPeso,
   });
   if (error) return { error: "No se pudo agregar el ejercicio." };
   return { ok: true };
@@ -180,12 +193,13 @@ export async function editarEjercicioPlantilla(
   repeticiones: string,
   porLado: boolean,
   tipoMedida: TipoMedida,
+  sinPeso: boolean,
 ): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
   const { error } = await supabaseAdmin
     .from("plantilla_ejercicios")
-    .update({ series, repeticiones, por_lado: porLado, tipo_medida: tipoMedida })
+    .update({ series, repeticiones, por_lado: porLado, tipo_medida: tipoMedida, sin_peso: sinPeso })
     .eq("id", id);
   if (error) return { error: "No se pudo actualizar." };
   return { ok: true };

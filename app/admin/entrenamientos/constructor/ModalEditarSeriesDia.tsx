@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Layers, Repeat2, Timer, X, type LucideIcon } from "lucide-react";
+import { Feather, Layers, Repeat2, Timer, X, type LucideIcon } from "lucide-react";
 import {
   conCantidadDeSeriesCambiada,
   conValorDeSerieCambiado,
@@ -88,7 +88,7 @@ export function ModalEditarSeriesDia({
                       {bloque.nombre}
                     </h4>
 
-                    <div className="grid grid-cols-[minmax(9rem,1.2fr)_3.5rem_1fr_5.5rem_5.5rem] items-center gap-x-3 gap-y-2">
+                    <div className="grid grid-cols-[minmax(9rem,1.2fr)_3.5rem_1fr_5.5rem_5.5rem_5.5rem] items-center gap-x-3 gap-y-2">
                       <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">Ejercicio</span>
                       <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                         Series
@@ -101,6 +101,9 @@ export function ModalEditarSeriesDia({
                       </span>
                       <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                         ¿Por lado?
+                      </span>
+                      <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                        ¿Sin peso?
                       </span>
 
                       {bloque.ejercicios.map((ejercicio) => (
@@ -137,7 +140,7 @@ function FilaEjercicio({
   ejercicio: EjercicioBorrador;
   onCambiar: (cambios: Partial<EjercicioBorrador>) => void;
 }) {
-  const { series, repeticiones, porLado, tipoMedida } = ejercicio;
+  const { series, repeticiones, porLado, tipoMedida, sinPeso } = ejercicio;
   const valores = valoresPorSerie(series, repeticiones);
 
   function cambiarCantidadDeSeries(nuevaCantidad: number) {
@@ -190,6 +193,13 @@ function FilaEjercicio({
         onCambiar={(activo) => onCambiar({ porLado: activo })}
         ariaLabel={`¿${ejercicio.nombre} es por lado?`}
         Icono={Repeat2}
+      />
+
+      <CasilleroMedida
+        activo={sinPeso}
+        onCambiar={(activo) => onCambiar({ sinPeso: activo })}
+        ariaLabel={`¿${ejercicio.nombre} es sin peso?`}
+        Icono={Feather}
       />
     </div>
   );

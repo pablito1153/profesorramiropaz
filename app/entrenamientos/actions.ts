@@ -69,6 +69,7 @@ export async function guardarSesionAction(
   const comentarioPorEjercicio = new Map<string, string>();
   const porLadoPorEjercicio = new Map<string, boolean>();
   const tipoMedidaPorEjercicio = new Map<string, TipoMedida>();
+  const sinPesoPorEjercicio = new Map<string, boolean>();
 
   for (const [key, value] of formData.entries()) {
     const matchEjercicio = key.match(/^ejercicio-(.+)$/);
@@ -86,6 +87,12 @@ export async function guardarSesionAction(
     const matchTipoMedida = key.match(/^tipoMedida-(.+)$/);
     if (matchTipoMedida) {
       tipoMedidaPorEjercicio.set(matchTipoMedida[1], String(value) === "tiempo" ? "tiempo" : "repeticiones");
+      continue;
+    }
+
+    const matchSinPeso = key.match(/^sinPeso-(.+)$/);
+    if (matchSinPeso) {
+      sinPesoPorEjercicio.set(matchSinPeso[1], String(value) === "1");
       continue;
     }
 
@@ -137,6 +144,7 @@ export async function guardarSesionAction(
       // se pone en NULL cuando esa fila se borra/reemplaza en una semana futura).
       porLado: porLadoPorEjercicio.get(rutinaEjercicioId) ?? false,
       tipoMedida: tipoMedidaPorEjercicio.get(rutinaEjercicioId) ?? "repeticiones",
+      sinPeso: sinPesoPorEjercicio.get(rutinaEjercicioId) ?? false,
     }))
     .filter((e) => e.ejercicioId);
 
@@ -207,6 +215,7 @@ export async function guardarSesionAction(
         comentario: ejercicio.comentario,
         por_lado: ejercicio.porLado,
         tipo_medida: ejercicio.tipoMedida,
+        sin_peso: ejercicio.sinPeso,
       })
       .select("id")
       .single();

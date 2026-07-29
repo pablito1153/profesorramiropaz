@@ -411,7 +411,7 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
   const { data } = await supabaseAdmin
     .from("rutina_bloques")
     .select(
-      "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, ejercicio_id, ejercicios(nombre))",
+      "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, sin_peso, ejercicio_id, ejercicios(nombre))",
     )
     .eq("alumno_id", alumnoId)
     .order("orden", { ascending: true })
@@ -425,6 +425,7 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
     observaciones: string | null;
     por_lado: boolean;
     tipo_medida: TipoMedida;
+    sin_peso: boolean;
     ejercicio_id: string;
     ejercicios: { nombre: string } | { nombre: string }[] | null;
   };
@@ -452,6 +453,7 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
           observaciones: re.observaciones,
           porLado: re.por_lado,
           tipoMedida: re.tipo_medida,
+          sinPeso: re.sin_peso,
           media: [], // el calendario de admin no necesita mostrar fotos/videos acá
         };
       })
@@ -476,7 +478,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
   const { data } = await supabaseAdmin
     .from("sesiones")
     .select(
-      "dia_id, comentario, created_at, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+      "dia_id, comentario, created_at, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, sin_peso, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
     )
     .eq("alumno_id", alumnoId);
 
@@ -491,6 +493,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
       comentario: string | null;
       por_lado: boolean;
       tipo_medida: TipoMedida;
+      sin_peso: boolean;
       ejercicios: { nombre: string } | { nombre: string }[] | null;
       sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
     }[];
@@ -511,6 +514,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
           comentario: se.comentario,
           porLado: se.por_lado,
           tipoMedida: se.tipo_medida,
+          sinPeso: se.sin_peso,
           series: (se.sesion_series ?? [])
             .map((ss) => ({
               numeroSerie: ss.numero_serie,
@@ -535,6 +539,7 @@ export type EjercicioBorradorPayload = {
   observaciones: string | null;
   porLado: boolean;
   tipoMedida: TipoMedida;
+  sinPeso: boolean;
 };
 
 export type BloqueBorradorPayload = {
@@ -591,6 +596,7 @@ export async function guardarRutinaDia(
       observaciones: string | null;
       porLado: boolean;
       tipoMedida: TipoMedida;
+      sinPeso: boolean;
     }[];
   };
 
@@ -608,6 +614,7 @@ export async function guardarRutinaDia(
       observaciones: e.observaciones,
       porLado: e.porLado,
       tipoMedida: e.tipoMedida,
+      sinPeso: e.sinPeso,
       media: [],
     })),
   }));
@@ -616,11 +623,16 @@ export async function guardarRutinaDia(
 }
 
 /**
- * Duplica la rutina ya guardada de un día del alumno a otras semanas,
- * creando SIEMPRE un día nuevo (nunca sobreescribe uno existente, completado
- * o no) en el próximo número de día libre de cada semana destino. Reusa
- * `guardarRutinaDia` (mismo RPC por diferencia) con `id: null` en todo el
- * payload, sobre el día recién creado.
+ * Duplica la rutina ya guardada de un día del alumno a otras semanas.
+ *
+ * "Agregar semana" crea esa semana con un Día 1 vacío (así aparece en el
+ * navegador semana → día): si cada semana destino ya tiene ese Día 1 sin
+ * tocar (sin bloques, no completado), la duplicación lo RELLENA en vez de
+ * crear un Día 2 al lado — evita el desfasaje de terminar con un Día 1
+ * vacío y la rutina real en el Día 2. Si la semana destino no tiene ningún
+ * día vacío disponible (ya tiene contenido, o el único día está
+ * completado), se crea un día nuevo en el próximo número libre, como antes.
+ * Nunca se sobreescribe un día con contenido propio o ya completado.
  */
 export async function duplicarRutinaDia(
   alumnoId: string,
@@ -630,7 +642,7 @@ export async function duplicarRutinaDia(
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
   if (numerosSemanaDestino.length === 0) return { error: "Elegí al menos una semana." };
 
-  const rutina = await obtenerRutinaAlumno(alumnoId);
+  const [rutina, diasAlumno] = await Promise.all([obtenerRutinaAlumno(alumnoId), listarDiasAlumno(alumnoId)]);
   const bloquesOrigen = rutina[diaIdOrigen] ?? [];
   if (bloquesOrigen.length === 0) return { error: "Ese día no tiene ninguna rutina cargada para duplicar." };
 
@@ -645,14 +657,25 @@ export async function duplicarRutinaDia(
       observaciones: e.observaciones,
       porLado: e.porLado,
       tipoMedida: e.tipoMedida,
+      sinPeso: e.sinPeso,
     })),
   }));
 
   for (const numeroSemana of numerosSemanaDestino) {
-    const nuevoDia = await crearDia(alumnoId, numeroSemana, null, null);
-    if ("error" in nuevoDia) return { error: `No se pudo duplicar a la semana ${numeroSemana}: ${nuevoDia.error}` };
+    const diaVacio = diasAlumno.find(
+      (d) => d.numeroSemana === numeroSemana && !d.completado && (rutina[d.id]?.length ?? 0) === 0,
+    );
 
-    const resultado = await guardarRutinaDia(alumnoId, nuevoDia.id, payload);
+    let diaDestinoId: string;
+    if (diaVacio) {
+      diaDestinoId = diaVacio.id;
+    } else {
+      const nuevoDia = await crearDia(alumnoId, numeroSemana, null, null);
+      if ("error" in nuevoDia) return { error: `No se pudo duplicar a la semana ${numeroSemana}: ${nuevoDia.error}` };
+      diaDestinoId = nuevoDia.id;
+    }
+
+    const resultado = await guardarRutinaDia(alumnoId, diaDestinoId, payload);
     if ("error" in resultado) return { error: `No se pudo duplicar a la semana ${numeroSemana}: ${resultado.error}` };
   }
 
@@ -670,7 +693,7 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
   const { data } = await supabaseAdmin
     .from("sesiones")
     .select(
-      "created_at, sesion_ejercicios(ejercicio_id, por_lado, tipo_medida, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+      "created_at, sesion_ejercicios(ejercicio_id, por_lado, tipo_medida, sin_peso, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
     )
     .eq("alumno_id", alumnoId)
     .order("created_at", { ascending: false });
@@ -681,6 +704,7 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
       ejercicio_id: string;
       por_lado: boolean;
       tipo_medida: TipoMedida;
+      sin_peso: boolean;
       ejercicios: { nombre: string } | { nombre: string }[] | null;
       sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
     }[];
@@ -702,14 +726,14 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
 
       const entrada = porEjercicio.get(se.ejercicio_id);
       if (entrada) {
-        entrada.sesiones.push({ fecha, series, porLado: se.por_lado, tipoMedida: se.tipo_medida });
+        entrada.sesiones.push({ fecha, series, porLado: se.por_lado, tipoMedida: se.tipo_medida, sinPeso: se.sin_peso });
         entrada.mejorPeso = Math.max(entrada.mejorPeso, maxSerie);
       } else {
         porEjercicio.set(se.ejercicio_id, {
           ejercicioId: se.ejercicio_id,
           nombre,
           mejorPeso: maxSerie,
-          sesiones: [{ fecha, series, porLado: se.por_lado, tipoMedida: se.tipo_medida }],
+          sesiones: [{ fecha, series, porLado: se.por_lado, tipoMedida: se.tipo_medida, sinPeso: se.sin_peso }],
         });
       }
     }

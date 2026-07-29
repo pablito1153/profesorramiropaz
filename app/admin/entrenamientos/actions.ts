@@ -113,6 +113,7 @@ function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
       const tipoMedida = parsearTipoMedida(e.tipoMedida);
       if (!tipoMedida) return null;
       if (typeof e.porLado !== "boolean") return null;
+      if (typeof e.sinPeso !== "boolean") return null;
 
       ejercicios.push({
         id: (e.id as string | null) ?? null,
@@ -122,6 +123,7 @@ function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
         observaciones: (e.observaciones as string | null) ?? null,
         porLado: e.porLado,
         tipoMedida,
+        sinPeso: e.sinPeso,
       });
     }
 
@@ -249,9 +251,16 @@ export async function eliminarDiaAction(alumnoId: string, diaId: string): Promis
 }
 
 /** Valida la lista de ejercicios de un bloque que se quiere guardar como plantilla. */
-function parsearEjerciciosPlantilla(
-  crudo: string,
-): { ejercicioId: string; series: number; repeticiones: string; porLado: boolean; tipoMedida: TipoMedida }[] | null {
+type EjercicioPlantillaParseado = {
+  ejercicioId: string;
+  series: number;
+  repeticiones: string;
+  porLado: boolean;
+  tipoMedida: TipoMedida;
+  sinPeso: boolean;
+};
+
+function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaParseado[] | null {
   let datos: unknown;
   try {
     datos = JSON.parse(crudo);
@@ -260,8 +269,7 @@ function parsearEjerciciosPlantilla(
   }
   if (!Array.isArray(datos)) return null;
 
-  const ejercicios: { ejercicioId: string; series: number; repeticiones: string; porLado: boolean; tipoMedida: TipoMedida }[] =
-    [];
+  const ejercicios: EjercicioPlantillaParseado[] = [];
   for (const item of datos) {
     if (typeof item !== "object" || item === null) return null;
     const e = item as Record<string, unknown>;
@@ -273,7 +281,8 @@ function parsearEjerciciosPlantilla(
     const tipoMedida = parsearTipoMedida(e.tipoMedida);
     if (!tipoMedida) return null;
     if (typeof e.porLado !== "boolean") return null;
-    ejercicios.push({ ejercicioId: e.ejercicioId, series, repeticiones, porLado: e.porLado, tipoMedida });
+    if (typeof e.sinPeso !== "boolean") return null;
+    ejercicios.push({ ejercicioId: e.ejercicioId, series, repeticiones, porLado: e.porLado, tipoMedida, sinPeso: e.sinPeso });
   }
   return ejercicios;
 }
@@ -349,6 +358,7 @@ export async function crearPlantillaDiaDesdeDiaAction(
         repeticiones: e.repeticiones,
         porLado: e.porLado,
         tipoMedida: e.tipoMedida,
+        sinPeso: e.sinPeso,
       })),
     })),
   );

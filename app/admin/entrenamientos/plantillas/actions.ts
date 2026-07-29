@@ -114,6 +114,7 @@ export async function agregarEjercicioPlantillaAction(
   const repeticiones = sanearRepeticiones(String(formData.get("repeticiones") ?? ""));
   const porLado = formData.get("porLado") === "1";
   const tipoMedida = parsearTipoMedida(formData.get("tipoMedida"));
+  const sinPeso = formData.get("sinPeso") === "1";
 
   if (!plantillaId || !ejercicioId) return { ok: false, error: "Faltan datos." };
   if (!(series > 0) || !repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) {
@@ -121,7 +122,15 @@ export async function agregarEjercicioPlantillaAction(
   }
   if (!tipoMedida) return { ok: false, error: "Tipo de medida inválido." };
 
-  const resultado = await agregarEjercicioPlantilla(plantillaId, ejercicioId, series, repeticiones, porLado, tipoMedida);
+  const resultado = await agregarEjercicioPlantilla(
+    plantillaId,
+    ejercicioId,
+    series,
+    repeticiones,
+    porLado,
+    tipoMedida,
+    sinPeso,
+  );
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/plantillas");
@@ -134,6 +143,7 @@ export async function editarEjercicioPlantillaAction(
   repeticiones: string,
   porLado: boolean,
   tipoMedida: TipoMedida,
+  sinPeso: boolean,
 ): Promise<AccionState> {
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
@@ -142,7 +152,7 @@ export async function editarEjercicioPlantillaAction(
     return { ok: false, error: "Revisá las series y las repeticiones." };
   }
 
-  const resultado = await editarEjercicioPlantilla(id, series, repeticionesLimpias, porLado, tipoMedida);
+  const resultado = await editarEjercicioPlantilla(id, series, repeticionesLimpias, porLado, tipoMedida, sinPeso);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/plantillas");

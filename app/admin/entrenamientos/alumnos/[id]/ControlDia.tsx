@@ -108,7 +108,8 @@ export function ControlDia({
                                 className="flex items-center gap-1 rounded-md bg-surface px-2.5 py-1 text-xs text-body"
                               >
                                 <CheckCircle2 className="h-3 w-3 text-blue-light" />
-                                {s.peso}kg × {s.repeticiones}
+                                {registrado.sinPeso ? "" : `${s.peso}kg × `}
+                                {s.repeticiones}
                                 {registrado.tipoMedida === "tiempo" ? "s" : ""}
                               </span>
                             ))}
