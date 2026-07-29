@@ -18,9 +18,9 @@ type Alumno = {
 };
 
 const ESTADO_INFO: Record<EstadoPeriodo, { label: string; className: string }> = {
-  vencido: { label: "Vencido", className: "bg-danger/15 text-danger" },
+  vencido: { label: "Inactivo", className: "bg-danger/15 text-danger" },
   proximo: { label: "Vence pronto", className: "bg-amber-500/15 text-amber-500" },
-  activo: { label: "Activo", className: "bg-blue/15 text-blue-light" },
+  activo: { label: "Activo", className: "bg-emerald-500/15 text-emerald-500" },
   "sin-periodo": { label: "Sin período", className: "bg-surface-high text-muted" },
 };
 
@@ -202,16 +202,20 @@ function FilaAlumno({ alumno }: { alumno: Alumno }) {
         href={`/admin/entrenamientos/alumnos/${alumno.id}`}
         className="flex flex-wrap items-center gap-2 rounded-md bg-surface-high p-4 transition-colors hover:bg-surface-high/70"
       >
-        <span className="font-bold text-ink">{alumno.nombre}</span>
-        <span className="text-xs font-normal text-muted">{alumno.email}</span>
-        <span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide ${estado.className}`}>
-          {estado.label}
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-bold text-ink">{alumno.nombre}</span>
+          <span className="text-xs font-normal text-muted">{alumno.email}</span>
         </span>
-        {!alumno.activo && (
-          <span className="rounded-full bg-surface px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-            Dado de baja
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          <span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide ${estado.className}`}>
+            {estado.label}
           </span>
-        )}
+          {!alumno.activo && (
+            <span className="rounded-full bg-surface px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+              Dado de baja
+            </span>
+          )}
+        </span>
       </Link>
     </li>
   );
