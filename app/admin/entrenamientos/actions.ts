@@ -27,7 +27,13 @@ import {
   type PlantillaDia,
 } from "@/lib/plantillas-dia-admin";
 import type { BloquePlanificado } from "@/lib/rutinas";
-import { repeticionesValidas, sanearRepeticiones, seriesCoincideConRepeticiones } from "@/lib/repeticiones";
+import {
+  parsearTipoMedida,
+  repeticionesValidas,
+  sanearRepeticiones,
+  seriesCoincideConRepeticiones,
+  type TipoMedida,
+} from "@/lib/repeticiones";
 
 export async function listarAlumnosAction() {
   if (!(await getAdminActual())) return [];
@@ -104,6 +110,9 @@ function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
       if (!Number.isInteger(series) || series <= 0) return null;
       if (!repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) return null;
       if (e.observaciones !== null && typeof e.observaciones !== "string") return null;
+      const tipoMedida = parsearTipoMedida(e.tipoMedida);
+      if (!tipoMedida) return null;
+      if (typeof e.porLado !== "boolean") return null;
 
       ejercicios.push({
         id: (e.id as string | null) ?? null,
@@ -111,6 +120,8 @@ function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
         series,
         repeticiones,
         observaciones: (e.observaciones as string | null) ?? null,
+        porLado: e.porLado,
+        tipoMedida,
       });
     }
 
@@ -240,7 +251,7 @@ export async function eliminarDiaAction(alumnoId: string, diaId: string): Promis
 /** Valida la lista de ejercicios de un bloque que se quiere guardar como plantilla. */
 function parsearEjerciciosPlantilla(
   crudo: string,
-): { ejercicioId: string; series: number; repeticiones: string }[] | null {
+): { ejercicioId: string; series: number; repeticiones: string; porLado: boolean; tipoMedida: TipoMedida }[] | null {
   let datos: unknown;
   try {
     datos = JSON.parse(crudo);
@@ -249,7 +260,8 @@ function parsearEjerciciosPlantilla(
   }
   if (!Array.isArray(datos)) return null;
 
-  const ejercicios: { ejercicioId: string; series: number; repeticiones: string }[] = [];
+  const ejercicios: { ejercicioId: string; series: number; repeticiones: string; porLado: boolean; tipoMedida: TipoMedida }[] =
+    [];
   for (const item of datos) {
     if (typeof item !== "object" || item === null) return null;
     const e = item as Record<string, unknown>;
@@ -258,7 +270,10 @@ function parsearEjerciciosPlantilla(
     const repeticiones = sanearRepeticiones(String(e.repeticiones ?? ""));
     if (!Number.isInteger(series) || series <= 0) return null;
     if (!repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) return null;
-    ejercicios.push({ ejercicioId: e.ejercicioId, series, repeticiones });
+    const tipoMedida = parsearTipoMedida(e.tipoMedida);
+    if (!tipoMedida) return null;
+    if (typeof e.porLado !== "boolean") return null;
+    ejercicios.push({ ejercicioId: e.ejercicioId, series, repeticiones, porLado: e.porLado, tipoMedida });
   }
   return ejercicios;
 }
@@ -332,6 +347,8 @@ export async function crearPlantillaDiaDesdeDiaAction(
         ejercicioId: e.ejercicioId,
         series: e.series,
         repeticiones: e.repeticiones,
+        porLado: e.porLado,
+        tipoMedida: e.tipoMedida,
       })),
     })),
   );

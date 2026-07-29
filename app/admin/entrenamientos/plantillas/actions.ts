@@ -13,7 +13,13 @@ import {
   renombrarPlantilla,
 } from "@/lib/plantillas-admin";
 import { eliminarPlantillaDia, listarPlantillasDia, renombrarPlantillaDia } from "@/lib/plantillas-dia-admin";
-import { repeticionesValidas, sanearRepeticiones, seriesCoincideConRepeticiones } from "@/lib/repeticiones";
+import {
+  parsearTipoMedida,
+  repeticionesValidas,
+  sanearRepeticiones,
+  seriesCoincideConRepeticiones,
+  type TipoMedida,
+} from "@/lib/repeticiones";
 
 export async function listarPlantillasAction() {
   if (!(await getAdminActual())) return [];
@@ -106,13 +112,16 @@ export async function agregarEjercicioPlantillaAction(
   const ejercicioId = String(formData.get("ejercicioId") ?? "");
   const series = Number(formData.get("series"));
   const repeticiones = sanearRepeticiones(String(formData.get("repeticiones") ?? ""));
+  const porLado = formData.get("porLado") === "1";
+  const tipoMedida = parsearTipoMedida(formData.get("tipoMedida"));
 
   if (!plantillaId || !ejercicioId) return { ok: false, error: "Faltan datos." };
   if (!(series > 0) || !repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) {
     return { ok: false, error: "Revisá las series y las repeticiones." };
   }
+  if (!tipoMedida) return { ok: false, error: "Tipo de medida inválido." };
 
-  const resultado = await agregarEjercicioPlantilla(plantillaId, ejercicioId, series, repeticiones);
+  const resultado = await agregarEjercicioPlantilla(plantillaId, ejercicioId, series, repeticiones, porLado, tipoMedida);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/plantillas");
@@ -123,6 +132,8 @@ export async function editarEjercicioPlantillaAction(
   id: string,
   series: number,
   repeticiones: string,
+  porLado: boolean,
+  tipoMedida: TipoMedida,
 ): Promise<AccionState> {
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
@@ -131,7 +142,7 @@ export async function editarEjercicioPlantillaAction(
     return { ok: false, error: "Revisá las series y las repeticiones." };
   }
 
-  const resultado = await editarEjercicioPlantilla(id, series, repeticionesLimpias);
+  const resultado = await editarEjercicioPlantilla(id, series, repeticionesLimpias, porLado, tipoMedida);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/plantillas");

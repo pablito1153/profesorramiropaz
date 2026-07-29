@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { createClient } from "@/lib/supabase/server";
 import { hoyArgentina, numeroSemanaActiva } from "@/lib/fecha";
+import type { TipoMedida } from "@/lib/repeticiones";
 
 export type CambiarPasswordState = { ok: true } | { ok: false; error: string } | undefined;
 
@@ -66,11 +67,25 @@ export async function guardarSesionAction(
   const seriesPorEjercicio = new Map<string, SerieForm[]>();
   const rpePorEjercicio = new Map<string, number>();
   const comentarioPorEjercicio = new Map<string, string>();
+  const porLadoPorEjercicio = new Map<string, boolean>();
+  const tipoMedidaPorEjercicio = new Map<string, TipoMedida>();
 
   for (const [key, value] of formData.entries()) {
     const matchEjercicio = key.match(/^ejercicio-(.+)$/);
     if (matchEjercicio) {
       ejercicioIds.set(matchEjercicio[1], String(value));
+      continue;
+    }
+
+    const matchPorLado = key.match(/^porLado-(.+)$/);
+    if (matchPorLado) {
+      porLadoPorEjercicio.set(matchPorLado[1], String(value) === "1");
+      continue;
+    }
+
+    const matchTipoMedida = key.match(/^tipoMedida-(.+)$/);
+    if (matchTipoMedida) {
+      tipoMedidaPorEjercicio.set(matchTipoMedida[1], String(value) === "tiempo" ? "tiempo" : "repeticiones");
       continue;
     }
 
@@ -117,6 +132,11 @@ export async function guardarSesionAction(
       series: series.filter((s) => s.repeticiones > 0).sort((a, b) => a.numeroSerie - b.numeroSerie),
       rpe: rpePorEjercicio.get(rutinaEjercicioId) ?? null,
       comentario: comentarioPorEjercicio.get(rutinaEjercicioId) || null,
+      // Copiado del plan al momento de guardar, no re-leído después: ver
+      // "Global Constraints" en el plan de implementación (rutina_ejercicio_id
+      // se pone en NULL cuando esa fila se borra/reemplaza en una semana futura).
+      porLado: porLadoPorEjercicio.get(rutinaEjercicioId) ?? false,
+      tipoMedida: tipoMedidaPorEjercicio.get(rutinaEjercicioId) ?? "repeticiones",
     }))
     .filter((e) => e.ejercicioId);
 
@@ -185,6 +205,8 @@ export async function guardarSesionAction(
         rutina_ejercicio_id: ejercicio.rutinaEjercicioId,
         rpe: ejercicio.rpe,
         comentario: ejercicio.comentario,
+        por_lado: ejercicio.porLado,
+        tipo_medida: ejercicio.tipoMedida,
       })
       .select("id")
       .single();

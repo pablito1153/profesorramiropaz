@@ -7,6 +7,26 @@
  * actions.
  */
 
+export type TipoMedida = "repeticiones" | "tiempo";
+
+const TIPOS_MEDIDA_VALIDOS: readonly TipoMedida[] = ["repeticiones", "tiempo"];
+
+/** Valida un valor de forma desconocida (ej. FormData/JSON) como TipoMedida; null si no matchea. */
+export function parsearTipoMedida(valor: unknown): TipoMedida | null {
+  return typeof valor === "string" && (TIPOS_MEDIDA_VALIDOS as readonly string[]).includes(valor)
+    ? (valor as TipoMedida)
+    : null;
+}
+
+type OpcionesMedida = { porLado?: boolean; tipoMedida?: TipoMedida };
+
+/** "x2" si es por lado, "s" si es por tiempo, "sx2" si las dos, "" si ninguna. */
+export function sufijoMedida(opciones?: OpcionesMedida): string {
+  const tiempo = opciones?.tipoMedida === "tiempo";
+  const lado = opciones?.porLado ?? false;
+  return `${tiempo ? "s" : ""}${lado ? "x2" : ""}`;
+}
+
 /** Solo dígitos y guiones — para sanear mientras se escribe, sin bloquear estados intermedios como "8-". */
 export function sanearRepeticiones(valor: string): string {
   return valor.replace(/[^\d-]/g, "");
@@ -33,9 +53,15 @@ export function seriesCoincideConRepeticiones(series: number, repeticiones: stri
   return !esRepeticionesVariable(repeticiones) || parsearRepeticiones(repeticiones).length === series;
 }
 
-/** "4x10" para uniforme; el detalle tal cual ("8-8-6-4") para variable, ahí la cantidad de series ya se lee sola. */
-export function formatearRepeticiones(series: number, repeticiones: string): string {
-  return esRepeticionesVariable(repeticiones) ? repeticiones : `${series}x${repeticiones}`;
+/**
+ * "4x10" para uniforme; el detalle tal cual ("8-8-6-4") para variable, ahí la
+ * cantidad de series ya se lee sola. `opciones` agrega el sufijo de unidad:
+ * "x2" (por lado), "s" (por tiempo, en segundos), "sx2" (las dos), a partir
+ * de lib/repeticiones.ts:sufijoMedida.
+ */
+export function formatearRepeticiones(series: number, repeticiones: string, opciones?: OpcionesMedida): string {
+  const base = esRepeticionesVariable(repeticiones) ? repeticiones : `${series}x${repeticiones}`;
+  return `${base}${sufijoMedida(opciones)}`;
 }
 
 /** El objetivo de reps para una serie puntual (1-indexada), sea el plan uniforme o variable. */

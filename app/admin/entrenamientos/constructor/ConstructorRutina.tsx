@@ -40,9 +40,11 @@ import {
   mismoContenido,
   nombreParaBloqueNuevo,
   nuevaClave,
+  POR_LADO_POR_DEFECTO,
   REPETICIONES_POR_DEFECTO,
   SERIES_POR_DEFECTO,
   serializarBorrador,
+  TIPO_MEDIDA_POR_DEFECTO,
   type BloqueBorrador,
   type Ejercicio,
   type EjercicioBorrador,
@@ -236,6 +238,8 @@ export function ConstructorRutina({
           series: e.series,
           repeticiones: e.repeticiones,
           observaciones: null,
+          porLado: e.porLado,
+          tipoMedida: e.tipoMedida,
         })),
       },
     ]);
@@ -257,6 +261,8 @@ export function ConstructorRutina({
           series: e.series,
           repeticiones: e.repeticiones,
           observaciones: null,
+          porLado: e.porLado,
+          tipoMedida: e.tipoMedida,
         })),
       })),
     ]);
@@ -282,6 +288,8 @@ export function ConstructorRutina({
       series: SERIES_POR_DEFECTO,
       repeticiones: REPETICIONES_POR_DEFECTO,
       observaciones: null,
+      porLado: POR_LADO_POR_DEFECTO,
+      tipoMedida: TIPO_MEDIDA_POR_DEFECTO,
     };
   }
 
@@ -697,7 +705,13 @@ function BotonGuardarPlantilla({
     formData.set(
       "ejercicios",
       JSON.stringify(
-        ejercicios.map((e) => ({ ejercicioId: e.ejercicioId, series: e.series, repeticiones: e.repeticiones })),
+        ejercicios.map((e) => ({
+          ejercicioId: e.ejercicioId,
+          series: e.series,
+          repeticiones: e.repeticiones,
+          porLado: e.porLado,
+          tipoMedida: e.tipoMedida,
+        })),
       ),
     );
 

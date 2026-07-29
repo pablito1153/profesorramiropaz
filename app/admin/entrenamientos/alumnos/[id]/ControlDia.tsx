@@ -91,7 +91,11 @@ export function ControlDia({
                           )}
                         </span>
                         <span className="text-xs text-muted">
-                          {formatearRepeticiones(ej.series, ej.repeticiones)} objetivo
+                          {formatearRepeticiones(ej.series, ej.repeticiones, {
+                            porLado: ej.porLado,
+                            tipoMedida: ej.tipoMedida,
+                          })}{" "}
+                          objetivo
                         </span>
                       </div>
 
@@ -105,6 +109,7 @@ export function ControlDia({
                               >
                                 <CheckCircle2 className="h-3 w-3 text-blue-light" />
                                 {s.peso}kg × {s.repeticiones}
+                                {registrado.tipoMedida === "tiempo" ? "s" : ""}
                               </span>
                             ))}
                           </div>

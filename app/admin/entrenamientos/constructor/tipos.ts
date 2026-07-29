@@ -1,5 +1,6 @@
 import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
 import { nombreParaBloqueNuevo as nombreParaBloqueNuevoFijo } from "@/lib/bloque-nombres";
+import type { TipoMedida } from "@/lib/repeticiones";
 
 export type Ejercicio = {
   id: string;
@@ -24,6 +25,8 @@ export type EjercicioBorrador = {
   /** "10" (igual en todas las series) o "8-8-6-4" (una por serie) — ver lib/repeticiones.ts. */
   repeticiones: string;
   observaciones: string | null;
+  porLado: boolean;
+  tipoMedida: TipoMedida;
 };
 
 export type BloqueBorrador = {
@@ -35,6 +38,8 @@ export type BloqueBorrador = {
 
 export const SERIES_POR_DEFECTO = 4;
 export const REPETICIONES_POR_DEFECTO = "10";
+export const POR_LADO_POR_DEFECTO = false;
+export const TIPO_MEDIDA_POR_DEFECTO: TipoMedida = "repeticiones";
 
 let contadorClaves = 0;
 /** Clave local para elementos que todavía no tienen id en la base. */
@@ -62,6 +67,8 @@ export function bloquesDesdePlan(bloques: BloquePlanificado[]): BloqueBorrador[]
           series: e.series,
           repeticiones: e.repeticiones,
           observaciones: e.observaciones,
+          porLado: e.porLado,
+          tipoMedida: e.tipoMedida,
         })),
     }));
 }
@@ -77,6 +84,8 @@ export function serializarBorrador(bloques: BloqueBorrador[]) {
       series: e.series,
       repeticiones: e.repeticiones,
       observaciones: e.observaciones,
+      porLado: e.porLado,
+      tipoMedida: e.tipoMedida,
     })),
   }));
 }

@@ -52,7 +52,10 @@ export function PlanSoloLectura({
                       <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
                       <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
                       <span className="ml-auto text-xs font-normal normal-case text-muted">
-                        {formatearRepeticiones(ej.series, ej.repeticiones)}
+                        {formatearRepeticiones(ej.series, ej.repeticiones, {
+                          porLado: ej.porLado,
+                          tipoMedida: ej.tipoMedida,
+                        })}
                       </span>
                     </div>
 
@@ -66,6 +69,7 @@ export function PlanSoloLectura({
                               <span className="flex items-center gap-1.5 text-ink">
                                 <CheckCircle2 className="h-3.5 w-3.5 text-blue-light" />
                                 {s.peso}kg × {s.repeticiones}
+                                {previa.tipoMedida === "tiempo" ? "s" : ""}
                               </span>
                             </div>
                           ))}

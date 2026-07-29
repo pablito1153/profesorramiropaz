@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
+import type { TipoMedida } from "./repeticiones";
 
 export type EjercicioPlantillaDia = {
   id: string; // plantilla_dia_ejercicio id
@@ -9,6 +10,8 @@ export type EjercicioPlantillaDia = {
   /** "10" (igual en todas las series) o "8-8-6-4" (una por serie) — ver lib/repeticiones.ts. */
   repeticiones: string;
   orden: number;
+  porLado: boolean;
+  tipoMedida: TipoMedida;
 };
 
 export type BloquePlantillaDia = {
@@ -25,13 +28,15 @@ export type PlantillaDia = {
 };
 
 const SELECT_PLANTILLA_DIA =
-  "id, nombre, plantilla_dia_bloques(id, nombre, orden, plantilla_dia_ejercicios(id, series, repeticiones, orden, ejercicio_id, ejercicios(nombre)))";
+  "id, nombre, plantilla_dia_bloques(id, nombre, orden, plantilla_dia_ejercicios(id, series, repeticiones, orden, por_lado, tipo_medida, ejercicio_id, ejercicios(nombre)))";
 
 type EjercicioRow = {
   id: string;
   series: number;
   repeticiones: string;
   orden: number;
+  por_lado: boolean;
+  tipo_medida: TipoMedida;
   ejercicio_id: string;
   ejercicios: { nombre: string } | { nombre: string }[] | null;
 };
@@ -59,6 +64,8 @@ function mapearFilaPlantillaDia(row: { id: string; nombre: string; plantilla_dia
             series: pe.series,
             repeticiones: pe.repeticiones,
             orden: pe.orden,
+            porLado: pe.por_lado,
+            tipoMedida: pe.tipo_medida,
           };
         })
         .sort((a, c) => a.orden - c.orden),
@@ -100,7 +107,10 @@ export async function obtenerPlantillaDiaPorId(id: string): Promise<PlantillaDia
  */
 export async function crearPlantillaDiaDesdeBloques(
   nombre: string,
-  bloques: { nombre: string; ejercicios: { ejercicioId: string; series: number; repeticiones: string }[] }[],
+  bloques: {
+    nombre: string;
+    ejercicios: { ejercicioId: string; series: number; repeticiones: string; porLado: boolean; tipoMedida: TipoMedida }[];
+  }[],
 ): Promise<{ id: string } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
   const bloquesConEjercicios = bloques.filter((b) => b.ejercicios.length > 0);
@@ -141,6 +151,8 @@ export async function crearPlantillaDiaDesdeBloques(
       series: e.series,
       repeticiones: e.repeticiones,
       orden: j + 1,
+      por_lado: e.porLado,
+      tipo_medida: e.tipoMedida,
     }));
   });
 
