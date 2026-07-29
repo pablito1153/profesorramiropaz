@@ -2,13 +2,14 @@
 
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Layers, X } from "lucide-react";
+import { Layers, Repeat2, Timer, X, type LucideIcon } from "lucide-react";
 import {
   conCantidadDeSeriesCambiada,
   conValorDeSerieCambiado,
   valoresPorSerie,
   type TipoMedida,
 } from "@/lib/repeticiones";
+import { InputNumeroSerie } from "./InputNumeroSerie";
 import type { BloqueBorrador, EjercicioBorrador } from "./tipos";
 
 /**
@@ -158,54 +159,75 @@ function FilaEjercicio({
         {ejercicio.nombre}
       </span>
 
-      <input
-        type="number"
-        inputMode="numeric"
-        min="1"
-        value={series}
-        aria-label={`Cantidad de series de ${ejercicio.nombre}`}
-        onChange={(e) => {
-          const n = Number(e.target.value);
-          if (Number.isFinite(n) && n > 0) cambiarCantidadDeSeries(Math.floor(n));
-        }}
+      <InputNumeroSerie
+        valor={series}
+        onCommit={cambiarCantidadDeSeries}
+        ariaLabel={`Cantidad de series de ${ejercicio.nombre}`}
         className="hover-field w-14 justify-self-center rounded-md bg-surface-high px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
       />
 
       <div className="flex flex-wrap gap-1.5">
         {valores.map((valor, indice) => (
-          <input
+          <InputNumeroSerie
             key={indice}
-            type="number"
-            inputMode="numeric"
-            min="1"
-            value={valor}
-            aria-label={`Serie ${indice + 1} de ${ejercicio.nombre}`}
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              cambiarValorDeSerie(indice, Number.isFinite(n) && n > 0 ? Math.floor(n) : 1);
-            }}
+            valor={valor}
+            onCommit={(n) => cambiarValorDeSerie(indice, n)}
+            ariaLabel={`Serie ${indice + 1} de ${ejercicio.nombre}`}
             className="hover-field w-11 shrink-0 rounded-md bg-surface-high px-1 py-1.5 text-center text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
           />
         ))}
       </div>
 
-      <label className="flex items-center justify-center gap-1.5">
-        <input
-          type="checkbox"
-          checked={tipoMedida === "tiempo"}
-          onChange={(e) => cambiarTipoMedida(e.target.checked)}
-          aria-label={`¿${ejercicio.nombre} es por tiempo?`}
-        />
-      </label>
+      <CasilleroMedida
+        activo={tipoMedida === "tiempo"}
+        onCambiar={cambiarTipoMedida}
+        ariaLabel={`¿${ejercicio.nombre} es por tiempo?`}
+        Icono={Timer}
+      />
 
-      <label className="flex items-center justify-center gap-1.5">
-        <input
-          type="checkbox"
-          checked={porLado}
-          onChange={(e) => onCambiar({ porLado: e.target.checked })}
-          aria-label={`¿${ejercicio.nombre} es por lado?`}
-        />
-      </label>
+      <CasilleroMedida
+        activo={porLado}
+        onCambiar={(activo) => onCambiar({ porLado: activo })}
+        ariaLabel={`¿${ejercicio.nombre} es por lado?`}
+        Icono={Repeat2}
+      />
     </div>
+  );
+}
+
+/**
+ * Checkbox nativo (accesible, navegable por teclado) con la caja por
+ * defecto ocultada (`sr-only`) y un cuadradito propio al lado que reacciona
+ * a su estado — mismo lenguaje visual que los toggles "Por lado"/"Por
+ * tiempo" de `ModalRepeticiones`, pero compacto para entrar en una fila de
+ * tabla.
+ */
+function CasilleroMedida({
+  activo,
+  onCambiar,
+  ariaLabel,
+  Icono,
+}: {
+  activo: boolean;
+  onCambiar: (activo: boolean) => void;
+  ariaLabel: string;
+  Icono: LucideIcon;
+}) {
+  return (
+    <label className="group flex cursor-pointer items-center justify-center justify-self-center">
+      <input
+        type="checkbox"
+        checked={activo}
+        onChange={(e) => onCambiar(e.target.checked)}
+        aria-label={ariaLabel}
+        className="peer sr-only"
+      />
+      <span
+        className="flex h-8 w-8 items-center justify-center rounded-md border border-surface-high bg-surface text-muted transition-colors group-hover:border-blue-light peer-checked:border-blue peer-checked:bg-blue peer-checked:text-ink peer-focus-visible:ring-2 peer-focus-visible:ring-blue-light"
+        aria-hidden="true"
+      >
+        <Icono className="h-4 w-4" />
+      </span>
+    </label>
   );
 }

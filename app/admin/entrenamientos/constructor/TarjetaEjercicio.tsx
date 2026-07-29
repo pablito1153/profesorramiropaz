@@ -12,6 +12,7 @@ import {
   valoresPorSerie,
   type TipoMedida,
 } from "@/lib/repeticiones";
+import { InputNumeroSerie } from "./InputNumeroSerie";
 import type { EjercicioBorrador } from "./tipos";
 
 /**
@@ -303,16 +304,10 @@ function ModalRepeticiones({
                 <div key={indice} className="flex items-center justify-between gap-3">
                   <span className="text-sm text-muted">Serie {indice + 1}</span>
                   <div className="flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min="1"
-                      value={valor}
-                      aria-label={`Serie ${indice + 1} de ${nombreEjercicio}`}
-                      onChange={(e) => {
-                        const n = Number(e.target.value);
-                        cambiarValor(indice, Number.isFinite(n) && n > 0 ? Math.floor(n) : 1);
-                      }}
+                    <InputNumeroSerie
+                      valor={valor}
+                      onCommit={(n) => cambiarValor(indice, n)}
+                      ariaLabel={`Serie ${indice + 1} de ${nombreEjercicio}`}
                       className="hover-field w-16 rounded-md bg-surface px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
                     />
                     {sufijo && <span className="w-8 shrink-0 text-xs text-muted">{sufijo}</span>}
