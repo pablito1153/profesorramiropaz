@@ -181,7 +181,10 @@ function FilaPlantillaDia({
               <ul className="flex flex-col gap-1 pl-5 text-body">
                 {bloque.ejercicios.map((ej) => (
                   <li key={ej.id}>
-                    {ej.nombre} <span className="text-muted">({formatearRepeticiones(ej.series, ej.repeticiones)})</span>
+                    {ej.nombre}{" "}
+                    <span className="text-muted">
+                      ({formatearRepeticiones(ej.series, ej.repeticiones, { porLado: ej.porLado, tipoMedida: ej.tipoMedida })})
+                    </span>
                   </li>
                 ))}
               </ul>

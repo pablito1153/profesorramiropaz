@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { ChevronDown, Layers, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useConfirm } from "@/components/useConfirm";
 import type { EjercicioPlantilla, Plantilla } from "@/lib/plantillas-admin";
-import { formatearRepeticiones, sanearRepeticiones } from "@/lib/repeticiones";
+import { formatearRepeticiones, sanearRepeticiones, type TipoMedida } from "@/lib/repeticiones";
 import {
   agregarEjercicioPlantillaAction,
   crearPlantillaAction,
@@ -138,10 +138,14 @@ function FilaPlantilla({
   const [ejercicioId, setEjercicioId] = useState("");
   const [series, setSeries] = useState("4");
   const [repeticiones, setRepeticiones] = useState("10");
+  const [porLado, setPorLado] = useState(false);
+  const [tipoMedida, setTipoMedida] = useState<TipoMedida>("repeticiones");
 
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [editSeries, setEditSeries] = useState("");
   const [editRepeticiones, setEditRepeticiones] = useState("");
+  const [editPorLado, setEditPorLado] = useState(false);
+  const [editTipoMedida, setEditTipoMedida] = useState<TipoMedida>("repeticiones");
 
   function guardarNombre() {
     const limpio = nombre.trim();
@@ -182,13 +186,21 @@ function FilaPlantilla({
     setEditandoId(ej.id);
     setEditSeries(String(ej.series));
     setEditRepeticiones(String(ej.repeticiones));
+    setEditPorLado(ej.porLado);
+    setEditTipoMedida(ej.tipoMedida);
     setError(null);
   }
 
   function guardarEdicionEjercicio(plantillaEjercicioId: string) {
     const s = Number(editSeries);
     startTransition(async () => {
-      const res = await editarEjercicioPlantillaAction(plantillaEjercicioId, s, editRepeticiones);
+      const res = await editarEjercicioPlantillaAction(
+        plantillaEjercicioId,
+        s,
+        editRepeticiones,
+        editPorLado,
+        editTipoMedida,
+      );
       if (res?.ok) {
         setEditandoId(null);
         onCambio();
@@ -209,11 +221,15 @@ function FilaPlantilla({
     formData.set("ejercicioId", ejercicioId);
     formData.set("series", series);
     formData.set("repeticiones", repeticiones);
+    formData.set("porLado", porLado ? "1" : "0");
+    formData.set("tipoMedida", tipoMedida);
 
     startTransition(async () => {
       const res = await agregarEjercicioPlantillaAction(undefined, formData);
       if (res?.ok) {
         setEjercicioId("");
+        setPorLado(false);
+        setTipoMedida("repeticiones");
         setAgregando(false);
         onCambio();
       } else {
@@ -322,6 +338,20 @@ function FilaPlantilla({
                     />
                   </label>
                 </div>
+                <div className="flex gap-2 text-xs">
+                  <label className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-surface px-2 py-1.5 font-bold text-muted">
+                    <input type="checkbox" checked={editPorLado} onChange={(e) => setEditPorLado(e.target.checked)} />
+                    Por lado
+                  </label>
+                  <label className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-surface px-2 py-1.5 font-bold text-muted">
+                    <input
+                      type="checkbox"
+                      checked={editTipoMedida === "tiempo"}
+                      onChange={(e) => setEditTipoMedida(e.target.checked ? "tiempo" : "repeticiones")}
+                    />
+                    Por tiempo
+                  </label>
+                </div>
                 <div className="flex gap-2">
                   <button
                     onClick={() => guardarEdicionEjercicio(ej.id)}
@@ -344,7 +374,10 @@ function FilaPlantilla({
                 className="flex items-center justify-between gap-3 rounded-md bg-surface-high px-3 py-2 text-sm"
               >
                 <span className="text-ink">
-                  {ej.nombre} <span className="text-muted">({formatearRepeticiones(ej.series, ej.repeticiones)})</span>
+                  {ej.nombre}{" "}
+                  <span className="text-muted">
+                    ({formatearRepeticiones(ej.series, ej.repeticiones, { porLado: ej.porLado, tipoMedida: ej.tipoMedida })})
+                  </span>
                 </span>
                 <div className="flex items-center gap-4">
                   <button
@@ -415,6 +448,20 @@ function FilaPlantilla({
                     }}
                     className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
                   />
+                </label>
+              </div>
+              <div className="flex gap-2 text-xs">
+                <label className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-surface px-2 py-1.5 font-bold text-muted">
+                  <input type="checkbox" checked={porLado} onChange={(e) => setPorLado(e.target.checked)} />
+                  Por lado
+                </label>
+                <label className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-surface px-2 py-1.5 font-bold text-muted">
+                  <input
+                    type="checkbox"
+                    checked={tipoMedida === "tiempo"}
+                    onChange={(e) => setTipoMedida(e.target.checked ? "tiempo" : "repeticiones")}
+                  />
+                  Por tiempo
                 </label>
               </div>
               <div className="flex gap-2">
