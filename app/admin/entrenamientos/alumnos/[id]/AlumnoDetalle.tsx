@@ -418,7 +418,7 @@ function SelectorSemanaDia({
                     title={dia.nombre ?? undefined}
                     className={`hover-select flex w-full flex-col items-center gap-0.5 rounded-md p-1.5 text-center transition-colors ${
                       dia.completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"
-                    } ${seleccionado ? "ring-2 ring-inset ring-blue-light" : ""}`}
+                    } ${seleccionado ? "dia-seleccionado" : ""}`}
                   >
                     <span className="text-sm font-extrabold">{dia.numeroDia}</span>
                   </button>
