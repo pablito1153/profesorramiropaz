@@ -60,20 +60,17 @@ export default function RootLayout({
         <PageTransitionLoader />
         <ServiceWorkerRegister />
         {children}
-        {/* Banda de cierre de la página: un solo bloque con fondo propio (el
-            mismo del navegador lateral del panel) y borde arriba. Sin fondo,
-            acá se ve el fondo de puntos y el navegador lateral del panel
-            —que no puede pasar de su contenedor— parece cortarse antes del
-            final de la página. `mt-auto` la empuja abajo de todo cuando el
-            contenido no llena la pantalla.
-
-            El botón de volver vive en la banda pero FUERA del <footer>: es
-            navegación, no pie de página. */}
-        <div className="mt-auto border-t border-surface-high bg-surface/60">
-          <BackButton />
-          <footer className="px-4 py-5 text-center text-xs text-muted">
-            <p>© {anioActual()} Ramiro Paz — Todos los derechos reservados.</p>
-            <p className="mt-1">
+        {/* Fondo propio (el mismo del navegador lateral del panel) y borde
+            arriba: sin eso el footer es transparente, se ve el fondo de
+            puntos, y el navegador lateral del panel —que no puede pasar de su
+            contenedor— parece cortarse antes del final de la página. Arranca
+            justo donde termina el contenido, así se junta con el navegador.
+            `mt-auto` lo empuja abajo de todo cuando el contenido no llena la
+            pantalla. */}
+        <footer className="mt-auto border-t border-surface-high bg-surface/60 px-4 py-5 text-xs text-muted">
+          <div className="flex flex-col items-center gap-2 text-center sm:flex-row sm:justify-between sm:text-left">
+            <p>© {anioActual()} Ramiro Paz. Todos los derechos reservados.</p>
+            <p>
               Desarrollado por{" "}
               <a
                 href="https://www.trioni.net"
@@ -84,8 +81,10 @@ export default function RootLayout({
                 Trioni
               </a>
             </p>
-          </footer>
-        </div>
+          </div>
+        </footer>
+        {/* Fuera del footer y después de él: es navegación, no pie de página. */}
+        <BackButton />
         <Analytics />
       </body>
     </html>

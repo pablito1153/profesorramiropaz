@@ -27,10 +27,9 @@ const PASO_ANTERIOR: Record<string, string> = {
  * chico en cada header: así es fácil de encontrar en cualquier pantalla sin
  * duplicar la lógica de a qué paso vuelve cada ruta.
  *
- * Vive en la banda de cierre de la página pero FUERA del <footer> (ver
- * layout.tsx): es navegación, no pie de página. El padding va acá adentro y
- * no en el layout para que las rutas sin paso anterior no dejen un hueco
- * vacío arriba del footer.
+ * Va último de todo, debajo del footer y fuera de él (ver layout.tsx): es
+ * navegación, no pie de página. El padding va acá adentro y no en el layout
+ * para que las rutas sin paso anterior no dejen un hueco vacío al final.
  */
 export function BackButton() {
   const pathname = usePathname();
@@ -40,7 +39,7 @@ export function BackButton() {
   if (!anterior) return null;
 
   return (
-    <div className="flex justify-center px-4 pt-6">
+    <div className="flex justify-center px-4 py-6">
       <Link
         href={anterior}
         className="flex items-center gap-2 rounded-lg border border-surface-high px-5 py-2.5 text-sm font-bold text-body transition-colors hover:border-blue-light hover:text-blue-light"
