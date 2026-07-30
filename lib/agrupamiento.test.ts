@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   agruparEnCorridas,
   cantidadDeVueltas,
+  conEjercicioEliminado,
+  conEjercicioInsertado,
   esSeleccionContigua,
   nombreDeGrupo,
   tieneSeriesDistintas,
@@ -10,6 +12,11 @@ import {
 /** Ejercicio mínimo con lo que las funciones puras necesitan. */
 function ej(nombre: string, agrupadoConAnterior: boolean, series = 4) {
   return { nombre, agrupadoConAnterior, series };
+}
+
+/** `[nombre, flag]` de cada ejercicio: alcanza para leer la corrida de un vistazo. */
+function flags(ejercicios: { nombre: string; agrupadoConAnterior: boolean }[]) {
+  return ejercicios.map((e) => [e.nombre, e.agrupadoConAnterior] as const);
 }
 
 describe("agruparEnCorridas", () => {
@@ -45,6 +52,180 @@ describe("agruparEnCorridas", () => {
 
   it("devuelve lista vacía para un bloque sin ejercicios", () => {
     expect(agruparEnCorridas([])).toEqual([]);
+  });
+});
+
+describe("conEjercicioEliminado", () => {
+  it("no deja que el vecino de arriba adopte al grupo cuando se borra la cabeza", () => {
+    // [Prensa, Sentadilla, Estocada] con Sentadilla+Estocada agrupados: borrar
+    // Sentadilla no puede convertir a Prensa en parte de la biserie.
+    const quedan = conEjercicioEliminado(
+      [ej("Prensa", false), ej("Sentadilla", false), ej("Estocada", true)],
+      1,
+    );
+    expect(flags(quedan)).toEqual([
+      ["Prensa", false],
+      ["Estocada", false],
+    ]);
+  });
+
+  it("achica la corrida sin disolverla: sacando la cabeza de tres quedan dos agrupados", () => {
+    const quedan = conEjercicioEliminado([ej("A", false), ej("B", true), ej("C", true)], 0);
+    expect(flags(quedan)).toEqual([
+      ["B", false],
+      ["C", true],
+    ]);
+    expect(agruparEnCorridas(quedan)).toHaveLength(1);
+  });
+
+  it("deja el resto enganchado cuando el que sale es del medio del grupo", () => {
+    const quedan = conEjercicioEliminado([ej("A", false), ej("B", true), ej("C", true)], 1);
+    expect(flags(quedan)).toEqual([
+      ["A", false],
+      ["C", true],
+    ]);
+  });
+
+  it("no toca nada cuando el que sale es el último del grupo", () => {
+    const quedan = conEjercicioEliminado([ej("A", false), ej("B", true), ej("C", true)], 2);
+    expect(flags(quedan)).toEqual([
+      ["A", false],
+      ["B", true],
+    ]);
+  });
+
+  it("no toca al de abajo si el que sale estaba suelto", () => {
+    const quedan = conEjercicioEliminado([ej("A", false), ej("B", false), ej("C", true)], 0);
+    expect(flags(quedan)).toEqual([
+      ["B", false],
+      ["C", true],
+    ]);
+  });
+
+  it("apaga el flag del que sube a la posición 0 aunque el que salía viniera con el flag prendido", () => {
+    // El flag del primero se ignora al dibujar, pero si no lo apagamos acá el
+    // que queda arriba de todo se lleva un true que ya no significa nada.
+    const quedan = conEjercicioEliminado([ej("A", true), ej("B", true)], 0);
+    expect(flags(quedan)).toEqual([["B", false]]);
+  });
+
+  it("devuelve la lista tal cual con un índice fuera de rango", () => {
+    const lista = [ej("A", false), ej("B", true)];
+    expect(conEjercicioEliminado(lista, -1)).toBe(lista);
+    expect(conEjercicioEliminado(lista, 2)).toBe(lista);
+  });
+
+  it("no muta la lista original", () => {
+    const lista = [ej("A", false), ej("B", true)];
+    conEjercicioEliminado(lista, 0);
+    expect(flags(lista)).toEqual([
+      ["A", false],
+      ["B", true],
+    ]);
+  });
+});
+
+describe("conEjercicioInsertado", () => {
+  it("mete al nuevo adentro del grupo al soltarlo en el medio de una biserie", () => {
+    const lista = conEjercicioInsertado([ej("A", false), ej("B", true)], 1, ej("X", false));
+    expect(flags(lista)).toEqual([
+      ["A", false],
+      ["X", true],
+      ["B", true],
+    ]);
+    expect(agruparEnCorridas(lista)).toHaveLength(1);
+  });
+
+  it("no arma un grupo al soltar entre dos ejercicios sueltos", () => {
+    const lista = conEjercicioInsertado([ej("A", false), ej("B", false)], 1, ej("X", true));
+    expect(flags(lista)).toEqual([
+      ["A", false],
+      ["X", false],
+      ["B", false],
+    ]);
+  });
+
+  it("entra suelto al final del bloque", () => {
+    const lista = conEjercicioInsertado([ej("A", false), ej("B", true)], 2, ej("X", true));
+    expect(flags(lista)).toEqual([
+      ["A", false],
+      ["B", true],
+      ["X", false],
+    ]);
+  });
+
+  it("entra suelto en un bloque vacío", () => {
+    expect(flags(conEjercicioInsertado([], 0, ej("X", true)))).toEqual([["X", false]]);
+  });
+
+  it("en la posición 0 entra como cabeza y no se come al que era cabeza", () => {
+    const lista = conEjercicioInsertado([ej("A", false), ej("B", true)], 0, ej("X", true));
+    expect(flags(lista)).toEqual([
+      ["X", false],
+      ["A", false],
+      ["B", true],
+    ]);
+    // X queda suelto; A+B siguen siendo la biserie de siempre.
+    expect(agruparEnCorridas(lista).map((c) => c.length)).toEqual([1, 2]);
+  });
+
+  it("en la posición 0 apaga el flag colgado del que era primero", () => {
+    const lista = conEjercicioInsertado([ej("A", true), ej("B", true)], 0, ej("X", false));
+    expect(flags(lista)).toEqual([
+      ["X", false],
+      ["A", false],
+      ["B", true],
+    ]);
+  });
+
+  it("acota un índice más grande que la lista al final", () => {
+    const lista = conEjercicioInsertado([ej("A", false)], 9, ej("X", true));
+    expect(flags(lista)).toEqual([
+      ["A", false],
+      ["X", false],
+    ]);
+  });
+
+  it("no muta la lista original", () => {
+    const lista = [ej("A", false), ej("B", true)];
+    conEjercicioInsertado(lista, 1, ej("X", false));
+    expect(lista).toHaveLength(2);
+    expect(flags(lista)).toEqual([
+      ["A", false],
+      ["B", true],
+    ]);
+  });
+});
+
+describe("mover una tarjeta = eliminar y después insertar", () => {
+  it("no deja huérfano al de abajo cuando la cabeza se va a otro bloque", () => {
+    // [Prensa, Sentadilla, Estocada] con Sentadilla+Estocada agrupados:
+    // arrastrar Sentadilla a otro bloque no puede agrupar Prensa con Estocada.
+    const origen = conEjercicioEliminado(
+      [ej("Prensa", false), ej("Sentadilla", false), ej("Estocada", true)],
+      1,
+    );
+    const destino = conEjercicioInsertado([ej("Remo", false)], 1, ej("Sentadilla", false));
+    expect(flags(origen)).toEqual([
+      ["Prensa", false],
+      ["Estocada", false],
+    ]);
+    expect(flags(destino)).toEqual([
+      ["Remo", false],
+      ["Sentadilla", false],
+    ]);
+  });
+
+  it("reordenar dentro del mismo bloque no arrastra el flag a un grupo ajeno", () => {
+    // [A, B(true), C] → mover C entre A y B. C entra al grupo (el hueco se
+    // dibuja adentro) y nadie queda con un flag que no le corresponde.
+    const sinC = conEjercicioEliminado([ej("A", false), ej("B", true), ej("C", false)], 2);
+    const lista = conEjercicioInsertado(sinC, 1, ej("C", false));
+    expect(flags(lista)).toEqual([
+      ["A", false],
+      ["C", true],
+      ["B", true],
+    ]);
   });
 });
 

@@ -31,6 +31,55 @@ export function agruparEnCorridas<T extends ConFlagDeGrupo>(ejercicios: T[]): T[
   return corridas;
 }
 
+/**
+ * Saca el ejercicio de la posición `indice` sin re-parentar la corrida.
+ *
+ * Si el que sale era la cabeza de una corrida de 2+, al que le seguía hay que
+ * apagarle el flag: si no, se engancha con el vecino de arriba, que nunca tuvo
+ * nada que ver con el grupo. Se apaga SOLO el del que queda inmediatamente
+ * después, así el resto de la corrida sigue enganchado y el grupo se achica en
+ * vez de disolverse: sacando A de [A, B(true), C(true)] queda [B, C(true)].
+ *
+ * Con un índice fuera de rango devuelve la lista tal cual (el llamador puede
+ * venir de un `findIndex` que no encontró nada).
+ */
+export function conEjercicioEliminado<T extends ConFlagDeGrupo>(ejercicios: T[], indice: number): T[] {
+  if (indice < 0 || indice >= ejercicios.length) return ejercicios;
+
+  const restantes = ejercicios.filter((_, i) => i !== indice);
+  // El flag del primero se ignora, así que el que sale de la posición 0 cuenta
+  // como cabeza aunque venga con el flag prendido (dato viejo o arrastre).
+  const eraCabeza = indice === 0 || !ejercicios[indice].agrupadoConAnterior;
+  const huerfano = restantes[indice]; // el que estaba justo abajo, si había alguno
+  if (!eraCabeza || !huerfano?.agrupadoConAnterior) return restantes;
+
+  return restantes.map((e, i) => (i === indice ? { ...e, agrupadoConAnterior: false } : e));
+}
+
+/**
+ * Mete `nuevo` en la posición `indice`, heredando el flag del que la ocupaba.
+ *
+ * Heredar es lo que hace que soltar una tarjeta en el medio de una biserie la
+ * meta ADENTRO del grupo —que es lo que el hueco del arrastre venía
+ * prometiendo— en vez de partirlo y robarle el nombre. El desplazado conserva
+ * el suyo, así que la corrida sólo crece.
+ *
+ * Dos bordes: al final de la lista no hay a quién heredarle, así que entra
+ * suelta; y en la posición 0 entra como cabeza, con el flag del que era cabeza
+ * apagado para que el recién llegado no se lo coma.
+ */
+export function conEjercicioInsertado<T extends ConFlagDeGrupo>(ejercicios: T[], indice: number, nuevo: T): T[] {
+  const posicion = Math.max(0, Math.min(indice, ejercicios.length));
+  const ocupante: T | undefined = ejercicios[posicion];
+  const heredado = posicion === 0 || ocupante === undefined ? false : ocupante.agrupadoConAnterior;
+  const resto =
+    posicion === 0 && ocupante?.agrupadoConAnterior
+      ? [{ ...ocupante, agrupadoConAnterior: false }, ...ejercicios.slice(1)]
+      : ejercicios.slice(posicion);
+
+  return [...ejercicios.slice(0, posicion), { ...nuevo, agrupadoConAnterior: heredado }, ...resto];
+}
+
 /** Cómo se llama un grupo según cuántos ejercicios tiene. No se guarda en ningún lado. */
 export function nombreDeGrupo(cantidad: number): string {
   if (cantidad === 2) return "Biserie";

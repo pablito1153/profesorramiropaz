@@ -21,7 +21,14 @@ import {
   Trash2,
 } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
-import { agruparEnCorridas, esSeleccionContigua, nombreDeGrupo, tieneSeriesDistintas } from "@/lib/agrupamiento";
+import {
+  agruparEnCorridas,
+  conEjercicioEliminado,
+  conEjercicioInsertado,
+  esSeleccionContigua,
+  nombreDeGrupo,
+  tieneSeriesDistintas,
+} from "@/lib/agrupamiento";
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import type { DiaAdmin } from "@/lib/rutina-admin";
@@ -159,11 +166,14 @@ export function ConstructorRutina({
     if (!destino || destino.tipo === "cancelar") return; // vuelve todo como estaba
 
     setBorrador((prev) => {
+      // Sacar antes de poner, y con `conEjercicioEliminado` para que la
+      // tarjeta que se va no deje enganchado al de abajo con el vecino de
+      // arriba (vale igual si el destino es otro bloque). `destino.indice`
+      // viene medido sobre la lista SIN la tarjeta en el aire, así que ya está
+      // en las coordenadas de `base`.
       const base = a.desde
         ? prev.map((b, i) =>
-            i === a.desde!.bloque
-              ? { ...b, ejercicios: b.ejercicios.filter((_, j) => j !== a.desde!.indice) }
-              : b,
+            i === a.desde!.bloque ? { ...b, ejercicios: conEjercicioEliminado(b.ejercicios, a.desde!.indice) } : b,
           )
         : prev;
 
@@ -174,21 +184,15 @@ export function ConstructorRutina({
             id: null,
             clave: nuevaClave("bloque"),
             nombre: nombreParaBloqueNuevo(base),
-            ejercicios: [a.ejercicio],
+            // Sola en un bloque nuevo no hay grupo que heredar.
+            ejercicios: [{ ...a.ejercicio, agrupadoConAnterior: false }],
           },
         ];
       }
 
       return base.map((b, i) =>
         i === destino.bloque
-          ? {
-              ...b,
-              ejercicios: [
-                ...b.ejercicios.slice(0, destino.indice),
-                a.ejercicio,
-                ...b.ejercicios.slice(destino.indice),
-              ],
-            }
+          ? { ...b, ejercicios: conEjercicioInsertado(b.ejercicios, destino.indice, a.ejercicio) }
           : b,
       );
     });
@@ -206,10 +210,12 @@ export function ConstructorRutina({
     const cancelando = !arrastre.destino || arrastre.destino.tipo === "cancelar";
     if (cancelando) return { bloques: borrador, hueco: null };
 
+    // Misma regla que al soltar: si no, mientras dura el gesto la vista previa
+    // muestra un grupo que el drop no va a armar.
     const base = arrastre.desde
       ? borrador.map((b, i) =>
           i === arrastre.desde!.bloque
-            ? { ...b, ejercicios: b.ejercicios.filter((_, j) => j !== arrastre.desde!.indice) }
+            ? { ...b, ejercicios: conEjercicioEliminado(b.ejercicios, arrastre.desde!.indice) }
             : b,
         )
       : borrador;
@@ -482,7 +488,18 @@ export function ConstructorRutina({
                 onEliminarEjercicio={(clave) =>
                   setBorrador((prev) =>
                     prev.map((b, i) =>
-                      i === indiceBloque ? { ...b, ejercicios: b.ejercicios.filter((e) => e.clave !== clave) } : b,
+                      i === indiceBloque
+                        ? {
+                            ...b,
+                            // Por índice y no por clave: borrar la cabeza de un
+                            // grupo tiene que apagarle el flag al que queda
+                            // abajo, si no la biserie adopta al de arriba.
+                            ejercicios: conEjercicioEliminado(
+                              b.ejercicios,
+                              b.ejercicios.findIndex((e) => e.clave === clave),
+                            ),
+                          }
+                        : b,
                     ),
                   )
                 }
