@@ -41,6 +41,11 @@ export function GrupoAlternado({
   onAmpliarMedia: (media: MediaEjercicio, nombreEjercicio: string, disparador: HTMLElement) => void;
 }) {
   const vueltas = cantidadDeVueltas(grupo);
+  // Los miembros del grupo pueden medirse distinto (uno en reps y otro en
+  // segundos): con uno solo el rótulo es el de ese, mezclados va el doble.
+  const tiposDeMedida = new Set(grupo.map((ej) => ej.tipoMedida));
+  const rotuloMedida =
+    tiposDeMedida.size > 1 ? "Reps/Seg" : tiposDeMedida.has("tiempo") ? "Seg" : "Reps";
 
   return (
     <fieldset className="flex flex-col gap-3 rounded-md border border-blue-light/40 bg-surface-high p-4">
@@ -114,6 +119,17 @@ export function GrupoAlternado({
 
       {/* 3. Las vueltas: el orden real de ejecución */}
       <div className="flex flex-col gap-3">
+        {/* Un solo encabezado para todas las vueltas (repetirlo vuelta por
+            vuelta ensuciaría la tarjeta). Misma grilla que las filas de abajo
+            y el mismo `px-3` que el padding de cada vuelta, así las columnas
+            caen alineadas. */}
+        <div className="grid grid-cols-[1.4fr_0.8fr_0.7fr_1fr] items-center gap-2 px-3 text-[0.65rem] font-bold uppercase tracking-wide">
+          <span className="min-w-0 truncate text-muted">Ejercicio</span>
+          <span className="text-center text-muted">{rotuloMedida}</span>
+          <span className="text-center text-muted">Últ. vez</span>
+          <span className="text-center text-blue-light">Hoy</span>
+        </div>
+
         {Array.from({ length: vueltas }, (_, idx) => {
           const numeroSerie = idx + 1;
           // Solo los que llegan a esta serie: si uno tiene 3 y otro 4, la
