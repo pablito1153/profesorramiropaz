@@ -130,3 +130,13 @@ export function fechaCorta(fecha: string): string {
 export function anioActual(): number {
   return hoyArgentina().getFullYear();
 }
+
+/**
+ * "Julio de 2026" — el mes y el año en curso, con la inicial en mayúscula
+ * (`toLocaleDateString` devuelve el mes en minúscula en es-AR). Lo usa el
+ * encabezado de las páginas legales.
+ */
+export function mesYAnioActual(): string {
+  const texto = hoyArgentina().toLocaleDateString("es-AR", { month: "long", year: "numeric" });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Destacado, ListaLegal, PaginaLegal, SeccionLegal } from "@/components/PaginaLegal";
+import { mesYAnioActual } from "@/lib/fecha";
 
 export const metadata: Metadata = {
   title: "Términos y Condiciones · Profesor Ramiro Paz",
@@ -11,7 +12,7 @@ export default function TerminosPage() {
   return (
     <PaginaLegal
       titulo="Términos y Condiciones de Uso"
-      actualizado="Julio de 2026"
+      actualizado={mesYAnioActual()}
       intro={
         <p>
           Bienvenido/a a la aplicación de entrenamientos y gestión de turnos de antropometría de{" "}

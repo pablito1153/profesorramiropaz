@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Destacado, ListaLegal, PaginaLegal, SeccionLegal } from "@/components/PaginaLegal";
+import { mesYAnioActual } from "@/lib/fecha";
 
 export const metadata: Metadata = {
   title: "Políticas de Privacidad · Profesor Ramiro Paz",
@@ -11,7 +12,7 @@ export default function PrivacidadPage() {
   return (
     <PaginaLegal
       titulo="Políticas de Privacidad"
-      actualizado="Julio de 2026"
+      actualizado={mesYAnioActual()}
       intro={
         <p>
           La presente Política de Privacidad establece los términos en los que la Aplicación de{" "}
