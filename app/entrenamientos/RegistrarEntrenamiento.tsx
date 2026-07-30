@@ -2,37 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useActionState } from "react";
-import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  AlertCircle,
-  ChevronDown,
-  Dumbbell,
-  History,
-  Loader2,
-  MessageSquare,
-  Play,
-  X,
-} from "lucide-react";
+import { AlertCircle, ChevronDown, Dumbbell, History, Loader2, X } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
 import { formatearRepeticiones, repeticionesDeLaSerie } from "@/lib/repeticiones";
 import { claseTamanioNombre } from "@/lib/texto";
-import { DESCRIPCION_RPE } from "@/lib/rpe";
-import { CaraRpe } from "@/components/CaraRpe";
+import { fechaCorta } from "@/lib/fecha";
 import { IconoBloque } from "@/components/IconoBloque";
-import { SliderEsfuerzo } from "@/components/SliderEsfuerzo";
 import { SuccessToast } from "@/components/SuccessToast";
+import { CarruselDemo } from "@/components/CarruselDemo";
+import { BloqueRpe } from "@/components/BloqueRpe";
 import { guardarSesionAction, type GuardarSesionState } from "./actions";
-
-function parsearFecha(fecha: string): Date {
-  const [anio, mes, dia] = fecha.split("-").map(Number);
-  return new Date(anio, mes - 1, dia);
-}
-
-function fechaCorta(fecha: string): string {
-  return parsearFecha(fecha).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" });
-}
 
 export function RegistrarEntrenamiento({
   diaId,
@@ -197,45 +178,14 @@ export function RegistrarEntrenamiento({
                     </div>
 
                     {/* 2. Vista previa del video/foto de demostración */}
-                    {ej.media.length > 0 && (
-                      <div className="scroll-blue flex snap-x gap-2 overflow-x-auto px-1">
-                        {ej.media.map((m) => (
-                          <button
-                            type="button"
-                            key={m.id}
-                            onClick={(e) => {
-                              focoPrevioRef.current = e.currentTarget;
-                              setMediaAmpliada({ media: m, nombreEjercicio: ej.nombre });
-                            }}
-                            aria-label={`Ver ${ej.nombre} a pantalla completa`}
-                            className="hover-media relative aspect-video w-full shrink-0 snap-center overflow-hidden rounded-md bg-surface"
-                          >
-                            {m.tipo === "imagen" ? (
-                              <Image
-                                src={m.url}
-                                alt={ej.nombre}
-                                fill
-                                sizes="(min-width: 640px) 480px, 100vw"
-                                className="object-cover"
-                              />
-                            ) : (
-                              <>
-                                <Image
-                                  src={`https://img.youtube.com/vi/${m.url}/hqdefault.jpg`}
-                                  alt={ej.nombre}
-                                  fill
-                                  sizes="(min-width: 640px) 480px, 100vw"
-                                  className="object-cover"
-                                />
-                                <span className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-night/70 text-ink">
-                                  <Play className="h-4 w-4" fill="currentColor" />
-                                </span>
-                              </>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                    <CarruselDemo
+                      media={ej.media}
+                      nombreEjercicio={ej.nombre}
+                      onAmpliar={(media, disparador) => {
+                        focoPrevioRef.current = disparador;
+                        setMediaAmpliada({ media, nombreEjercicio: ej.nombre });
+                      }}
+                    />
 
                     {/* 3. Series: tabla con serie, repeticiones, kg de la última vez (referencia) y kg de hoy (editable) */}
                     <div className="flex flex-col gap-2">
@@ -320,56 +270,16 @@ export function RegistrarEntrenamiento({
                       </div>
                     </div>
 
-                    {/* 4. RPE */}
-                    <div className="flex flex-col gap-3 px-1">
-                      <label
-                        htmlFor={`rpe-${ej.id}`}
-                        className="text-center text-xs font-bold uppercase tracking-wide text-muted"
-                      >
-                        Esfuerzo percibido
-                      </label>
-                      <input type="hidden" name={`rpe-${ej.id}`} value={detalle.rpe} />
-                      <SliderEsfuerzo
-                        id={`rpe-${ej.id}`}
-                        valor={detalle.rpe}
-                        onChange={(valor) => actualizarDetalle(ej.id, "rpe", valor)}
-                      />
-                      <div className="grid grid-cols-3 items-center">
-                        <span className="w-fit rounded-md bg-cyan-400 px-3 py-1 text-2xl font-extrabold text-night">
-                          {detalle.rpe}
-                        </span>
-                        <span className="text-center text-sm text-muted">{DESCRIPCION_RPE[detalle.rpe]}</span>
-                        <CaraRpe valor={detalle.rpe} className="h-9 w-9 shrink-0 justify-self-end" />
-                      </div>
-                    </div>
-
-                    {/* 5. Comentarios del alumno para este ejercicio */}
-                    <div className="flex flex-col gap-2 px-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleComentario(ej.id)}
-                        className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
-                      >
-                        <MessageSquare className="h-3.5 w-3.5" />
-                        {comentariosAbiertos.has(ej.id)
-                          ? "Ocultar comentario"
-                          : detalle.comentario
-                            ? "Editar comentario"
-                            : "Dejar comentario"}
-                      </button>
-                      {/* Se mantiene montado (solo oculto) aunque esté colapsado: así el
-                          valor viaja igual en el FormData y no se pierde un comentario
-                          cargado antes solo por haber cerrado el acordeón. */}
-                      <textarea
-                        name={`comentario-${ej.id}`}
-                        value={detalle.comentario}
-                        onChange={(e) => actualizarDetalle(ej.id, "comentario", e.target.value)}
-                        placeholder="¿Te costó particularmente? ¿Algún dolor o incomodidad?"
-                        rows={2}
-                        hidden={!comentariosAbiertos.has(ej.id)}
-                        className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
-                      />
-                    </div>
+                    {/* 4. RPE y 5. Comentarios del alumno para este ejercicio */}
+                    <BloqueRpe
+                      ejercicioId={ej.id}
+                      rpe={detalle.rpe}
+                      comentario={detalle.comentario}
+                      comentarioAbierto={comentariosAbiertos.has(ej.id)}
+                      onCambiarRpe={(valor) => actualizarDetalle(ej.id, "rpe", valor)}
+                      onCambiarComentario={(valor) => actualizarDetalle(ej.id, "comentario", valor)}
+                      onToggleComentario={() => toggleComentario(ej.id)}
+                    />
                   </fieldset>
                 );
               })}

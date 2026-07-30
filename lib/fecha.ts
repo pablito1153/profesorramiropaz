@@ -115,3 +115,13 @@ export function fechaFinDesdeSemanas(periodoInicio: string, cantidadSemanas: num
   fin.setDate(fin.getDate() + cantidadSemanas * 7 - 1);
   return fechaISO(fin);
 }
+
+/**
+ * "DD/MM" para mostrar. Toma la fecha como día calendario suelto (sin huso):
+ * `new Date("2026-07-30")` la interpretaría como UTC y en Argentina mostraría
+ * el día anterior, así que se parsea a mano.
+ */
+export function fechaCorta(fecha: string): string {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  return new Date(anio, mes - 1, dia).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" });
+}

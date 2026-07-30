@@ -3,16 +3,13 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Dumbbell, Lock } from "lucide-react";
 import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
+import { fechaCorta } from "@/lib/fecha";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
 
 function parsearFecha(fecha: string): Date {
   const [anio, mes, dia] = fecha.split("-").map(Number);
   return new Date(anio, mes - 1, dia);
-}
-
-function fechaCorta(fecha: string): string {
-  return parsearFecha(fecha).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" });
 }
 
 const DIAS_AVISO_VENCIMIENTO = 7;
