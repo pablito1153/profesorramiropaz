@@ -1,4 +1,5 @@
 import { getAlumnoActual } from "@/lib/alumnos";
+import { BackButton } from "@/components/BackButton";
 import { NavEntrenamientos } from "./NavEntrenamientos";
 
 /**
@@ -25,12 +26,25 @@ import { NavEntrenamientos } from "./NavEntrenamientos";
 export default async function EntrenamientosLayout({ children }: { children: React.ReactNode }) {
   const alumno = await getAlumnoActual();
 
-  if (!alumno || !alumno.activo) return <>{children}</>;
+  if (!alumno || !alumno.activo) {
+    return (
+      <>
+        {children}
+        <BackButton conNavLateral />
+      </>
+    );
+  }
 
   return (
     <div className="flex w-full flex-1 flex-col lg:flex-row">
       <NavEntrenamientos alumno={{ nombre: alumno.nombre, email: alumno.email }} />
-      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      {/* El botón de volver va acá adentro, al fondo de la columna de
+          contenido: así el nav baja a la par en vez de cortarse arriba de él,
+          y el footer del layout raíz cruza abajo de los dos. */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {children}
+        <BackButton conNavLateral />
+      </div>
     </div>
   );
 }

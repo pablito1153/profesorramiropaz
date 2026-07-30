@@ -23,31 +23,41 @@ const PASO_ANTERIOR: Record<string, string> = {
 };
 
 /**
+ * Rutas que se dibujan con navegador lateral (ver
+ * `app/admin/entrenamientos/layout.tsx` y `app/entrenamientos/layout.tsx`).
+ * En esas, el botón lo pone el layout adentro de su columna de contenido.
+ */
+const RUTAS_CON_NAV = ["/admin/entrenamientos", "/entrenamientos"];
+
+/**
  * Botón de "volver atrás" único y consistente, en vez de repetirse como link
  * chico en cada header: así es fácil de encontrar en cualquier pantalla sin
  * duplicar la lógica de a qué paso vuelve cada ruta.
  *
- * Va arriba del footer pero fuera de él (ver layout.tsx): es navegación, no
- * pie de página.
- *
- * Lleva el mismo fondo y borde que el footer a propósito: los dos forman la
- * banda que cierra la página. Si esta franja quedara transparente, entre el
- * borde de abajo del navegador lateral del panel —que no puede pasar de su
- * contenedor— y el footer se vería el fondo de puntos, y el navegador
- * parecería cortarse.
+ * Va al fondo de la COLUMNA DE CONTENIDO, no de la pantalla: en las pantallas
+ * con navegador lateral tiene que quedar a la derecha del navegador, con el
+ * navegador bajando a la par, y recién abajo de los dos el footer cruzando
+ * todo el ancho. Por eso lo dibuja el layout que arma esa columna (pasando
+ * `conNavLateral`), y el layout raíz solo se encarga de las pantallas sin
+ * navegador. `conNavLateral` y `RUTAS_CON_NAV` tienen que coincidir para que
+ * cada ruta lo pinte exactamente una vez.
  *
  * El padding y el `mt-auto` van acá adentro y no en el layout para que las
- * rutas sin paso anterior no dejen una franja vacía arriba del footer.
+ * rutas sin paso anterior no dejen una franja vacía al final.
  */
-export function BackButton() {
+export function BackButton({ conNavLateral = false }: { conNavLateral?: boolean }) {
   const pathname = usePathname();
+
+  const tieneNav = RUTAS_CON_NAV.some((raiz) => pathname === raiz || pathname.startsWith(`${raiz}/`));
+  if (tieneNav !== conNavLateral) return null;
+
   const anterior =
     PASO_ANTERIOR[pathname] ??
     (pathname.startsWith("/admin/entrenamientos/alumnos/") ? "/admin/entrenamientos/alumnos" : undefined);
   if (!anterior) return null;
 
   return (
-    <div className="mt-auto flex justify-center border-t border-surface-high bg-surface/60 px-4 py-6">
+    <div className="mt-auto flex justify-center px-4 py-6">
       <Link
         href={anterior}
         className="flex items-center gap-2 rounded-lg border border-surface-high px-5 py-2.5 text-sm font-bold text-body transition-colors hover:border-blue-light hover:text-blue-light"
