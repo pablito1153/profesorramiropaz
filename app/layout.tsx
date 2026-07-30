@@ -60,14 +60,15 @@ export default function RootLayout({
         <PageTransitionLoader />
         <ServiceWorkerRegister />
         {children}
+        {/* Fuera del footer y arriba de él: es navegación, no pie de página.
+            Trae su propio `mt-auto`, así que es lo que empuja este bloque
+            final abajo de todo cuando el contenido no llena la pantalla. */}
+        <BackButton />
         {/* Fondo propio (el mismo del navegador lateral del panel) y borde
-            arriba: sin eso el footer es transparente, se ve el fondo de
-            puntos, y el navegador lateral del panel —que no puede pasar de su
-            contenedor— parece cortarse antes del final de la página. Arranca
-            justo donde termina el contenido, así se junta con el navegador.
-            `mt-auto` lo empuja abajo de todo cuando el contenido no llena la
-            pantalla. */}
-        <footer className="mt-auto border-t border-surface-high bg-surface/60 px-4 py-5 text-xs text-muted">
+            arriba: sin eso el footer es transparente, se ve el fondo de puntos
+            y el navegador lateral del panel —que no puede pasar de su
+            contenedor— parece cortarse antes del final de la página. */}
+        <footer className="border-t border-surface-high bg-surface/60 px-4 py-5 text-xs text-muted">
           <div className="flex flex-col items-center gap-2 text-center sm:flex-row sm:justify-between sm:text-left">
             <p>© {anioActual()} Ramiro Paz. Todos los derechos reservados.</p>
             <p>
@@ -83,8 +84,6 @@ export default function RootLayout({
             </p>
           </div>
         </footer>
-        {/* Fuera del footer y después de él: es navegación, no pie de página. */}
-        <BackButton />
         <Analytics />
       </body>
     </html>
