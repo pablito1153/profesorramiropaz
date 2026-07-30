@@ -28,9 +28,16 @@ const PASO_ANTERIOR: Record<string, string> = {
  * duplicar la lógica de a qué paso vuelve cada ruta.
  *
  * Va arriba del footer pero fuera de él (ver layout.tsx): es navegación, no
- * pie de página. El padding y el `mt-auto` van acá adentro y no en el layout
- * para que las rutas sin paso anterior no dejen un hueco vacío arriba del
- * footer.
+ * pie de página.
+ *
+ * Lleva el mismo fondo y borde que el footer a propósito: los dos forman la
+ * banda que cierra la página. Si esta franja quedara transparente, entre el
+ * borde de abajo del navegador lateral del panel —que no puede pasar de su
+ * contenedor— y el footer se vería el fondo de puntos, y el navegador
+ * parecería cortarse.
+ *
+ * El padding y el `mt-auto` van acá adentro y no en el layout para que las
+ * rutas sin paso anterior no dejen una franja vacía arriba del footer.
  */
 export function BackButton() {
   const pathname = usePathname();
@@ -40,7 +47,7 @@ export function BackButton() {
   if (!anterior) return null;
 
   return (
-    <div className="mt-auto flex justify-center px-4 py-6">
+    <div className="mt-auto flex justify-center border-t border-surface-high bg-surface/60 px-4 py-6">
       <Link
         href={anterior}
         className="flex items-center gap-2 rounded-lg border border-surface-high px-5 py-2.5 text-sm font-bold text-body transition-colors hover:border-blue-light hover:text-blue-light"
