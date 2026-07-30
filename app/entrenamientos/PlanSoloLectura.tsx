@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown, CheckCircle2, Dumbbell, Eye } from "lucide-react";
+import { ChevronDown, CheckCircle2, Dumbbell, Eye, Repeat } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { claseTamanioNombre } from "@/lib/texto";
 import { formatearRepeticiones } from "@/lib/repeticiones";
 import { IconoBloque } from "@/components/IconoBloque";
+import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
 
 /**
  * Vista de solo lectura del plan de un día que no es hoy (ayer o mañana,
@@ -43,53 +44,70 @@ export function PlanSoloLectura({
             </summary>
 
             <div className="flex flex-col gap-3 pt-3">
-              {bloque.ejercicios.map((ej) => {
-                const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
+              {agruparEnCorridas(bloque.ejercicios).map((corrida) => {
+                const tarjetas = corrida.map((ej) => {
+                  const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
 
-                return (
-                  <div key={ej.id} className="flex flex-col gap-2 rounded-md bg-surface-high p-4">
-                    <div className="flex items-center gap-2 px-1 font-bold text-ink">
-                      <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
-                      <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
-                      <span className="ml-auto text-xs font-normal normal-case text-muted">
-                        {formatearRepeticiones(ej.series, ej.repeticiones, {
-                          porLado: ej.porLado,
-                          tipoMedida: ej.tipoMedida,
-                        })}
-                      </span>
-                    </div>
+                  return (
+                    <div key={ej.id} className="flex flex-col gap-2 rounded-md bg-surface-high p-4">
+                      <div className="flex items-center gap-2 px-1 font-bold text-ink">
+                        <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
+                        <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
+                        <span className="ml-auto text-xs font-normal normal-case text-muted">
+                          {formatearRepeticiones(ej.series, ej.repeticiones, {
+                            porLado: ej.porLado,
+                            tipoMedida: ej.tipoMedida,
+                          })}
+                        </span>
+                      </div>
 
-                    {previa ? (
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          {previa.series.map((s) => (
-                            <div
-                              key={s.numeroSerie}
-                              className="flex flex-col items-center gap-1 rounded-md bg-surface p-2.5"
-                            >
-                              <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                                <CheckCircle2 className="h-3 w-3 shrink-0 text-blue-light" />
-                                Serie {s.numeroSerie}
-                              </span>
-                              {previa.sinPeso ? (
-                                <span className="text-lg font-extrabold text-ink">
-                                  {s.repeticiones}
-                                  {previa.tipoMedida === "tiempo" ? "s" : ""}
+                      {previa ? (
+                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                            {previa.series.map((s) => (
+                              <div
+                                key={s.numeroSerie}
+                                className="flex flex-col items-center gap-1 rounded-md bg-surface p-2.5"
+                              >
+                                <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                                  <CheckCircle2 className="h-3 w-3 shrink-0 text-blue-light" />
+                                  Serie {s.numeroSerie}
                                 </span>
-                              ) : (
-                                <>
-                                  <span className="text-lg font-extrabold text-ink">{s.peso}kg</span>
-                                  <span className="text-xs text-muted">
-                                    × {s.repeticiones}
+                                {previa.sinPeso ? (
+                                  <span className="text-lg font-extrabold text-ink">
+                                    {s.repeticiones}
                                     {previa.tipoMedida === "tiempo" ? "s" : ""}
                                   </span>
-                                </>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-sm text-muted">No registraste este entrenamiento.</p>
-                      )}
+                                ) : (
+                                  <>
+                                    <span className="text-lg font-extrabold text-ink">{s.peso}kg</span>
+                                    <span className="text-xs text-muted">
+                                      × {s.repeticiones}
+                                      {previa.tipoMedida === "tiempo" ? "s" : ""}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted">No registraste este entrenamiento.</p>
+                        )}
+                    </div>
+                  );
+                });
+
+                if (corrida.length === 1) return tarjetas[0];
+
+                return (
+                  <div
+                    key={corrida[0].id}
+                    className="flex flex-col gap-2 rounded-md border border-blue-light/40 bg-blue-light/5 p-2"
+                  >
+                    <span className="flex items-center gap-1.5 px-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">
+                      <Repeat className="h-3 w-3" />
+                      {nombreDeGrupo(corrida.length)} · alternados
+                    </span>
+                    {tarjetas}
                   </div>
                 );
               })}
