@@ -661,10 +661,20 @@ function BloqueRutina({
     );
   }, [bloque.ejercicios]);
 
+  // `seleccion` guarda claves y no se limpia cuando una tarjeta tildada se
+  // borra o se va a otro bloque, así que el contador y el botón se cuelgan de
+  // los índices, que sólo incluyen a las que siguen existiendo acá.
   const indicesSeleccionados = bloque.ejercicios
     .map((e, i) => (seleccion.has(e.clave) ? i : -1))
     .filter((i) => i >= 0);
+  const cantidadSeleccionada = indicesSeleccionados.length;
   const puedeAgrupar = esSeleccionContigua(indicesSeleccionados);
+  const motivoNoAgrupar =
+    cantidadSeleccionada < 2
+      ? "Elegí al menos dos ejercicios para agrupar."
+      : puedeAgrupar
+        ? undefined
+        : "Los ejercicios de una biserie tienen que estar uno al lado del otro.";
 
   function alternarSeleccion(clave: string, seleccionado: boolean) {
     setSeleccion((prev) => {
@@ -732,21 +742,17 @@ function BloqueRutina({
         <span className="shrink-0 text-xs text-muted">
           {bloque.ejercicios.length} {bloque.ejercicios.length === 1 ? "ej." : "ejs."}
         </span>
-        {seleccion.size > 0 && (
+        {cantidadSeleccionada > 0 && (
           <button
             type="button"
             data-sin-arrastre
             onClick={agruparSeleccion}
             disabled={!puedeAgrupar}
-            title={
-              puedeAgrupar
-                ? undefined
-                : "Los ejercicios de una biserie tienen que estar uno al lado del otro."
-            }
+            title={motivoNoAgrupar}
             className="flex shrink-0 items-center gap-1 rounded-full border border-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-surface-high disabled:hover:text-muted"
           >
             <Link2 className="h-3 w-3" />
-            Agrupar ({seleccion.size})
+            Agrupar ({cantidadSeleccionada})
           </button>
         )}
         <BotonGuardarPlantilla
