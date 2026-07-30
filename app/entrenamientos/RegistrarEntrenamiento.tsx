@@ -9,10 +9,12 @@ import { vibrar } from "@/lib/haptics";
 import { formatearRepeticiones, repeticionesDeLaSerie } from "@/lib/repeticiones";
 import { claseTamanioNombre } from "@/lib/texto";
 import { fechaCorta } from "@/lib/fecha";
+import { agruparEnCorridas } from "@/lib/agrupamiento";
 import { IconoBloque } from "@/components/IconoBloque";
 import { SuccessToast } from "@/components/SuccessToast";
 import { CarruselDemo } from "@/components/CarruselDemo";
 import { BloqueRpe } from "@/components/BloqueRpe";
+import { GrupoAlternado } from "./GrupoAlternado";
 import { guardarSesionAction, type GuardarSesionState } from "./actions";
 
 export function RegistrarEntrenamiento({
@@ -147,7 +149,28 @@ export function RegistrarEntrenamiento({
             </summary>
 
             <div className="flex flex-col gap-3 pt-3">
-              {bloque.ejercicios.map((ej) => {
+              {agruparEnCorridas(bloque.ejercicios).map((corrida) => {
+                if (corrida.length > 1) {
+                  return (
+                    <GrupoAlternado
+                      key={corrida[0].id}
+                      grupo={corrida}
+                      ultimosRegistros={ultimosRegistros}
+                      valores={valores}
+                      detalleEjercicio={detalleEjercicio}
+                      comentariosAbiertos={comentariosAbiertos}
+                      onCambiarValor={actualizarValor}
+                      onCambiarDetalle={actualizarDetalle}
+                      onToggleComentario={toggleComentario}
+                      onAmpliarMedia={(media, nombreEjercicio, disparador) => {
+                        focoPrevioRef.current = disparador;
+                        setMediaAmpliada({ media, nombreEjercicio });
+                      }}
+                    />
+                  );
+                }
+
+                const ej = corrida[0];
                 const ultimoRegistro = ultimosRegistros[ej.ejercicioId];
                 const detalle = detalleEjercicio[ej.id] ?? { rpe: 5, comentario: "" };
 
