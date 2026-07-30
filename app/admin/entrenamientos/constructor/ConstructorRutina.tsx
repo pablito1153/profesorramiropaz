@@ -11,13 +11,17 @@ import {
   CopyPlus,
   GripVertical,
   Layers,
+  Link2,
+  Link2Off,
   Loader2,
   Plus,
+  Repeat,
   RotateCcw,
   Table2,
   Trash2,
 } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
+import { agruparEnCorridas, esSeleccionContigua, nombreDeGrupo, tieneSeriesDistintas } from "@/lib/agrupamiento";
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import type { DiaAdmin } from "@/lib/rutina-admin";
@@ -332,6 +336,29 @@ export function ConstructorRutina({
     );
   }
 
+  /**
+   * Prende o apaga el flag de agrupamiento en un conjunto de tarjetas de un
+   * bloque. Agrupar = prenderlo en todas las seleccionadas menos la primera
+   * (la primera es la cabeza del grupo). Desagrupar = apagarlo en todas.
+   */
+  function cambiarAgrupamiento(indiceBloque: number, claves: Set<string>, agrupado: boolean) {
+    setBorrador((prev) =>
+      prev.map((b, i) => {
+        if (i !== indiceBloque) return b;
+        let esPrimeraDelGrupo = true;
+        return {
+          ...b,
+          ejercicios: b.ejercicios.map((e, j) => {
+            if (!claves.has(e.clave)) return e;
+            const valor = agrupado && !esPrimeraDelGrupo && j > 0;
+            esPrimeraDelGrupo = false;
+            return { ...e, agrupadoConAnterior: valor };
+          }),
+        };
+      }),
+    );
+  }
+
   function agregarPlantillaCreada(plantilla: Plantilla) {
     setPlantillas((prev) => [...prev, plantilla]);
   }
@@ -459,6 +486,7 @@ export function ConstructorRutina({
                     ),
                   )
                 }
+                onCambiarAgrupamiento={(claves, agrupado) => cambiarAgrupamiento(indiceBloque, claves, agrupado)}
               />
             ))}
 
@@ -580,6 +608,7 @@ function BloqueRutina({
   onEliminar,
   onCambiarEjercicio,
   onEliminarEjercicio,
+  onCambiarAgrupamiento,
 }: {
   bloque: BloqueBorrador;
   indice: number;
@@ -597,7 +626,43 @@ function BloqueRutina({
   onEliminar: () => void;
   onCambiarEjercicio: (clave: string, cambios: Partial<EjercicioBorrador>) => void;
   onEliminarEjercicio: (clave: string) => void;
+  onCambiarAgrupamiento: (claves: Set<string>, agrupado: boolean) => void;
 }) {
+  const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
+
+  // Las corridas con el índice plano donde arranca cada una: el arrastre
+  // sigue razonando en índices planos del bloque (data-indice / hueco), así
+  // que agrupar visualmente no puede cambiar esa numeración.
+  const corridas = useMemo(() => {
+    return agruparEnCorridas(bloque.ejercicios).reduce<{ ejercicios: EjercicioBorrador[]; inicio: number }[]>(
+      (acumulado, ejercicios) => {
+        const anterior = acumulado[acumulado.length - 1];
+        const inicio = anterior ? anterior.inicio + anterior.ejercicios.length : 0;
+        return [...acumulado, { ejercicios, inicio }];
+      },
+      [],
+    );
+  }, [bloque.ejercicios]);
+
+  const indicesSeleccionados = bloque.ejercicios
+    .map((e, i) => (seleccion.has(e.clave) ? i : -1))
+    .filter((i) => i >= 0);
+  const puedeAgrupar = esSeleccionContigua(indicesSeleccionados);
+
+  function alternarSeleccion(clave: string, seleccionado: boolean) {
+    setSeleccion((prev) => {
+      const next = new Set(prev);
+      if (seleccionado) next.add(clave);
+      else next.delete(clave);
+      return next;
+    });
+  }
+
+  function agruparSeleccion() {
+    onCambiarAgrupamiento(new Set(seleccion), true);
+    setSeleccion(new Set());
+  }
+
   return (
     <div
       data-zona="bloque"
@@ -650,6 +715,23 @@ function BloqueRutina({
         <span className="shrink-0 text-xs text-muted">
           {bloque.ejercicios.length} {bloque.ejercicios.length === 1 ? "ej." : "ejs."}
         </span>
+        {seleccion.size > 0 && (
+          <button
+            type="button"
+            data-sin-arrastre
+            onClick={agruparSeleccion}
+            disabled={!puedeAgrupar}
+            title={
+              puedeAgrupar
+                ? undefined
+                : "Los ejercicios de una biserie tienen que estar uno al lado del otro."
+            }
+            className="flex shrink-0 items-center gap-1 rounded-full border border-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-surface-high disabled:hover:text-muted"
+          >
+            <Link2 className="h-3 w-3" />
+            Agrupar ({seleccion.size})
+          </button>
+        )}
         <BotonGuardarPlantilla
           nombreSugerido={bloque.nombre}
           ejercicios={bloque.ejercicios}
@@ -666,22 +748,68 @@ function BloqueRutina({
       </div>
 
       <div className="flex flex-col gap-2">
-        {bloque.ejercicios.map((ejercicio, i) => (
-          <div key={ejercicio.clave} className="contents">
-            {hueco === i && arrastre && <Hueco arrastre={arrastre} />}
-            <motion.div layout transition={{ duration: 0.18, ease: "easeOut" }} data-zona="slot" data-indice={i}>
-              <TarjetaEjercicio
-                ejercicio={ejercicio}
-                categoria={categorias.get(ejercicio.ejercicioId)}
-                media={mediaPorEjercicio.get(ejercicio.ejercicioId)}
-                onPointerDown={(e) => onPresionar(e, ejercicio, i)}
-                onCambiar={(cambios) => onCambiarEjercicio(ejercicio.clave, cambios)}
-                onEliminar={() => onEliminarEjercicio(ejercicio.clave)}
-                onVerDemo={() => onVerDemo(ejercicio)}
-              />
-            </motion.div>
-          </div>
-        ))}
+        {corridas.map((corrida) => {
+          const tarjetas = corrida.ejercicios.map((ejercicio, j) => {
+            const i = corrida.inicio + j;
+            return (
+              <div key={ejercicio.clave} className="contents">
+                {hueco === i && arrastre && <Hueco arrastre={arrastre} />}
+                <motion.div layout transition={{ duration: 0.18, ease: "easeOut" }} data-zona="slot" data-indice={i}>
+                  <TarjetaEjercicio
+                    ejercicio={ejercicio}
+                    categoria={categorias.get(ejercicio.ejercicioId)}
+                    media={mediaPorEjercicio.get(ejercicio.ejercicioId)}
+                    onPointerDown={(e) => onPresionar(e, ejercicio, i)}
+                    onCambiar={(cambios) => onCambiarEjercicio(ejercicio.clave, cambios)}
+                    onEliminar={() => onEliminarEjercicio(ejercicio.clave)}
+                    onVerDemo={() => onVerDemo(ejercicio)}
+                    seleccionado={seleccion.has(ejercicio.clave)}
+                    onSeleccionar={(v) => alternarSeleccion(ejercicio.clave, v)}
+                  />
+                </motion.div>
+              </div>
+            );
+          });
+
+          if (corrida.ejercicios.length === 1) {
+            return (
+              <div key={corrida.ejercicios[0].clave} className="contents">
+                {tarjetas}
+              </div>
+            );
+          }
+
+          return (
+            <div
+              key={corrida.ejercicios[0].clave}
+              className="flex flex-col gap-2 rounded-md border border-blue-light/40 bg-blue-light/5 p-2"
+            >
+              <div className="flex items-center gap-2">
+                <span className="flex items-center gap-1.5 rounded-full bg-blue-light/15 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">
+                  <Repeat className="h-3 w-3" />
+                  {nombreDeGrupo(corrida.ejercicios.length)}
+                </span>
+                {tieneSeriesDistintas(corrida.ejercicios) && (
+                  <span className="flex items-center gap-1 text-[0.65rem] font-bold text-amber-500">
+                    <AlertCircle className="h-3 w-3 shrink-0" />
+                    Series distintas ({corrida.ejercicios.map((e) => e.series).join(" y ")}): la última vuelta la hace
+                    uno solo.
+                  </span>
+                )}
+                <button
+                  type="button"
+                  data-sin-arrastre
+                  onClick={() => onCambiarAgrupamiento(new Set(corrida.ejercicios.map((e) => e.clave)), false)}
+                  className="ml-auto flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted transition-colors hover:text-danger"
+                >
+                  <Link2Off className="h-3 w-3" />
+                  Desagrupar
+                </button>
+              </div>
+              {tarjetas}
+            </div>
+          );
+        })}
         {hueco === bloque.ejercicios.length && arrastre && <Hueco arrastre={arrastre} />}
 
         {bloque.ejercicios.length === 0 && hueco === null && (

@@ -30,6 +30,8 @@ export function TarjetaEjercicio({
   onVerDemo,
   onPointerDown,
   flotante = false,
+  seleccionado = false,
+  onSeleccionar,
 }: {
   ejercicio: EjercicioBorrador;
   categoria?: string | null;
@@ -40,6 +42,9 @@ export function TarjetaEjercicio({
   onVerDemo?: () => void;
   onPointerDown?: (e: React.PointerEvent) => void;
   flotante?: boolean;
+  /** Selección para agrupar en biserie. Solo la usa la tarjeta de la lista, nunca la flotante. */
+  seleccionado?: boolean;
+  onSeleccionar?: (seleccionado: boolean) => void;
 }) {
   const [notaAbierta, setNotaAbierta] = useState(Boolean(ejercicio.observaciones));
   const [seriesAbierta, setSeriesAbierta] = useState(false);
@@ -53,6 +58,16 @@ export function TarjetaEjercicio({
         }`}
       >
         <div className="flex items-center gap-2">
+          {!flotante && onSeleccionar && (
+            <input
+              type="checkbox"
+              checked={seleccionado}
+              onChange={(e) => onSeleccionar(e.target.checked)}
+              data-sin-arrastre
+              aria-label={`Seleccionar ${ejercicio.nombre} para agrupar`}
+              className="h-4 w-4 shrink-0 accent-blue-light"
+            />
+          )}
           <GripVertical className="h-4 w-4 shrink-0 text-muted/60" />
 
           <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{ejercicio.nombre}</span>
