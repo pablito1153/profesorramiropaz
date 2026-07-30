@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { Destacado, ListaLegal, PaginaLegal, SeccionLegal } from "@/components/PaginaLegal";
-import { mesYAnioActual } from "@/lib/fecha";
+
+/**
+ * A mano y a propósito: la fecha dice cuándo cambió el texto, así que sacarla
+ * del reloj la volvería mentira (diría que el documento se actualizó en meses
+ * en los que no se tocó). Subila cuando edites algo de esta página.
+ */
+const ULTIMA_ACTUALIZACION = "Agosto de 2026";
 
 export const metadata: Metadata = {
   title: "Políticas de Privacidad · Profesor Ramiro Paz",
@@ -8,11 +14,25 @@ export const metadata: Metadata = {
     "Cómo la app de entrenamientos y antropometrías de Ramiro Paz recopila, usa y protege los datos de sus usuarios.",
 };
 
+/** Vía de contacto para ejercer los derechos de la Ley 25.326 (acceso, rectificación y supresión). */
+const MAIL_CONTACTO = "ramiropazzz26@gmail.com";
+
+function MailContacto() {
+  return (
+    <a
+      href={`mailto:${MAIL_CONTACTO}`}
+      className="font-bold text-blue-light underline underline-offset-2 transition-colors hover:text-ink"
+    >
+      {MAIL_CONTACTO}
+    </a>
+  );
+}
+
 export default function PrivacidadPage() {
   return (
     <PaginaLegal
       titulo="Políticas de Privacidad"
-      actualizado={mesYAnioActual()}
+      actualizado={ULTIMA_ACTUALIZACION}
       intro={
         <p>
           La presente Política de Privacidad establece los términos en los que la Aplicación de{" "}
@@ -88,16 +108,20 @@ export default function PrivacidadPage() {
           personales incluidos en nuestra base de datos.
         </p>
         <p>
-          Para ejercer estos derechos, puede comunicarse con nosotros en cualquier momento a través de los canales de
-          soporte integrados en la Aplicación.
+          Para ejercer estos derechos, puede comunicarse con nosotros en cualquier momento escribiendo a{" "}
+          <MailContacto />.
         </p>
       </SeccionLegal>
 
       <SeccionLegal numero={6} titulo="Retención de Datos">
         <p>
           Conservaremos su información personal mientras su cuenta esté activa o según sea necesario para
-          proporcionarle los servicios. Si decide eliminar su cuenta, sus datos serán suprimidos de nuestros sistemas
-          activos, salvo aquellos que debamos retener para cumplir con obligaciones legales o resolver disputas.
+          proporcionarle los servicios.
+        </p>
+        <p>
+          Puede solicitar en cualquier momento, escribiendo a <MailContacto />, que se elimine su cuenta y se supriman
+          sus datos personales. Sus datos serán suprimidos de nuestros sistemas activos, salvo aquellos que debamos
+          retener para cumplir con obligaciones legales o resolver disputas.
         </p>
       </SeccionLegal>
 

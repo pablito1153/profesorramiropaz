@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { Destacado, ListaLegal, PaginaLegal, SeccionLegal } from "@/components/PaginaLegal";
-import { mesYAnioActual } from "@/lib/fecha";
+
+/**
+ * A mano y a propósito: la fecha dice cuándo cambió el texto, así que sacarla
+ * del reloj la volvería mentira (diría que el documento se actualizó en meses
+ * en los que no se tocó). Subila cuando edites algo de esta página.
+ */
+const ULTIMA_ACTUALIZACION = "Agosto de 2026";
 
 export const metadata: Metadata = {
   title: "Términos y Condiciones · Profesor Ramiro Paz",
@@ -12,7 +18,7 @@ export default function TerminosPage() {
   return (
     <PaginaLegal
       titulo="Términos y Condiciones de Uso"
-      actualizado={mesYAnioActual()}
+      actualizado={ULTIMA_ACTUALIZACION}
       intro={
         <p>
           Bienvenido/a a la aplicación de entrenamientos y gestión de turnos de antropometría de{" "}
@@ -34,11 +40,15 @@ export default function TerminosPage() {
         </ListaLegal>
       </SeccionLegal>
 
-      <SeccionLegal numero={2} titulo="Registro y Seguridad de la Cuenta">
+      <SeccionLegal numero={2} titulo="Alta y Seguridad de la Cuenta">
         <p>
-          Para acceder a la totalidad de las funciones, el usuario deberá registrarse creando una cuenta. Usted es
-          responsable de mantener la confidencialidad de sus credenciales de acceso y de todas las actividades que
-          ocurran bajo su cuenta. La información proporcionada debe ser exacta, actual y completa.
+          El acceso a la Aplicación es por invitación: no hay registro abierto. La cuenta la crea el profesor con la
+          dirección de correo electrónico que el propio usuario le proporciona, y las credenciales de acceso se envían a
+          esa dirección.
+        </p>
+        <p>
+          Usted es responsable de mantener la confidencialidad de sus credenciales y de todas las actividades que
+          ocurran bajo su cuenta. La información que proporcione debe ser exacta, actual y completa.
         </p>
       </SeccionLegal>
 
@@ -64,16 +74,7 @@ export default function TerminosPage() {
         </p>
       </SeccionLegal>
 
-      <SeccionLegal numero={5} titulo="Pagos y Suscripciones">
-        <p>
-          En caso de que la Aplicación ofrezca servicios premium (suscripciones de entrenamiento o pago de consultas
-          antropométricas), los precios estarán expresados en la moneda local y los pagos se procesarán a través de
-          pasarelas seguras. No se realizarán reembolsos por períodos de suscripción ya iniciados o turnos no asistidos
-          sin la cancelación previa estipulada.
-        </p>
-      </SeccionLegal>
-
-      <SeccionLegal numero={6} titulo="Propiedad Intelectual">
+      <SeccionLegal numero={5} titulo="Propiedad Intelectual">
         <p>
           Todo el contenido de la Aplicación (textos, gráficos, logotipos, código fuente y diseño) es propiedad
           exclusiva de Ramiro Paz y/o sus licenciantes. Queda estrictamente prohibida su reproducción, distribución o
@@ -81,7 +82,7 @@ export default function TerminosPage() {
         </p>
       </SeccionLegal>
 
-      <SeccionLegal numero={7} titulo="Ley Aplicable y Jurisdicción">
+      <SeccionLegal numero={6} titulo="Ley Aplicable y Jurisdicción">
         <p>
           Estos Términos y Condiciones se regirán e interpretarán de acuerdo con las leyes de la República Argentina.
           Cualquier disputa que surja en relación con el uso de la Aplicación será sometida a la jurisdicción de los
