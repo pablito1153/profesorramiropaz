@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Lock } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Dumbbell, Lock } from "lucide-react";
 import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
@@ -176,15 +176,12 @@ export function EntrenamientoDashboard({
             )
           )}
 
-          <section className="flex items-center justify-center gap-2 rounded-lg border border-surface-high bg-transparent p-5">
-            <CalendarDays className="h-5 w-5 text-blue-light" />
-            <div>
-              <p className="font-bold text-ink">
-                {sesionesEsteMes}
-                {metaEsteMes !== null && <span className="text-muted">/{metaEsteMes}</span>}
-              </p>
-              <p className="text-xs text-muted">Entrenamientos completados este mes</p>
-            </div>
+          <section className="rounded-lg border border-surface-high bg-transparent p-5 text-center">
+            <p className="text-2xl font-bold text-blue-light">
+              {sesionesEsteMes}
+              {metaEsteMes !== null && <span className="text-muted">/{metaEsteMes}</span>}
+            </p>
+            <p className="text-sm text-muted">Entrenamientos completados este mes</p>
           </section>
 
           {diaSeleccionado &&

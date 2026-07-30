@@ -72,10 +72,11 @@ export type PlanAlumno = {
   sesionesEsteMes: number;
   /**
    * Meta de entrenamientos para el mes calendario actual, a partir de
-   * `entrenamientosPorSemana` que carga el profe (ver `lib/alumnos.ts`);
-   * `null` si todavía no la cargó. Reemplaza a la vieja "racha de semanas":
-   * con el modelo semana/día (sin fecha calendario asignada) una racha por
-   * fecha no tiene sentido, pero una meta mensual sí.
+   * `entrenamientosPorSemana` que carga el profe (ver `lib/alumnos.ts`) o, si
+   * no lo cargó, de los días por semana que tenga el plan; `null` solo si
+   * todavía no hay plan. Reemplaza a la vieja "racha de semanas": con el
+   * modelo semana/día (sin fecha calendario asignada) una racha por fecha no
+   * tiene sentido, pero una meta mensual sí.
    */
   metaEsteMes: number | null;
   /** true si el alumno todavía no tiene `periodo_inicio` cargado: sin eso no hay semana activa que calcular, el plan no está operable. */
@@ -265,9 +266,12 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
       dias: dias.sort((a, b) => a.numeroDia - b.numeroDia),
     }));
 
-  const metaEsteMes = alumno.entrenamientosPorSemana
-    ? Math.round((alumno.entrenamientosPorSemana * diasEnElMes(hoyArgentina())) / 7)
-    : null;
+  // Si el profe no cargó `entrenamientos_por_semana`, la deducimos del plan que
+  // ya armó: la semana más cargada dice cuántos días por semana entrena. Así el
+  // contador mensual aparece igual, sin depender de que cargue un dato extra.
+  const porSemana =
+    alumno.entrenamientosPorSemana ?? (semanas.length > 0 ? Math.max(...semanas.map((s) => s.dias.length)) : 0);
+  const metaEsteMes = porSemana > 0 ? Math.round((porSemana * diasEnElMes(hoyArgentina())) / 7) : null;
 
   return { semanas, sesionesEsteMes, metaEsteMes, requierePeriodoInicio: false };
 }

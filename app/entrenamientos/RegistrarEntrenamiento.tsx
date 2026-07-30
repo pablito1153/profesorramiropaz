@@ -18,7 +18,7 @@ import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from 
 import { vibrar } from "@/lib/haptics";
 import { formatearRepeticiones, repeticionesDeLaSerie } from "@/lib/repeticiones";
 import { claseTamanioNombre } from "@/lib/texto";
-import { CARA_RPE, DESCRIPCION_RPE } from "@/lib/rpe";
+import { DESCRIPCION_RPE } from "@/lib/rpe";
 import { CaraRpe } from "@/components/CaraRpe";
 import { IconoBloque } from "@/components/IconoBloque";
 import { SliderEsfuerzo } from "@/components/SliderEsfuerzo";
@@ -335,7 +335,7 @@ export function RegistrarEntrenamiento({
                         onChange={(valor) => actualizarDetalle(ej.id, "rpe", valor)}
                       />
                       <div className="grid grid-cols-3 items-center">
-                        <span className="text-2xl font-extrabold" style={{ color: CARA_RPE[detalle.rpe].color }}>
+                        <span className="w-fit rounded-md bg-cyan-400 px-3 py-1 text-2xl font-extrabold text-night">
                           {detalle.rpe}
                         </span>
                         <span className="text-center text-sm text-muted">{DESCRIPCION_RPE[detalle.rpe]}</span>
