@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { permitirPorIp, UNA_HORA } from "@/lib/rate-limit";
 
 export type OlvidePasswordState = { ok: true } | { ok: false; error: string } | undefined;
 
@@ -13,6 +14,13 @@ export async function pedirRecuperacion(
 
   if (!email) {
     return { ok: false, error: "Escribí tu email." };
+  }
+
+  // Cada llamada dispara un mail desde el servidor de Supabase (que en el plan
+  // gratuito tiene una cuota baja): sin tope, alguien puede agotarla y dejar a
+  // los alumnos sin poder recuperar la contraseña, además de spamear casillas.
+  if (!(await permitirPorIp("recuperar-password", 3, UNA_HORA))) {
+    return { ok: false, error: "Pediste el link varias veces. Esperá un rato y probá de nuevo." };
   }
 
   const supabase = await createClient();

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { permitirPorIp, QUINCE_MINUTOS } from "@/lib/rate-limit";
 
 export type LoginState = { error: string } | undefined;
 
@@ -17,6 +18,13 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
 
   if (!email || !password) {
     return { error: "Completá tu email y contraseña." };
+  }
+
+  // El login de admin es la puerta al panel entero (alta de alumnos, datos de
+  // todos, envío de mails): es el que más barato sale proteger y más caro sale
+  // dejar abierto a fuerza bruta.
+  if (!(await permitirPorIp("login-admin", 10, QUINCE_MINUTOS))) {
+    return { error: "Demasiados intentos. Esperá unos minutos y probá de nuevo." };
   }
 
   const supabase = await createClient();

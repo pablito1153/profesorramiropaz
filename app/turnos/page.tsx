@@ -7,6 +7,7 @@ import { AlertCircle, CalendarDays, Clock, Loader2, User } from "lucide-react";
 import { isDemo } from "@/lib/supabase";
 import { vibrar } from "@/lib/haptics";
 import { fechaLegible, getTurnosDisponibles, partesFecha, type Turno } from "@/lib/turnos";
+import { dniValido, emailValido, nombreValido, telefonoValido } from "@/lib/validacion-turno";
 import { reservarTurnoAction } from "./actions";
 import { SuccessToast } from "@/components/SuccessToast";
 import { HelpButton } from "@/components/HelpButton";
@@ -83,11 +84,11 @@ export default function TurnosPage() {
     [dias, fechaSel],
   );
 
-  const nombreValido = nombre.trim().length >= 3;
-  const telefonoValido = /^\d{8,15}$/.test(telefono.trim());
-  const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const dniValido = /^\d{7,8}$/.test(dni.trim());
-  const puedeConfirmar = nombreValido && telefonoValido && emailValido && dniValido && !enviando;
+  // Las mismas reglas que aplica el servidor en reservarTurnoAction, importadas
+  // de un módulo compartido para que no puedan desincronizarse. Acá sólo
+  // habilitan el botón: la validación que cuenta es la del servidor.
+  const puedeConfirmar =
+    nombreValido(nombre) && telefonoValido(telefono) && emailValido(email) && dniValido(dni) && !enviando;
 
   function elegirFecha(fecha: string) {
     setFechaSel(fecha);
@@ -100,33 +101,29 @@ export default function TurnosPage() {
     setEnviando(true);
     setErrorReserva(null);
     try {
-      const ok = await reservarTurnoAction(
-        turnoSel.id,
-        { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), dni: dni.trim() },
-        turnoSel.fecha,
-        turnoSel.hora,
-      );
-      if (ok) {
-        setReserva({
-          fecha: turnoSel.fecha,
-          hora: turnoSel.hora,
-          nombre: nombre.trim(),
-        });
+      // La fecha y hora del turno confirmado las devuelve el servidor leídas
+      // de la fila reservada, no las asumimos de lo que teníamos en pantalla.
+      const res = await reservarTurnoAction(turnoSel.id, {
+        nombre: nombre.trim(),
+        telefono: telefono.trim(),
+        email: email.trim(),
+        dni: dni.trim(),
+      });
+      if (res.ok) {
+        setReserva({ fecha: res.fecha, hora: res.hora, nombre: nombre.trim() });
         setMostrarToast(true);
         vibrar(15);
       } else {
-        setErrorReserva(
-          "Ups, ese horario se acaba de ocupar. Elegí otro, por favor.",
-        );
-        setTurnoSel(null);
-        await cargarTurnos();
+        setErrorReserva(res.error);
+        // Si el DNI ya tenía turno, el horario elegido sigue libre: no tiene
+        // sentido hacerle perder la selección ni recargar la lista.
+        if (!res.dniDuplicado) {
+          setTurnoSel(null);
+          await cargarTurnos();
+        }
       }
-    } catch (e) {
-      setErrorReserva(
-        e instanceof Error && e.message === "DNI_DUPLICADO"
-          ? "Ese DNI ya tiene un turno reservado. Buscalo en “Gestionar mi turno” para cancelarlo o cambiarlo antes de reservar uno nuevo."
-          : "Algo salió mal al reservar. Probá de nuevo.",
-      );
+    } catch {
+      setErrorReserva("Algo salió mal al reservar. Probá de nuevo.");
     } finally {
       setEnviando(false);
     }

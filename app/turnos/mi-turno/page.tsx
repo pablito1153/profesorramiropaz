@@ -10,18 +10,27 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
+  Mail,
   Search,
   XCircle,
 } from "lucide-react";
-import { fechaLegible, getTurnosDisponibles, partesFecha, type Turno } from "@/lib/turnos";
+import { fechaLegible, getTurnosDisponibles, partesFecha, type Turno, type TurnoPublico } from "@/lib/turnos";
+import { dniValido } from "@/lib/validacion-turno";
 import { HelpButton } from "@/components/HelpButton";
 import { useConfirm } from "@/components/useConfirm";
-import { buscarTurnoPorDniAction, liberarTurnoAction, reprogramarTurnoAction } from "../actions";
+import {
+  cerrarSesionTurnoAction,
+  liberarTurnoAction,
+  obtenerMiTurnoAction,
+  pedirCodigoTurnoAction,
+  reprogramarTurnoAction,
+  verificarCodigoTurnoAction,
+} from "../actions";
 
 const MAX_DIAS = 7;
 
 type Vista =
-  "buscar" | "encontrado" | "reprogramando" | "cancelado" | "reprogramado";
+  "buscar" | "codigo" | "encontrado" | "reprogramando" | "cancelado" | "reprogramado";
 
 function Paso({ numero, texto }: { numero: number; texto: string }) {
   return (
@@ -41,7 +50,13 @@ export default function MiTurnoPage() {
   const [dni, setDni] = useState("");
   const [buscando, setBuscando] = useState(false);
   const [errorBusqueda, setErrorBusqueda] = useState<string | null>(null);
-  const [turno, setTurno] = useState<Turno | null>(null);
+  const [turno, setTurno] = useState<TurnoPublico | null>(null);
+
+  // Paso de verificación: el turno no se muestra hasta probar posesión del
+  // mail registrado (ver lib/turno-sesion.ts).
+  const [codigo, setCodigo] = useState("");
+  const [verificando, setVerificando] = useState(false);
+  const [errorCodigo, setErrorCodigo] = useState<string | null>(null);
 
   const [cancelando, setCancelando] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
@@ -68,28 +83,56 @@ export default function MiTurnoPage() {
         animate: { opacity: 1, scale: 1 },
       };
 
-  const dniValido = /^\d{7,8}$/.test(dni.trim());
+  const dniOk = dniValido(dni);
+  const codigoOk = /^\d{6}$/.test(codigo.trim());
 
-  async function buscar() {
-    if (!dniValido || buscando) return;
+  /**
+   * Paso 1: pedir el código. El servidor responde igual exista o no un turno
+   * con ese DNI, así que siempre avanzamos a la pantalla del código — decir
+   * "no encontramos nada" acá volvería a filtrar quién tiene turno.
+   */
+  async function pedirCodigo() {
+    if (!dniOk || buscando) return;
     setBuscando(true);
     setErrorBusqueda(null);
     try {
-      const encontrado = await buscarTurnoPorDniAction(dni.trim());
-      if (encontrado) {
-        setTurno(encontrado);
-        setVista("encontrado");
+      const res = await pedirCodigoTurnoAction(dni.trim());
+      if (res.ok) {
+        setCodigo("");
+        setErrorCodigo(null);
+        setVista("codigo");
       } else {
-        setErrorBusqueda(
-          "No encontramos ningún turno reservado con ese DNI.",
-        );
+        setErrorBusqueda(res.error);
       }
     } catch {
-      setErrorBusqueda(
-        "No pudimos buscar tu turno. Probá de nuevo en un rato.",
-      );
+      setErrorBusqueda("No pudimos enviarte el código. Probá de nuevo en un rato.");
     } finally {
       setBuscando(false);
+    }
+  }
+
+  /** Paso 2: validar el código y recién ahí traer el turno. */
+  async function verificar() {
+    if (!codigoOk || verificando) return;
+    setVerificando(true);
+    setErrorCodigo(null);
+    try {
+      const res = await verificarCodigoTurnoAction(dni.trim(), codigo.trim());
+      if (!res.ok) {
+        setErrorCodigo(res.error);
+        return;
+      }
+      const encontrado = await obtenerMiTurnoAction();
+      if (!encontrado) {
+        setErrorCodigo("No encontramos tu turno. Probá de nuevo en un rato.");
+        return;
+      }
+      setTurno(encontrado);
+      setVista("encontrado");
+    } catch {
+      setErrorCodigo("No pudimos verificar el código. Probá de nuevo en un rato.");
+    } finally {
+      setVerificando(false);
     }
   }
 
@@ -105,9 +148,10 @@ export default function MiTurnoPage() {
     setCancelando(true);
     setErrorAccion(null);
     try {
-      const ok = await liberarTurnoAction(turno.id, dni.trim());
-      if (ok) setVista("cancelado");
-      else setErrorAccion("No pudimos cancelar el turno. Probá de nuevo.");
+      // Sin DNI: la identidad la pone la cookie de sesión verificada.
+      const res = await liberarTurnoAction(turno.id);
+      if (res.ok) setVista("cancelado");
+      else setErrorAccion(res.error);
     } catch {
       setErrorAccion("No pudimos cancelar el turno. Probá de nuevo.");
     } finally {
@@ -145,11 +189,11 @@ export default function MiTurnoPage() {
   );
 
   async function confirmarReprogramacion() {
-    if (!turno || !nuevoSel || !turno.cliente) return;
+    if (!turno || !nuevoSel) return;
     setConfirmando(true);
     setErrorAccion(null);
     try {
-      const resultado = await reprogramarTurnoAction(turno.id, nuevoSel.id, turno.cliente.id);
+      const resultado = await reprogramarTurnoAction(turno.id, nuevoSel.id);
       if (resultado.ok) {
         setTurno(nuevoSel);
         setVista("reprogramado");
@@ -166,10 +210,15 @@ export default function MiTurnoPage() {
   }
 
   function reiniciar() {
+    // Al volver al principio se cierra también la sesión de gestión: si no,
+    // la cookie seguiría vigente 30 minutos en un dispositivo prestado.
+    cerrarSesionTurnoAction().catch(() => {});
     setVista("buscar");
     setDni("");
+    setCodigo("");
     setTurno(null);
     setErrorBusqueda(null);
+    setErrorCodigo(null);
     setErrorAccion(null);
     setFechaSel(null);
     setNuevoSel(null);
@@ -182,7 +231,8 @@ export default function MiTurnoPage() {
         titulo="Cómo gestionar tu turno"
         pasos={[
           "Ingresá el mismo DNI con el que reservaste el turno.",
-          "Si lo encontramos, vas a ver la opción de reprogramarlo (elegir otro día/horario) o cancelarlo.",
+          "Te mandamos un código de 6 dígitos al mail que dejaste al reservar.",
+          "Pegá el código y vas a ver la opción de reprogramar el turno (elegir otro día/horario) o cancelarlo.",
           "Si lo cancelás, el horario queda libre para que otra persona lo reserve.",
         ]}
       />
@@ -195,7 +245,8 @@ export default function MiTurnoPage() {
           Gestioná tu turno
         </h1>
         <p className="text-body">
-          Buscalo con tu DNI para cancelarlo o cambiarlo de horario.
+          Buscalo con tu DNI y te mandamos un código al mail para cancelarlo o
+          cambiarlo de horario.
         </p>
       </header>
 
@@ -216,7 +267,7 @@ export default function MiTurnoPage() {
                   setDni(e.target.value.replace(/\D/g, ""));
                   setErrorBusqueda(null);
                 }}
-                onKeyDown={(e) => e.key === "Enter" && buscar()}
+                onKeyDown={(e) => e.key === "Enter" && pedirCodigo()}
                 placeholder="30123456"
                 maxLength={8}
                 autoComplete="off"
@@ -233,9 +284,9 @@ export default function MiTurnoPage() {
             )}
 
             <motion.button
-              whileTap={{ scale: dniValido ? 0.97 : 1 }}
-              onClick={buscar}
-              disabled={!dniValido || buscando}
+              whileTap={{ scale: dniOk ? 0.97 : 1 }}
+              onClick={pedirCodigo}
+              disabled={!dniOk || buscando}
               className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
             >
               {buscando ? (
@@ -245,6 +296,62 @@ export default function MiTurnoPage() {
               )}
               Buscar mi turno
             </motion.button>
+          </motion.section>
+        )}
+
+        {vista === "codigo" && (
+          <motion.section key="codigo" {...slideIn} className="flex flex-col gap-4">
+            <div className="flex items-start gap-3 rounded-lg bg-surface p-4 text-sm text-body">
+              <Mail className="mt-0.5 h-5 w-5 shrink-0 text-blue-light" />
+              <span>
+                Si hay un turno reservado con ese DNI, te mandamos un código de 6
+                dígitos al mail con el que reservaste. Puede tardar un minuto.
+              </span>
+            </div>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted">Código</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={codigo}
+                onChange={(e) => {
+                  setCodigo(e.target.value.replace(/\D/g, ""));
+                  setErrorCodigo(null);
+                }}
+                onKeyDown={(e) => e.key === "Enter" && verificar()}
+                placeholder="482917"
+                maxLength={6}
+                autoComplete="one-time-code"
+                autoFocus
+                className="hover-field rounded-md bg-surface-high px-4 py-3.5 text-center text-2xl font-bold tracking-[0.3em] text-ink outline-none transition-shadow placeholder:text-muted placeholder:tracking-[0.3em] focus:ring-2 focus:ring-blue-light"
+              />
+              <span className="text-xs text-muted">Vence a los 10 minutos.</span>
+            </label>
+
+            {errorCodigo && (
+              <div className="flex items-center gap-3 rounded-lg bg-surface p-4 text-sm text-danger">
+                <AlertCircle className="h-5 w-5 shrink-0" />
+                {errorCodigo}
+              </div>
+            )}
+
+            <motion.button
+              whileTap={{ scale: codigoOk ? 0.97 : 1 }}
+              onClick={verificar}
+              disabled={!codigoOk || verificando}
+              className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
+            >
+              {verificando && <Loader2 className="h-5 w-5 animate-spin" />}
+              Ver mi turno
+            </motion.button>
+
+            <button
+              onClick={reiniciar}
+              className="text-center text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
+            >
+              Usar otro DNI
+            </button>
           </motion.section>
         )}
 

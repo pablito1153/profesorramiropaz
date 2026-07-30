@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDemo, supabase } from "./supabase";
-import { hoyArgentina, fechaISO } from "./fecha";
+import { hoyArgentina, fechaISO, esTurnoFuturo } from "./fecha";
+import type { DatosCliente } from "./validacion-turno";
+
+export type { DatosCliente };
 
 export type EstadoTurno = "disponible" | "reservado" | "cancelado";
 
@@ -105,8 +108,6 @@ export async function getTurnosDisponibles(): Promise<Turno[]> {
   return (data ?? []).map((t) => ({ id: t.id, fecha: t.fecha, hora: horaCorta(t.hora), estado: t.estado, cliente: null }));
 }
 
-export type DatosCliente = { nombre: string; email: string; telefono: string; dni: string };
-
 /**
  * Busca por DNI un cliente existente y actualiza sus datos de contacto, o
  * crea uno nuevo. El DNI es la identidad estable del cliente entre turnos
@@ -132,47 +133,68 @@ async function buscarOCrearCliente(client: SupabaseClient, datos: DatosCliente):
   return creado.id;
 }
 
+/** Lo que devuelve una reserva exitosa: la fecha y hora REALES de la fila reservada. */
+export type ReservaConfirmada = { fecha: string; hora: string };
+
 /**
  * Reserva un turno de forma atómica: el UPDATE solo aplica si el turno
- * todavía está en estado "disponible". Devuelve false si alguien lo
+ * todavía está en estado "disponible". Devuelve null si alguien lo
  * reservó primero. Tira "DNI_DUPLICADO" si ese DNI ya tiene un turno
  * reservado a futuro (un cliente no puede tener dos a la vez).
+ *
+ * Devuelve fecha y hora leídas de la base (no las que dijo el cliente) para
+ * que el mail de confirmación no pueda usarse como vehículo de texto
+ * arbitrario: antes esos dos valores viajaban desde el navegador hasta el
+ * cuerpo del mail sin pasar por ningún lado.
  *
  * `client` va con la service role (ver app/turnos/actions.ts): la anon key
  * solo puede leer turnos disponibles (RLS), así que esta escritura y la
  * búsqueda previa por DNI tienen que correr server-side.
  */
-export async function reservarTurno(client: SupabaseClient | null, id: string, datos: DatosCliente): Promise<boolean> {
+export async function reservarTurno(
+  client: SupabaseClient | null,
+  id: string,
+  datos: DatosCliente,
+): Promise<ReservaConfirmada | null> {
   if (isDemo) {
     await esperar(700);
-    const yaTiene = seedMock().some((t) => t.estado === "reservado" && t.cliente?.dni === datos.dni);
+    const yaTiene = seedMock().some(
+      (t) => t.estado === "reservado" && t.cliente?.dni === datos.dni && esTurnoFuturo(t.fecha, t.hora),
+    );
     if (yaTiene) throw new Error("DNI_DUPLICADO");
     const turno = seedMock().find((t) => t.id === id);
-    if (!turno || turno.estado !== "disponible") return false;
+    if (!turno || turno.estado !== "disponible") return null;
     turno.estado = "reservado";
     turno.cliente = { id: crypto.randomUUID(), ...datos };
-    return true;
+    return { fecha: turno.fecha, hora: turno.hora };
   }
 
   if (!client) throw new Error("Falta configurar Supabase.");
 
   const clienteId = await buscarOCrearCliente(client, datos);
 
-  const { data: reservaExistente } = await client
+  // "Ya tiene un turno" significa uno que TODAVÍA NO PASÓ. Los turnos viejos
+  // se quedan en estado "reservado" para siempre (nadie los cambia cuando la
+  // fecha pasa), así que hay que descartarlos por fecha y hora, no sólo por
+  // estado. El `gte` por fecha acota la consulta y `esTurnoFuturo` afina el
+  // borde del día de hoy.
+  const { data: reservas } = await client
     .from(TABLA)
-    .select("id")
+    .select("fecha, hora")
     .eq("estado", "reservado")
     .eq("cliente_id", clienteId)
-    .gte("fecha", hoyISO())
-    .maybeSingle();
-  if (reservaExistente) throw new Error("DNI_DUPLICADO");
+    .gte("fecha", hoyISO());
+
+  if ((reservas ?? []).some((r) => esTurnoFuturo(r.fecha, horaCorta(r.hora)))) {
+    throw new Error("DNI_DUPLICADO");
+  }
 
   const { data, error } = await client
     .from(TABLA)
     .update({ estado: "reservado", cliente_id: clienteId })
     .eq("id", id)
     .eq("estado", "disponible")
-    .select("id");
+    .select("fecha, hora");
 
   if (error) {
     // Respaldo a nivel base (índice único parcial): si dos reservas del
@@ -180,7 +202,9 @@ export async function reservarTurno(client: SupabaseClient | null, id: string, d
     if (error.code === "23505") throw new Error("DNI_DUPLICADO");
     throw new Error(error.message);
   }
-  return (data ?? []).length > 0;
+
+  const fila = (data ?? [])[0];
+  return fila ? { fecha: fila.fecha, hora: horaCorta(fila.hora) } : null;
 }
 
 /** Todos los turnos desde hoy (para el panel de admin). */
@@ -326,45 +350,66 @@ export async function eliminarTurnosDia(client: SupabaseClient | null, fecha: st
   return (data ?? []).length;
 }
 
-/** Busca el turno reservado (a futuro) asociado a un DNI. Null si no hay ninguno. */
-export async function buscarTurnoPorDni(client: SupabaseClient | null, dni: string): Promise<Turno | null> {
+/**
+ * Vista mínima de un turno para quien lo gestiona desde /turnos/mi-turno.
+ * A propósito NO incluye el objeto `cliente`: la persona ya sabe sus propios
+ * datos, y mandarlos al navegador era lo que convertía la vieja búsqueda por
+ * DNI en una fuente de datos personales enumerable.
+ */
+export type TurnoPublico = { id: string; fecha: string; hora: string };
+
+/**
+ * El turno reservado a futuro de un cliente, buscado por su id interno. Ese
+ * id sale siempre de la cookie de sesión verificada (ver lib/turno-sesion.ts),
+ * nunca de un parámetro del cliente.
+ */
+export async function obtenerTurnoDeCliente(
+  client: SupabaseClient | null,
+  clienteId: string,
+): Promise<TurnoPublico | null> {
   if (isDemo) {
     await esperar(400);
-    const turno = seedMock().find((t) => t.estado === "reservado" && t.cliente?.dni === dni && t.fecha >= hoyISO());
-    return turno ? { ...turno } : null;
+    const turno = seedMock().find(
+      (t) => t.estado === "reservado" && t.cliente?.id === clienteId && esTurnoFuturo(t.fecha, t.hora),
+    );
+    return turno ? { id: turno.id, fecha: turno.fecha, hora: turno.hora } : null;
   }
 
   if (!client) throw new Error("Falta configurar Supabase.");
 
-  const { data: cliente } = await client.from(CLIENTES_TABLA).select("id").eq("dni", dni).maybeSingle();
-  if (!cliente) return null;
-
+  // Mismo criterio que reservarTurno: sólo cuenta lo que todavía no pasó, así
+  // el turno de esta mañana no se muestra como "tu próximo turno".
   const { data, error } = await client
     .from(TABLA)
-    .select(COLUMNAS_ADMIN)
+    .select("id, fecha, hora")
     .eq("estado", "reservado")
-    .eq("cliente_id", cliente.id)
+    .eq("cliente_id", clienteId)
     .gte("fecha", hoyISO())
     .order("fecha", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+    .order("hora", { ascending: true });
 
   if (error) throw new Error(error.message);
-  return data ? mapearFilaAdmin(data as unknown as FilaTurnoAdmin) : null;
+
+  const fila = (data ?? []).find((t) => esTurnoFuturo(t.fecha, horaCorta(t.hora)));
+  return fila ? { id: fila.id, fecha: fila.fecha, hora: horaCorta(fila.hora) } : null;
 }
 
 /**
  * Libera un turno reservado: vuelve a "disponible" y desvincula al
- * cliente. Con `dniEsperado`, solo libera si coincide (el cliente
- * cancelando su propio turno); sin él, lo libera igual (el admin dando de
- * baja una reserva que le avisaron por privado).
+ * cliente. Con `clienteIdEsperado`, solo libera si coincide (la persona
+ * cancelando su propio turno, con sesión ya verificada); sin él, lo libera
+ * igual (el admin dando de baja una reserva que le avisaron por privado).
  */
-export async function liberarTurno(client: SupabaseClient | null, id: string, dniEsperado?: string): Promise<boolean> {
+export async function liberarTurno(
+  client: SupabaseClient | null,
+  id: string,
+  clienteIdEsperado?: string,
+): Promise<boolean> {
   if (isDemo) {
     await esperar(400);
     const turno = seedMock().find((t) => t.id === id);
     if (!turno || turno.estado !== "reservado") return false;
-    if (dniEsperado && turno.cliente?.dni !== dniEsperado) return false;
+    if (clienteIdEsperado && turno.cliente?.id !== clienteIdEsperado) return false;
     turno.estado = "disponible";
     turno.cliente = null;
     return true;
@@ -374,10 +419,8 @@ export async function liberarTurno(client: SupabaseClient | null, id: string, dn
 
   let query = client.from(TABLA).update({ estado: "disponible", cliente_id: null }).eq("id", id).eq("estado", "reservado");
 
-  if (dniEsperado) {
-    const { data: cliente } = await client.from(CLIENTES_TABLA).select("id").eq("dni", dniEsperado).maybeSingle();
-    if (!cliente) return false;
-    query = query.eq("cliente_id", cliente.id);
+  if (clienteIdEsperado) {
+    query = query.eq("cliente_id", clienteIdEsperado);
   }
 
   const { data, error } = await query.select("id");

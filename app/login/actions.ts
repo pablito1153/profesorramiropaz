@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { permitirPorIp, QUINCE_MINUTOS } from "@/lib/rate-limit";
 
 export type LoginState = { error: string } | undefined;
 
@@ -17,6 +18,13 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
 
   if (!email || !password) {
     return { error: "Completá tu email y contraseña." };
+  }
+
+  // Sin esto, nada impide probar contraseñas en masa contra las cuentas de
+  // alumnos: el login es público y las credenciales iniciales las genera el
+  // admin, así que muchas siguen siendo la temporal que se mandó por mail.
+  if (!(await permitirPorIp("login-alumno", 10, QUINCE_MINUTOS))) {
+    return { error: "Demasiados intentos. Esperá unos minutos y probá de nuevo." };
   }
 
   const supabase = await createClient();

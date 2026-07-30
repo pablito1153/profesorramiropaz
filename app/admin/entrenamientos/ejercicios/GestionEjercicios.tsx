@@ -323,7 +323,6 @@ function FilaEjercicio({
 
       const formData = new FormData();
       formData.set("ejercicioId", ejercicio.id);
-      formData.set("extension", "webp");
       formData.set("archivo", blob, "imagen.webp");
 
       const res = await subirMediaAction(formData);

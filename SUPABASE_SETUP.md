@@ -79,11 +79,56 @@ create policy "lectura publica solo disponibles"
 -- service_role.
 
 -- =========================================================
--- Un cliente no puede tener dos turnos reservados a la vez
+-- Un cliente no puede tener dos turnos reservados A FUTURO a la vez.
+--
+-- Esto NO puede ser un índice único parcial: los turnos que ya pasaron se
+-- quedan en estado 'reservado' para siempre, así que un índice sobre
+-- (cliente_id) where estado = 'reservado' también los cuenta, y le impide a
+-- la persona sacar un turno nuevo alegando que "ya tiene uno". La condición
+-- de fecha no se puede meter en el predicado del índice porque `now()` no es
+-- IMMUTABLE, así que la regla va en un trigger.
 -- =========================================================
-create unique index idx_turnos_cliente_reservado
-  on public.turnos_antropometria (cliente_id)
-  where estado = 'reservado';
+create or replace function public.validar_un_turno_futuro_por_cliente()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.estado = 'reservado' and new.cliente_id is not null then
+    -- Serializa las escrituras de un mismo cliente dentro de la transacción.
+    -- Sin esto, dos reservas simultáneas del mismo DNI no se ven entre sí
+    -- (READ COMMITTED no muestra filas todavía sin commitear) y las dos pasan
+    -- la validación de abajo, dejando a esa persona con dos turnos. El índice
+    -- único que este trigger reemplaza daba esa garantía de arriba; acá hay
+    -- que pedirla explícitamente. El lock se libera solo al terminar la
+    -- transacción, y es reentrante: reprogramar_turno, que hace dos UPDATE
+    -- del mismo cliente, lo toma una sola vez.
+    perform pg_advisory_xact_lock(hashtext(new.cliente_id::text));
+
+    if exists (
+      select 1
+      from public.turnos_antropometria t
+      where t.cliente_id = new.cliente_id
+        and t.estado = 'reservado'
+        and t.id <> new.id
+        -- (fecha + hora) del turno contra el ahora argentino: un turno de hoy
+        -- más temprano ya pasó y no debe bloquear nada.
+        and (t.fecha + t.hora) > (now() at time zone 'America/Argentina/Buenos_Aires')
+    ) then
+      -- 23505 (unique_violation) a propósito: es el código que la app ya
+      -- traduce a "ese DNI ya tiene un turno" (ver lib/turnos.ts).
+      raise exception 'Ese cliente ya tiene un turno reservado a futuro'
+        using errcode = '23505';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_un_turno_futuro_por_cliente on public.turnos_antropometria;
+create trigger trg_un_turno_futuro_por_cliente
+  before insert or update on public.turnos_antropometria
+  for each row
+  execute function public.validar_un_turno_futuro_por_cliente();
 
 -- =========================================================
 -- Reprogramar (liberar el viejo + reservar el nuevo) en una sola
@@ -117,6 +162,97 @@ begin
   return 'OK';
 end;
 $$;
+
+-- =========================================================
+-- Verificación por código para gestionar un turno.
+--
+-- Antes alcanzaba con saber un DNI: la búsqueda devolvía nombre, mail y
+-- teléfono, y cancelar/reprogramar aceptaban el cliente_id como parámetro.
+-- Es decir, el espacio de DNIs (chico y enumerable) era la única barrera
+-- entre cualquiera y los datos personales de todos los pacientes.
+--
+-- Ahora: DNI -> código de 6 dígitos al mail YA registrado -> cookie de
+-- sesión. Ver lib/turno-sesion.ts.
+-- =========================================================
+create table if not exists public.turno_accesos (
+  id               uuid primary key default gen_random_uuid(),
+  cliente_id       uuid not null references public.antropometria_clientes(id) on delete cascade,
+  codigo_hash      text not null,          -- sha256 del código; el código en claro sólo viaja por mail
+  intentos         int  not null default 0,
+  expira_en        timestamptz not null,
+  verificado_en    timestamptz,            -- se completa al acertar el código
+  sesion_hash      text,                   -- sha256 del token de sesión, emitido al verificar
+  sesion_expira_en timestamptz,
+  created_at       timestamptz not null default now()
+);
+
+create index if not exists idx_turno_accesos_sesion on public.turno_accesos (sesion_hash);
+create index if not exists idx_turno_accesos_cliente on public.turno_accesos (cliente_id);
+
+alter table public.turno_accesos enable row level security;
+-- Sin policies: cerrado por defecto, sólo accesible con service_role.
+
+-- =========================================================
+-- Rate limiting. Los Server Actions públicos (reservar, pedir código,
+-- verificar) y los logins corren sin nadie delante que los atienda, así que
+-- el tope de intentos se lleva acá. Ver lib/rate-limit.ts.
+-- =========================================================
+create table if not exists public.rate_limits (
+  clave          text primary key,
+  contador       int not null default 0,
+  ventana_inicio timestamptz not null default now()
+);
+
+alter table public.rate_limits enable row level security;
+-- Sin policies: sólo service_role.
+
+-- Consume una unidad del cupo y devuelve si la operación puede seguir.
+-- Todo en un solo INSERT ... ON CONFLICT para que dos requests simultáneos
+-- no puedan leer el mismo contador y pisarse.
+create or replace function public.consumir_rate_limit(p_clave text, p_max int, p_ventana_seg int)
+returns boolean
+language plpgsql
+as $$
+declare
+  v_contador int;
+begin
+  insert into public.rate_limits (clave, contador, ventana_inicio)
+  values (p_clave, 1, now())
+  on conflict (clave) do update
+    set contador = case
+          when public.rate_limits.ventana_inicio < now() - make_interval(secs => p_ventana_seg)
+          then 1
+          else public.rate_limits.contador + 1
+        end,
+        ventana_inicio = case
+          when public.rate_limits.ventana_inicio < now() - make_interval(secs => p_ventana_seg)
+          then now()
+          else public.rate_limits.ventana_inicio
+        end
+  returning contador into v_contador;
+
+  return v_contador <= p_max;
+end;
+$$;
+```
+
+> **Si ya tenías la base andando de antes**, pegá y ejecutá sólo los dos
+> últimos bloques (`turno_accesos`, `rate_limits` y `consumir_rate_limit`):
+> el resto ya existe. Hay que correrlos **antes** de deployar el código
+> nuevo, o el turnero deja de funcionar.
+
+### Limpieza (opcional)
+
+`turno_accesos` y `rate_limits` acumulan filas vencidas. No molestan (son
+chicas y las consultas van por índice), pero si querés mantenerlas prolijas,
+programá esto en **Database → Cron** una vez por día:
+
+```sql
+delete from public.turno_accesos
+  where expira_en < now() - interval '1 day'
+    and (sesion_expira_en is null or sesion_expira_en < now() - interval '1 day');
+
+delete from public.rate_limits where ventana_inicio < now() - interval '1 day';
 ```
 
 ## 3. Activar el login de alumnos

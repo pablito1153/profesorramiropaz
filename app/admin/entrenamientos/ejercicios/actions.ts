@@ -92,14 +92,18 @@ export async function subirMediaAction(formData: FormData): Promise<AccionState>
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
   const ejercicioId = String(formData.get("ejercicioId") ?? "");
-  const extension = String(formData.get("extension") ?? "webp");
   const archivo = formData.get("archivo");
 
   if (!ejercicioId || !(archivo instanceof Blob)) {
     return { ok: false, error: "Faltan datos." };
   }
 
-  const resultado = await agregarMediaImagen(ejercicioId, archivo, extension);
+  // La extensión ya no llega del formulario: iba directo al path del archivo
+  // en un bucket público, así que una llamada a mano podía dejar un .html o
+  // .svg servido desde nuestro dominio de Storage. El cliente siempre
+  // comprime a WebP antes de subir (ver lib/media-client.ts), así que el
+  // valor correcto es constante y lo fija el servidor.
+  const resultado = await agregarMediaImagen(ejercicioId, archivo, "webp");
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/ejercicios");
