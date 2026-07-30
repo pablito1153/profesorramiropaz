@@ -5,6 +5,7 @@ import { BackButton } from "@/components/BackButton";
 import { DotBackground } from "@/components/DotBackground";
 import { PageTransitionLoader } from "@/components/PageTransitionLoader";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
+import { anioActual } from "@/lib/fecha";
 import "./globals.css";
 
 const bebasNeue = Bebas_Neue({
@@ -59,20 +60,32 @@ export default function RootLayout({
         <PageTransitionLoader />
         <ServiceWorkerRegister />
         {children}
-        <footer className="flex flex-col items-center gap-4 py-6 text-center text-xs text-muted">
+        {/* Banda de cierre de la página: un solo bloque con fondo propio (el
+            mismo del navegador lateral del panel) y borde arriba. Sin fondo,
+            acá se ve el fondo de puntos y el navegador lateral del panel
+            —que no puede pasar de su contenedor— parece cortarse antes del
+            final de la página. `mt-auto` la empuja abajo de todo cuando el
+            contenido no llena la pantalla.
+
+            El botón de volver vive en la banda pero FUERA del <footer>: es
+            navegación, no pie de página. */}
+        <div className="mt-auto border-t border-surface-high bg-surface/60">
           <BackButton />
-          <p>
-            Desarrollado por{" "}
-            <a
-              href="https://www.trioni.net"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-bold text-muted underline underline-offset-2 transition-colors hover:text-blue-light"
-            >
-              Trioni
-            </a>
-          </p>
-        </footer>
+          <footer className="px-4 py-5 text-center text-xs text-muted">
+            <p>© {anioActual()} Ramiro Paz — Todos los derechos reservados.</p>
+            <p className="mt-1">
+              Desarrollado por{" "}
+              <a
+                href="https://www.trioni.net"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-muted underline underline-offset-2 transition-colors hover:text-blue-light"
+              >
+                Trioni
+              </a>
+            </p>
+          </footer>
+        </div>
         <Analytics />
       </body>
     </html>

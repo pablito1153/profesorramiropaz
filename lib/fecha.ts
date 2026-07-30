@@ -125,3 +125,8 @@ export function fechaCorta(fecha: string): string {
   const [anio, mes, dia] = fecha.split("-").map(Number);
   return new Date(anio, mes - 1, dia).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" });
 }
+
+/** El año en curso según el huso de Argentina. Lo usa el copyright del footer, para no tener que tocarlo cada 1 de enero. */
+export function anioActual(): number {
+  return hoyArgentina().getFullYear();
+}
