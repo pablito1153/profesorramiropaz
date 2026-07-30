@@ -469,7 +469,7 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
   const { data } = await supabaseAdmin
     .from("rutina_bloques")
     .select(
-      "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, sin_peso, ejercicio_id, ejercicios(nombre))",
+      "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, sin_peso, agrupado_con_anterior, ejercicio_id, ejercicios(nombre))",
     )
     .eq("alumno_id", alumnoId)
     .order("orden", { ascending: true })
@@ -484,6 +484,7 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
     por_lado: boolean;
     tipo_medida: TipoMedida;
     sin_peso: boolean;
+    agrupado_con_anterior: boolean;
     ejercicio_id: string;
     ejercicios: { nombre: string } | { nombre: string }[] | null;
   };
@@ -512,6 +513,7 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
           porLado: re.por_lado,
           tipoMedida: re.tipo_medida,
           sinPeso: re.sin_peso,
+          agrupadoConAnterior: re.agrupado_con_anterior,
           media: [], // el calendario de admin no necesita mostrar fotos/videos acá
         };
       })
@@ -598,6 +600,8 @@ export type EjercicioBorradorPayload = {
   porLado: boolean;
   tipoMedida: TipoMedida;
   sinPeso: boolean;
+  /** true si va alternado con el ejercicio anterior del bloque. El RPC lo fuerza a false si es el primero. */
+  agrupadoConAnterior: boolean;
 };
 
 export type BloqueBorradorPayload = {
@@ -655,6 +659,7 @@ export async function guardarRutinaDia(
       porLado: boolean;
       tipoMedida: TipoMedida;
       sinPeso: boolean;
+      agrupadoConAnterior: boolean;
     }[];
   };
 
@@ -673,6 +678,7 @@ export async function guardarRutinaDia(
       porLado: e.porLado,
       tipoMedida: e.tipoMedida,
       sinPeso: e.sinPeso,
+      agrupadoConAnterior: e.agrupadoConAnterior,
       media: [],
     })),
   }));
@@ -716,6 +722,7 @@ export async function duplicarRutinaDia(
       porLado: e.porLado,
       tipoMedida: e.tipoMedida,
       sinPeso: e.sinPeso,
+      agrupadoConAnterior: e.agrupadoConAnterior,
     })),
   }));
 

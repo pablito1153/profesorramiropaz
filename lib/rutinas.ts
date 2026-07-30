@@ -22,6 +22,8 @@ export type EjercicioPlanificado = {
   tipoMedida: TipoMedida;
   /** true si no aplica registrar kilos (ej. saltos) — la columna de kg queda deshabilitada. */
   sinPeso: boolean;
+  /** true si este ejercicio se hace alternado con el anterior del bloque (biserie/triserie). Ver lib/agrupamiento.ts. */
+  agrupadoConAnterior: boolean;
 };
 
 export type BloquePlanificado = {
@@ -121,7 +123,7 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
     supabase
       .from("rutina_bloques")
       .select(
-        "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, sin_peso, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))",
+        "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, sin_peso, agrupado_con_anterior, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))",
       )
       .eq("alumno_id", alumno.id)
       .order("orden", { ascending: true })
@@ -144,6 +146,7 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
     por_lado: boolean;
     tipo_medida: TipoMedida;
     sin_peso: boolean;
+    agrupado_con_anterior: boolean;
     ejercicio_id: string;
     ejercicios:
       | { nombre: string; ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string }[] | null }
@@ -174,6 +177,7 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
           porLado: re.por_lado,
           tipoMedida: re.tipo_medida,
           sinPeso: re.sin_peso,
+          agrupadoConAnterior: re.agrupado_con_anterior,
           media: (ejercicio?.ejercicio_media ?? []).map((m) => ({
             id: m.id,
             tipo: m.tipo,

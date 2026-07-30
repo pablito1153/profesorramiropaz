@@ -38,6 +38,7 @@ import { TarjetaEjercicio } from "./TarjetaEjercicio";
 import { useArrastre, type Arrastre } from "./useArrastre";
 import { useArrastreBloque } from "./useArrastreBloque";
 import {
+  AGRUPADO_POR_DEFECTO,
   bloquesDesdePlan,
   mismoContenido,
   nombreParaBloqueNuevo,
@@ -245,6 +246,7 @@ export function ConstructorRutina({
           porLado: e.porLado,
           tipoMedida: e.tipoMedida,
           sinPeso: e.sinPeso,
+          agrupadoConAnterior: e.agrupadoConAnterior,
         })),
       },
     ]);
@@ -269,6 +271,7 @@ export function ConstructorRutina({
           porLado: e.porLado,
           tipoMedida: e.tipoMedida,
           sinPeso: e.sinPeso,
+          agrupadoConAnterior: e.agrupadoConAnterior,
         })),
       })),
     ]);
@@ -297,6 +300,7 @@ export function ConstructorRutina({
       porLado: POR_LADO_POR_DEFECTO,
       tipoMedida: TIPO_MEDIDA_POR_DEFECTO,
       sinPeso: SIN_PESO_POR_DEFECTO,
+      agrupadoConAnterior: AGRUPADO_POR_DEFECTO,
     };
   }
 
@@ -745,6 +749,7 @@ function BotonGuardarPlantilla({
           porLado: e.porLado,
           tipoMedida: e.tipoMedida,
           sinPeso: e.sinPeso,
+          agrupadoConAnterior: e.agrupadoConAnterior,
         })),
       ),
     );

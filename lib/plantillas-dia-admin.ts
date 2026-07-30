@@ -13,6 +13,7 @@ export type EjercicioPlantillaDia = {
   porLado: boolean;
   tipoMedida: TipoMedida;
   sinPeso: boolean;
+  agrupadoConAnterior: boolean;
 };
 
 export type BloquePlantillaDia = {
@@ -29,7 +30,7 @@ export type PlantillaDia = {
 };
 
 const SELECT_PLANTILLA_DIA =
-  "id, nombre, plantilla_dia_bloques(id, nombre, orden, plantilla_dia_ejercicios(id, series, repeticiones, orden, por_lado, tipo_medida, sin_peso, ejercicio_id, ejercicios(nombre)))";
+  "id, nombre, plantilla_dia_bloques(id, nombre, orden, plantilla_dia_ejercicios(id, series, repeticiones, orden, por_lado, tipo_medida, sin_peso, agrupado_con_anterior, ejercicio_id, ejercicios(nombre)))";
 
 type EjercicioRow = {
   id: string;
@@ -39,6 +40,7 @@ type EjercicioRow = {
   por_lado: boolean;
   tipo_medida: TipoMedida;
   sin_peso: boolean;
+  agrupado_con_anterior: boolean;
   ejercicio_id: string;
   ejercicios: { nombre: string } | { nombre: string }[] | null;
 };
@@ -69,6 +71,7 @@ function mapearFilaPlantillaDia(row: { id: string; nombre: string; plantilla_dia
             porLado: pe.por_lado,
             tipoMedida: pe.tipo_medida,
             sinPeso: pe.sin_peso,
+            agrupadoConAnterior: pe.agrupado_con_anterior,
           };
         })
         .sort((a, c) => a.orden - c.orden),
@@ -119,6 +122,7 @@ export async function crearPlantillaDiaDesdeBloques(
       porLado: boolean;
       tipoMedida: TipoMedida;
       sinPeso: boolean;
+      agrupadoConAnterior: boolean;
     }[];
   }[],
 ): Promise<{ id: string } | { error: string }> {
@@ -164,6 +168,7 @@ export async function crearPlantillaDiaDesdeBloques(
       por_lado: e.porLado,
       tipo_medida: e.tipoMedida,
       sin_peso: e.sinPeso,
+      agrupado_con_anterior: e.agrupadoConAnterior,
     }));
   });
 

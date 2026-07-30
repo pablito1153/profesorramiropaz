@@ -28,6 +28,8 @@ export type EjercicioBorrador = {
   porLado: boolean;
   tipoMedida: TipoMedida;
   sinPeso: boolean;
+  /** true si va alternado con el ejercicio anterior del bloque (biserie/triserie). Ver lib/agrupamiento.ts. */
+  agrupadoConAnterior: boolean;
 };
 
 export type BloqueBorrador = {
@@ -42,6 +44,7 @@ export const REPETICIONES_POR_DEFECTO = "10";
 export const POR_LADO_POR_DEFECTO = false;
 export const TIPO_MEDIDA_POR_DEFECTO: TipoMedida = "repeticiones";
 export const SIN_PESO_POR_DEFECTO = false;
+export const AGRUPADO_POR_DEFECTO = false;
 
 let contadorClaves = 0;
 /** Clave local para elementos que todavía no tienen id en la base. */
@@ -72,6 +75,7 @@ export function bloquesDesdePlan(bloques: BloquePlanificado[]): BloqueBorrador[]
           porLado: e.porLado,
           tipoMedida: e.tipoMedida,
           sinPeso: e.sinPeso,
+          agrupadoConAnterior: e.agrupadoConAnterior,
         })),
     }));
 }
@@ -90,6 +94,7 @@ export function serializarBorrador(bloques: BloqueBorrador[]) {
       porLado: e.porLado,
       tipoMedida: e.tipoMedida,
       sinPeso: e.sinPeso,
+      agrupadoConAnterior: e.agrupadoConAnterior,
     })),
   }));
 }

@@ -116,6 +116,7 @@ function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
       if (!tipoMedida) return null;
       if (typeof e.porLado !== "boolean") return null;
       if (typeof e.sinPeso !== "boolean") return null;
+      if (typeof e.agrupadoConAnterior !== "boolean") return null;
 
       ejercicios.push({
         id: (e.id as string | null) ?? null,
@@ -126,6 +127,7 @@ function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
         porLado: e.porLado,
         tipoMedida,
         sinPeso: e.sinPeso,
+        agrupadoConAnterior: e.agrupadoConAnterior,
       });
     }
 
@@ -283,6 +285,7 @@ type EjercicioPlantillaParseado = {
   porLado: boolean;
   tipoMedida: TipoMedida;
   sinPeso: boolean;
+  agrupadoConAnterior: boolean;
 };
 
 function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaParseado[] | null {
@@ -307,7 +310,16 @@ function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaParseado[]
     if (!tipoMedida) return null;
     if (typeof e.porLado !== "boolean") return null;
     if (typeof e.sinPeso !== "boolean") return null;
-    ejercicios.push({ ejercicioId: e.ejercicioId, series, repeticiones, porLado: e.porLado, tipoMedida, sinPeso: e.sinPeso });
+    if (typeof e.agrupadoConAnterior !== "boolean") return null;
+    ejercicios.push({
+      ejercicioId: e.ejercicioId,
+      series,
+      repeticiones,
+      porLado: e.porLado,
+      tipoMedida,
+      sinPeso: e.sinPeso,
+      agrupadoConAnterior: e.agrupadoConAnterior,
+    });
   }
   return ejercicios;
 }
@@ -384,6 +396,7 @@ export async function crearPlantillaDiaDesdeDiaAction(
         porLado: e.porLado,
         tipoMedida: e.tipoMedida,
         sinPeso: e.sinPeso,
+        agrupadoConAnterior: e.agrupadoConAnterior,
       })),
     })),
   );
