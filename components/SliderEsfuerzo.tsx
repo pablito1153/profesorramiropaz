@@ -101,11 +101,11 @@ export function SliderEsfuerzo({
       onPointerCancel={alSoltar}
       className="relative h-6 w-full touch-none select-none"
     >
-      <div className="absolute top-1/2 h-1.5 w-full -translate-y-1/2 rounded-full border border-muted" />
-      <div
-        className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-blue-light"
-        style={{ width: `${posicion}%` }}
-      />
+      {/* Una sola barra blanca pareja: sin tramo "recorrido" de otro color. La
+          posición la marca únicamente la bolita. El azul es un valor suelto y
+          no un token del @theme a propósito: es puntual de este control, igual
+          que el celeste del badge del número (bg-cyan-400). */}
+      <div className="absolute top-1/2 h-1.5 w-full -translate-y-1/2 rounded-full bg-ink" />
       <div
         id={id}
         role="slider"
@@ -117,7 +117,7 @@ export function SliderEsfuerzo({
         aria-label="Esfuerzo percibido"
         onKeyDown={alTeclear}
         style={{ left: `${posicion}%` }}
-        className={`absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-light outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+        className={`absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#096efe] outline-none focus-visible:ring-2 focus-visible:ring-[#096efe] focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
           arrastrando ? "" : "transition-[left] duration-150"
         }`}
       />

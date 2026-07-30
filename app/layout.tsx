@@ -72,9 +72,15 @@ export default function RootLayout({
             pantalla. */}
         <BackButton />
         <footer className="border-t border-surface-high bg-surface/60 px-4 py-5 text-xs text-muted">
-          <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:justify-between sm:gap-4 sm:text-left">
+          {/* Grilla de tres columnas iguales, no `justify-between`: con
+              `justify-between` el grupo del medio queda centrado ENTRE los
+              costados, y como el copyright es más largo que los créditos, se
+              corre a la derecha y deja de alinear con el botón de volver, que
+              sí está centrado en la pantalla. Con `grid-cols-3` la columna del
+              medio cae en el centro real. */}
+          <div className="flex flex-col items-center gap-3 text-center sm:grid sm:grid-cols-3 sm:items-center sm:gap-4 sm:text-left">
             <p>© {anioActual()} Ramiro Paz. Todos los derechos reservados.</p>
-            <nav className="flex items-center gap-4">
+            <nav className="flex items-center gap-4 sm:justify-self-center">
               <Link
                 href="/terminos"
                 className="underline underline-offset-2 transition-colors hover:text-blue-light"
@@ -88,7 +94,7 @@ export default function RootLayout({
                 Políticas de privacidad
               </Link>
             </nav>
-            <p>
+            <p className="sm:justify-self-end">
               Desarrollado por{" "}
               <a
                 href="https://www.trioni.net"
