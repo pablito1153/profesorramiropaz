@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
+import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 import { BackButton } from "@/components/BackButton";
 import { DotBackground } from "@/components/DotBackground";
@@ -71,8 +72,22 @@ export default function RootLayout({
             pantalla. */}
         <BackButton />
         <footer className="border-t border-surface-high bg-surface/60 px-4 py-5 text-xs text-muted">
-          <div className="flex flex-col items-center gap-2 text-center sm:flex-row sm:justify-between sm:text-left">
+          <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:justify-between sm:gap-4 sm:text-left">
             <p>© {anioActual()} Ramiro Paz. Todos los derechos reservados.</p>
+            <nav className="flex items-center gap-4">
+              <Link
+                href="/terminos"
+                className="underline underline-offset-2 transition-colors hover:text-blue-light"
+              >
+                Términos y condiciones
+              </Link>
+              <Link
+                href="/privacidad"
+                className="underline underline-offset-2 transition-colors hover:text-blue-light"
+              >
+                Políticas de privacidad
+              </Link>
+            </nav>
             <p>
               Desarrollado por{" "}
               <a
