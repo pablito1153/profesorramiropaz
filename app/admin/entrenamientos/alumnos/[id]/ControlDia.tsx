@@ -100,9 +100,11 @@ export function ControlDia({
 
                       {registrado && registrado.series.length > 0 ? (
                         <>
-                          {/* Una caja por serie, repartidas a lo ancho: el objetivo
-                              es comparar las series entre sí de un vistazo. */}
-                          <div className="grid w-full gap-2 [grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))]">
+                          {/* Una caja por serie CARGADA (no por serie planificada):
+                              si el plan pedía 4 y cargó 3, se ven 3. El tope de
+                              ancho es para que dos series se vean como dos cajas
+                              y no como dos cajones estirados a media pantalla. */}
+                          <div className="grid w-full justify-center gap-2 [grid-template-columns:repeat(auto-fit,minmax(6rem,11rem))]">
                             {registrado.series.map((s) => (
                               <span
                                 key={s.numeroSerie}
