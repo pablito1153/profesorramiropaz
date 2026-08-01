@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { AlertCircle, Loader2, Save } from "lucide-react";
 import type { PerfilAlumno } from "@/lib/perfil-alumno";
+import { componerFechaNacimiento, MESES, partirFechaNacimiento } from "@/lib/fecha";
 import { guardarPerfilAction, type GuardarPerfilState } from "./actions";
 
 type ColorOpcion = "verde" | "amarillo" | "azul" | "rojo";
@@ -164,7 +165,10 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
     undefined,
   );
 
-  const [fechaNacimiento, setFechaNacimiento] = useState(perfil?.fechaNacimiento ?? "");
+  const fechaGuardada = partirFechaNacimiento(perfil?.fechaNacimiento);
+  const [dia, setDia] = useState(fechaGuardada.dia);
+  const [mes, setMes] = useState(fechaGuardada.mes);
+  const [anio, setAnio] = useState(fechaGuardada.anio);
   const [peso, setPeso] = useState(perfil ? String(perfil.peso) : "");
   const [altura, setAltura] = useState(perfil ? String(perfil.altura) : "");
 
@@ -189,17 +193,71 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
   const [horasDeseadas, setHorasDeseadas] = useState(perfil ? String(perfil.horasDeseadas) : "");
   const [comentariosAdicionales, setComentariosAdicionales] = useState(perfil?.comentariosAdicionales ?? "");
 
+  // Sólo se avisa cuando los tres campos están completos: mientras se escribe
+  // "1" de "14" la fecha todavía no es inválida, es incompleta.
+  const fechaIncompleta =
+    Boolean(dia && mes && anio) && componerFechaNacimiento(dia, mes, anio) === null;
+
   return (
     <form action={action} className="flex flex-col gap-4">
       <Pregunta numero={1} texto="¿Cuál es tu fecha de nacimiento?">
-        <input
-          type="date"
-          name="fechaNacimiento"
-          required
-          value={fechaNacimiento}
-          onChange={(e) => setFechaNacimiento(e.target.value)}
-          className={CAMPO_CLASE}
-        />
+        {/* Tres campos y no un `<input type="date">`: en el celular el
+            calendario nativo arranca en hoy y hay que retroceder décadas para
+            una fecha que la persona ya sabe de memoria. El mes va como lista
+            porque es lo único ambiguo (14/11 contra 11/14). */}
+        <div className="flex gap-3">
+          <label className="flex w-20 shrink-0 flex-col gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Día</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              name="nacimientoDia"
+              autoComplete="bday-day"
+              maxLength={2}
+              required
+              placeholder="14"
+              value={dia}
+              onChange={(e) => setDia(e.target.value.replace(/\D/g, ""))}
+              className={CAMPO_CLASE}
+            />
+          </label>
+          <label className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Mes</span>
+            <select
+              required
+              name="nacimientoMes"
+              autoComplete="bday-month"
+              value={mes}
+              onChange={(e) => setMes(e.target.value)}
+              className={`${CAMPO_CLASE} ${mes ? "" : "text-muted"}`}
+            >
+              <option value="">Elegí…</option>
+              {MESES.map((nombre, i) => (
+                <option key={nombre} value={i + 1}>
+                  {nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex w-24 shrink-0 flex-col gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Año</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              name="nacimientoAnio"
+              autoComplete="bday-year"
+              maxLength={4}
+              required
+              placeholder="2002"
+              value={anio}
+              onChange={(e) => setAnio(e.target.value.replace(/\D/g, ""))}
+              className={CAMPO_CLASE}
+            />
+          </label>
+        </div>
+        {fechaIncompleta && (
+          <p className="text-xs text-danger">Esa fecha no existe. Revisá el día, el mes y el año.</p>
+        )}
       </Pregunta>
 
       <Pregunta numero={2} texto="¿Cuál es tu peso y tu altura?">

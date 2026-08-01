@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAlumnoActual } from "@/lib/alumnos";
+import { componerFechaNacimiento } from "@/lib/fecha";
 import { createClient } from "@/lib/supabase/server";
 
 export type GuardarPerfilState = { ok: false; error: string } | undefined;
@@ -48,7 +49,14 @@ export async function guardarPerfilAction(
     return { ok: false, error: "Tu acceso fue desactivado. Consultá con el profe." };
   }
 
-  const fechaNacimiento = texto(formData, "fechaNacimiento");
+  // La fecha llega partida en tres campos (ver CuestionarioForm) y se arma acá,
+  // con el mismo helper que usa el formulario: el cliente avisa, pero el que
+  // decide si la fecha existe es el servidor.
+  const fechaNacimiento = componerFechaNacimiento(
+    texto(formData, "nacimientoDia"),
+    texto(formData, "nacimientoMes"),
+    texto(formData, "nacimientoAnio"),
+  );
   const peso = numero(formData, "peso");
   const altura = numero(formData, "altura");
   const condicionMedica = siNo(formData, "condicionMedica");
@@ -67,7 +75,7 @@ export async function guardarPerfilAction(
   const horasDeseadas = numero(formData, "horasDeseadas");
   const comentariosAdicionales = texto(formData, "comentariosAdicionales");
 
-  if (!fechaNacimiento) return { ok: false, error: "Falta tu fecha de nacimiento." };
+  if (!fechaNacimiento) return { ok: false, error: "Revisá tu fecha de nacimiento: esa fecha no existe." };
   if (!peso || peso <= 0) return { ok: false, error: "Falta tu peso." };
   if (!altura || altura <= 0) return { ok: false, error: "Falta tu altura." };
   if (condicionMedica === null) {

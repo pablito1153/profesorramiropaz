@@ -130,3 +130,58 @@ export function fechaCorta(fecha: string): string {
 export function anioActual(): number {
   return hoyArgentina().getFullYear();
 }
+
+export const MESES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+] as const;
+
+/** El año más viejo que se acepta como nacimiento. Nadie que entrene nació antes. */
+const ANIO_MINIMO = 1900;
+
+/** Días que tiene un mes (1-12) de un año, contemplando los bisiestos. */
+export function diasDelMes(mes: number, anio: number): number {
+  return new Date(anio, mes, 0).getDate();
+}
+
+/**
+ * Arma la fecha de nacimiento en el formato `yyyy-mm-dd` que guarda la base, o
+ * devuelve null si las partes no forman una fecha real. Rechaza el 31 de
+ * febrero y el 29 de febrero de un año no bisiesto, que es justamente lo que
+ * tres campos sueltos permiten tipear y un `<input type="date">` no.
+ *
+ * La usan el formulario (para avisar mientras se escribe) y el server action
+ * (que es el que decide), así que no pueden discrepar.
+ */
+export function componerFechaNacimiento(dia: string, mes: string, anio: string): string | null {
+  const d = Number(dia);
+  const m = Number(mes);
+  const a = Number(anio);
+  if (!Number.isInteger(d) || !Number.isInteger(m) || !Number.isInteger(a)) return null;
+  if (m < 1 || m > 12) return null;
+  if (a < ANIO_MINIMO || a > anioActual()) return null;
+  if (d < 1 || d > diasDelMes(m, a)) return null;
+
+  return `${a}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/** El camino inverso, para precargar los tres campos con lo ya guardado. */
+export function partirFechaNacimiento(fecha: string | null | undefined): {
+  dia: string;
+  mes: string;
+  anio: string;
+} {
+  const partes = (fecha ?? "").split("-");
+  if (partes.length !== 3) return { dia: "", mes: "", anio: "" };
+  return { dia: String(Number(partes[2])), mes: String(Number(partes[1])), anio: partes[0] };
+}
