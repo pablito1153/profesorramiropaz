@@ -85,6 +85,11 @@ export function EditorPlantilla({
   const borradorParaGuardar =
     tipo === "bloque" ? borrador.map((b) => ({ ...b, nombre: nombre.trim() || b.nombre })) : borrador;
 
+  // Aplicar una plantilla desde el cajón suma un bloque al final, y una
+  // plantilla de bloque es uno solo: en ese modo directamente no se ofrecen.
+  const plantillasDelCajon = tipo === "dia" ? plantillas : [];
+  const plantillasDiaDelCajon = tipo === "dia" ? plantillasDia : [];
+
   const queEs = tipo === "bloque" ? "plantilla de bloque" : "plantilla de día";
   const titulo = plantillaId
     ? `Editando ${queEs}`
@@ -118,7 +123,9 @@ export function EditorPlantilla({
 
       <BarraGuardado
         hayCambios={hayCambios}
-        guardando={guardando}
+        // Se guardó y estamos yendo a la lista: sigue bloqueado para que un
+        // segundo click no cree una plantilla igual al lado de la primera.
+        guardando={guardando || Boolean(estado?.ok)}
         error={estado && !estado.ok ? estado.error : null}
         onDescartar={() => {
           setNombre(nombreInicial);
@@ -135,8 +142,8 @@ export function EditorPlantilla({
         masUtilizados={masUtilizados}
         // Sin alumno adelante no hay "ya entrenados": el cajón omite la sección.
         entrenados={[]}
-        plantillas={plantillas}
-        plantillasDia={plantillasDia}
+        plantillas={plantillasDelCajon}
+        plantillasDia={plantillasDiaDelCajon}
         formId={ID_FORM}
         onGuardar={enviar}
         camposOcultos={
