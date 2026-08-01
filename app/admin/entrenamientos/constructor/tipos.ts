@@ -1,6 +1,8 @@
 import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
 import { nombreParaBloqueNuevo as nombreParaBloqueNuevoFijo } from "@/lib/bloque-nombres";
 import type { TipoMedida } from "@/lib/repeticiones";
+import type { EjercicioPlantilla, Plantilla } from "@/lib/plantillas-admin";
+import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 
 export type Ejercicio = {
   id: string;
@@ -78,6 +80,51 @@ export function bloquesDesdePlan(bloques: BloquePlanificado[]): BloqueBorrador[]
           agrupadoConAnterior: e.agrupadoConAnterior,
         })),
     }));
+}
+
+/**
+ * Ejercicio de plantilla → tarjeta del borrador. `id: null` en todo: una
+ * plantilla se COPIA, nunca se referencia. Eso es lo que hace que aplicarla en
+ * la rutina de un alumno, o abrirla en el editor para partir de ella, no
+ * puedan tocar la plantilla original — no queda ningún hilo hasta ella.
+ */
+function ejercicioDesdePlantilla(e: EjercicioPlantilla): EjercicioBorrador {
+  return {
+    id: null,
+    clave: nuevaClave("ej"),
+    ejercicioId: e.ejercicioId,
+    nombre: e.nombre,
+    series: e.series,
+    repeticiones: e.repeticiones,
+    // Las observaciones son de la rutina de un alumno concreto, no de la plantilla.
+    observaciones: null,
+    porLado: e.porLado,
+    tipoMedida: e.tipoMedida,
+    sinPeso: e.sinPeso,
+    agrupadoConAnterior: e.agrupadoConAnterior,
+  };
+}
+
+/** Una plantilla de bloque entra al borrador como un único bloque, con su nombre. */
+export function bloquesDesdePlantilla(plantilla: Plantilla): BloqueBorrador[] {
+  return [
+    {
+      id: null,
+      clave: nuevaClave("bloque"),
+      nombre: plantilla.nombre,
+      ejercicios: plantilla.ejercicios.map(ejercicioDesdePlantilla),
+    },
+  ];
+}
+
+/** Una plantilla de día entra como todos sus bloques, preservando nombre y orden. */
+export function bloquesDesdePlantillaDia(plantilla: PlantillaDia): BloqueBorrador[] {
+  return plantilla.bloques.map((b) => ({
+    id: null,
+    clave: nuevaClave("bloque"),
+    nombre: b.nombre,
+    ejercicios: b.ejercicios.map(ejercicioDesdePlantilla),
+  }));
 }
 
 /** Payload que viaja al server action (y de ahí al RPC). Sin `clave`: es sólo de React. */
