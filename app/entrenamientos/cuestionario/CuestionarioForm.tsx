@@ -221,7 +221,10 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
               className={CAMPO_CLASE}
             />
           </label>
-          <label className="flex min-w-0 flex-1 flex-col gap-1.5">
+          {/* Crece sólo hasta lo que necesita "Septiembre": sin el tope se
+              come todo el sobrante y queda desproporcionado contra día y año.
+              En pantallas chicas sigue llenando, que ahí sí hace falta. */}
+          <label className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-[11rem]">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Mes</span>
             <select
               required
