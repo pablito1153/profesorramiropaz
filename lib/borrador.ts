@@ -1,0 +1,132 @@
+import type { BloqueBorradorPayload } from "./rutina-admin";
+import {
+  parsearTipoMedida,
+  repeticionesValidas,
+  sanearRepeticiones,
+  seriesCoincideConRepeticiones,
+  type TipoMedida,
+} from "./repeticiones";
+
+/**
+ * Validación de lo que manda el editor de bloques. Vive acá y no en un
+ * `"use server"` porque de esos archivos sólo se pueden exportar funciones
+ * async: la comparten el guardado del día de un alumno y el de las plantillas,
+ * que mandan exactamente la misma forma serializada (ver `serializarBorrador`).
+ *
+ * Todo lo que llega del cliente es sospechoso: se revisa tipo por tipo y ante
+ * cualquier cosa rara se devuelve `null` en vez de intentar arreglarlo.
+ */
+export function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
+  let datos: unknown;
+  try {
+    datos = JSON.parse(crudo);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(datos)) return null;
+
+  const bloques: BloqueBorradorPayload[] = [];
+  for (const bloque of datos) {
+    if (typeof bloque !== "object" || bloque === null) return null;
+    const b = bloque as Record<string, unknown>;
+    if (b.id !== null && typeof b.id !== "string") return null;
+    if (typeof b.nombre !== "string") return null;
+    if (!Array.isArray(b.ejercicios)) return null;
+
+    const ejercicios: BloqueBorradorPayload["ejercicios"] = [];
+    for (const ejercicio of b.ejercicios) {
+      if (typeof ejercicio !== "object" || ejercicio === null) return null;
+      const e = ejercicio as Record<string, unknown>;
+      if (e.id !== null && typeof e.id !== "string") return null;
+      if (typeof e.ejercicioId !== "string" || !e.ejercicioId) return null;
+      const series = Number(e.series);
+      const repeticiones = sanearRepeticiones(String(e.repeticiones ?? ""));
+      if (!Number.isInteger(series) || series <= 0) return null;
+      if (!repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) return null;
+      if (e.observaciones !== null && typeof e.observaciones !== "string") return null;
+      const tipoMedida = parsearTipoMedida(e.tipoMedida);
+      if (!tipoMedida) return null;
+      if (typeof e.porLado !== "boolean") return null;
+      if (typeof e.sinPeso !== "boolean") return null;
+      if (typeof e.agrupadoConAnterior !== "boolean") return null;
+
+      ejercicios.push({
+        id: (e.id as string | null) ?? null,
+        ejercicioId: e.ejercicioId,
+        series,
+        repeticiones,
+        observaciones: (e.observaciones as string | null) ?? null,
+        porLado: e.porLado,
+        tipoMedida,
+        sinPeso: e.sinPeso,
+        agrupadoConAnterior: e.agrupadoConAnterior,
+      });
+    }
+
+    bloques.push({ id: (b.id as string | null) ?? null, nombre: b.nombre, ejercicios });
+  }
+  return bloques;
+}
+
+export type EjercicioPlantillaParseado = {
+  ejercicioId: string;
+  series: number;
+  repeticiones: string;
+  porLado: boolean;
+  tipoMedida: TipoMedida;
+  sinPeso: boolean;
+  agrupadoConAnterior: boolean;
+};
+
+/** Valida la lista de ejercicios de un bloque que se quiere guardar como plantilla. */
+export function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaParseado[] | null {
+  let datos: unknown;
+  try {
+    datos = JSON.parse(crudo);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(datos)) return null;
+
+  const ejercicios: EjercicioPlantillaParseado[] = [];
+  for (const item of datos) {
+    if (typeof item !== "object" || item === null) return null;
+    const e = item as Record<string, unknown>;
+    if (typeof e.ejercicioId !== "string" || !e.ejercicioId) return null;
+    const series = Number(e.series);
+    const repeticiones = sanearRepeticiones(String(e.repeticiones ?? ""));
+    if (!Number.isInteger(series) || series <= 0) return null;
+    if (!repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) return null;
+    const tipoMedida = parsearTipoMedida(e.tipoMedida);
+    if (!tipoMedida) return null;
+    if (typeof e.porLado !== "boolean") return null;
+    if (typeof e.sinPeso !== "boolean") return null;
+    if (typeof e.agrupadoConAnterior !== "boolean") return null;
+    ejercicios.push({
+      ejercicioId: e.ejercicioId,
+      series,
+      repeticiones,
+      porLado: e.porLado,
+      tipoMedida,
+      sinPeso: e.sinPeso,
+      agrupadoConAnterior: e.agrupadoConAnterior,
+    });
+  }
+  return ejercicios;
+}
+
+/** Los bloques del payload en la forma que esperan las plantillas: sin ids ni observaciones. */
+export function bloquesParaPlantilla(bloques: BloqueBorradorPayload[]) {
+  return bloques.map((b) => ({
+    nombre: b.nombre,
+    ejercicios: b.ejercicios.map((e) => ({
+      ejercicioId: e.ejercicioId,
+      series: e.series,
+      repeticiones: e.repeticiones,
+      porLado: e.porLado,
+      tipoMedida: e.tipoMedida,
+      sinPeso: e.sinPeso,
+      agrupadoConAnterior: e.agrupadoConAnterior,
+    })),
+  }));
+}

@@ -19,8 +19,8 @@ import {
   obtenerRutinaAlumno,
   reabrirDia,
   renombrarDia,
-  type BloqueBorradorPayload,
 } from "@/lib/rutina-admin";
+import { bloquesParaPlantilla, parsearBorrador, parsearEjerciciosPlantilla } from "@/lib/borrador";
 import { crearPlantillaDesdeEjercicios, listarPlantillas, obtenerPlantillaPorId, type Plantilla } from "@/lib/plantillas-admin";
 import {
   crearPlantillaDiaDesdeBloques,
@@ -29,13 +29,6 @@ import {
   type PlantillaDia,
 } from "@/lib/plantillas-dia-admin";
 import type { BloquePlanificado } from "@/lib/rutinas";
-import {
-  parsearTipoMedida,
-  repeticionesValidas,
-  sanearRepeticiones,
-  seriesCoincideConRepeticiones,
-  type TipoMedida,
-} from "@/lib/repeticiones";
 
 export async function listarAlumnosAction() {
   if (!(await getAdminActual())) return [];
@@ -82,59 +75,6 @@ export type GuardarRutinaDiaState =
   | { ok: true; bloques: BloquePlanificado[] }
   | { ok: false; error: string }
   | undefined;
-
-/** Valida la forma del borrador que llega serializado del constructor. */
-function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
-  let datos: unknown;
-  try {
-    datos = JSON.parse(crudo);
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(datos)) return null;
-
-  const bloques: BloqueBorradorPayload[] = [];
-  for (const bloque of datos) {
-    if (typeof bloque !== "object" || bloque === null) return null;
-    const b = bloque as Record<string, unknown>;
-    if (b.id !== null && typeof b.id !== "string") return null;
-    if (typeof b.nombre !== "string") return null;
-    if (!Array.isArray(b.ejercicios)) return null;
-
-    const ejercicios: BloqueBorradorPayload["ejercicios"] = [];
-    for (const ejercicio of b.ejercicios) {
-      if (typeof ejercicio !== "object" || ejercicio === null) return null;
-      const e = ejercicio as Record<string, unknown>;
-      if (e.id !== null && typeof e.id !== "string") return null;
-      if (typeof e.ejercicioId !== "string" || !e.ejercicioId) return null;
-      const series = Number(e.series);
-      const repeticiones = sanearRepeticiones(String(e.repeticiones ?? ""));
-      if (!Number.isInteger(series) || series <= 0) return null;
-      if (!repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) return null;
-      if (e.observaciones !== null && typeof e.observaciones !== "string") return null;
-      const tipoMedida = parsearTipoMedida(e.tipoMedida);
-      if (!tipoMedida) return null;
-      if (typeof e.porLado !== "boolean") return null;
-      if (typeof e.sinPeso !== "boolean") return null;
-      if (typeof e.agrupadoConAnterior !== "boolean") return null;
-
-      ejercicios.push({
-        id: (e.id as string | null) ?? null,
-        ejercicioId: e.ejercicioId,
-        series,
-        repeticiones,
-        observaciones: (e.observaciones as string | null) ?? null,
-        porLado: e.porLado,
-        tipoMedida,
-        sinPeso: e.sinPeso,
-        agrupadoConAnterior: e.agrupadoConAnterior,
-      });
-    }
-
-    bloques.push({ id: (b.id as string | null) ?? null, nombre: b.nombre, ejercicios });
-  }
-  return bloques;
-}
 
 /**
  * Única mutación del constructor de rutinas: recibe el borrador completo del
@@ -277,53 +217,6 @@ export async function eliminarDiaAction(alumnoId: string, diaId: string): Promis
   return { ok: true };
 }
 
-/** Valida la lista de ejercicios de un bloque que se quiere guardar como plantilla. */
-type EjercicioPlantillaParseado = {
-  ejercicioId: string;
-  series: number;
-  repeticiones: string;
-  porLado: boolean;
-  tipoMedida: TipoMedida;
-  sinPeso: boolean;
-  agrupadoConAnterior: boolean;
-};
-
-function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaParseado[] | null {
-  let datos: unknown;
-  try {
-    datos = JSON.parse(crudo);
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(datos)) return null;
-
-  const ejercicios: EjercicioPlantillaParseado[] = [];
-  for (const item of datos) {
-    if (typeof item !== "object" || item === null) return null;
-    const e = item as Record<string, unknown>;
-    if (typeof e.ejercicioId !== "string" || !e.ejercicioId) return null;
-    const series = Number(e.series);
-    const repeticiones = sanearRepeticiones(String(e.repeticiones ?? ""));
-    if (!Number.isInteger(series) || series <= 0) return null;
-    if (!repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) return null;
-    const tipoMedida = parsearTipoMedida(e.tipoMedida);
-    if (!tipoMedida) return null;
-    if (typeof e.porLado !== "boolean") return null;
-    if (typeof e.sinPeso !== "boolean") return null;
-    if (typeof e.agrupadoConAnterior !== "boolean") return null;
-    ejercicios.push({
-      ejercicioId: e.ejercicioId,
-      series,
-      repeticiones,
-      porLado: e.porLado,
-      tipoMedida,
-      sinPeso: e.sinPeso,
-      agrupadoConAnterior: e.agrupadoConAnterior,
-    });
-  }
-  return ejercicios;
-}
-
 export type CrearPlantillaDesdeBloqueState =
   | { ok: true; plantilla: Plantilla }
   | { ok: false; error: string }
@@ -385,21 +278,7 @@ export async function crearPlantillaDiaDesdeDiaAction(
   const bloques = parsearBorrador(crudo);
   if (!bloques) return { ok: false, error: "El día llegó incompleto o mal formado." };
 
-  const resultado = await crearPlantillaDiaDesdeBloques(
-    nombre,
-    bloques.map((b) => ({
-      nombre: b.nombre,
-      ejercicios: b.ejercicios.map((e) => ({
-        ejercicioId: e.ejercicioId,
-        series: e.series,
-        repeticiones: e.repeticiones,
-        porLado: e.porLado,
-        tipoMedida: e.tipoMedida,
-        sinPeso: e.sinPeso,
-        agrupadoConAnterior: e.agrupadoConAnterior,
-      })),
-    })),
-  );
+  const resultado = await crearPlantillaDiaDesdeBloques(nombre, bloquesParaPlantilla(bloques));
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   const plantilla = await obtenerPlantillaDiaPorId(resultado.id);

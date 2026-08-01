@@ -3,12 +3,15 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, LogOut } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
 import { logout } from "@/app/admin/login/actions";
-import { GestionPlantillas } from "./GestionPlantillas";
-import { GestionPlantillasDia } from "./GestionPlantillasDia";
+import { listarPlantillas } from "@/lib/plantillas-admin";
+import { listarPlantillasDia } from "@/lib/plantillas-dia-admin";
+import { PanelPlantillas } from "./PanelPlantillas";
 
 export default async function AdminPlantillasPage() {
   const admin = await getAdminActual();
   if (!admin) redirect("/admin/login");
+
+  const [plantillas, plantillasDia] = await Promise.all([listarPlantillas(), listarPlantillasDia()]);
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-3xl xl:max-w-5xl">
@@ -41,36 +44,7 @@ export default async function AdminPlantillasPage() {
           </p>
         </header>
 
-        <div className="flex flex-col gap-8 xl:flex-row xl:items-start xl:gap-10">
-          <div className="flex flex-1 flex-col gap-6 xl:min-w-0">
-            <div className="flex flex-col gap-3">
-              <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
-                Plantillas de bloque
-              </h2>
-              <p className="text-sm text-body">
-                Un grupo de ejercicios reutilizable (ej: &quot;Calentamiento tren superior&quot;). Al aplicarla en
-                el constructor, se carga como un bloque más, suelto y editable, sin depender de la plantilla
-                original.
-              </p>
-            </div>
-
-            <GestionPlantillas />
-          </div>
-
-          <div className="flex flex-1 flex-col gap-6 border-t border-surface-high pt-8 xl:min-w-0 xl:border-l xl:border-t-0 xl:pl-10 xl:pt-0">
-            <div className="flex flex-col gap-3">
-              <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
-                Plantillas de día
-              </h2>
-              <p className="text-sm text-body">
-                Días completos guardados desde el constructor de rutinas de un alumno (&quot;Guardar día como
-                plantilla&quot;), con todos sus bloques. Acá sólo se ven, renombran y borran.
-              </p>
-            </div>
-
-            <GestionPlantillasDia />
-          </div>
-        </div>
+        <PanelPlantillas plantillasIniciales={plantillas} plantillasDiaIniciales={plantillasDia} />
       </div>
     </main>
   );

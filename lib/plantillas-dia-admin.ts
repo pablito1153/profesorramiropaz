@@ -104,60 +104,43 @@ export async function obtenerPlantillaDiaPorId(id: string): Promise<PlantillaDia
   return data ? mapearFilaPlantillaDia(data as never) : null;
 }
 
+/** Los bloques de un día tal como llegan del editor, ya validados. */
+export type BloquePlantillaDiaPayload = {
+  nombre: string;
+  ejercicios: {
+    ejercicioId: string;
+    series: number;
+    repeticiones: string;
+    porLado: boolean;
+    tipoMedida: TipoMedida;
+    sinPeso: boolean;
+    agrupadoConAnterior: boolean;
+  }[];
+};
+
 /**
- * Crea una plantilla de día completo a partir de los bloques ya resueltos del
- * constructor (típicamente el borrador entero de un día que salió bien).
- * A diferencia de las plantillas de bloque, acá se preserva la agrupación en
- * bloques con su nombre y orden. Si falla algo a mitad de camino, borra la
- * plantilla recién creada para no dejarla huérfana.
+ * Inserta los bloques de una plantilla de día con sus ejercicios, numerando
+ * el orden por posición. Lo comparten crear y reemplazar, así no se pueden
+ * desincronizar cuando se agregue una columna.
  */
-export async function crearPlantillaDiaDesdeBloques(
-  nombre: string,
-  bloques: {
-    nombre: string;
-    ejercicios: {
-      ejercicioId: string;
-      series: number;
-      repeticiones: string;
-      porLado: boolean;
-      tipoMedida: TipoMedida;
-      sinPeso: boolean;
-      agrupadoConAnterior: boolean;
-    }[];
-  }[],
-): Promise<{ id: string } | { error: string }> {
-  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
-  const bloquesConEjercicios = bloques.filter((b) => b.ejercicios.length > 0);
-  if (bloquesConEjercicios.length === 0) return { error: "El día no tiene ejercicios cargados." };
-
-  const { data: plantilla, error: errorPlantilla } = await supabaseAdmin
-    .from("plantillas_dia")
-    .insert({ nombre })
-    .select("id")
-    .single();
-  if (errorPlantilla || !plantilla) return { error: "No se pudo crear la plantilla." };
-
-  const deshacer = async () => {
-    await supabaseAdmin!.from("plantillas_dia").delete().eq("id", plantilla.id);
-  };
-
-  const filasBloques = bloquesConEjercicios.map((b, i) => ({
-    plantilla_dia_id: plantilla.id,
+async function insertarBloquesPlantillaDia(
+  plantillaDiaId: string,
+  bloques: BloquePlantillaDiaPayload[],
+): Promise<{ error: string } | null> {
+  const filasBloques = bloques.map((b, i) => ({
+    plantilla_dia_id: plantillaDiaId,
     nombre: b.nombre,
     orden: i + 1,
   }));
 
-  const { data: bloquesCreados, error: errorBloques } = await supabaseAdmin
+  const { data: bloquesCreados, error: errorBloques } = await supabaseAdmin!
     .from("plantilla_dia_bloques")
     .insert(filasBloques)
     .select("id, orden");
-  if (errorBloques || !bloquesCreados) {
-    await deshacer();
-    return { error: "No se pudieron guardar los bloques de la plantilla." };
-  }
+  if (errorBloques || !bloquesCreados) return { error: "No se pudieron guardar los bloques de la plantilla." };
 
   const bloqueIdPorOrden = new Map(bloquesCreados.map((b) => [b.orden, b.id]));
-  const filasEjercicios = bloquesConEjercicios.flatMap((b, i) => {
+  const filasEjercicios = bloques.flatMap((b, i) => {
     const bloqueId = bloqueIdPorOrden.get(i + 1);
     return b.ejercicios.map((e, j) => ({
       plantilla_dia_bloque_id: bloqueId,
@@ -172,13 +155,76 @@ export async function crearPlantillaDiaDesdeBloques(
     }));
   });
 
-  const { error: errorEjercicios } = await supabaseAdmin.from("plantilla_dia_ejercicios").insert(filasEjercicios);
-  if (errorEjercicios) {
-    await deshacer();
-    return { error: "No se pudieron guardar los ejercicios de la plantilla." };
+  const { error: errorEjercicios } = await supabaseAdmin!
+    .from("plantilla_dia_ejercicios")
+    .insert(filasEjercicios);
+  return errorEjercicios ? { error: "No se pudieron guardar los ejercicios de la plantilla." } : null;
+}
+
+/**
+ * Crea una plantilla de día completo a partir de los bloques ya resueltos del
+ * constructor (típicamente el borrador entero de un día que salió bien).
+ * A diferencia de las plantillas de bloque, acá se preserva la agrupación en
+ * bloques con su nombre y orden. Si falla algo a mitad de camino, borra la
+ * plantilla recién creada para no dejarla huérfana.
+ */
+export async function crearPlantillaDiaDesdeBloques(
+  nombre: string,
+  bloques: BloquePlantillaDiaPayload[],
+): Promise<{ id: string } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  const bloquesConEjercicios = bloques.filter((b) => b.ejercicios.length > 0);
+  if (bloquesConEjercicios.length === 0) return { error: "El día no tiene ejercicios cargados." };
+
+  const { data: plantilla, error: errorPlantilla } = await supabaseAdmin
+    .from("plantillas_dia")
+    .insert({ nombre })
+    .select("id")
+    .single();
+  if (errorPlantilla || !plantilla) return { error: "No se pudo crear la plantilla." };
+
+  const fallo = await insertarBloquesPlantillaDia(plantilla.id, bloquesConEjercicios);
+  if (fallo) {
+    await supabaseAdmin.from("plantillas_dia").delete().eq("id", plantilla.id);
+    return fallo;
   }
 
   return { id: plantilla.id };
+}
+
+/**
+ * Pisa el contenido de una plantilla de día existente. Borra y reinserta:
+ * bloques y ejercicios de una plantilla no tienen identidad propia y nadie
+ * los referencia — al aplicar la plantilla en la rutina de un alumno se copia
+ * todo con id nuevo (ver `bloquesDesdePlantillaDia`), así que editar una
+ * plantilla no puede tocar ninguna rutina ya asignada.
+ *
+ * El borrado de los bloques cascadea a sus ejercicios (FK ON DELETE CASCADE).
+ * Si la reinserción falla, la plantilla queda renombrada y vacía; se avisa,
+ * porque no hay transacción disponible desde el cliente.
+ */
+export async function reemplazarPlantillaDia(
+  id: string,
+  nombre: string,
+  bloques: BloquePlantillaDiaPayload[],
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  const bloquesConEjercicios = bloques.filter((b) => b.ejercicios.length > 0);
+  if (bloquesConEjercicios.length === 0) return { error: "El día no tiene ejercicios cargados." };
+
+  const { error: errorNombre } = await supabaseAdmin.from("plantillas_dia").update({ nombre }).eq("id", id);
+  if (errorNombre) return { error: "No se pudo guardar la plantilla." };
+
+  const { error: errorBorrado } = await supabaseAdmin
+    .from("plantilla_dia_bloques")
+    .delete()
+    .eq("plantilla_dia_id", id);
+  if (errorBorrado) return { error: "No se pudo guardar la plantilla." };
+
+  const fallo = await insertarBloquesPlantillaDia(id, bloquesConEjercicios);
+  if (fallo) return { error: "La plantilla quedó vacía: no se pudieron guardar los bloques." };
+
+  return { ok: true };
 }
 
 export async function renombrarPlantillaDia(id: string, nombre: string): Promise<{ ok: true } | { error: string }> {

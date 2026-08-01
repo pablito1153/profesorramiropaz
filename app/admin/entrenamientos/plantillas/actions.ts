@@ -2,24 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
-import { listarEjercicios } from "@/lib/rutina-admin";
 import {
-  agregarEjercicioPlantilla,
-  crearPlantilla,
-  editarEjercicioPlantilla,
-  eliminarEjercicioPlantilla,
+  crearPlantillaDesdeEjercicios,
   eliminarPlantilla,
   listarPlantillas,
+  reemplazarPlantilla,
   renombrarPlantilla,
 } from "@/lib/plantillas-admin";
-import { eliminarPlantillaDia, listarPlantillasDia, renombrarPlantillaDia } from "@/lib/plantillas-dia-admin";
 import {
-  parsearTipoMedida,
-  repeticionesValidas,
-  sanearRepeticiones,
-  seriesCoincideConRepeticiones,
-  type TipoMedida,
-} from "@/lib/repeticiones";
+  crearPlantillaDiaDesdeBloques,
+  eliminarPlantillaDia,
+  listarPlantillasDia,
+  reemplazarPlantillaDia,
+  renombrarPlantillaDia,
+} from "@/lib/plantillas-dia-admin";
+import { bloquesParaPlantilla, parsearBorrador } from "@/lib/borrador";
 
 export async function listarPlantillasAction() {
   if (!(await getAdminActual())) return [];
@@ -31,27 +28,65 @@ export async function listarPlantillasDiaAction() {
   return listarPlantillasDia();
 }
 
-export async function listarEjerciciosAction() {
-  if (!(await getAdminActual())) return [];
-  return listarEjercicios();
-}
+export type GuardarPlantillaState =
+  | { ok: true; id: string }
+  | { ok: false; error: string }
+  | undefined;
 
-export type CrearPlantillaState = { ok: true } | { ok: false; error: string } | undefined;
-
-export async function crearPlantillaAction(
-  _state: CrearPlantillaState,
+/**
+ * Guardado único del editor de plantillas, para los cuatro casos: crear o
+ * pisar, de bloque o de día. El borrador llega con la misma forma serializada
+ * que el del día de un alumno, así que lo valida el mismo `parsearBorrador`.
+ *
+ * Sin `plantillaId` crea una plantilla nueva. Eso es lo que hace que "crear
+ * desde otra plantilla" no pueda tocar la original: el editor se abre con una
+ * copia y sin id, así que al guardar no hay a qué apuntar.
+ */
+export async function guardarPlantillaAction(
+  _state: GuardarPlantillaState,
   formData: FormData,
-): Promise<CrearPlantillaState> {
+): Promise<GuardarPlantillaState> {
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
+  const tipo = String(formData.get("tipo") ?? "");
+  const plantillaId = String(formData.get("plantillaId") ?? "").trim();
   const nombre = String(formData.get("nombre") ?? "").trim();
+  const crudo = String(formData.get("borrador") ?? "");
+
+  if (tipo !== "bloque" && tipo !== "dia") return { ok: false, error: "Tipo de plantilla inválido." };
   if (!nombre) return { ok: false, error: "Ponele un nombre a la plantilla." };
 
-  const resultado = await crearPlantilla(nombre);
+  const bloques = parsearBorrador(crudo);
+  if (!bloques) return { ok: false, error: "La plantilla llegó incompleta o mal formada." };
+
+  const paraGuardar = bloquesParaPlantilla(bloques);
+
+  if (tipo === "dia") {
+    const resultado = plantillaId
+      ? await reemplazarPlantillaDia(plantillaId, nombre, paraGuardar)
+      : await crearPlantillaDiaDesdeBloques(nombre, paraGuardar);
+    if ("error" in resultado) return { ok: false, error: resultado.error };
+
+    revalidatePath("/admin/entrenamientos/plantillas");
+    return { ok: true, id: "id" in resultado ? resultado.id : plantillaId };
+  }
+
+  // Una plantilla de bloque es un solo grupo de ejercicios: el editor lo
+  // garantiza con `maxBloques={1}`, pero el chequeo va igual porque el payload
+  // llega del cliente.
+  const conEjercicios = paraGuardar.filter((b) => b.ejercicios.length > 0);
+  if (conEjercicios.length > 1) {
+    return { ok: false, error: "Una plantilla de bloque es un solo grupo de ejercicios." };
+  }
+  const ejercicios = conEjercicios[0]?.ejercicios ?? [];
+
+  const resultado = plantillaId
+    ? await reemplazarPlantilla(plantillaId, nombre, ejercicios)
+    : await crearPlantillaDesdeEjercicios(nombre, ejercicios);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/plantillas");
-  return { ok: true };
+  return { ok: true, id: "id" in resultado ? resultado.id : plantillaId };
 }
 
 export type AccionState = { ok: true } | { ok: false; error: string } | undefined;
@@ -96,73 +131,6 @@ export async function eliminarPlantillaDiaAction(id: string): Promise<AccionStat
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
   const resultado = await eliminarPlantillaDia(id);
-  if ("error" in resultado) return { ok: false, error: resultado.error };
-
-  revalidatePath("/admin/entrenamientos/plantillas");
-  return { ok: true };
-}
-
-export async function agregarEjercicioPlantillaAction(
-  _state: AccionState,
-  formData: FormData,
-): Promise<AccionState> {
-  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
-
-  const plantillaId = String(formData.get("plantillaId") ?? "");
-  const ejercicioId = String(formData.get("ejercicioId") ?? "");
-  const series = Number(formData.get("series"));
-  const repeticiones = sanearRepeticiones(String(formData.get("repeticiones") ?? ""));
-  const porLado = formData.get("porLado") === "1";
-  const tipoMedida = parsearTipoMedida(formData.get("tipoMedida"));
-  const sinPeso = formData.get("sinPeso") === "1";
-
-  if (!plantillaId || !ejercicioId) return { ok: false, error: "Faltan datos." };
-  if (!(series > 0) || !repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) {
-    return { ok: false, error: "Revisá las series y las repeticiones." };
-  }
-  if (!tipoMedida) return { ok: false, error: "Tipo de medida inválido." };
-
-  const resultado = await agregarEjercicioPlantilla(
-    plantillaId,
-    ejercicioId,
-    series,
-    repeticiones,
-    porLado,
-    tipoMedida,
-    sinPeso,
-  );
-  if ("error" in resultado) return { ok: false, error: resultado.error };
-
-  revalidatePath("/admin/entrenamientos/plantillas");
-  return { ok: true };
-}
-
-export async function editarEjercicioPlantillaAction(
-  id: string,
-  series: number,
-  repeticiones: string,
-  porLado: boolean,
-  tipoMedida: TipoMedida,
-  sinPeso: boolean,
-): Promise<AccionState> {
-  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
-
-  const repeticionesLimpias = sanearRepeticiones(repeticiones);
-  if (!(series > 0) || !repeticionesValidas(repeticionesLimpias) || !seriesCoincideConRepeticiones(series, repeticionesLimpias)) {
-    return { ok: false, error: "Revisá las series y las repeticiones." };
-  }
-
-  const resultado = await editarEjercicioPlantilla(id, series, repeticionesLimpias, porLado, tipoMedida, sinPeso);
-  if ("error" in resultado) return { ok: false, error: resultado.error };
-
-  revalidatePath("/admin/entrenamientos/plantillas");
-  return { ok: true };
-}
-
-export async function eliminarEjercicioPlantillaAction(id: string): Promise<AccionState> {
-  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
-
-  const resultado = await eliminarEjercicioPlantilla(id);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/plantillas");

@@ -85,12 +85,36 @@ export async function obtenerPlantillaPorId(id: string): Promise<Plantilla | nul
   return data ? mapearFilaPlantilla(data as never) : null;
 }
 
-export async function crearPlantilla(nombre: string): Promise<{ id: string } | { error: string }> {
-  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+/** Los ejercicios de un bloque tal como llegan del editor, ya validados. */
+export type EjercicioPlantillaPayload = {
+  ejercicioId: string;
+  series: number;
+  repeticiones: string;
+  porLado: boolean;
+  tipoMedida: TipoMedida;
+  sinPeso: boolean;
+  agrupadoConAnterior: boolean;
+};
 
-  const { data, error } = await supabaseAdmin.from("plantillas").insert({ nombre }).select("id").single();
-  if (error) return { error: "No se pudo crear la plantilla." };
-  return { id: data.id };
+/** Inserta los ejercicios de una plantilla numerando el orden por posición. Lo comparten crear y reemplazar. */
+async function insertarEjerciciosPlantilla(
+  plantillaId: string,
+  ejercicios: EjercicioPlantillaPayload[],
+): Promise<{ error: string } | null> {
+  const filas = ejercicios.map((e, i) => ({
+    plantilla_id: plantillaId,
+    ejercicio_id: e.ejercicioId,
+    series: e.series,
+    repeticiones: e.repeticiones,
+    orden: i + 1,
+    por_lado: e.porLado,
+    tipo_medida: e.tipoMedida,
+    sin_peso: e.sinPeso,
+    agrupado_con_anterior: e.agrupadoConAnterior,
+  }));
+
+  const { error } = await supabaseAdmin!.from("plantilla_ejercicios").insert(filas);
+  return error ? { error: "No se pudieron guardar los ejercicios de la plantilla." } : null;
 }
 
 /**
@@ -101,15 +125,7 @@ export async function crearPlantilla(nombre: string): Promise<{ id: string } | {
  */
 export async function crearPlantillaDesdeEjercicios(
   nombre: string,
-  ejercicios: {
-    ejercicioId: string;
-    series: number;
-    repeticiones: string;
-    porLado: boolean;
-    tipoMedida: TipoMedida;
-    sinPeso: boolean;
-    agrupadoConAnterior: boolean;
-  }[],
+  ejercicios: EjercicioPlantillaPayload[],
 ): Promise<{ id: string } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
   if (ejercicios.length === 0) return { error: "El bloque no tiene ejercicios." };
@@ -121,25 +137,44 @@ export async function crearPlantillaDesdeEjercicios(
     .single();
   if (errorPlantilla || !plantilla) return { error: "No se pudo crear la plantilla." };
 
-  const filas = ejercicios.map((e, i) => ({
-    plantilla_id: plantilla.id,
-    ejercicio_id: e.ejercicioId,
-    series: e.series,
-    repeticiones: e.repeticiones,
-    orden: i + 1,
-    por_lado: e.porLado,
-    tipo_medida: e.tipoMedida,
-    sin_peso: e.sinPeso,
-    agrupado_con_anterior: e.agrupadoConAnterior,
-  }));
-
-  const { error: errorEjercicios } = await supabaseAdmin.from("plantilla_ejercicios").insert(filas);
-  if (errorEjercicios) {
+  const fallo = await insertarEjerciciosPlantilla(plantilla.id, ejercicios);
+  if (fallo) {
     await supabaseAdmin.from("plantillas").delete().eq("id", plantilla.id);
-    return { error: "No se pudieron guardar los ejercicios de la plantilla." };
+    return fallo;
   }
 
   return { id: plantilla.id };
+}
+
+/**
+ * Pisa el contenido de una plantilla existente: renombra y cambia sus
+ * ejercicios por los que llegan. Borra y reinserta en vez de hacer un diff
+ * porque los ejercicios de una plantilla no tienen identidad propia — nadie
+ * los referencia, ni siquiera las rutinas que salieron de esta plantilla (al
+ * aplicarla se copia, ver `bloquesDesdePlantilla`).
+ *
+ * Si la reinserción falla, la plantilla queda renombrada y vacía. No hay
+ * transacción disponible desde el cliente y una plantilla no es un dato
+ * crítico (no afecta ninguna rutina ya asignada), así que se avisa y listo.
+ */
+export async function reemplazarPlantilla(
+  id: string,
+  nombre: string,
+  ejercicios: EjercicioPlantillaPayload[],
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  if (ejercicios.length === 0) return { error: "La plantilla no tiene ejercicios." };
+
+  const { error: errorNombre } = await supabaseAdmin.from("plantillas").update({ nombre }).eq("id", id);
+  if (errorNombre) return { error: "No se pudo guardar la plantilla." };
+
+  const { error: errorBorrado } = await supabaseAdmin.from("plantilla_ejercicios").delete().eq("plantilla_id", id);
+  if (errorBorrado) return { error: "No se pudo guardar la plantilla." };
+
+  const fallo = await insertarEjerciciosPlantilla(id, ejercicios);
+  if (fallo) return { error: "La plantilla quedó vacía: no se pudieron guardar los ejercicios." };
+
+  return { ok: true };
 }
 
 export async function renombrarPlantilla(id: string, nombre: string): Promise<{ ok: true } | { error: string }> {
@@ -155,66 +190,6 @@ export async function eliminarPlantilla(id: string): Promise<{ ok: true } | { er
 
   const { error } = await supabaseAdmin.from("plantillas").delete().eq("id", id);
   if (error) return { error: "No se pudo eliminar la plantilla." };
-  return { ok: true };
-}
-
-export async function agregarEjercicioPlantilla(
-  plantillaId: string,
-  ejercicioId: string,
-  series: number,
-  repeticiones: string,
-  porLado: boolean,
-  tipoMedida: TipoMedida,
-  sinPeso: boolean,
-): Promise<{ ok: true } | { error: string }> {
-  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
-
-  const { data: existentes } = await supabaseAdmin
-    .from("plantilla_ejercicios")
-    .select("orden")
-    .eq("plantilla_id", plantillaId)
-    .order("orden", { ascending: false })
-    .limit(1);
-
-  const siguienteOrden = (existentes?.[0]?.orden ?? 0) + 1;
-
-  const { error } = await supabaseAdmin.from("plantilla_ejercicios").insert({
-    plantilla_id: plantillaId,
-    ejercicio_id: ejercicioId,
-    series,
-    repeticiones,
-    orden: siguienteOrden,
-    por_lado: porLado,
-    tipo_medida: tipoMedida,
-    sin_peso: sinPeso,
-  });
-  if (error) return { error: "No se pudo agregar el ejercicio." };
-  return { ok: true };
-}
-
-export async function editarEjercicioPlantilla(
-  id: string,
-  series: number,
-  repeticiones: string,
-  porLado: boolean,
-  tipoMedida: TipoMedida,
-  sinPeso: boolean,
-): Promise<{ ok: true } | { error: string }> {
-  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
-
-  const { error } = await supabaseAdmin
-    .from("plantilla_ejercicios")
-    .update({ series, repeticiones, por_lado: porLado, tipo_medida: tipoMedida, sin_peso: sinPeso })
-    .eq("id", id);
-  if (error) return { error: "No se pudo actualizar." };
-  return { ok: true };
-}
-
-export async function eliminarEjercicioPlantilla(id: string): Promise<{ ok: true } | { error: string }> {
-  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
-
-  const { error } = await supabaseAdmin.from("plantilla_ejercicios").delete().eq("id", id);
-  if (error) return { error: "No se pudo eliminar." };
   return { ok: true };
 }
 
