@@ -18,7 +18,7 @@ Spec de referencia: `docs/superpowers/specs/2026-08-01-base-ejercicios-planilla-
 - **Colores:** tokens del `@theme` de `app/globals.css`. `blue`/`blue-light` son ROJOS.
 - **Verificación en cada task:** `npx tsc --noEmit -p tsconfig.json` y `npx eslint <archivos tocados>` limpios.
 - **Línea de base del repo:** `tsc` limpio · `npm test` 43 tests verdes · `npm run lint` con **2 errores PREEXISTENTES** (`app/turnos/page.tsx:69` y `app/admin/turnos/TurnosPanel.tsx:161`) + 4 warnings. No son de este trabajo.
-- **Datos de referencia (2026-08-01):** 977 ejercicios, 31 categorías, 407 sin categoría, 968 con video, 1 con imagen.
+- **Datos de referencia (2026-08-01):** 977 ejercicios, 44 categorías, 407 sin categoría, 968 con video, 1 con imagen.
 - **Commits:** en `main` local, sin push. Terminar cada mensaje con `Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>`.
 
 ---
@@ -74,7 +74,7 @@ Ojo con el orden: `ON DELETE SET NULL` dispara un `UPDATE` real sobre
 justo lo que se quiere.
 
 **Verification:**
-- [ ] `select count(*) from categorias` = 31.
+- [ ] `select count(*) from categorias` = 44.
 - [ ] `select count(*) from ejercicios where categoria is not null and categoria_id is null` = 0.
 - [ ] `select count(*) from ejercicios where categoria is null` = 407 (no se movió nadie).
 - [ ] Sobre una fila de prueba propia: escribir sólo `categoria` texto y ver que se completa `categoria_id`; escribir sólo `categoria_id` y ver que se completa el texto; borrar la categoría de prueba y ver que el ejercicio queda con las dos en null y **sigue existiendo**. Borrar todo lo de prueba.

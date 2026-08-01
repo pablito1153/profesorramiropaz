@@ -5,6 +5,8 @@ export type MediaEjercicio = { id: string; tipo: "imagen" | "youtube"; url: stri
 export type EjercicioConMedia = {
   id: string;
   nombre: string;
+  /** El id manda: `categoria` es su nombre, resuelto por el join, para mostrar. */
+  categoriaId: string | null;
   categoria: string | null;
   favorito: boolean;
   media: MediaEjercicio[];
@@ -32,56 +34,49 @@ export function extraerYoutubeId(url: string): string | null {
   return null;
 }
 
+type FilaEjercicio = {
+  id: string;
+  nombre: string;
+  favorito: boolean;
+  categorias: { id: string; nombre: string } | { id: string; nombre: string }[] | null;
+  ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string; orden: number }[] | null;
+};
+
+/** Exportada para poder probar el mapeo sin ir a la base. */
+export function mapearFilaEjercicio(fila: FilaEjercicio): EjercicioConMedia {
+  const categoria = Array.isArray(fila.categorias) ? fila.categorias[0] : fila.categorias;
+  return {
+    id: fila.id,
+    nombre: fila.nombre,
+    categoriaId: categoria?.id ?? null,
+    categoria: categoria?.nombre ?? null,
+    favorito: fila.favorito,
+    media: (fila.ejercicio_media ?? [])
+      .map((m) => ({ id: m.id, tipo: m.tipo, url: m.tipo === "imagen" ? urlPublica(m.valor) : m.valor, orden: m.orden }))
+      .sort((a, b) => a.orden - b.orden),
+  };
+}
+
 export async function listarEjerciciosConMedia(): Promise<EjercicioConMedia[]> {
   if (!supabaseAdmin) return [];
 
   const { data } = await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, favorito, ejercicio_media(id, tipo, valor, orden)")
+    .select("id, nombre, favorito, categorias(id, nombre), ejercicio_media(id, tipo, valor, orden)")
     .order("nombre");
 
-  return (data ?? []).map((row) => {
-    const r = row as {
-      id: string;
-      nombre: string;
-      categoria: string | null;
-      favorito: boolean;
-      ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string; orden: number }[] | null;
-    };
-    return {
-      id: r.id,
-      nombre: r.nombre,
-      categoria: r.categoria,
-      favorito: r.favorito,
-      media: (r.ejercicio_media ?? [])
-        .map((m) => ({ id: m.id, tipo: m.tipo, url: m.tipo === "imagen" ? urlPublica(m.valor) : m.valor, orden: m.orden }))
-        .sort((a, b) => a.orden - b.orden),
-    };
-  });
-}
-
-/** Categorías ya usadas por algún ejercicio, para sugerir autocompletado. */
-export async function listarCategorias(): Promise<string[]> {
-  if (!supabaseAdmin) return [];
-
-  const { data } = await supabaseAdmin
-    .from("ejercicios")
-    .select("categoria")
-    .not("categoria", "is", null)
-    .order("categoria");
-
-  return Array.from(new Set((data ?? []).map((r) => r.categoria as string).filter(Boolean)));
+  return (data ?? []).map((row) => mapearFilaEjercicio(row as never));
 }
 
 export async function crearEjercicio(
   nombre: string,
-  categoria: string | null,
+  categoriaId: string | null,
 ): Promise<{ id: string } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
   const { data, error } = await supabaseAdmin
     .from("ejercicios")
-    .insert({ nombre, categoria })
+    .insert({ nombre, categoria_id: categoriaId })
     .select("id")
     .single();
   if (error) {
@@ -95,17 +90,39 @@ export async function crearEjercicio(
 export async function editarEjercicio(
   id: string,
   nombre: string,
-  categoria: string | null,
+  categoriaId: string | null,
 ): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
-  const { error } = await supabaseAdmin.from("ejercicios").update({ nombre, categoria }).eq("id", id);
+  const { error } = await supabaseAdmin
+    .from("ejercicios")
+    .update({ nombre, categoria_id: categoriaId })
+    .eq("id", id);
   if (error) {
     return {
       error: error.code === "23505" ? "Ya existe un ejercicio con ese nombre." : "No se pudo actualizar.",
     };
   }
   return { ok: true };
+}
+
+/**
+ * Reemplaza el video de YouTube del ejercicio: la planilla muestra uno solo por
+ * fila (968 de 977 ejercicios tienen exactamente uno), así que editar esa celda
+ * pisa el que estuviera en vez de acumular.
+ */
+export async function reemplazarVideoYoutube(
+  ejercicioId: string,
+  url: string,
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const videoId = extraerYoutubeId(url);
+  if (!videoId) return { error: "Ese link de YouTube no es válido." };
+
+  await supabaseAdmin.from("ejercicio_media").delete().eq("ejercicio_id", ejercicioId).eq("tipo", "youtube");
+
+  return insertarMedia(ejercicioId, "youtube", videoId);
 }
 
 export async function alternarFavorito(id: string, favorito: boolean): Promise<{ ok: true } | { error: string }> {

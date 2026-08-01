@@ -9,6 +9,12 @@ const raiz = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   resolve: {
-    alias: { "@": raiz },
+    alias: {
+      "@": raiz,
+      // `server-only` existe para reventar si un módulo de servidor termina en
+      // el bundle del cliente. En los tests no hay bundle, así que se usa el
+      // mismo archivo vacío que Next resuelve en el servidor.
+      "server-only": path.join(raiz, "node_modules/server-only/empty.js"),
+    },
   },
 });

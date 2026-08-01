@@ -17,7 +17,7 @@ de un `distinct`, así que:
 - La página actual muestra los ejercicios como tarjetas desplegables: para ver
   la categoría de veinte ejercicios hay que abrir veinte tarjetas.
 
-Datos reales al 2026-08-01: **977 ejercicios**, 31 categorías, **407 ejercicios
+Datos reales al 2026-08-01: **977 ejercicios**, 44 categorías, **407 ejercicios
 (42%) sin categoría**, 968 con video de YouTube y **1 solo con imagen**.
 
 ## Alcance

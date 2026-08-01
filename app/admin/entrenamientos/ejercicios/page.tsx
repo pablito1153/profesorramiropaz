@@ -3,14 +3,18 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, LogOut } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
 import { logout } from "@/app/admin/login/actions";
-import { GestionEjercicios } from "./GestionEjercicios";
+import { listarEjerciciosConMedia } from "@/lib/ejercicios-admin";
+import { listarCategorias } from "@/lib/categorias-admin";
+import { PlanillaEjercicios } from "./PlanillaEjercicios";
 
 export default async function AdminEjerciciosPage() {
   const admin = await getAdminActual();
   if (!admin) redirect("/admin/login");
 
+  const [ejercicios, categorias] = await Promise.all([listarEjerciciosConMedia(), listarCategorias()]);
+
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-3xl">
+    <main className="w-full flex-1 px-4 py-8 sm:py-12 lg:px-6">
       <div className="flex flex-col gap-8">
         <header className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-4">
@@ -38,12 +42,12 @@ export default async function AdminEjerciciosPage() {
             </h1>
           </div>
           <p className="text-body">
-            Creá ejercicios y cargales fotos, videos o gifs de referencia. El alumno los va a ver
-            desde su panel de entrenamientos.
+            Toda la base en una planilla: categoría, nombre y video de cada ejercicio, editables en la misma
+            celda. El alumno ve estos videos desde su panel de entrenamientos.
           </p>
         </header>
 
-        <GestionEjercicios />
+        <PlanillaEjercicios ejerciciosIniciales={ejercicios} categoriasIniciales={categorias} />
       </div>
     </main>
   );

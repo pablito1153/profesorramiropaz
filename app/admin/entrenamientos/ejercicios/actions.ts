@@ -11,9 +11,15 @@ import {
   eliminarEjercicio,
   eliminarMedia,
   extraerYoutubeId,
-  listarCategorias,
   listarEjerciciosConMedia,
+  reemplazarVideoYoutube,
 } from "@/lib/ejercicios-admin";
+import {
+  crearCategoria,
+  eliminarCategoria,
+  listarCategorias,
+  renombrarCategoria,
+} from "@/lib/categorias-admin";
 
 export async function listarEjerciciosConMediaAction() {
   if (!(await getAdminActual())) return [];
@@ -34,14 +40,14 @@ export async function crearEjercicioAction(
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
   const nombre = String(formData.get("nombre") ?? "").trim();
-  const categoria = String(formData.get("categoria") ?? "").trim();
+  const categoriaId = String(formData.get("categoriaId") ?? "").trim();
   const youtubeUrl = String(formData.get("youtubeUrl") ?? "").trim();
   if (!nombre) return { ok: false, error: "Escribí un nombre." };
   if (youtubeUrl && !extraerYoutubeId(youtubeUrl)) {
     return { ok: false, error: "Ese link de YouTube no es válido." };
   }
 
-  const resultado = await crearEjercicio(nombre, categoria || null);
+  const resultado = await crearEjercicio(nombre, categoriaId || null);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   if (youtubeUrl) {
@@ -57,13 +63,76 @@ export async function crearEjercicioAction(
 
 export type AccionState = { ok: true } | { ok: false; error: string } | undefined;
 
-export async function editarEjercicioAction(id: string, nombre: string, categoria: string): Promise<AccionState> {
+export async function editarEjercicioAction(
+  id: string,
+  nombre: string,
+  categoriaId: string | null,
+): Promise<AccionState> {
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
-  const resultado = await editarEjercicio(id, nombre, categoria.trim() || null);
+  const limpio = nombre.trim();
+  if (!limpio) return { ok: false, error: "El nombre no puede estar vacío." };
+
+  const resultado = await editarEjercicio(id, limpio, categoriaId || null);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/ejercicios");
+  revalidatePath("/admin/entrenamientos");
+  return { ok: true };
+}
+
+/** Pisa el video de la fila. La planilla muestra uno solo por ejercicio. */
+export async function reemplazarVideoAction(ejercicioId: string, url: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!ejercicioId) return { ok: false, error: "Faltan datos." };
+
+  const resultado = await reemplazarVideoYoutube(ejercicioId, url.trim());
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/ejercicios");
+  revalidatePath("/entrenamientos");
+  return { ok: true };
+}
+
+export async function crearCategoriaAction(nombre: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const limpio = nombre.trim();
+  if (!limpio) return { ok: false, error: "Escribí un nombre." };
+
+  const resultado = await crearCategoria(limpio);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/ejercicios");
+  return { ok: true };
+}
+
+export async function renombrarCategoriaAction(id: string, nombre: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const limpio = nombre.trim();
+  if (!limpio) return { ok: false, error: "El nombre no puede estar vacío." };
+
+  const resultado = await renombrarCategoria(id, limpio);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/ejercicios");
+  revalidatePath("/admin/entrenamientos");
+  return { ok: true };
+}
+
+/**
+ * Los ejercicios de la categoría NO se borran: quedan huérfanos. Lo hace el
+ * `ON DELETE SET NULL` de la FK, no este código.
+ */
+export async function eliminarCategoriaAction(id: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const resultado = await eliminarCategoria(id);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/ejercicios");
+  revalidatePath("/admin/entrenamientos");
   return { ok: true };
 }
 
