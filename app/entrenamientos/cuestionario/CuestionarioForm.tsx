@@ -58,6 +58,13 @@ function Pregunta({
 const CAMPO_CLASE =
   "hover-field rounded-md bg-surface-high px-4 py-3 text-base text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light";
 
+/**
+ * Los tres campos de la fecha de nacimiento van con alto fijo: un `<select>`
+ * no calcula su altura igual que un `<input>`, así que con el mismo padding
+ * el mes quedaba más bajo que día y año y las tres cajas no alineaban.
+ */
+const ALTO_CAMPO_FECHA = "h-[3.25rem]";
+
 function SelectorColor<T extends string>({
   name,
   valor,
@@ -218,7 +225,7 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
               placeholder="14"
               value={dia}
               onChange={(e) => setDia(e.target.value.replace(/\D/g, ""))}
-              className={CAMPO_CLASE}
+              className={`${CAMPO_CLASE} ${ALTO_CAMPO_FECHA}`}
             />
           </label>
           {/* Crece sólo hasta lo que necesita "Septiembre": sin el tope se
@@ -232,7 +239,7 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
               autoComplete="bday-month"
               value={mes}
               onChange={(e) => setMes(e.target.value)}
-              className={`${CAMPO_CLASE} ${mes ? "" : "text-muted"}`}
+              className={`${CAMPO_CLASE} ${ALTO_CAMPO_FECHA} ${mes ? "" : "text-muted"}`}
             >
               <option value="">Elegí…</option>
               {MESES.map((nombre, i) => (
@@ -254,7 +261,7 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
               placeholder="2002"
               value={anio}
               onChange={(e) => setAnio(e.target.value.replace(/\D/g, ""))}
-              className={CAMPO_CLASE}
+              className={`${CAMPO_CLASE} ${ALTO_CAMPO_FECHA}`}
             />
           </label>
         </div>
