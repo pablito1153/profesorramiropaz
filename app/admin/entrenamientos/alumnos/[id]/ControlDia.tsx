@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCircle2, ChevronDown, CircleHelp, Dumbbell, MessageSquare, Moon } from "lucide-react";
+import { ChevronDown, CircleHelp, Moon } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { DESCRIPCION_RPE } from "@/lib/rpe";
 import { formatearRepeticiones } from "@/lib/repeticiones";
@@ -74,10 +74,9 @@ export function ControlDia({
                   const media = mediaPorEjercicio.get(ej.ejercicioId) ?? [];
 
                   return (
-                    <div key={ej.id} className="flex flex-col gap-2 rounded-md bg-surface-high p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="flex items-center gap-2 font-bold text-ink">
-                          <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
+                    <div key={ej.id} className="flex flex-col items-center gap-3 rounded-md bg-surface-high p-4">
+                      <div className="flex flex-col items-center gap-1">
+                        <span className="flex items-center justify-center gap-2 text-center text-base font-bold text-ink sm:text-lg">
                           {ej.nombre}
                           {media.length > 0 && (
                             <button
@@ -101,13 +100,14 @@ export function ControlDia({
 
                       {registrado && registrado.series.length > 0 ? (
                         <>
-                          <div className="flex flex-wrap gap-1.5">
+                          {/* Una caja por serie, repartidas a lo ancho: el objetivo
+                              es comparar las series entre sí de un vistazo. */}
+                          <div className="grid w-full gap-2 [grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))]">
                             {registrado.series.map((s) => (
                               <span
                                 key={s.numeroSerie}
-                                className="flex items-center gap-1 rounded-md bg-surface px-2.5 py-1 text-xs text-body"
+                                className="rounded-md border border-surface-high bg-surface px-3 py-2 text-center text-sm text-body"
                               >
-                                <CheckCircle2 className="h-3 w-3 text-blue-light" />
                                 {registrado.sinPeso ? "" : `${s.peso}kg × `}
                                 {s.repeticiones}
                                 {registrado.tipoMedida === "tiempo" ? "s" : ""}
@@ -115,15 +115,14 @@ export function ControlDia({
                             ))}
                           </div>
                           {registrado.rpe != null && (
-                            <p className="flex items-center gap-1.5 text-xs text-muted">
+                            <p className="flex items-center justify-center gap-1.5 text-sm text-muted">
                               <CaraRpe valor={registrado.rpe} className="h-5 w-5 shrink-0" />
                               RPE <span className="font-bold text-blue-light">{registrado.rpe}</span>/10 ·{" "}
                               {DESCRIPCION_RPE[registrado.rpe]}
                             </p>
                           )}
                           {registrado.comentario && (
-                            <p className="flex items-start gap-1.5 text-sm italic text-body">
-                              <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-light" />
+                            <p className="max-w-prose text-center text-sm italic text-body">
                               {registrado.comentario}
                             </p>
                           )}
@@ -141,9 +140,9 @@ export function ControlDia({
       )}
 
       {sesion?.comentario && (
-        <div className="flex flex-col gap-1.5 rounded-lg bg-surface p-4">
+        <div className="flex flex-col items-center gap-1.5 rounded-lg bg-surface p-5">
           <span className="text-xs font-bold uppercase tracking-wide text-muted">Cómo se sintió ese día</span>
-          <p className="text-sm text-body">{sesion.comentario}</p>
+          <p className="max-w-prose text-center text-lg italic text-body">{sesion.comentario}</p>
         </div>
       )}
 
