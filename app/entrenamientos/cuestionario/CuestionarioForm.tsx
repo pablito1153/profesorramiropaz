@@ -213,7 +213,7 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
             una fecha que la persona ya sabe de memoria. El mes va como lista
             porque es lo único ambiguo (14/11 contra 11/14). */}
         <div className="flex gap-3">
-          <label className="flex w-20 shrink-0 flex-col gap-1.5">
+          <label className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Día</span>
             <input
               type="text"
@@ -228,10 +228,9 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
               className={`${CAMPO_CLASE} ${ALTO_CAMPO_FECHA}`}
             />
           </label>
-          {/* Crece sólo hasta lo que necesita "Septiembre": sin el tope se
-              come todo el sobrante y queda desproporcionado contra día y año.
-              En pantallas chicas sigue llenando, que ahí sí hace falta. */}
-          <label className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-[11rem]">
+          {/* Los tres reparten el ancho del contenedor. El mes pesa más
+              porque tiene que entrar "Septiembre", que es el más largo. */}
+          <label className="flex min-w-0 flex-[1.5] flex-col gap-1.5">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Mes</span>
             <select
               required
@@ -249,7 +248,7 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
               ))}
             </select>
           </label>
-          <label className="flex w-24 shrink-0 flex-col gap-1.5">
+          <label className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Año</span>
             <input
               type="text"
