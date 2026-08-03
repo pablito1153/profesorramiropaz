@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { AlertCircle, Calendar, Check, CopyPlus, Loader2 } from "lucide-react";
+import { AlertCircle, Calendar, Check, CopyPlus, Loader2, Smartphone } from "lucide-react";
 import type { BloquePlanificado } from "@/lib/rutinas";
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
@@ -14,8 +14,10 @@ import {
 } from "../actions";
 import { BarraGuardado } from "./BarraGuardado";
 import { EditorBloques } from "./EditorBloques";
+import { ModalVistaPreviaDia } from "./ModalVistaPreviaDia";
 import {
   bloquesDesdePlan,
+  bloquesParaVistaPrevia,
   mismoContenido,
   serializarBorrador,
   type BloqueBorrador,
@@ -142,6 +144,11 @@ export function ConstructorRutina({
         }
         acciones={
           <>
+            <BotonVistaPrevia
+              bloques={borrador}
+              catalogo={catalogo}
+              titulo={`Semana ${dia.numeroSemana} · Día ${dia.numeroDia}${dia.nombre ? ` · ${dia.nombre}` : ""}`}
+            />
             <BotonRenombrarDia alumnoId={alumnoId} dia={dia} onRenombrado={onRenombrado} />
             <BotonGuardarDiaComoPlantilla
               bloques={borrador}
@@ -167,6 +174,44 @@ export function ConstructorRutina({
         onPlantillaCreada={(plantilla) => setPlantillas((prev) => [...prev, plantilla])}
       />
     </div>
+  );
+}
+
+/**
+ * Abre la vista previa del día tal como le llega al alumno. Muestra el
+ * BORRADOR, no lo último guardado: la gracia es chequear cómo queda lo que se
+ * está armando antes de confirmarlo.
+ */
+function BotonVistaPrevia({
+  bloques,
+  catalogo,
+  titulo,
+}: {
+  bloques: BloqueBorrador[];
+  catalogo: Ejercicio[];
+  titulo: string;
+}) {
+  const [abierto, setAbierto] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAbierto(true)}
+        title="Ver cómo le queda el día al alumno"
+        className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+      >
+        <Smartphone className="h-3.5 w-3.5" />
+        Vista previa
+      </button>
+
+      <ModalVistaPreviaDia
+        abierto={abierto}
+        titulo={titulo}
+        plan={bloquesParaVistaPrevia(bloques, catalogo)}
+        onCerrar={() => setAbierto(false)}
+      />
+    </>
   );
 }
 

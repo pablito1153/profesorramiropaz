@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown, CircleHelp, Moon } from "lucide-react";
+import { ChevronDown, CircleHelp, Moon, Smartphone } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { DESCRIPCION_RPE } from "@/lib/rpe";
 import { formatearRepeticiones, unidadCorta } from "@/lib/repeticiones";
 import { CaraRpe } from "@/components/CaraRpe";
 import { IconoBloque } from "@/components/IconoBloque";
 import { ModalDemoEjercicio, type DemoEjercicio } from "../../constructor/ModalDemoEjercicio";
+import { ModalVistaPreviaDia } from "../../constructor/ModalVistaPreviaDia";
 import type { Ejercicio } from "../../constructor/tipos";
 import type { DiaAdmin } from "@/lib/rutina-admin";
 
@@ -39,15 +40,37 @@ export function ControlDia({
   const bloquesConContenido = plan.filter((b) => b.ejercicios.length > 0);
   const mediaPorEjercicio = useMemo(() => new Map(catalogo.map((e) => [e.id, e.media])), [catalogo]);
   const [demo, setDemo] = useState<DemoEjercicio>(null);
+  const [vistaPreviaAbierta, setVistaPreviaAbierta] = useState(false);
+  const titulo = `Semana ${dia.numeroSemana} · Día ${dia.numeroDia}${dia.nombre ? ` · ${dia.nombre}` : ""}`;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3">
       {selectorDia}
 
-      <h3 className="px-1 font-bold text-ink">
-        Semana {dia.numeroSemana} · Día {dia.numeroDia}
-        {dia.nombre && <span className="ml-2 text-blue-light">{dia.nombre}</span>}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="px-1 font-bold text-ink">
+          Semana {dia.numeroSemana} · Día {dia.numeroDia}
+          {dia.nombre && <span className="ml-2 text-blue-light">{dia.nombre}</span>}
+        </h3>
+        {bloquesConContenido.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setVistaPreviaAbierta(true)}
+            title="Ver cómo le queda el día al alumno"
+            className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+          >
+            <Smartphone className="h-3.5 w-3.5" />
+            Vista previa
+          </button>
+        )}
+      </div>
+
+      <ModalVistaPreviaDia
+        abierto={vistaPreviaAbierta}
+        titulo={titulo}
+        plan={plan}
+        onCerrar={() => setVistaPreviaAbierta(false)}
+      />
 
       {bloquesConContenido.length === 0 ? (
         <div className="flex items-center gap-3 rounded-lg bg-surface p-5">

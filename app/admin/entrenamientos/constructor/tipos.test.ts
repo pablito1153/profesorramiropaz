@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bloquesDesdePlantilla, bloquesDesdePlantillaDia } from "./tipos";
+import { bloquesDesdePlantilla, bloquesDesdePlantillaDia, bloquesParaVistaPrevia, type EjercicioBorrador } from "./tipos";
 import type { EjercicioPlantilla, Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 
@@ -119,5 +119,120 @@ describe("claves de React", () => {
     const segunda = bloquesDesdePlantillaDia(plantillaDia);
     const clavesPrimera = new Set(primera.map((b) => b.clave));
     expect(segunda.some((b) => clavesPrimera.has(b.clave))).toBe(false);
+  });
+});
+
+/** Tarjeta del borrador con lo mínimo, para no repetir los diez campos en cada caso. */
+function tarjeta(nombre: string, extra: Partial<EjercicioBorrador> = {}): EjercicioBorrador {
+  return {
+    id: null,
+    clave: `local-${nombre}`,
+    ejercicioId: `ej-${nombre}`,
+    nombre,
+    series: 4,
+    repeticiones: "10",
+    observaciones: null,
+    porLado: false,
+    tipoMedida: "repeticiones",
+    unidadTiempo: "segundos",
+    sinPeso: false,
+    alFallo: false,
+    agrupadoConAnterior: false,
+    ...extra,
+  };
+}
+
+describe("bloquesParaVistaPrevia", () => {
+  const catalogo = [
+    {
+      id: "ej-Sentadilla",
+      nombre: "Sentadilla",
+      categoria: "Piernas",
+      favorito: false,
+      media: [{ id: "m-1", tipo: "youtube" as const, url: "abc123" }],
+    },
+  ];
+
+  it("usa la clave local como id cuando la tarjeta todavía no existe en la base", () => {
+    const [bloque] = bloquesParaVistaPrevia(
+      [{ id: null, clave: "bloque-local-1", nombre: "Fuerza", ejercicios: [tarjeta("Sentadilla")] }],
+      catalogo,
+    );
+    expect(bloque.id).toBe("bloque-local-1");
+    expect(bloque.ejercicios[0].id).toBe("local-Sentadilla");
+  });
+
+  it("prefiere el id real cuando la tarjeta ya está guardada", () => {
+    const [bloque] = bloquesParaVistaPrevia(
+      [
+        {
+          id: "bloque-guardado",
+          clave: "bloque-guardado",
+          nombre: "Fuerza",
+          ejercicios: [tarjeta("Sentadilla", { id: "re-1" })],
+        },
+      ],
+      catalogo,
+    );
+    expect(bloque.id).toBe("bloque-guardado");
+    expect(bloque.ejercicios[0].id).toBe("re-1");
+  });
+
+  it("trae la media del catálogo, que no vive en el borrador", () => {
+    const [bloque] = bloquesParaVistaPrevia(
+      [{ id: null, clave: "b", nombre: "Fuerza", ejercicios: [tarjeta("Sentadilla"), tarjeta("Desconocido")] }],
+      catalogo,
+    );
+    expect(bloque.ejercicios[0].media).toHaveLength(1);
+    expect(bloque.ejercicios[1].media).toEqual([]);
+  });
+
+  it("numera bloques y ejercicios por su posición", () => {
+    const bloques = bloquesParaVistaPrevia(
+      [
+        { id: null, clave: "b1", nombre: "Entrada en calor", ejercicios: [tarjeta("Movilidad")] },
+        { id: null, clave: "b2", nombre: "Fuerza", ejercicios: [tarjeta("Sentadilla"), tarjeta("Prensa")] },
+      ],
+      catalogo,
+    );
+    expect(bloques.map((b) => b.orden)).toEqual([1, 2]);
+    expect(bloques[1].ejercicios.map((e) => e.orden)).toEqual([1, 2]);
+  });
+
+  it("desagrupa al primero del bloque: no hay anterior con quien alternar", () => {
+    const [bloque] = bloquesParaVistaPrevia(
+      [
+        {
+          id: null,
+          clave: "b",
+          nombre: "Fuerza",
+          ejercicios: [
+            tarjeta("Sentadilla", { agrupadoConAnterior: true }),
+            tarjeta("Prensa", { agrupadoConAnterior: true }),
+          ],
+        },
+      ],
+      catalogo,
+    );
+    expect(bloque.ejercicios.map((e) => e.agrupadoConAnterior)).toEqual([false, true]);
+  });
+
+  it("conserva las marcas que cambian lo que ve el alumno", () => {
+    const [bloque] = bloquesParaVistaPrevia(
+      [
+        {
+          id: null,
+          clave: "b",
+          nombre: "Fuerza",
+          ejercicios: [
+            tarjeta("Plancha", { tipoMedida: "tiempo", unidadTiempo: "minutos", sinPeso: true, repeticiones: "2" }),
+            tarjeta("Dominadas", { alFallo: true, porLado: true, observaciones: "bajar lento" }),
+          ],
+        },
+      ],
+      catalogo,
+    );
+    expect(bloque.ejercicios[0]).toMatchObject({ tipoMedida: "tiempo", unidadTiempo: "minutos", sinPeso: true });
+    expect(bloque.ejercicios[1]).toMatchObject({ alFallo: true, porLado: true, observaciones: "bajar lento" });
   });
 });

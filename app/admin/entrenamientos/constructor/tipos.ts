@@ -137,6 +137,46 @@ export function bloquesDesdePlantillaDia(plantilla: PlantillaDia): BloqueBorrado
   }));
 }
 
+/**
+ * El borrador que se está editando, en la forma que consume la vista del
+ * alumno (`BloquePlanificado[]`). Es el camino inverso de `bloquesDesdePlan`,
+ * y sirve para previsualizar el día **sin guardarlo**: lo que se ve es el
+ * borrador de este momento, cambios sin confirmar incluidos.
+ *
+ * Las claves locales hacen de `id` en lo que todavía no existe en la base:
+ * la vista previa sólo las usa como key de React y para nombrar sus inputs,
+ * nunca las manda a ningún lado. La media sale del catálogo, igual que en el
+ * editor, porque no vive en el borrador.
+ */
+export function bloquesParaVistaPrevia(bloques: BloqueBorrador[], catalogo: Ejercicio[]): BloquePlanificado[] {
+  const mediaPorEjercicio = new Map(catalogo.map((e) => [e.id, e.media]));
+
+  return bloques.map((bloque, indiceBloque) => ({
+    id: bloque.id ?? bloque.clave,
+    nombre: bloque.nombre,
+    orden: indiceBloque + 1,
+    ejercicios: bloque.ejercicios.map((e, indice) => ({
+      id: e.id ?? e.clave,
+      ejercicioId: e.ejercicioId,
+      nombre: e.nombre,
+      series: e.series,
+      repeticiones: e.repeticiones,
+      orden: indice + 1,
+      observaciones: e.observaciones,
+      media: mediaPorEjercicio.get(e.ejercicioId) ?? [],
+      porLado: e.porLado,
+      tipoMedida: e.tipoMedida,
+      unidadTiempo: e.unidadTiempo,
+      sinPeso: e.sinPeso,
+      alFallo: e.alFallo,
+      // El primero de un bloque nunca queda agrupado con el anterior (no hay
+      // anterior): mismo saneo que hace el RPC al guardar, para que la vista
+      // previa no muestre una biserie que el guardado va a deshacer.
+      agrupadoConAnterior: indice === 0 ? false : e.agrupadoConAnterior,
+    })),
+  }));
+}
+
 /** Payload que viaja al server action (y de ahí al RPC). Sin `clave`: es sólo de React. */
 export function serializarBorrador(bloques: BloqueBorrador[]) {
   return bloques.map((b) => ({

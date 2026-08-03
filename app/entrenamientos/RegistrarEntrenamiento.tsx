@@ -21,10 +21,19 @@ export function RegistrarEntrenamiento({
   diaId,
   plan,
   ultimosRegistros,
+  vistaPrevia = false,
 }: {
   diaId: string;
   plan: BloquePlanificado[];
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
+  /**
+   * Modo mirador: el profe viendo desde el admin cómo le queda el día al
+   * alumno. Se renderiza exactamente lo mismo (por eso el preview no se puede
+   * despegar de la realidad: es la realidad), pero envuelto en un fieldset
+   * deshabilitado y sin `action`, así no hay forma de guardar una sesión a
+   * nombre del alumno desde acá.
+   */
+  vistaPrevia?: boolean;
 }) {
   const [state, action, pending] = useActionState<GuardarSesionState, FormData>(
     guardarSesionAction,
@@ -133,9 +142,8 @@ export function RegistrarEntrenamiento({
     };
   }, [mediaAmpliada]);
 
-  return (
+  const contenido = (
     <>
-    <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="diaId" value={diaId} />
 
       {plan
@@ -346,7 +354,20 @@ export function RegistrarEntrenamiento({
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dumbbell className="h-4 w-4" />}
         Terminar entrenamiento
       </button>
-    </form>
+    </>
+  );
+
+  return (
+    <>
+    {vistaPrevia ? (
+      <fieldset disabled className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+        {contenido}
+      </fieldset>
+    ) : (
+      <form action={action} className="flex flex-col gap-4">
+        {contenido}
+      </form>
+    )}
 
     <AnimatePresence>
       {mostrarToast && (
