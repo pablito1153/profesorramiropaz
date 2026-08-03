@@ -93,21 +93,27 @@ export function FilaPlantilla({
             className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm font-bold text-ink outline-none focus:ring-2 focus:ring-blue-light"
           />
         ) : (
+          // El nombre y el resumen van apilados, no en la misma línea: en la
+          // columna angosta de la grilla, un resumen de ancho fijo al lado del
+          // nombre le come todo el espacio y termina truncando justo lo único
+          // que distingue una plantilla de otra.
           <button
             onClick={() => setExpandida((v) => !v)}
             aria-expanded={expandida}
             className="flex min-w-0 flex-1 items-center gap-2 text-left font-bold text-ink"
           >
             <Icono className="h-4 w-4 shrink-0 text-blue-light" />
-            <span className="truncate">{nombre}</span>
-            <span className="shrink-0 text-xs font-normal normal-case text-muted">{resumen}</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate">{nombre}</span>
+              <span className="truncate text-xs font-normal normal-case text-muted">{resumen}</span>
+            </span>
             <ChevronDown
               className={`h-4 w-4 shrink-0 text-muted transition-transform ${expandida ? "rotate-180" : ""}`}
             />
           </button>
         )}
 
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-0.5">
           {editando ? (
             <button
               onClick={guardarNombre}
