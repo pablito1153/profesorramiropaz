@@ -21,6 +21,7 @@ import {
   reabrirDia,
   renombrarDia,
   type Ejercicio,
+  type EjercicioCatalogo,
 } from "@/lib/rutina-admin";
 import { agregarMediaYoutube, crearEjercicio, extraerYoutubeId } from "@/lib/ejercicios-admin";
 import { listarCategorias } from "@/lib/categorias-admin";
@@ -71,7 +72,7 @@ export async function listarCategoriasAction() {
 }
 
 export type CrearEjercicioRapidoState =
-  | { ok: true; ejercicio: Ejercicio }
+  | { ok: true; ejercicio: EjercicioCatalogo }
   | { ok: false; error: string }
   | undefined;
 

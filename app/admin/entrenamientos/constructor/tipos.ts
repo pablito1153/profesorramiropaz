@@ -13,6 +13,14 @@ export type Ejercicio = {
 };
 
 /**
+ * Un ejercicio del catálogo completo, que además sabe cuándo se creó — de ahí
+ * sale la sección "Nuevos" del cajón. Las listas cortas (recientes, ya
+ * entrenados) salen de funciones SQL que no devuelven `created_at` y no lo
+ * necesitan, así que quedan como `Ejercicio` a secas.
+ */
+export type EjercicioCatalogo = Ejercicio & { creadoEn: string };
+
+/**
  * Una tarjeta del borrador. `id` es el de `rutina_ejercicios`: null significa
  * que todavía no existe en la base. `clave` es la key de React — para las
  * guardadas es su propio id, para las nuevas una clave local que sobrevive a

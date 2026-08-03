@@ -10,6 +10,7 @@ import {
   Layers,
   Plus,
   Search,
+  Sparkles,
   Star,
   Undo2,
   User,
@@ -17,17 +18,23 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { buscarEjercicios, LIMITE_RESULTADOS, partirPorCoincidencia } from "@/lib/buscar-ejercicios";
+import { ultimosCreados } from "@/lib/orden-ejercicios";
 import { ModalNuevoEjercicio } from "./ModalNuevoEjercicio";
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
-import type { Ejercicio } from "./tipos";
+import type { Ejercicio, EjercicioCatalogo } from "./tipos";
 
 const POR_SECCION = 8;
 
 type Seccion = { titulo: string; icono: LucideIcon; items: Ejercicio[] };
 
-/** Secciones sugeridas sin repetir un mismo ejercicio en más de una. */
+/**
+ * Secciones sugeridas sin repetir un mismo ejercicio en más de una. "Nuevos" va
+ * primera a propósito: un ejercicio recién dado de alta es justo el que cuesta
+ * encontrar, porque todavía no es favorito ni fue usado nunca.
+ */
 function armarSecciones(
+  nuevos: Ejercicio[],
   favoritos: Ejercicio[],
   recientes: Ejercicio[],
   entrenados: Ejercicio[],
@@ -41,6 +48,7 @@ function armarSecciones(
   }
 
   return [
+    { titulo: "Nuevos", icono: Sparkles, items: tomar(nuevos) },
     { titulo: "Favoritos", icono: Star, items: tomar(favoritos) },
     { titulo: "Recientes", icono: Clock, items: tomar(recientes) },
     { titulo: "Ya entrenados", icono: User, items: tomar(entrenados) },
@@ -70,7 +78,7 @@ export function CajonEjercicios({
   claveArrastrada,
   cancelando,
 }: {
-  catalogo: Ejercicio[];
+  catalogo: EjercicioCatalogo[];
   recientes: Ejercicio[];
   masUtilizados: Ejercicio[];
   entrenados: Ejercicio[];
@@ -81,7 +89,7 @@ export function CajonEjercicios({
   onPresionarEjercicio: (e: React.PointerEvent, ejercicio: Ejercicio) => void;
   onAgregarEjercicio: (ejercicio: Ejercicio) => void;
   /** Un ejercicio recién creado desde acá: va al catálogo y al día que se está editando. */
-  onEjercicioCreado: (ejercicio: Ejercicio) => void;
+  onEjercicioCreado: (ejercicio: EjercicioCatalogo) => void;
   onVerDemo: (ejercicio: Ejercicio) => void;
   claveArrastrada: string | null;
   cancelando: boolean;
@@ -97,8 +105,9 @@ export function CajonEjercicios({
   }, [catalogo]);
 
   const porCategoria = useMemo(
-    () => (lista: Ejercicio[]) =>
-      categoria === "todas" ? lista : lista.filter((e) => e.categoria === categoria),
+    () =>
+      <T extends Ejercicio>(lista: T[]): T[] =>
+        categoria === "todas" ? lista : lista.filter((e) => e.categoria === categoria),
     [categoria],
   );
 
@@ -106,10 +115,22 @@ export function CajonEjercicios({
     () => porCategoria(catalogo.filter((e) => e.favorito)).sort((a, b) => a.nombre.localeCompare(b.nombre)),
     [catalogo, porCategoria],
   );
+  // Sale del catálogo que ya está en memoria, así que un ejercicio creado desde
+  // esta misma biblioteca aparece acá al toque, sin volver a pedir nada.
+  const nuevos = useMemo(
+    () => ultimosCreados(porCategoria(catalogo), POR_SECCION),
+    [catalogo, porCategoria],
+  );
   const secciones = useMemo(
     () =>
-      armarSecciones(favoritos, porCategoria(recientes), porCategoria(entrenados), porCategoria(masUtilizados)),
-    [favoritos, recientes, entrenados, masUtilizados, porCategoria],
+      armarSecciones(
+        nuevos,
+        favoritos,
+        porCategoria(recientes),
+        porCategoria(entrenados),
+        porCategoria(masUtilizados),
+      ),
+    [nuevos, favoritos, recientes, entrenados, masUtilizados, porCategoria],
   );
 
   const buscando = query.trim().length > 0;

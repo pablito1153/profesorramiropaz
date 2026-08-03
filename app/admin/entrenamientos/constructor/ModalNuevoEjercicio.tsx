@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, Loader2, X } from "lucide-react";
 import type { Categoria } from "@/lib/categorias-admin";
-import type { Ejercicio } from "@/lib/rutina-admin";
+import type { EjercicioCatalogo } from "@/lib/rutina-admin";
 import { crearEjercicioRapidoAction, listarCategoriasAction } from "../actions";
 
 /**
@@ -25,7 +25,7 @@ export function ModalNuevoEjercicio({
 }: {
   abierto: boolean;
   onCerrar: () => void;
-  onCreado: (ejercicio: Ejercicio) => void;
+  onCreado: (ejercicio: EjercicioCatalogo) => void;
 }) {
   // El formulario vive en un componente aparte que sólo existe mientras el
   // modal está abierto: montarlo de nuevo ya deja los campos limpios, sin un
@@ -42,7 +42,7 @@ function FormularioNuevoEjercicio({
   onCreado,
 }: {
   onCerrar: () => void;
-  onCreado: (ejercicio: Ejercicio) => void;
+  onCreado: (ejercicio: EjercicioCatalogo) => void;
 }) {
   const [nombre, setNombre] = useState("");
   const [categoriaId, setCategoriaId] = useState("");

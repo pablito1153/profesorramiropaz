@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState, useTransition } from "react";
 import { AlertCircle, Loader2, Plus, Search, Star, X } from "lucide-react";
 import { useConfirm } from "@/components/useConfirm";
 import { normalizarTexto } from "@/lib/texto";
+import { ordenarEjercicios, ORDEN_POR_DEFECTO, type CriterioOrden } from "@/lib/orden-ejercicios";
 import type { Categoria } from "@/lib/categorias-admin";
 import type { EjercicioConMedia } from "@/lib/ejercicios-admin";
 import { ModalDemoEjercicio, type DemoEjercicio } from "../constructor/ModalDemoEjercicio";
@@ -21,6 +22,13 @@ import {
 
 const TODAS = "todas";
 const HUERFANOS = "huerfanos";
+
+const OPCIONES_ORDEN: { valor: CriterioOrden; etiqueta: string }[] = [
+  { valor: "nuevos", etiqueta: "Más nuevos primero" },
+  { valor: "viejos", etiqueta: "Más viejos primero" },
+  { valor: "nombre-asc", etiqueta: "Nombre (A-Z)" },
+  { valor: "nombre-desc", etiqueta: "Nombre (Z-A)" },
+];
 
 /**
  * La base de ejercicios como planilla: una fila por ejercicio, con categoría,
@@ -40,6 +48,7 @@ export function PlanillaEjercicios({
   const [busqueda, setBusqueda] = useState("");
   const [filtroCategoria, setFiltroCategoria] = useState(TODAS);
   const [soloFavoritos, setSoloFavoritos] = useState(false);
+  const [orden, setOrden] = useState<CriterioOrden>(ORDEN_POR_DEFECTO);
   const [error, setError] = useState<string | null>(null);
   const [nuevoNombre, setNuevoNombre] = useState("");
   const [nuevaCategoriaId, setNuevaCategoriaId] = useState("");
@@ -55,16 +64,19 @@ export function PlanillaEjercicios({
     listarCategoriasAction().then(setCategorias);
   }, []);
 
+  // Filtrar y ordenar en el mismo memo: así las ~1000 filas memoizadas se
+  // recalculan una sola vez por cambio, y no una por el filtro y otra por el orden.
   const visibles = useMemo(() => {
     const q = normalizarTexto(busqueda.trim());
-    return ejercicios.filter((e) => {
+    const filtrados = ejercicios.filter((e) => {
       if (soloFavoritos && !e.favorito) return false;
       if (filtroCategoria === HUERFANOS && e.categoriaId !== null) return false;
       if (filtroCategoria !== TODAS && filtroCategoria !== HUERFANOS && e.categoriaId !== filtroCategoria) return false;
       if (!q) return true;
       return normalizarTexto(`${e.nombre} ${e.categoria ?? ""}`).includes(q);
     });
-  }, [ejercicios, busqueda, filtroCategoria, soloFavoritos]);
+    return ordenarEjercicios(filtrados, orden);
+  }, [ejercicios, busqueda, filtroCategoria, soloFavoritos, orden]);
 
   /**
    * Pinta el cambio al toque y, si el servidor lo rechaza, vuelve a pedir la
@@ -197,6 +209,18 @@ export function PlanillaEjercicios({
               {categorias.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nombre}
+                </option>
+              ))}
+            </select>
+            <select
+              value={orden}
+              onChange={(e) => setOrden(e.target.value as CriterioOrden)}
+              aria-label="Ordenar ejercicios"
+              className="hover-field rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+            >
+              {OPCIONES_ORDEN.map((o) => (
+                <option key={o.valor} value={o.valor}>
+                  {o.etiqueta}
                 </option>
               ))}
             </select>

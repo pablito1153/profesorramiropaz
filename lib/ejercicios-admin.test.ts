@@ -12,6 +12,7 @@ function fila(extra: Record<string, unknown> = {}) {
     id: "ej-1",
     nombre: "Sentadilla",
     favorito: false,
+    created_at: "2026-08-03T12:00:00.000Z",
     categorias: null,
     ejercicio_media: null,
     ...extra,
@@ -53,6 +54,10 @@ describe("mapearFilaEjercicio", () => {
 
   it("sin media devuelve una lista vacía", () => {
     expect(mapearFilaEjercicio(fila()).media).toEqual([]);
+  });
+
+  it("trae la fecha de alta, que es la que ordena la planilla", () => {
+    expect(mapearFilaEjercicio(fila()).creadoEn).toBe("2026-08-03T12:00:00.000Z");
   });
 });
 

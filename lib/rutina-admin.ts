@@ -35,6 +35,14 @@ export type Ejercicio = {
   media: MediaEjercicio[];
 };
 
+/**
+ * El catálogo completo, que además sabe cuándo se creó cada ejercicio: con eso
+ * el cajón arma la sección "Nuevos" sin otra ida al servidor. Las listas cortas
+ * (recientes, ya entrenados) salen de funciones SQL que no devuelven
+ * `created_at`, así que se quedan con `Ejercicio` a secas.
+ */
+export type EjercicioCatalogo = Ejercicio & { creadoEn: string };
+
 export type DiaAdmin = {
   id: string;
   numeroSemana: number;
@@ -420,14 +428,15 @@ type EjercicioRowConMedia = {
   nombre: string;
   categoria: string | null;
   favorito: boolean;
+  created_at?: string;
   ejercicio_media: MediaRow[] | null;
 };
 
-export async function listarEjercicios(): Promise<Ejercicio[]> {
+export async function listarEjercicios(): Promise<EjercicioCatalogo[]> {
   if (!supabaseAdmin) return [];
   const { data } = await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, favorito, ejercicio_media(id, tipo, valor, orden)")
+    .select("id, nombre, categoria, favorito, created_at, ejercicio_media(id, tipo, valor, orden)")
     .order("categoria", { nullsFirst: false })
     .order("nombre");
   return ((data ?? []) as EjercicioRowConMedia[]).map((r) => ({
@@ -435,6 +444,7 @@ export async function listarEjercicios(): Promise<Ejercicio[]> {
     nombre: r.nombre,
     categoria: r.categoria,
     favorito: r.favorito,
+    creadoEn: r.created_at ?? "",
     media: mapearMedia(r.ejercicio_media),
   }));
 }
@@ -446,11 +456,11 @@ export async function listarEjercicios(): Promise<Ejercicio[]> {
  * escrita (y no arma el objeto a mano) porque `categoria` la completa un
  * trigger a partir de `categoria_id`.
  */
-export async function obtenerEjercicioPorId(id: string): Promise<Ejercicio | null> {
+export async function obtenerEjercicioPorId(id: string): Promise<EjercicioCatalogo | null> {
   if (!supabaseAdmin) return null;
   const { data } = await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, favorito, ejercicio_media(id, tipo, valor, orden)")
+    .select("id, nombre, categoria, favorito, created_at, ejercicio_media(id, tipo, valor, orden)")
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
@@ -460,6 +470,7 @@ export async function obtenerEjercicioPorId(id: string): Promise<Ejercicio | nul
     nombre: r.nombre,
     categoria: r.categoria,
     favorito: r.favorito,
+    creadoEn: r.created_at ?? "",
     media: mapearMedia(r.ejercicio_media),
   };
 }

@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { useConfirm } from "@/components/useConfirm";
 import { ConstructorRutina } from "@/app/admin/entrenamientos/constructor/ConstructorRutina";
-import type { Ejercicio } from "@/app/admin/entrenamientos/constructor/tipos";
+import type { Ejercicio, EjercicioCatalogo } from "@/app/admin/entrenamientos/constructor/tipos";
 import type { AlumnoResumen, DiaAdmin, EstadoPeriodo } from "@/lib/rutina-admin";
 import type { BloquePlanificado, HistorialEjercicio, SesionRegistrada } from "@/lib/rutinas";
 import type { Plantilla } from "@/lib/plantillas-admin";
@@ -87,7 +87,7 @@ export function AlumnoDetalle({
   periodosArchivados,
 }: {
   alumnoInicial: AlumnoResumen;
-  catalogo: Ejercicio[];
+  catalogo: EjercicioCatalogo[];
   recientes: Ejercicio[];
   masUtilizados: Ejercicio[];
   entrenados: Ejercicio[];

@@ -13,6 +13,7 @@ import {
   serializarBorrador,
   type BloqueBorrador,
   type Ejercicio,
+  type EjercicioCatalogo,
 } from "../constructor/tipos";
 import { guardarPlantillaAction } from "./actions";
 
@@ -50,7 +51,7 @@ export function EditorPlantilla({
   bloquesIniciales: BloqueBorrador[];
   /** Sólo para el título: se partió de otra plantilla. */
   esCopia: boolean;
-  catalogo: Ejercicio[];
+  catalogo: EjercicioCatalogo[];
   recientes: Ejercicio[];
   masUtilizados: Ejercicio[];
   plantillas: Plantilla[];

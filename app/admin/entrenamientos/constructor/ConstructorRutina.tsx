@@ -22,6 +22,7 @@ import {
   serializarBorrador,
   type BloqueBorrador,
   type Ejercicio,
+  type EjercicioCatalogo,
 } from "./tipos";
 
 const ID_FORM = "constructor-rutina";
@@ -52,7 +53,7 @@ export function ConstructorRutina({
   diaId: string;
   dia: DiaAdmin;
   bloquesIniciales: BloquePlanificado[];
-  catalogo: Ejercicio[];
+  catalogo: EjercicioCatalogo[];
   recientes: Ejercicio[];
   masUtilizados: Ejercicio[];
   entrenados: Ejercicio[];
@@ -188,7 +189,7 @@ function BotonVistaPrevia({
   titulo,
 }: {
   bloques: BloqueBorrador[];
-  catalogo: Ejercicio[];
+  catalogo: EjercicioCatalogo[];
   titulo: string;
 }) {
   const [abierto, setAbierto] = useState(false);

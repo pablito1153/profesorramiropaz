@@ -62,6 +62,7 @@ import {
   type BloqueBorrador,
   type Ejercicio,
   type EjercicioBorrador,
+  type EjercicioCatalogo,
 } from "./tipos";
 
 const ANCHO_BIBLIOTECA_DEFECTO = 368; // 23rem, lo que medía antes de ser redimensionable
@@ -96,7 +97,7 @@ export function EditorBloques({
   bloques: BloqueBorrador[];
   setBloques: Dispatch<SetStateAction<BloqueBorrador[]>>;
   /** Catálogo que viene del servidor. El editor le suma los que se crean desde la propia biblioteca. */
-  catalogo: Ejercicio[];
+  catalogo: EjercicioCatalogo[];
   recientes: Ejercicio[];
   masUtilizados: Ejercicio[];
   /** Ejercicios que el alumno ya entrenó. Va `[]` cuando no hay alumno: el cajón omite las secciones vacías. */
@@ -124,7 +125,7 @@ export function EditorBloques({
   // biblioteca sin recargar, y si el padre vuelve a traer el catálogo fresco
   // (que ya los incluye) no se pisa nada, sólo quedan duplicados por un
   // instante hasta el próximo montaje. Por eso se de-duplica por id.
-  const [creados, setCreados] = useState<Ejercicio[]>([]);
+  const [creados, setCreados] = useState<EjercicioCatalogo[]>([]);
   const catalogo = useMemo(() => {
     if (creados.length === 0) return catalogoBase;
     const conocidos = new Set(catalogoBase.map((e) => e.id));
@@ -238,7 +239,7 @@ export function EditorBloques({
   }
 
   /** Un ejercicio recién creado desde la biblioteca: entra al catálogo y cae al final del día. */
-  function agregarEjercicioNuevo(ejercicio: Ejercicio) {
+  function agregarEjercicioNuevo(ejercicio: EjercicioCatalogo) {
     setCreados((prev) => [...prev, ejercicio]);
     agregarAlFinal(ejercicio);
   }

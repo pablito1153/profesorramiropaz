@@ -9,6 +9,8 @@ export type EjercicioConMedia = {
   categoriaId: string | null;
   categoria: string | null;
   favorito: boolean;
+  /** ISO de `created_at`. No se muestra: sólo ordena la planilla. */
+  creadoEn: string;
   media: MediaEjercicio[];
 };
 
@@ -38,6 +40,7 @@ type FilaEjercicio = {
   id: string;
   nombre: string;
   favorito: boolean;
+  created_at: string;
   categorias: { id: string; nombre: string } | { id: string; nombre: string }[] | null;
   ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string; orden: number }[] | null;
 };
@@ -51,6 +54,7 @@ export function mapearFilaEjercicio(fila: FilaEjercicio): EjercicioConMedia {
     categoriaId: categoria?.id ?? null,
     categoria: categoria?.nombre ?? null,
     favorito: fila.favorito,
+    creadoEn: fila.created_at,
     media: (fila.ejercicio_media ?? [])
       .map((m) => ({ id: m.id, tipo: m.tipo, url: m.tipo === "imagen" ? urlPublica(m.valor) : m.valor, orden: m.orden }))
       .sort((a, b) => a.orden - b.orden),
@@ -62,8 +66,9 @@ export async function listarEjerciciosConMedia(): Promise<EjercicioConMedia[]> {
 
   const { data } = await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, favorito, categorias(id, nombre), ejercicio_media(id, tipo, valor, orden)")
-    .order("nombre");
+    .select("id, nombre, favorito, created_at, categorias(id, nombre), ejercicio_media(id, tipo, valor, orden)")
+    // Más nuevos primero, que es el orden con el que abre la planilla.
+    .order("created_at", { ascending: false });
 
   return (data ?? []).map((row) => mapearFilaEjercicio(row as never));
 }
