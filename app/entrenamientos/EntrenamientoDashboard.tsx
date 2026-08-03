@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, Dumbbell, Lock } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Lock, MessageSquare } from "lucide-react";
 import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { fechaCorta } from "@/lib/fecha";
 import { PlanSoloLectura } from "./PlanSoloLectura";
@@ -19,17 +19,73 @@ function diasHasta(fecha: string, hoyISO: string): number {
   return Math.round((parsearFecha(fecha).getTime() - parsearFecha(hoyISO).getTime()) / MS_POR_DIA);
 }
 
+const CLAVE_MENSAJE_CERRADO = "mensaje-periodo-cerrado";
+
+/**
+ * La nota que el profe dejó para este período. Se puede cerrar (no hace falta
+ * releerla cada vez que entrás), y lo que se guarda no es un "cerrado: sí"
+ * sino EL TEXTO cerrado: cuando el profe escribe otra cosa, el guardado deja
+ * de coincidir y el mensaje nuevo aparece abierto solo, sin necesidad de una
+ * columna de "visto" en la base.
+ */
+function MensajeDelProfe({ mensaje }: { mensaje: string }) {
+  const [abierto, setAbierto] = useState(true);
+
+  // En un efecto y no en el estado inicial: localStorage no existe en el
+  // servidor, y leerlo durante el primer render rompería la hidratación.
+  useEffect(() => {
+    try {
+      setAbierto(window.localStorage.getItem(CLAVE_MENSAJE_CERRADO) !== mensaje);
+    } catch {
+      // Modo privado o storage bloqueado: que se vea abierto es el default sano.
+    }
+  }, [mensaje]);
+
+  function alternar() {
+    const proximo = !abierto;
+    setAbierto(proximo);
+    try {
+      if (proximo) window.localStorage.removeItem(CLAVE_MENSAJE_CERRADO);
+      else window.localStorage.setItem(CLAVE_MENSAJE_CERRADO, mensaje);
+    } catch {
+      // Si no se puede guardar la preferencia, igual se abre y cierra en la sesión.
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-2 rounded-lg border border-blue-light/40 bg-blue-light/5 p-4">
+      <button
+        type="button"
+        onClick={alternar}
+        aria-expanded={abierto}
+        className="flex items-center justify-between gap-2 text-left"
+      >
+        <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-blue-light">
+          <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+          Mensaje del profe
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-muted transition-transform ${abierto ? "rotate-180" : ""}`}
+        />
+      </button>
+      {abierto && <p className="whitespace-pre-line text-sm text-body">{mensaje}</p>}
+    </section>
+  );
+}
+
 export function EntrenamientoDashboard({
   plan,
   ultimosRegistros,
   periodoInicio,
   periodoFin,
+  mensajePeriodo,
   hoyISO,
 }: {
   plan: PlanAlumno;
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   periodoInicio: string | null;
   periodoFin: string | null;
+  mensajePeriodo: string | null;
   hoyISO: string;
 }) {
   const { semanas, sesionesEsteMes, metaEsteMes, requierePeriodoInicio } = plan;
@@ -77,6 +133,8 @@ export function EntrenamientoDashboard({
 
   return (
     <div className="flex flex-col gap-6">
+      {mensajePeriodo && <MensajeDelProfe mensaje={mensajePeriodo} />}
+
       {porVencer && periodoFin && (
         <div className="flex items-center gap-3 rounded-lg bg-amber-500/10 p-4 text-sm text-amber-500">
           <AlertTriangle className="h-5 w-5 shrink-0" />
@@ -129,8 +187,15 @@ export function EntrenamientoDashboard({
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
-                  <span className="text-sm font-bold uppercase tracking-wide text-ink">
+                  <span className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-ink">
                     Semana {semanaActual.numeroSemana}
+                    {/* Ninguna semana bloquea ya, así que el único dato que
+                        importa es en cuál estás parado hoy. */}
+                    {semanaActual.estado === "activa" && (
+                      <span className="rounded-full bg-blue-light/15 px-2 py-0.5 text-[0.65rem] tracking-normal text-blue-light">
+                        En curso
+                      </span>
+                    )}
                   </span>
                   <button
                     type="button"
@@ -146,7 +211,6 @@ export function EntrenamientoDashboard({
                 <div className="flex gap-1.5">
                   {semanaActual.dias.map((dia) => {
                     const completado = Boolean(dia.sesion);
-                    const bloqueadoPorFecha = dia.vencido || semanaActual.estado === "futura";
                     const seleccionado = dia.id === diaSeleccionadoId;
                     return (
                       <button
@@ -155,14 +219,9 @@ export function EntrenamientoDashboard({
                         onClick={() => setDiaSeleccionadoId(dia.id)}
                         aria-pressed={seleccionado}
                         className={`hover-select flex flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-4 text-center transition-colors ${
-                          completado
-                            ? "bg-emerald-500 text-ink"
-                            : bloqueadoPorFecha
-                              ? "bg-surface-high text-muted opacity-50"
-                              : "bg-surface-high text-body"
+                          completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"
                         } ${seleccionado ? "dia-seleccionado" : ""}`}
                       >
-                        {bloqueadoPorFecha && <Lock className="h-3 w-3" />}
                         <span className="text-sm font-extrabold">Día {dia.numeroDia}</span>
                         {dia.nombre && <span className="truncate text-[0.65rem] opacity-80">{dia.nombre}</span>}
                       </button>
@@ -181,22 +240,11 @@ export function EntrenamientoDashboard({
             <p className="text-sm text-muted">Entrenamientos completados este mes</p>
           </section>
 
+          {/* Ni la semana pasada ni la futura bloquean: cualquier día del período
+              se puede completar cuando el alumno pueda. Lo único que sigue
+              cerrado es el período vencido (arriba) y un día ya completado. */}
           {diaSeleccionado &&
-            (diaSeleccionado.vencido ? (
-              <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-muted">
-                  <Lock className="h-4 w-4" />
-                </span>
-                <p className="text-sm text-body">No se llegó a completar. Esta semana ya venció.</p>
-              </div>
-            ) : semanaActual?.estado === "futura" ? (
-              <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-muted">
-                  <Lock className="h-4 w-4" />
-                </span>
-                <p className="text-sm text-body">Todavía no llegó esta semana.</p>
-              </div>
-            ) : !tienePlanContenido ? (
+            (!tienePlanContenido ? (
               <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
                   <Dumbbell className="h-4 w-4" />

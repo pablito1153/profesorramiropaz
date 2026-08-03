@@ -487,6 +487,7 @@ function InfoPersonal({
   const [metaSemanal, setMetaSemanal] = useState(
     alumno.entrenamientosPorSemana != null ? String(alumno.entrenamientosPorSemana) : "",
   );
+  const [mensajePeriodo, setMensajePeriodo] = useState(alumno.mensajePeriodo ?? "");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [guardadoPeriodo, setGuardadoPeriodo] = useState(false);
@@ -530,6 +531,7 @@ function InfoPersonal({
     formData.set("periodoInicio", inicio);
     formData.set("cantidadSemanas", cantidadSemanas);
     formData.set("entrenamientosPorSemana", metaSemanal);
+    formData.set("mensajePeriodo", mensajePeriodo);
     startTransition(async () => {
       const res = await actualizarPeriodoAction(undefined, formData);
       if (res?.ok) {
@@ -650,6 +652,19 @@ function InfoPersonal({
               : "Elegí la cantidad de semanas para calcular hasta cuándo tiene acceso."}
           </p>
         )}
+        {/* La nota del período viaja con las fechas, no aparte: el período no es
+            una entidad propia, es un puñado de campos del alumno que se guardan
+            juntos con este mismo botón. */}
+        <label className="flex w-full flex-col gap-1">
+          <span className="text-xs text-muted">Mensaje para el alumno (lo ve arriba de su rutina)</span>
+          <textarea
+            value={mensajePeriodo}
+            onChange={(e) => setMensajePeriodo(e.target.value)}
+            rows={2}
+            placeholder="Ej: Este período es para definir. Bajamos cargas y subimos volumen."
+            className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+          />
+        </label>
         <label className="flex w-full flex-col gap-1 sm:w-1/2">
           <span className="text-xs text-muted">Entrenamientos por semana (para la meta del mes)</span>
           <input

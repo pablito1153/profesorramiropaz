@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { createClient } from "@/lib/supabase/server";
-import { hoyArgentina, numeroSemanaActiva } from "@/lib/fecha";
 import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
 
 export type CambiarPasswordState = { ok: true } | { ok: false; error: string } | undefined;
@@ -184,8 +183,13 @@ export async function guardarSesionAction(
   // filtra (política "alumno lee sus propios dias"), así que un `maybeSingle`
   // que no encuentra nada es o bien un día ajeno, o un día fuera del período
   // de acceso vigente — mismo mensaje para no filtrar cuál de los dos es.
+  //
+  // Ya no se exige que el día sea de la semana en curso: las semanas pasadas y
+  // futuras están abiertas y el alumno entrena cuando puede. El único límite
+  // temporal es el período de acceso, que aplica la política RLS de arriba
+  // (por eso no hay un chequeo de fechas duplicado acá).
   const [{ data: dia }, { data: alumnoRow }] = await Promise.all([
-    supabase.from("entrenamiento_dias").select("id, numero_semana").eq("id", diaId).maybeSingle(),
+    supabase.from("entrenamiento_dias").select("id").eq("id", diaId).maybeSingle(),
     supabase.from("alumnos").select("periodo_inicio").eq("id", user.id).maybeSingle(),
   ]);
   if (!dia) {
@@ -193,15 +197,6 @@ export async function guardarSesionAction(
   }
   if (!alumnoRow?.periodo_inicio) {
     return { ok: false, error: "Tu profe todavía no definió la fecha de inicio de tu ciclo." };
-  }
-
-  // Solo se puede completar un día de la semana activa (calculada a partir de
-  // periodo_inicio y hoy): una semana ya vencida quedó cerrada para siempre,
-  // y una futura todavía no llegó. Mismo mensaje genérico para ambos casos,
-  // igual que el chequeo de pertenencia de arriba.
-  const semanaActiva = numeroSemanaActiva(alumnoRow.periodo_inicio, hoyArgentina());
-  if (dia.numero_semana !== semanaActiva) {
-    return { ok: false, error: "Ese día ya no está disponible." };
   }
 
   // A diferencia del modelo viejo, un día ya completado no se puede volver a

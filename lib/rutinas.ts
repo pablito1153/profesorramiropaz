@@ -64,13 +64,11 @@ export type EntrenamientoDia = {
   nombre: string | null;
   bloques: BloquePlanificado[];
   sesion: SesionRegistrada | null;
-  /** Semana ya cerrada (pasada) y este día se quedó sin completar: bloqueado para siempre, ni el alumno ni "reabrir día" lo recuperan. */
-  vencido: boolean;
 };
 
 export type EntrenamientoSemana = {
   numeroSemana: number;
-  /** Relativo a hoy: solo la semana "activa" se puede completar; "pasada" y "futura" son de solo lectura. */
+  /** Relativo a hoy. Ya no bloquea nada (cualquier semana del período se puede completar): sirve para señalar en cuál está parado el alumno hoy. */
   estado: EstadoSemana;
   dias: EntrenamientoDia[];
 };
@@ -104,10 +102,11 @@ function diasEnElMes(fecha: Date): number {
 
 /**
  * Plan completo del alumno: todas sus semanas y días, con el plan de
- * ejercicios y, si ya la completó, la sesión registrada de cada uno. Solo la
- * semana activa (calculada a partir de `periodo_inicio` y hoy) se puede
- * completar; las pasadas y futuras son de solo lectura. Reemplaza a
- * `getResumenEntrenamiento`/`getSemana`/`getDetalleSemana`.
+ * ejercicios y, si ya la completó, la sesión registrada de cada uno. Cualquier
+ * día del período se puede completar cuando el alumno pueda (las semanas
+ * pasadas y futuras ya no bloquean); lo único cerrado es un día que ya tiene
+ * sesión. `periodo_inicio` sigue haciendo falta para saber qué semana es la
+ * que está en curso hoy.
  */
 export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> {
   const vacio: PlanAlumno = { semanas: [], sesionesEsteMes: 0, metaEsteMes: null, requierePeriodoInicio: false };
@@ -261,15 +260,12 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
 
   const semanasPorNumero = new Map<number, EntrenamientoDia[]>();
   for (const row of (diaRows ?? []) as { id: string; numero_semana: number; numero_dia: number; nombre: string | null }[]) {
-    const sesion = sesionPorDia.get(row.id) ?? null;
-    const estadoSemana = estadoDeSemana(row.numero_semana, semanaActivaNum);
     const dia: EntrenamientoDia = {
       id: row.id,
       numeroDia: row.numero_dia,
       nombre: row.nombre,
       bloques: bloquesPorDia.get(row.id) ?? [],
-      sesion,
-      vencido: estadoSemana === "pasada" && !sesion,
+      sesion: sesionPorDia.get(row.id) ?? null,
     };
     const lista = semanasPorNumero.get(row.numero_semana) ?? [];
     lista.push(dia);

@@ -112,6 +112,7 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
   const inicio = String(formData.get("periodoInicio") ?? "").trim();
   const cantidadSemanasCruda = String(formData.get("cantidadSemanas") ?? "").trim();
   const metaCruda = String(formData.get("entrenamientosPorSemana") ?? "").trim();
+  const mensaje = String(formData.get("mensajePeriodo") ?? "").trim();
 
   if (!alumnoId) return { ok: false, error: "Falta el alumno." };
 
@@ -147,12 +148,16 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
       periodo_fin: fin,
       cantidad_semanas: cantidadSemanas,
       entrenamientos_por_semana: entrenamientosPorSemana,
+      mensaje_periodo: mensaje || null,
     })
     .eq("id", alumnoId);
 
   if (error) return { ok: false, error: "No se pudo guardar el período." };
 
   revalidatePath("/admin/entrenamientos/alumnos");
+  // El mensaje del período lo lee el alumno en su panel: sin esto lo seguiría
+  // viendo viejo hasta que la página se revalide sola.
+  revalidatePath("/entrenamientos");
   return { ok: true };
 }
 

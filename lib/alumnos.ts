@@ -12,6 +12,8 @@ export type Alumno = {
   periodoFin: string | null;
   /** Meta de entrenamientos por semana que carga el profe; null si todavía no la cargó. */
   entrenamientosPorSemana: number | null;
+  /** Nota que el profe escribe junto con las fechas del período (ej. "este mes es para definir"); null si no escribió nada. */
+  mensajePeriodo: string | null;
 };
 
 /** El alumno logueado en la sesión actual, o null si no hay sesión o Supabase no está configurado. */
@@ -26,7 +28,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
 
   const { data } = await supabase
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, mensaje_periodo")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -39,6 +41,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
       periodoInicio: null,
       periodoFin: null,
       entrenamientosPorSemana: null,
+      mensajePeriodo: null,
     };
   }
 
@@ -50,6 +53,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
     periodoInicio: data.periodo_inicio,
     periodoFin: data.periodo_fin,
     entrenamientosPorSemana: data.entrenamientos_por_semana,
+    mensajePeriodo: data.mensaje_periodo,
   };
 }
 

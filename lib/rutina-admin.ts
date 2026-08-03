@@ -24,6 +24,8 @@ export type AlumnoResumen = {
   entrenamientosPorSemana: number | null;
   /** Cantidad de semanas del ciclo de acceso; `periodoFin` se calcula a partir de esto (ver actualizarPeriodoAction). null si todavía no se cargó ningún período. */
   cantidadSemanas: number | null;
+  /** Nota del profe para este período, la ve el alumno en su panel; null si no escribió nada. */
+  mensajePeriodo: string | null;
 };
 export type Ejercicio = {
   id: string;
@@ -320,7 +322,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
   if (!supabaseAdmin) return [];
   const { data } = await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo")
     .order("nombre");
   return (data ?? []).map((a) => ({
     id: a.id,
@@ -332,6 +334,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
     estadoPeriodo: calcularEstadoPeriodo(a.periodo_fin),
     entrenamientosPorSemana: a.entrenamientos_por_semana,
     cantidadSemanas: a.cantidad_semanas,
+    mensajePeriodo: a.mensaje_periodo,
   }));
 }
 
@@ -339,7 +342,7 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
   if (!supabaseAdmin) return null;
   const { data } = await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo")
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
@@ -353,6 +356,7 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
     estadoPeriodo: calcularEstadoPeriodo(data.periodo_fin),
     entrenamientosPorSemana: data.entrenamientos_por_semana,
     cantidadSemanas: data.cantidad_semanas,
+    mensajePeriodo: data.mensaje_periodo,
   };
 }
 
