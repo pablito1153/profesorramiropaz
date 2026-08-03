@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Feather, Flame, Layers, Repeat2, Timer, X, type LucideIcon } from "lucide-react";
+import { Feather, Flame, Layers, Repeat2, StickyNote, Timer, X, type LucideIcon } from "lucide-react";
 import {
   conCantidadDeSeriesCambiada,
   conValorDeSerieCambiado,
@@ -33,16 +33,27 @@ export function ModalEditarSeriesDia({
   onCerrar: () => void;
   onCambiarEjercicio: (bloqueClave: string, ejercicioClave: string, cambios: Partial<EjercicioBorrador>) => void;
 }) {
+  // Qué nota está abierta, si hay alguna. Vive acá y no en cada fila para que
+  // el Escape de abajo sepa que tiene que dejarla cerrar sola: con el listener
+  // por fila, una sola tecla cerraría la nota y la tabla entera de un saque.
+  const [notaAbierta, setNotaAbierta] = useState<{ bloqueClave: string; ejercicioClave: string } | null>(null);
+
   useEffect(() => {
     if (!abierto) return;
     function alTeclear(e: KeyboardEvent) {
-      if (e.key === "Escape") onCerrar();
+      if (e.key === "Escape" && !notaAbierta) onCerrar();
     }
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-  }, [abierto, onCerrar]);
+  }, [abierto, onCerrar, notaAbierta]);
 
   const bloquesConContenido = bloques.filter((b) => b.ejercicios.length > 0);
+
+  const ejercicioConNota = notaAbierta
+    ? (bloquesConContenido
+        .find((b) => b.clave === notaAbierta.bloqueClave)
+        ?.ejercicios.find((e) => e.clave === notaAbierta.ejercicioClave) ?? null)
+    : null;
 
   return (
     <AnimatePresence>
@@ -89,7 +100,7 @@ export function ModalEditarSeriesDia({
                       {bloque.nombre}
                     </h4>
 
-                    <div className="grid grid-cols-[minmax(8rem,1fr)_3.5rem_minmax(0,3fr)_6.5rem_5.5rem_5.5rem_5.5rem] items-center gap-x-3 gap-y-2">
+                    <div className="grid grid-cols-[minmax(8rem,1fr)_3.5rem_minmax(0,3fr)_6.5rem_5.5rem_5.5rem_5.5rem_3.5rem] items-center gap-x-3 gap-y-2">
                       <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">Ejercicio</span>
                       <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                         Series
@@ -109,12 +120,18 @@ export function ModalEditarSeriesDia({
                       <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                         ¿Al fallo?
                       </span>
+                      <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                        Nota
+                      </span>
 
                       {bloque.ejercicios.map((ejercicio) => (
                         <FilaEjercicio
                           key={ejercicio.clave}
                           ejercicio={ejercicio}
                           onCambiar={(cambios) => onCambiarEjercicio(bloque.clave, ejercicio.clave, cambios)}
+                          onAbrirNota={() =>
+                            setNotaAbierta({ bloqueClave: bloque.clave, ejercicioClave: ejercicio.clave })
+                          }
                         />
                       ))}
                     </div>
@@ -131,6 +148,14 @@ export function ModalEditarSeriesDia({
               Listo
             </button>
           </motion.div>
+
+          <ModalNota
+            ejercicio={ejercicioConNota}
+            onCambiar={(observaciones) =>
+              notaAbierta && onCambiarEjercicio(notaAbierta.bloqueClave, notaAbierta.ejercicioClave, { observaciones })
+            }
+            onCerrar={() => setNotaAbierta(null)}
+          />
         </motion.div>
       )}
     </AnimatePresence>
@@ -140,9 +165,11 @@ export function ModalEditarSeriesDia({
 function FilaEjercicio({
   ejercicio,
   onCambiar,
+  onAbrirNota,
 }: {
   ejercicio: EjercicioBorrador;
   onCambiar: (cambios: Partial<EjercicioBorrador>) => void;
+  onAbrirNota: () => void;
 }) {
   const { series, repeticiones, porLado, tipoMedida, unidadTiempo, sinPeso, alFallo } = ejercicio;
   const valores = valoresPorSerie(series, repeticiones);
@@ -235,7 +262,111 @@ function FilaEjercicio({
         ariaLabel={`¿${ejercicio.nombre} es al fallo?`}
         Icono={Flame}
       />
+
+      <button
+        type="button"
+        onClick={onAbrirNota}
+        aria-label={`Nota de ${ejercicio.nombre}`}
+        title={ejercicio.observaciones ?? "Escribir una nota para el alumno"}
+        className={`flex h-8 w-8 items-center justify-center justify-self-center rounded-md border transition-colors ${
+          ejercicio.observaciones
+            ? "border-blue bg-blue text-ink"
+            : "border-surface-high bg-surface text-muted hover:border-blue-light hover:text-blue-light"
+        }`}
+      >
+        <StickyNote className="h-4 w-4" />
+      </button>
     </div>
+  );
+}
+
+/**
+ * La observación de un ejercicio, en un modal por encima de la tabla. Escribe
+ * directo sobre el borrador mientras se tipea (igual que el resto de esta
+ * pantalla), así que cerrarlo por donde sea —el botón, la cruz, Escape o el
+ * fondo— deja la nota puesta: no hay un "guardar" que se pueda olvidar.
+ */
+function ModalNota({
+  ejercicio,
+  onCambiar,
+  onCerrar,
+}: {
+  /** null cuando no hay ninguna nota abierta. */
+  ejercicio: EjercicioBorrador | null;
+  onCambiar: (observaciones: string | null) => void;
+  onCerrar: () => void;
+}) {
+  useEffect(() => {
+    if (!ejercicio) return;
+    function alTeclear(e: KeyboardEvent) {
+      if (e.key === "Escape") onCerrar();
+    }
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [ejercicio, onCerrar]);
+
+  return (
+    <AnimatePresence>
+      {ejercicio && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Nota de ${ejercicio.nombre}`}
+          // Frena el click acá: si lo dejara subir, el fondo del modal de abajo
+          // lo tomaría como "cerrar" y se cerrarían los dos juntos.
+          onClick={(e) => {
+            e.stopPropagation();
+            onCerrar();
+          }}
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-night/80 p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.97 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-[min(92vw,26rem)] flex-col gap-4 rounded-lg bg-surface-high p-5 shadow-2xl shadow-night/60"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <p className="text-sm font-bold uppercase tracking-wide text-ink">Nota para el alumno</p>
+                <p className="truncate text-xs text-muted">{ejercicio.nombre}</p>
+              </div>
+              <button
+                type="button"
+                onClick={onCerrar}
+                aria-label="Cerrar"
+                className="shrink-0 text-muted transition-colors hover:text-blue-light"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <textarea
+              autoFocus
+              value={ejercicio.observaciones ?? ""}
+              onChange={(e) => onCambiar(e.target.value || null)}
+              rows={3}
+              placeholder="Ej: bajar lento, sin bloquear el codo"
+              className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm italic text-blue-light outline-none placeholder:not-italic placeholder:text-muted focus:ring-2 focus:ring-blue-light"
+            />
+
+            <button
+              type="button"
+              onClick={onCerrar}
+              className="rounded-full bg-blue-light py-2 text-sm font-bold text-night transition-colors hover:brightness-110"
+            >
+              Listo
+            </button>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
