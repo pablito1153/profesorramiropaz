@@ -50,7 +50,7 @@ export function ModalVistaPreviaDia({
           aria-modal="true"
           aria-label={`Vista previa de ${titulo}`}
           onClick={onCerrar}
-          className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-night/90 p-4"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-night/90 p-4"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.97 }}
@@ -58,9 +58,13 @@ export function ModalVistaPreviaDia({
             exit={{ opacity: 0, scale: 0.97 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
-            className="my-auto flex w-[min(95vw,30rem)] flex-col gap-4 rounded-lg bg-surface-high p-5"
+            // Alto fijo, no `max-h`: con un máximo, el modal crece y se achica
+            // cada vez que se abre o cierra un bloque, y la tarjeta salta bajo
+            // el cursor. Acá el marco queda quieto y lo único que cambia es el
+            // contenido, que scrollea adentro.
+            className="flex h-[85vh] w-[min(95vw,30rem)] flex-col gap-4 rounded-lg bg-surface-high p-5"
           >
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex shrink-0 items-start justify-between gap-2">
               <div className="flex min-w-0 flex-col gap-0.5">
                 <p className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-ink">
                   <Smartphone className="h-4 w-4 shrink-0 text-blue-light" />
@@ -78,7 +82,7 @@ export function ModalVistaPreviaDia({
               </button>
             </div>
 
-            <div className="scroll-blue max-h-[70vh] overflow-y-auto">
+            <div className="scroll-blue min-h-0 flex-1 overflow-y-auto">
               {conContenido.length === 0 ? (
                 <p className="rounded-lg bg-surface p-6 text-center text-sm text-muted">
                   Este día todavía no tiene ejercicios: el alumno vería un aviso de que el profe no cargó nada.
@@ -99,7 +103,7 @@ export function ModalVistaPreviaDia({
             <button
               type="button"
               onClick={onCerrar}
-              className="rounded-full bg-blue-light py-2 text-sm font-bold text-night transition-colors hover:brightness-110"
+              className="shrink-0 rounded-full bg-blue-light py-2 text-sm font-bold text-night transition-colors hover:brightness-110"
             >
               Cerrar vista previa
             </button>
