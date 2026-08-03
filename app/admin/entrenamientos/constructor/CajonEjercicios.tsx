@@ -176,7 +176,7 @@ export function CajonEjercicios({
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar entre 800 ejercicios…"
+          placeholder="Buscar ejercicio…"
           className="hover-field w-full rounded-md bg-surface-high py-2 pl-9 pr-8 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
         />
         {query && (
