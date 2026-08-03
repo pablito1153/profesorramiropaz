@@ -16,10 +16,14 @@ import {
   listarEjerciciosMasUtilizados,
   listarEjerciciosRecientes,
   listarSemanasAlumno,
+  obtenerEjercicioPorId,
   obtenerRutinaAlumno,
   reabrirDia,
   renombrarDia,
+  type Ejercicio,
 } from "@/lib/rutina-admin";
+import { agregarMediaYoutube, crearEjercicio, extraerYoutubeId } from "@/lib/ejercicios-admin";
+import { listarCategorias } from "@/lib/categorias-admin";
 import { bloquesParaPlantilla, parsearBorrador, parsearEjerciciosPlantilla } from "@/lib/borrador";
 import { crearPlantillaDesdeEjercicios, listarPlantillas, obtenerPlantillaPorId, type Plantilla } from "@/lib/plantillas-admin";
 import {
@@ -59,6 +63,58 @@ export async function listarEjerciciosEntrenadosAction(alumnoId: string) {
 export async function obtenerRutinaAction(alumnoId: string) {
   if (!(await getAdminActual())) return {};
   return obtenerRutinaAlumno(alumnoId);
+}
+
+export async function listarCategoriasAction() {
+  if (!(await getAdminActual())) return [];
+  return listarCategorias();
+}
+
+export type CrearEjercicioRapidoState =
+  | { ok: true; ejercicio: Ejercicio }
+  | { ok: false; error: string }
+  | undefined;
+
+/**
+ * Alta de un ejercicio sin salir del constructor. Hace lo mismo que el alta de
+ * la planilla de ejercicios pero DEVUELVE el ejercicio creado: el constructor
+ * lo necesita para meterlo en el catálogo que ya tiene en memoria y soltarlo en
+ * el día que se está editando, sin recargar la página ni volver a bajar el
+ * catálogo entero. Por eso no se reusa `crearEjercicioAction`, que devuelve
+ * sólo `{ ok }` y tiene sus propios consumidores.
+ */
+export async function crearEjercicioRapidoAction(
+  _state: CrearEjercicioRapidoState,
+  formData: FormData,
+): Promise<CrearEjercicioRapidoState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const nombre = String(formData.get("nombre") ?? "").trim();
+  const categoriaId = String(formData.get("categoriaId") ?? "").trim();
+  const youtubeUrl = String(formData.get("youtubeUrl") ?? "").trim();
+
+  if (!nombre) return { ok: false, error: "Escribí un nombre." };
+  if (youtubeUrl && !extraerYoutubeId(youtubeUrl)) {
+    return { ok: false, error: "Ese link de YouTube no es válido." };
+  }
+
+  const creado = await crearEjercicio(nombre, categoriaId || null);
+  if ("error" in creado) return { ok: false, error: creado.error };
+
+  if (youtubeUrl) {
+    const media = await agregarMediaYoutube(creado.id, youtubeUrl);
+    // El ejercicio ya existe: no se aborta por el video, se avisa y listo.
+    if ("error" in media) {
+      return { ok: false, error: `El ejercicio se creó, pero no se pudo agregar el video: ${media.error}` };
+    }
+  }
+
+  const ejercicio = await obtenerEjercicioPorId(creado.id);
+  if (!ejercicio) return { ok: false, error: "El ejercicio se creó pero no se pudo leer de vuelta." };
+
+  revalidatePath("/admin/entrenamientos/ejercicios");
+  revalidatePath("/admin/entrenamientos");
+  return { ok: true, ejercicio };
 }
 
 export async function listarPlantillasAction() {

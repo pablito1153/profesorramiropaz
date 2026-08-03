@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Lock, MessageSquare } from "lucide-react";
 import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { fechaCorta } from "@/lib/fecha";
@@ -21,6 +21,38 @@ function diasHasta(fecha: string, hoyISO: string): number {
 
 const CLAVE_MENSAJE_CERRADO = "mensaje-periodo-cerrado";
 
+// Mini store sobre localStorage. `localStorage` no dispara ningún evento en la
+// pestaña que lo escribe, así que el aviso lo damos nosotros; y el valor se lee
+// con useSyncExternalStore en vez de con un efecto para que el server render y
+// la hidratación coincidan (en el servidor no hay preferencia guardada).
+const escuchasMensaje = new Set<() => void>();
+
+function suscribirseAlMensajeCerrado(alCambiar: () => void) {
+  escuchasMensaje.add(alCambiar);
+  return () => {
+    escuchasMensaje.delete(alCambiar);
+  };
+}
+
+function leerMensajeCerrado(): string | null {
+  try {
+    return window.localStorage.getItem(CLAVE_MENSAJE_CERRADO);
+  } catch {
+    // Modo privado o storage bloqueado: sin preferencia, o sea abierto.
+    return null;
+  }
+}
+
+function guardarMensajeCerrado(mensaje: string | null) {
+  try {
+    if (mensaje === null) window.localStorage.removeItem(CLAVE_MENSAJE_CERRADO);
+    else window.localStorage.setItem(CLAVE_MENSAJE_CERRADO, mensaje);
+  } catch {
+    // Si no se puede persistir, igual abre y cierra durante la visita.
+  }
+  escuchasMensaje.forEach((alCambiar) => alCambiar());
+}
+
 /**
  * La nota que el profe dejó para este período. Se puede cerrar (no hace falta
  * releerla cada vez que entrás), y lo que se guarda no es un "cerrado: sí"
@@ -29,27 +61,11 @@ const CLAVE_MENSAJE_CERRADO = "mensaje-periodo-cerrado";
  * columna de "visto" en la base.
  */
 function MensajeDelProfe({ mensaje }: { mensaje: string }) {
-  const [abierto, setAbierto] = useState(true);
-
-  // En un efecto y no en el estado inicial: localStorage no existe en el
-  // servidor, y leerlo durante el primer render rompería la hidratación.
-  useEffect(() => {
-    try {
-      setAbierto(window.localStorage.getItem(CLAVE_MENSAJE_CERRADO) !== mensaje);
-    } catch {
-      // Modo privado o storage bloqueado: que se vea abierto es el default sano.
-    }
-  }, [mensaje]);
+  const cerrado = useSyncExternalStore(suscribirseAlMensajeCerrado, leerMensajeCerrado, () => null);
+  const abierto = cerrado !== mensaje;
 
   function alternar() {
-    const proximo = !abierto;
-    setAbierto(proximo);
-    try {
-      if (proximo) window.localStorage.removeItem(CLAVE_MENSAJE_CERRADO);
-      else window.localStorage.setItem(CLAVE_MENSAJE_CERRADO, mensaje);
-    } catch {
-      // Si no se puede guardar la preferencia, igual se abre y cierra en la sesión.
-    }
+    guardarMensajeCerrado(abierto ? mensaje : null);
   }
 
   return (

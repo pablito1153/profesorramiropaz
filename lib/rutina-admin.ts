@@ -426,6 +426,31 @@ export async function listarEjercicios(): Promise<Ejercicio[]> {
   }));
 }
 
+/**
+ * Un ejercicio suelto con la misma forma que devuelve `listarEjercicios`. Se
+ * usa después de crear uno desde el constructor, para sumarlo al catálogo que
+ * ya está en pantalla sin volver a bajar las ~1000 filas. Lee la fila recién
+ * escrita (y no arma el objeto a mano) porque `categoria` la completa un
+ * trigger a partir de `categoria_id`.
+ */
+export async function obtenerEjercicioPorId(id: string): Promise<Ejercicio | null> {
+  if (!supabaseAdmin) return null;
+  const { data } = await supabaseAdmin
+    .from("ejercicios")
+    .select("id, nombre, categoria, favorito, ejercicio_media(id, tipo, valor, orden)")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return null;
+  const r = data as EjercicioRowConMedia;
+  return {
+    id: r.id,
+    nombre: r.nombre,
+    categoria: r.categoria,
+    favorito: r.favorito,
+    media: mapearMedia(r.ejercicio_media),
+  };
+}
+
 const LIMITE_SUGERENCIAS = 15;
 
 /** Últimos ejercicios usados por el profesor en cualquier planificación (sin duplicados). */

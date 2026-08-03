@@ -78,7 +78,7 @@ const ANCHO_BIBLIOTECA_MAXIMO = 576; // 36rem: nombres largos y compuestos entra
 export function EditorBloques({
   bloques,
   setBloques,
-  catalogo,
+  catalogo: catalogoBase,
   recientes,
   masUtilizados,
   entrenados,
@@ -95,6 +95,7 @@ export function EditorBloques({
 }: {
   bloques: BloqueBorrador[];
   setBloques: Dispatch<SetStateAction<BloqueBorrador[]>>;
+  /** Catálogo que viene del servidor. El editor le suma los que se crean desde la propia biblioteca. */
   catalogo: Ejercicio[];
   recientes: Ejercicio[];
   masUtilizados: Ejercicio[];
@@ -118,6 +119,18 @@ export function EditorBloques({
   /** Si no viene, no se ofrece "guardar este bloque como plantilla". */
   onPlantillaCreada?: (plantilla: Plantilla) => void;
 }) {
+  // Los ejercicios creados desde el propio constructor se suman al catálogo
+  // que vino del servidor en vez de reemplazarlo: así aparecen al toque en la
+  // biblioteca sin recargar, y si el padre vuelve a traer el catálogo fresco
+  // (que ya los incluye) no se pisa nada, sólo quedan duplicados por un
+  // instante hasta el próximo montaje. Por eso se de-duplica por id.
+  const [creados, setCreados] = useState<Ejercicio[]>([]);
+  const catalogo = useMemo(() => {
+    if (creados.length === 0) return catalogoBase;
+    const conocidos = new Set(catalogoBase.map((e) => e.id));
+    return [...catalogoBase, ...creados.filter((e) => !conocidos.has(e.id))];
+  }, [catalogoBase, creados]);
+
   const { ancho: anchoBiblioteca, alPresionarManija: alPresionarManijaBiblioteca, restaurar: restaurarAnchoBiblioteca } =
     useAnchoRedimensionable({
       clave: "panel-ancho-biblioteca",
@@ -222,6 +235,12 @@ export function EditorBloques({
       ...prev,
       { id: null, clave: nuevaClave("bloque"), nombre: nombreParaBloqueNuevo(prev), ejercicios: [] },
     ]);
+  }
+
+  /** Un ejercicio recién creado desde la biblioteca: entra al catálogo y cae al final del día. */
+  function agregarEjercicioNuevo(ejercicio: Ejercicio) {
+    setCreados((prev) => [...prev, ejercicio]);
+    agregarAlFinal(ejercicio);
   }
 
   function aplicarPlantilla(plantilla: Plantilla) {
@@ -443,6 +462,7 @@ export function EditorBloques({
           onAplicarPlantillaDia={aplicarPlantillaDia}
           onPresionarEjercicio={presionarDesdeCajon}
           onAgregarEjercicio={agregarAlFinal}
+          onEjercicioCreado={agregarEjercicioNuevo}
           onVerDemo={(ejercicio) => setDemo({ nombre: ejercicio.nombre, media: ejercicio.media })}
           claveArrastrada={arrastre?.origen === "cajon" ? `cajon-${arrastre.ejercicio.ejercicioId}` : null}
           cancelando={cancelando}

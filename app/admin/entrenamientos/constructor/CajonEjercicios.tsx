@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { buscarEjercicios, LIMITE_RESULTADOS, partirPorCoincidencia } from "@/lib/buscar-ejercicios";
+import { ModalNuevoEjercicio } from "./ModalNuevoEjercicio";
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import type { Ejercicio } from "./tipos";
@@ -64,6 +65,7 @@ export function CajonEjercicios({
   onAplicarPlantillaDia,
   onPresionarEjercicio,
   onAgregarEjercicio,
+  onEjercicioCreado,
   onVerDemo,
   claveArrastrada,
   cancelando,
@@ -78,12 +80,15 @@ export function CajonEjercicios({
   onAplicarPlantillaDia: (plantilla: PlantillaDia) => void;
   onPresionarEjercicio: (e: React.PointerEvent, ejercicio: Ejercicio) => void;
   onAgregarEjercicio: (ejercicio: Ejercicio) => void;
+  /** Un ejercicio recién creado desde acá: va al catálogo y al día que se está editando. */
+  onEjercicioCreado: (ejercicio: Ejercicio) => void;
   onVerDemo: (ejercicio: Ejercicio) => void;
   claveArrastrada: string | null;
   cancelando: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [categoria, setCategoria] = useState("todas");
+  const [modalNuevoAbierto, setModalNuevoAbierto] = useState(false);
 
   const categoriasDisponibles = useMemo(() => {
     const set = new Set<string>();
@@ -125,6 +130,17 @@ export function CajonEjercicios({
           <Layers className="h-4 w-4 text-blue-light" />
           Biblioteca
         </h3>
+        {!cancelando && (
+          <button
+            type="button"
+            onClick={() => setModalNuevoAbierto(true)}
+            title="Crear un ejercicio que no está en la biblioteca"
+            className="flex shrink-0 items-center gap-1 rounded-full border border-dashed border-blue-light/50 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light transition-colors hover:border-blue-light"
+          >
+            <Plus className="h-3 w-3" />
+            Nuevo
+          </button>
+        )}
         {cancelando && (
           <span className="flex items-center gap-1.5 rounded-full bg-danger/15 px-3 py-1 text-xs font-bold uppercase tracking-wide text-danger">
             <Undo2 className="h-3.5 w-3.5" />
@@ -276,6 +292,12 @@ export function CajonEjercicios({
       <p className="shrink-0 border-t border-surface-high pt-2 text-[0.65rem] text-muted">
         Arrastralo a la rutina, o tocá <Plus className="inline h-3 w-3" /> para mandarlo al final.
       </p>
+
+      <ModalNuevoEjercicio
+        abierto={modalNuevoAbierto}
+        onCerrar={() => setModalNuevoAbierto(false)}
+        onCreado={onEjercicioCreado}
+      />
     </aside>
   );
 }
