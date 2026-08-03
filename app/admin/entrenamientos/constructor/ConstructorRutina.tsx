@@ -208,7 +208,8 @@ function BotonVistaPrevia({
       <ModalVistaPreviaDia
         abierto={abierto}
         titulo={titulo}
-        plan={bloquesParaVistaPrevia(bloques, catalogo)}
+        plan={bloquesParaVistaPrevia(bloques)}
+        catalogo={catalogo}
         onCerrar={() => setAbierto(false)}
       />
     </>

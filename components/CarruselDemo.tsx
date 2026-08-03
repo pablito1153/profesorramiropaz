@@ -8,7 +8,13 @@ import type { MediaEjercicio } from "@/lib/rutinas";
  * Tira horizontal de miniaturas de demostración de un ejercicio (fotos y
  * videos de YouTube). Tocar una la abre a pantalla completa: el modal lo
  * maneja quien use este componente, que solo avisa cuál se tocó y desde qué
- * botón (para poder devolverle el foco al cerrar).
+ * miniatura (para poder devolverle el foco al cerrar).
+ *
+ * Las miniaturas son `<span role="button">` y no `<button>`: en la vista previa
+ * que ve el profe, la pantalla del alumno se renderiza dentro de un `<fieldset
+ * disabled>` para que no se pueda cargar nada, y ahí adentro un `<button>`
+ * queda deshabilitado y no responde al click. Mirar la demo no es cargar nada,
+ * así que no tiene que caerse junto con el resto del formulario.
  */
 export function CarruselDemo({
   media,
@@ -26,10 +32,18 @@ export function CarruselDemo({
   return (
     <div className={className}>
       {media.map((m) => (
-        <button
-          type="button"
+        <span
           key={m.id}
+          role="button"
+          tabIndex={0}
           onClick={(e) => onAmpliar(m, e.currentTarget)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            // Un <span> no dispara click con Enter/Espacio como un <button>:
+            // hay que replicarlo a mano (y frenar el scroll del espacio).
+            e.preventDefault();
+            onAmpliar(m, e.currentTarget);
+          }}
           aria-label={`Ver ${nombreEjercicio} a pantalla completa`}
           className="hover-media relative aspect-video w-full shrink-0 snap-center overflow-hidden rounded-md bg-surface"
         >
@@ -55,7 +69,7 @@ export function CarruselDemo({
               </span>
             </>
           )}
-        </button>
+        </span>
       ))}
     </div>
   );

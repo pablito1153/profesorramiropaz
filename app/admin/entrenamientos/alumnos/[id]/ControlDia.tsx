@@ -69,6 +69,7 @@ export function ControlDia({
         abierto={vistaPreviaAbierta}
         titulo={titulo}
         plan={plan}
+        catalogo={catalogo}
         onCerrar={() => setVistaPreviaAbierta(false)}
       />
 

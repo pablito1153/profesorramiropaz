@@ -138,6 +138,25 @@ export function bloquesDesdePlantillaDia(plantilla: PlantillaDia): BloqueBorrado
 }
 
 /**
+ * Completa las fotos/videos de demostración leyéndolos del catálogo. Del lado
+ * del admin la media nunca viaja con el plan —ni en el borrador que se está
+ * editando ni en lo que devuelve `obtenerRutinaAlumno`, que la omite a
+ * propósito para no arrastrar joins por todo el calendario—, así que la vista
+ * previa la tiene que ir a buscar. Es lo mismo que hace el editor para su
+ * botón de demo, en un solo lugar: si cada pantalla se acordara por su cuenta,
+ * alcanza con que una se olvide para que el alumno "de mentira" vea un día sin
+ * videos que el alumno real sí tiene.
+ */
+export function conMediaDelCatalogo(plan: BloquePlanificado[], catalogo: Ejercicio[]): BloquePlanificado[] {
+  const mediaPorEjercicio = new Map(catalogo.map((e) => [e.id, e.media]));
+
+  return plan.map((bloque) => ({
+    ...bloque,
+    ejercicios: bloque.ejercicios.map((e) => ({ ...e, media: mediaPorEjercicio.get(e.ejercicioId) ?? [] })),
+  }));
+}
+
+/**
  * El borrador que se está editando, en la forma que consume la vista del
  * alumno (`BloquePlanificado[]`). Es el camino inverso de `bloquesDesdePlan`,
  * y sirve para previsualizar el día **sin guardarlo**: lo que se ve es el
@@ -145,12 +164,9 @@ export function bloquesDesdePlantillaDia(plantilla: PlantillaDia): BloqueBorrado
  *
  * Las claves locales hacen de `id` en lo que todavía no existe en la base:
  * la vista previa sólo las usa como key de React y para nombrar sus inputs,
- * nunca las manda a ningún lado. La media sale del catálogo, igual que en el
- * editor, porque no vive en el borrador.
+ * nunca las manda a ningún lado.
  */
-export function bloquesParaVistaPrevia(bloques: BloqueBorrador[], catalogo: Ejercicio[]): BloquePlanificado[] {
-  const mediaPorEjercicio = new Map(catalogo.map((e) => [e.id, e.media]));
-
+export function bloquesParaVistaPrevia(bloques: BloqueBorrador[]): BloquePlanificado[] {
   return bloques.map((bloque, indiceBloque) => ({
     id: bloque.id ?? bloque.clave,
     nombre: bloque.nombre,
@@ -163,7 +179,8 @@ export function bloquesParaVistaPrevia(bloques: BloqueBorrador[], catalogo: Ejer
       repeticiones: e.repeticiones,
       orden: indice + 1,
       observaciones: e.observaciones,
-      media: mediaPorEjercicio.get(e.ejercicioId) ?? [],
+      // La pone `conMediaDelCatalogo`, que es por donde pasa la vista previa.
+      media: [],
       porLado: e.porLado,
       tipoMedida: e.tipoMedida,
       unidadTiempo: e.unidadTiempo,

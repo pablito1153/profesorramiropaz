@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { bloquesDesdePlantilla, bloquesDesdePlantillaDia, bloquesParaVistaPrevia, type EjercicioBorrador } from "./tipos";
+import {
+  bloquesDesdePlantilla,
+  bloquesDesdePlantillaDia,
+  bloquesParaVistaPrevia,
+  conMediaDelCatalogo,
+  type EjercicioBorrador,
+} from "./tipos";
+import type { BloquePlanificado } from "@/lib/rutinas";
 import type { EjercicioPlantilla, Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 
@@ -143,21 +150,10 @@ function tarjeta(nombre: string, extra: Partial<EjercicioBorrador> = {}): Ejerci
 }
 
 describe("bloquesParaVistaPrevia", () => {
-  const catalogo = [
-    {
-      id: "ej-Sentadilla",
-      nombre: "Sentadilla",
-      categoria: "Piernas",
-      favorito: false,
-      media: [{ id: "m-1", tipo: "youtube" as const, url: "abc123" }],
-    },
-  ];
-
   it("usa la clave local como id cuando la tarjeta todavía no existe en la base", () => {
-    const [bloque] = bloquesParaVistaPrevia(
-      [{ id: null, clave: "bloque-local-1", nombre: "Fuerza", ejercicios: [tarjeta("Sentadilla")] }],
-      catalogo,
-    );
+    const [bloque] = bloquesParaVistaPrevia([
+      { id: null, clave: "bloque-local-1", nombre: "Fuerza", ejercicios: [tarjeta("Sentadilla")] },
+    ]);
     expect(bloque.id).toBe("bloque-local-1");
     expect(bloque.ejercicios[0].id).toBe("local-Sentadilla");
   });
@@ -172,19 +168,9 @@ describe("bloquesParaVistaPrevia", () => {
           ejercicios: [tarjeta("Sentadilla", { id: "re-1" })],
         },
       ],
-      catalogo,
     );
     expect(bloque.id).toBe("bloque-guardado");
     expect(bloque.ejercicios[0].id).toBe("re-1");
-  });
-
-  it("trae la media del catálogo, que no vive en el borrador", () => {
-    const [bloque] = bloquesParaVistaPrevia(
-      [{ id: null, clave: "b", nombre: "Fuerza", ejercicios: [tarjeta("Sentadilla"), tarjeta("Desconocido")] }],
-      catalogo,
-    );
-    expect(bloque.ejercicios[0].media).toHaveLength(1);
-    expect(bloque.ejercicios[1].media).toEqual([]);
   });
 
   it("numera bloques y ejercicios por su posición", () => {
@@ -193,7 +179,6 @@ describe("bloquesParaVistaPrevia", () => {
         { id: null, clave: "b1", nombre: "Entrada en calor", ejercicios: [tarjeta("Movilidad")] },
         { id: null, clave: "b2", nombre: "Fuerza", ejercicios: [tarjeta("Sentadilla"), tarjeta("Prensa")] },
       ],
-      catalogo,
     );
     expect(bloques.map((b) => b.orden)).toEqual([1, 2]);
     expect(bloques[1].ejercicios.map((e) => e.orden)).toEqual([1, 2]);
@@ -212,7 +197,6 @@ describe("bloquesParaVistaPrevia", () => {
           ],
         },
       ],
-      catalogo,
     );
     expect(bloque.ejercicios.map((e) => e.agrupadoConAnterior)).toEqual([false, true]);
   });
@@ -230,9 +214,67 @@ describe("bloquesParaVistaPrevia", () => {
           ],
         },
       ],
-      catalogo,
     );
     expect(bloque.ejercicios[0]).toMatchObject({ tipoMedida: "tiempo", unidadTiempo: "minutos", sinPeso: true });
     expect(bloque.ejercicios[1]).toMatchObject({ alFallo: true, porLado: true, observaciones: "bajar lento" });
+  });
+});
+
+describe("conMediaDelCatalogo", () => {
+  const catalogo = [
+    {
+      id: "ej-Sentadilla",
+      nombre: "Sentadilla",
+      categoria: "Piernas",
+      favorito: false,
+      media: [{ id: "m-1", tipo: "youtube" as const, url: "abc123" }],
+    },
+  ];
+
+  /** Un plan como el que devuelve el admin: sin media, hay que ir a buscarla. */
+  function plan(...ejercicioIds: string[]): BloquePlanificado[] {
+    return [
+      {
+        id: "b-1",
+        nombre: "Fuerza",
+        orden: 1,
+        ejercicios: ejercicioIds.map((ejercicioId, i) => ({
+          id: `re-${i}`,
+          ejercicioId,
+          nombre: ejercicioId,
+          series: 4,
+          repeticiones: "10",
+          orden: i + 1,
+          observaciones: null,
+          porLado: false,
+          tipoMedida: "repeticiones" as const,
+          unidadTiempo: "segundos" as const,
+          sinPeso: false,
+          alFallo: false,
+          agrupadoConAnterior: false,
+          media: [],
+        })),
+      },
+    ];
+  }
+
+  it("le pega la media del catálogo a cada ejercicio del plan", () => {
+    const [bloque] = conMediaDelCatalogo(plan("ej-Sentadilla"), catalogo);
+    expect(bloque.ejercicios[0].media).toEqual(catalogo[0].media);
+  });
+
+  it("deja vacío lo que no está en el catálogo, sin romperse", () => {
+    const [bloque] = conMediaDelCatalogo(plan("ej-Borrado"), catalogo);
+    expect(bloque.ejercicios[0].media).toEqual([]);
+  });
+
+  it("no toca el resto del plan", () => {
+    const original = plan("ej-Sentadilla");
+    const [bloque] = conMediaDelCatalogo(original, catalogo);
+    expect(bloque).toMatchObject({ id: "b-1", nombre: "Fuerza", orden: 1 });
+    expect(bloque.ejercicios[0]).toMatchObject({ id: "re-0", series: 4, repeticiones: "10" });
+    // El plan que entra queda como estaba: la vista previa no le pisa la media
+    // al plan que el resto de la pantalla sigue usando.
+    expect(original[0].ejercicios[0].media).toEqual([]);
   });
 });

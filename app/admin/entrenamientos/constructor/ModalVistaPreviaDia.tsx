@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Smartphone, X } from "lucide-react";
 import type { BloquePlanificado } from "@/lib/rutinas";
 import { RegistrarEntrenamiento } from "@/app/entrenamientos/RegistrarEntrenamiento";
+import { conMediaDelCatalogo, type Ejercicio } from "./tipos";
 
 /**
  * Cómo le va a llegar el día al alumno. Adentro no hay una maqueta: es el
@@ -20,11 +21,14 @@ export function ModalVistaPreviaDia({
   abierto,
   titulo,
   plan,
+  catalogo,
   onCerrar,
 }: {
   abierto: boolean;
   titulo: string;
   plan: BloquePlanificado[];
+  /** Para las fotos/videos de demostración: no vienen con el plan del admin. */
+  catalogo: Ejercicio[];
   onCerrar: () => void;
 }) {
   useEffect(() => {
@@ -36,7 +40,10 @@ export function ModalVistaPreviaDia({
     return () => window.removeEventListener("keydown", alTeclear);
   }, [abierto, onCerrar]);
 
-  const conContenido = plan.filter((b) => b.ejercicios.length > 0);
+  const conContenido = useMemo(
+    () => conMediaDelCatalogo(plan, catalogo).filter((b) => b.ejercicios.length > 0),
+    [plan, catalogo],
+  );
 
   return (
     <AnimatePresence>

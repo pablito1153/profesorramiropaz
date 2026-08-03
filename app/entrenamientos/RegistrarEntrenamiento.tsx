@@ -133,11 +133,17 @@ export function RegistrarEntrenamiento({
     // sin esto, un usuario de teclado/lector de pantalla pierde el lugar.
     cerrarModalRef.current?.focus();
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setMediaAmpliada(null);
+      if (e.key !== "Escape") return;
+      // En captura y frenando la propagación: en la vista previa del profe esta
+      // pantalla vive adentro de otro modal que también cierra con Escape, y si
+      // el evento sigue viaje se cierran los dos de un saque — el profe pierde
+      // la vista previa entera por cerrar un video.
+      e.stopPropagation();
+      setMediaAmpliada(null);
     }
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       focoPrevioRef.current?.focus();
     };
   }, [mediaAmpliada]);
