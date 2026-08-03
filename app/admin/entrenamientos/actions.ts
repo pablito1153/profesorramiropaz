@@ -189,9 +189,10 @@ export async function duplicarRutinaDiaAction(
   return { ok: true };
 }
 
-export async function listarDiasAlumnoAction(alumnoId: string) {
+/** Sin `periodoArchivadoId`, los días del período vigente; con él, los de ese período cerrado. */
+export async function listarDiasAlumnoAction(alumnoId: string, periodoArchivadoId: string | null = null) {
   if (!(await getAdminActual())) return [];
-  return listarDiasAlumno(alumnoId);
+  return listarDiasAlumno(alumnoId, periodoArchivadoId);
 }
 
 export async function listarSemanasAlumnoAction(alumnoId: string) {

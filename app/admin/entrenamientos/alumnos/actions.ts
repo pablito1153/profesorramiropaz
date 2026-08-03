@@ -18,6 +18,7 @@ import {
   obtenerAlumnoPorId,
   obtenerHistorialEjerciciosAlumno,
 } from "@/lib/rutina-admin";
+import { crearNuevoPeriodo, listarPeriodosArchivados, vaciarRutinasDelPeriodo } from "@/lib/periodos";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { fechaFinDesdeSemanas } from "@/lib/fecha";
 
@@ -157,6 +158,50 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
   revalidatePath("/admin/entrenamientos/alumnos");
   // El mensaje del período lo lee el alumno en su panel: sin esto lo seguiría
   // viendo viejo hasta que la página se revalide sola.
+  revalidatePath("/entrenamientos");
+  return { ok: true };
+}
+
+export async function listarPeriodosArchivadosAction(alumnoId: string) {
+  if (!(await getAdminActual())) return [];
+  if (!alumnoId) return [];
+  return listarPeriodosArchivados(alumnoId);
+}
+
+/**
+ * Cierra el período vigente (queda como historial, con sus días y lo que el
+ * alumno registró) y arranca uno nuevo, en blanco, con las semanas ya creadas.
+ */
+export async function crearNuevoPeriodoAction(_state: AccionState, formData: FormData): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const alumnoId = String(formData.get("alumnoId") ?? "");
+  const inicio = String(formData.get("periodoInicio") ?? "").trim();
+  const cantidadSemanas = Number(String(formData.get("cantidadSemanas") ?? "").trim());
+
+  if (!alumnoId) return { ok: false, error: "Falta el alumno." };
+  if (!inicio) return { ok: false, error: "Elegí la fecha de inicio del período nuevo." };
+  if (!Number.isInteger(cantidadSemanas) || cantidadSemanas <= 0) {
+    return { ok: false, error: "Elegí una cantidad de semanas válida (mayor a 0)." };
+  }
+
+  const resultado = await crearNuevoPeriodo(alumnoId, inicio, cantidadSemanas);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  revalidatePath("/entrenamientos");
+  return { ok: true };
+}
+
+/** Deja el período actual sin rutinas cargadas, conservando semanas, días e historial. */
+export async function vaciarRutinasDelPeriodoAction(alumnoId: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!alumnoId) return { ok: false, error: "Falta el alumno." };
+
+  const resultado = await vaciarRutinasDelPeriodo(alumnoId);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
   revalidatePath("/entrenamientos");
   return { ok: true };
 }

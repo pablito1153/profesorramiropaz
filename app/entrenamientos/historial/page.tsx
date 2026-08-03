@@ -2,9 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, History, Trophy } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
-import { getCalendarioActividad, getHistorialEjercicios } from "@/lib/rutinas";
+import { getCalendarioActividad, getHistorialEjercicios, getPeriodosArchivadosAlumno } from "@/lib/rutinas";
 import { unidadCorta } from "@/lib/repeticiones";
 import { CalendarioActividad } from "./CalendarioActividad";
+import { PeriodosAnteriores } from "./PeriodosAnteriores";
 
 function fechaLegible(fecha: string): string {
   const [anio, mes, dia] = fecha.split("-").map(Number);
@@ -17,9 +18,10 @@ export default async function HistorialPage() {
   const alumno = await getAlumnoActual();
   if (!alumno || !alumno.activo) redirect("/entrenamientos");
 
-  const [historial, calendario] = await Promise.all([
+  const [historial, calendario, periodosAnteriores] = await Promise.all([
     getHistorialEjercicios(alumno.id),
     getCalendarioActividad(alumno.id),
+    getPeriodosArchivadosAlumno(alumno.id),
   ]);
 
   return (
@@ -40,6 +42,8 @@ export default async function HistorialPage() {
       </header>
 
       <CalendarioActividad hoyISO={calendario.hoyISO} dias={calendario.dias} />
+
+      <PeriodosAnteriores periodos={periodosAnteriores} />
 
       {historial.length === 0 ? (
         <div className="rounded-lg bg-surface p-8 text-center text-sm text-muted">

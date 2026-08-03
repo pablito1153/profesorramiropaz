@@ -94,10 +94,20 @@ Marca de ejercicio entero, no por serie.
 - Tabla nueva `periodos_archivados`: `id`, `alumno_id`, `numero`, `inicio`,
   `fin`, `cantidad_semanas`, `mensaje`, `archivado_en`. RLS: el alumno lee los
   propios; el admin entra por service role.
-- `entrenamiento_semanas.periodo_archivado_id` y
-  `entrenamiento_dias.periodo_archivado_id`, ambos nullable con
-  `on delete cascade`. **`null` = período actual**, así la migración no mueve
-  una sola fila: todo lo que existe hoy queda como período actual.
+- `entrenamiento_dias.periodo_archivado_id`, nullable con `on delete cascade`.
+  **`null` = período actual**, así la migración no mueve una sola fila: todo lo
+  que existe hoy queda como período actual.
+- La unicidad de `(alumno_id, numero_semana, numero_dia)` pasa a ser un par de
+  índices **parciales** (uno para el período actual, otro por período
+  archivado): el número de semana se repite entre períodos, pero dentro de cada
+  uno tiene que seguir siendo único.
+- **`entrenamiento_semanas` no se toca**: sus filas son sólo números y al
+  archivar se borran; las semanas de un período archivado se derivan de sus
+  días. Esto no es un detalle estético — `crearDia` hace un `upsert` con
+  `onConflict: "alumno_id,numero_semana"`, y Postgres sólo acepta como árbitro
+  de un `ON CONFLICT` un índice único **no parcial** con exactamente esas
+  columnas. Cambiar esa constraint rompería el código que hoy está en
+  producción apenas se aplica la migración, antes de cualquier deploy.
 - `alumnos.periodo_inicio/periodo_fin/cantidad_semanas/mensaje_periodo` siguen
   siendo la única fuente de verdad del período **vigente** (la política RLS y el
   cron de vencimiento dependen de ellas y no se tocan). La tabla nueva guarda
@@ -106,11 +116,11 @@ Marca de ejercicio entero, no por serie.
 ### Crear nuevo período
 
 Acción de admin que, en orden: inserta el archivo con los datos del período
-vigente y `numero = max(numero)+1`; marca con ese id todas las semanas y días
-que hoy tienen `null`; actualiza el alumno con la fecha de inicio y cantidad de
-semanas nuevas (y limpia el mensaje); y crea las semanas nuevas vacías. Si el
-alumno no tiene período ni días cargados, no archiva nada: sólo define el
-período.
+vigente y `numero = max(numero)+1`; marca con ese id todos los días que hoy
+tienen `null`; borra las filas de `entrenamiento_semanas` del alumno; actualiza
+el alumno con la fecha de inicio y cantidad de semanas nuevas (y limpia el
+mensaje); y crea las semanas nuevas vacías. Si el alumno no tiene período ni
+días cargados, no archiva nada: sólo define el período.
 
 ### Ver períodos anteriores
 

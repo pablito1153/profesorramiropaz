@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Archive,
   ChevronDown,
   ClipboardList,
   Eye,
@@ -11,6 +12,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Eraser,
   RotateCcw,
   Trash2,
   Trophy,
@@ -33,18 +35,21 @@ import type {
   PerfilAlumno as PerfilAlumnoData,
 } from "@/lib/perfil-alumno";
 import type { ResultadoAntropometria } from "@/lib/antropometria";
-import { fechaFinDesdeSemanas } from "@/lib/fecha";
+import { fechaCorta, fechaFinDesdeSemanas } from "@/lib/fecha";
+import type { PeriodoArchivado } from "@/lib/periodos";
 import { AntropometriaResultados } from "@/components/admin/AntropometriaResultados";
 import {
   actualizarAlumnoAction,
   actualizarPeriodoAction,
   cambiarEstadoAlumnoAction,
+  crearNuevoPeriodoAction,
   eliminarAlumnoAction,
   eliminarResultadoAntropometriaAction,
   enviarResultadoAntropometriaAction,
   listarResultadosAntropometriaAction,
   obtenerAlumnoAction,
   subirResultadoAntropometriaAction,
+  vaciarRutinasDelPeriodoAction,
 } from "../actions";
 import {
   crearDiaAction,
@@ -79,6 +84,7 @@ export function AlumnoDetalle({
   resultadosAntropometriaInicial,
   dias: diasIniciales,
   semanas: semanasIniciales,
+  periodosArchivados,
 }: {
   alumnoInicial: AlumnoResumen;
   catalogo: Ejercicio[];
@@ -94,6 +100,7 @@ export function AlumnoDetalle({
   resultadosAntropometriaInicial: ResultadoAntropometria[];
   dias: DiaAdmin[];
   semanas: number[];
+  periodosArchivados: PeriodoArchivado[];
 }) {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
@@ -102,6 +109,11 @@ export function AlumnoDetalle({
   const [resultadosAntropometria, setResultadosAntropometria] = useState(resultadosAntropometriaInicial);
   const [dias, setDias] = useState(diasIniciales);
   const [semanas, setSemanas] = useState(semanasIniciales);
+  // null = el período vigente (el único editable). Con el id de un período
+  // archivado, toda la pantalla pasa a ser una foto de sólo lectura de aquello.
+  const [periodoVisto, setPeriodoVisto] = useState<string | null>(null);
+  const periodoArchivadoVisto = periodosArchivados.find((p) => p.id === periodoVisto) ?? null;
+  const soloLectura = periodoArchivadoVisto !== null;
   // Arranca en el primer día pendiente (o el primero que haya, si no queda
   // ninguno pendiente): siempre hay un día abierto, así el constructor nunca
   // aparece vacío esperando que elijas algo.
@@ -118,11 +130,32 @@ export function AlumnoDetalle({
     setDias(nuevosDias);
     setSemanas(nuevasSemanas);
   }
+
+  /**
+   * Cambia qué período se está mirando. Un período archivado no tiene filas en
+   * `entrenamiento_semanas` (se borran al archivar): sus semanas se deducen de
+   * los números de semana de sus días.
+   */
+  function verPeriodo(periodoId: string | null) {
+    setPeriodoVisto(periodoId);
+    setModoEdicion(false);
+    startTransitionPeriodo(async () => {
+      const nuevosDias = await listarDiasAlumnoAction(id, periodoId);
+      setDias(nuevosDias);
+      setSemanas(
+        periodoId
+          ? [...new Set(nuevosDias.map((d) => d.numeroSemana))].sort((a, b) => a - b)
+          : await listarSemanasAlumnoAction(id),
+      );
+      setDiaSeleccionadoId(nuevosDias.find((d) => !d.completado)?.id ?? nuevosDias[0]?.id ?? null);
+    });
+  }
   const [fichaAbierta, setFichaAbierta] = useState(false);
   // Arranca en modo "control" (solo lectura, para ver el rendimiento del
   // alumno) y no en edición: evita tocar la rutina sin querer solo por
   // entrar a revisar cómo le fue. El profe entra a editar a propósito.
   const [modoEdicion, setModoEdicion] = useState(false);
+  const [cambiandoPeriodo, startTransitionPeriodo] = useTransition();
 
   const id = alumno.id;
   const estado = ESTADO_INFO[alumno.estadoPeriodo];
@@ -140,6 +173,7 @@ export function AlumnoDetalle({
       diaSeleccionadoId={diaSeleccionadoId}
       onSeleccionar={setDiaSeleccionadoId}
       onCambio={recargarPlan}
+      soloLectura={soloLectura}
     />
   );
 
@@ -166,15 +200,26 @@ export function AlumnoDetalle({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {periodosArchivados.length > 0 && (
+            <SelectorPeriodo
+              periodos={periodosArchivados}
+              periodoVisto={periodoVisto}
+              alumno={alumno}
+              cambiando={cambiandoPeriodo}
+              onCambiar={verPeriodo}
+            />
+          )}
           <button
             type="button"
             onClick={() => setModoEdicion((v) => !v)}
+            disabled={soloLectura}
+            title={soloLectura ? "Un período archivado no se edita." : undefined}
             aria-pressed={modoEdicion}
             className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold uppercase tracking-wide transition-colors ${
               modoEdicion
                 ? "border-blue bg-blue text-ink"
                 : "border-surface-high text-muted hover:border-blue-light hover:text-blue-light"
-            }`}
+            } disabled:cursor-not-allowed disabled:opacity-40`}
           >
             {modoEdicion ? <Eye className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
             {modoEdicion ? "Ver control" : "Editar rutina"}
@@ -196,6 +241,11 @@ export function AlumnoDetalle({
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
           <InfoPersonal
             alumno={alumno}
+            onPeriodoNuevo={() => {
+              router.refresh();
+              verPeriodo(null);
+            }}
+            onVaciado={recargarPlan}
             onCambio={() => obtenerAlumnoAction(id).then((a) => a && setAlumno(a))}
             onEliminado={() => router.push("/admin/entrenamientos/alumnos")}
             confirm={confirm}
@@ -224,11 +274,26 @@ export function AlumnoDetalle({
         </div>
       )}
 
+      {periodoArchivadoVisto && (
+        <div className="flex items-center gap-3 rounded-lg border border-blue-light/40 bg-blue-light/5 p-4">
+          <Archive className="h-4 w-4 shrink-0 text-blue-light" />
+          <p className="text-sm text-body">
+            Estás viendo el <strong className="text-ink">período {periodoArchivadoVisto.numero}</strong>
+            {periodoArchivadoVisto.inicio && periodoArchivadoVisto.fin && (
+              <> ({fechaCorta(periodoArchivadoVisto.inicio)} al {fechaCorta(periodoArchivadoVisto.fin)})</>
+            )}
+            , que ya está archivado. Es sólo lectura.
+          </p>
+        </div>
+      )}
+
       {!diaSeleccionadoId || !diaActual ? (
         <div className="flex flex-col gap-3">
           {selectorDia}
           <p className="rounded-lg bg-surface p-5 text-center text-sm text-muted">
-            Todavía no hay ningún día cargado. Agregá una semana y despues un día arriba.
+            {soloLectura
+              ? "Este período archivado no tiene días cargados."
+              : "Todavía no hay ningún día cargado. Agregá una semana y despues un día arriba."}
           </p>
         </div>
       ) : modoEdicion ? (
@@ -262,6 +327,193 @@ export function AlumnoDetalle({
 }
 
 /**
+ * Elige qué período mirar: el vigente (editable) o alguno de los archivados
+ * (sólo lectura). Sólo aparece cuando el alumno tiene al menos un período
+ * cerrado — antes del primer "nuevo período" no hay nada que elegir.
+ */
+function SelectorPeriodo({
+  periodos,
+  periodoVisto,
+  alumno,
+  cambiando,
+  onCambiar,
+}: {
+  periodos: PeriodoArchivado[];
+  periodoVisto: string | null;
+  alumno: AlumnoResumen;
+  cambiando: boolean;
+  onCambiar: (periodoId: string | null) => void;
+}) {
+  function etiqueta(inicio: string | null, fin: string | null): string {
+    if (!inicio || !fin) return "sin fechas";
+    return `${fechaCorta(inicio)} – ${fechaCorta(fin)}`;
+  }
+
+  return (
+    <label className="flex items-center gap-2">
+      <span className="sr-only">Período a mostrar</span>
+      <select
+        value={periodoVisto ?? "actual"}
+        disabled={cambiando}
+        onChange={(e) => onCambiar(e.target.value === "actual" ? null : e.target.value)}
+        className="hover-field rounded-full border border-surface-high bg-surface px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted outline-none focus:ring-2 focus:ring-blue-light disabled:opacity-50"
+      >
+        <option value="actual">Período actual ({etiqueta(alumno.periodoInicio, alumno.periodoFin)})</option>
+        {periodos.map((p) => (
+          <option key={p.id} value={p.id}>
+            Período {p.numero} ({etiqueta(p.inicio, p.fin)})
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * Las dos acciones que operan sobre el período entero. Están separadas del
+ * resto de la ficha (y con confirmación) porque tocan de una todo el plan del
+ * alumno, no un día suelto.
+ */
+function AccionesDelPeriodo({
+  alumno,
+  onPeriodoNuevo,
+  onVaciado,
+  confirm,
+}: {
+  alumno: AlumnoResumen;
+  onPeriodoNuevo: () => void;
+  onVaciado: () => void;
+  confirm: ReturnType<typeof useConfirm>["confirm"];
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [inicio, setInicio] = useState("");
+  const [cantidadSemanas, setCantidadSemanas] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const semanasNum = Number(cantidadSemanas);
+  const finCalculado =
+    inicio && Number.isInteger(semanasNum) && semanasNum > 0 ? fechaFinDesdeSemanas(inicio, semanasNum) : null;
+
+  function crearPeriodo() {
+    if (!inicio || !finCalculado) {
+      setError("Elegí la fecha de inicio y una cantidad de semanas válida.");
+      return;
+    }
+    setError(null);
+    const formData = new FormData();
+    formData.set("alumnoId", alumno.id);
+    formData.set("periodoInicio", inicio);
+    formData.set("cantidadSemanas", cantidadSemanas);
+
+    startTransition(async () => {
+      const res = await crearNuevoPeriodoAction(undefined, formData);
+      if (res?.ok) {
+        setAbierto(false);
+        setInicio("");
+        setCantidadSemanas("");
+        onPeriodoNuevo();
+      } else {
+        setError(res?.error ?? "No se pudo crear el período.");
+      }
+    });
+  }
+
+  async function vaciar() {
+    const ok = await confirm({
+      title: "¿Vaciar las rutinas del período?",
+      description:
+        "Se borran los ejercicios cargados en todos los días de este período. Las semanas, los días y los entrenamientos que el alumno ya registró quedan como están.",
+      confirmLabel: "Vaciar rutinas",
+    });
+    if (!ok) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await vaciarRutinasDelPeriodoAction(alumno.id);
+      if (res?.ok) onVaciado();
+      else setError(res?.error ?? "No se pudieron borrar las rutinas.");
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-surface-high pt-4">
+      <span className="text-xs font-bold uppercase tracking-wide text-muted">Período completo</span>
+
+      {error && (
+        <p className="flex items-start gap-1.5 text-xs text-danger">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          {error}
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setAbierto((v) => !v)}
+          aria-expanded={abierto}
+          className="flex items-center gap-2 rounded-full border border-surface-high px-4 py-2 text-sm font-bold text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+        >
+          <Archive className="h-4 w-4" />
+          Crear período nuevo
+        </button>
+        <button
+          type="button"
+          onClick={vaciar}
+          disabled={pending}
+          className="flex items-center gap-2 rounded-full border border-danger/40 px-4 py-2 text-sm font-bold text-danger transition-colors hover:border-danger disabled:opacity-50"
+        >
+          <Eraser className="h-4 w-4" />
+          Vaciar rutinas
+        </button>
+      </div>
+
+      {abierto && (
+        <div className="flex flex-col gap-2 rounded-md bg-surface-high p-3">
+          <p className="text-xs text-muted">
+            El período actual queda archivado como historial (con sus días y todo lo que el alumno registró) y arranca
+            uno nuevo, con las semanas vacías.
+          </p>
+          <div className="flex gap-2">
+            <label className="flex w-full flex-col gap-1">
+              <span className="text-xs text-muted">Inicio</span>
+              <input
+                type="date"
+                value={inicio}
+                onChange={(e) => setInicio(e.target.value)}
+                className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+              />
+            </label>
+            <label className="flex w-full flex-col gap-1">
+              <span className="text-xs text-muted">Cantidad de semanas</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min="1"
+                placeholder="Ej: 8"
+                value={cantidadSemanas}
+                onChange={(e) => setCantidadSemanas(e.target.value)}
+                className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+              />
+            </label>
+          </div>
+          {finCalculado && (
+            <p className="text-xs text-muted">Acceso hasta el {fechaCorta(finCalculado)}.</p>
+          )}
+          <button
+            type="button"
+            onClick={crearPeriodo}
+            disabled={pending}
+            className="flex items-center justify-center gap-2 rounded-full bg-blue px-4 py-2 text-sm font-extrabold text-ink disabled:opacity-70"
+          >
+            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Archivar el actual y empezar el nuevo"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * Navegación semana → día: reemplaza la tira de 7 días por fecha calendario.
  * Cada semana es colapsable; dentro, los días (completados en verde,
  * pendientes en gris) con acciones para agregar el siguiente día/semana,
@@ -274,6 +526,7 @@ function SelectorSemanaDia({
   diaSeleccionadoId,
   onSeleccionar,
   onCambio,
+  soloLectura = false,
 }: {
   alumnoId: string;
   dias: DiaAdmin[];
@@ -282,6 +535,8 @@ function SelectorSemanaDia({
   diaSeleccionadoId: string | null;
   onSeleccionar: (id: string) => void;
   onCambio: () => void;
+  /** En un período archivado se puede navegar pero no tocar nada. */
+  soloLectura?: boolean;
 }) {
   const { confirm, dialog } = useConfirm();
   const [pending, startTransition] = useTransition();
@@ -377,7 +632,7 @@ function SelectorSemanaDia({
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Semana {semana.numeroSemana}</span>
             <div className="flex items-center gap-3">
-              {semana.dias.length === 0 && (
+              {semana.dias.length === 0 && !soloLectura && (
                 <button
                   type="button"
                   onClick={() => borrarSemanaVacia(semana.numeroSemana)}
@@ -389,7 +644,7 @@ function SelectorSemanaDia({
                   <Trash2 className="h-3 w-3" />
                 </button>
               )}
-              {semana.dias.length < 5 && (
+              {semana.dias.length < 5 && !soloLectura && (
                 <button
                   type="button"
                   onClick={() => agregarDia(semana.numeroSemana)}
@@ -404,7 +659,7 @@ function SelectorSemanaDia({
           </div>
           {semana.dias.length === 0 ? (
             <p className="rounded-md border border-dashed border-surface-high py-2 text-center text-xs text-muted">
-              Semana vacía — agregale un día o duplicale uno de otra semana.
+              {soloLectura ? "Semana sin días." : "Semana vacía — agregale un día o duplicale uno de otra semana."}
             </p>
           ) : (
             <div className="grid grid-cols-5 gap-1.5">
@@ -423,7 +678,7 @@ function SelectorSemanaDia({
                   >
                     <span className="text-sm font-extrabold">{dia.numeroDia}</span>
                   </button>
-                  {dia.completado && (
+                  {dia.completado && !soloLectura && (
                     <button
                       type="button"
                       onClick={() => reabrir(dia)}
@@ -435,16 +690,18 @@ function SelectorSemanaDia({
                       <RotateCcw className="h-3 w-3" />
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => eliminar(dia)}
-                    disabled={pending}
-                    aria-label={`Borrar Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
-                    title="Borrar día"
-                    className="absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-surface text-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
+                  {!soloLectura && (
+                    <button
+                      type="button"
+                      onClick={() => eliminar(dia)}
+                      disabled={pending}
+                      aria-label={`Borrar Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
+                      title="Borrar día"
+                      className="absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-surface text-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -453,15 +710,17 @@ function SelectorSemanaDia({
         </div>
       ))}
 
-      <button
-        type="button"
-        onClick={agregarSemana}
-        disabled={pending}
-        className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-surface-high py-2 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
-      >
-        <Plus className="h-3.5 w-3.5" />
-        Agregar semana
-      </button>
+      {!soloLectura && (
+        <button
+          type="button"
+          onClick={agregarSemana}
+          disabled={pending}
+          className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-surface-high py-2 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Agregar semana
+        </button>
+      )}
     </section>
   );
 }
@@ -470,11 +729,17 @@ function InfoPersonal({
   alumno,
   onCambio,
   onEliminado,
+  onPeriodoNuevo,
+  onVaciado,
   confirm,
 }: {
   alumno: AlumnoResumen;
   onCambio: () => void;
   onEliminado: () => void;
+  /** El período vigente se cerró y arrancó uno nuevo: hay que volver a mirar el actual. */
+  onPeriodoNuevo: () => void;
+  /** Se borraron las rutinas del período: los días siguen, pero vacíos. */
+  onVaciado: () => void;
   confirm: ReturnType<typeof useConfirm>["confirm"];
 }) {
   const [editando, setEditando] = useState(false);
@@ -689,6 +954,13 @@ function InfoPersonal({
           {guardadoPeriodo && !pending && <span className="text-xs font-bold text-blue-light">Guardado.</span>}
         </div>
       </div>
+
+      <AccionesDelPeriodo
+        alumno={alumno}
+        onPeriodoNuevo={onPeriodoNuevo}
+        onVaciado={onVaciado}
+        confirm={confirm}
+      />
 
       <div className="flex flex-wrap gap-2 border-t border-surface-high pt-4">
         <button

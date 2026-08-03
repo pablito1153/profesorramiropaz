@@ -91,7 +91,8 @@ export async function eliminarSemana(alumnoId: string, numeroSemana: number): Pr
     .from("entrenamiento_dias")
     .select("*", { count: "exact", head: true })
     .eq("alumno_id", alumnoId)
-    .eq("numero_semana", numeroSemana);
+    .eq("numero_semana", numeroSemana)
+    .is("periodo_archivado_id", null);
   if ((count ?? 0) > 0) return { error: "Esta semana todavía tiene días cargados." };
 
   const { error } = await supabaseAdmin
@@ -104,17 +105,28 @@ export async function eliminarSemana(alumnoId: string, numeroSemana: number): Pr
   return { ok: true };
 }
 
-/** Todos los días del plan de un alumno, con si ya están completados (existe sesión). */
-export async function listarDiasAlumno(alumnoId: string): Promise<DiaAdmin[]> {
+/**
+ * Los días de un alumno, con si ya están completados (existe sesión). Por
+ * defecto los del período vigente; pasando el id de un período archivado
+ * devuelve los de ese, para la vista de sólo lectura del historial.
+ */
+export async function listarDiasAlumno(
+  alumnoId: string,
+  periodoArchivadoId: string | null = null,
+): Promise<DiaAdmin[]> {
   if (!supabaseAdmin) return [];
 
+  const consultaDias = supabaseAdmin
+    .from("entrenamiento_dias")
+    .select("id, numero_semana, numero_dia, nombre")
+    .eq("alumno_id", alumnoId)
+    .order("numero_semana", { ascending: true })
+    .order("numero_dia", { ascending: true });
+
   const [{ data: diaRows }, { data: sesionRows }] = await Promise.all([
-    supabaseAdmin
-      .from("entrenamiento_dias")
-      .select("id, numero_semana, numero_dia, nombre")
-      .eq("alumno_id", alumnoId)
-      .order("numero_semana", { ascending: true })
-      .order("numero_dia", { ascending: true }),
+    periodoArchivadoId
+      ? consultaDias.eq("periodo_archivado_id", periodoArchivadoId)
+      : consultaDias.is("periodo_archivado_id", null),
     supabaseAdmin.from("sesiones").select("dia_id").eq("alumno_id", alumnoId),
   ]);
 
@@ -158,6 +170,7 @@ export async function crearDia(
       .select("numero_dia")
       .eq("alumno_id", alumnoId)
       .eq("numero_semana", numeroSemana)
+      .is("periodo_archivado_id", null)
       .order("numero_dia", { ascending: false })
       .limit(1)
       .maybeSingle();

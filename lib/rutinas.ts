@@ -100,6 +100,162 @@ function diasEnElMes(fecha: Date): number {
   return new Date(fecha.getFullYear(), fecha.getMonth() + 1, 0).getDate();
 }
 
+/** Cliente de Supabase, sólo para resolver URLs públicas de las imágenes. */
+type ClienteSupabase = Awaited<ReturnType<typeof createClient>>;
+
+const SELECT_BLOQUES =
+  "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))";
+
+const SELECT_SESIONES =
+  "dia_id, comentario, created_at, sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))";
+
+type EjercicioRow = {
+  id: string;
+  series: number;
+  repeticiones: string;
+  orden: number;
+  observaciones: string | null;
+  por_lado: boolean;
+  tipo_medida: TipoMedida;
+  unidad_tiempo: UnidadTiempo;
+  sin_peso: boolean;
+  al_fallo: boolean;
+  agrupado_con_anterior: boolean;
+  ejercicio_id: string;
+  ejercicios:
+    | { nombre: string; ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string }[] | null }
+    | { nombre: string; ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string }[] | null }[]
+    | null;
+};
+
+type BloqueRow = { id: string; dia_id: string; nombre: string; orden: number; rutina_ejercicios: EjercicioRow[] | null };
+
+type SesionRow = {
+  dia_id: string;
+  comentario: string | null;
+  created_at: string;
+  sesion_ejercicios: {
+    ejercicio_id: string;
+    rutina_ejercicio_id: string | null;
+    rpe: number | null;
+    comentario: string | null;
+    por_lado: boolean;
+    tipo_medida: TipoMedida;
+    unidad_tiempo: UnidadTiempo;
+    sin_peso: boolean;
+    al_fallo: boolean;
+    ejercicios: { nombre: string } | { nombre: string }[] | null;
+    sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
+  }[];
+};
+
+type DiaRow = { id: string; numero_semana: number; numero_dia: number; nombre: string | null };
+
+/** Bloques con sus ejercicios, agrupados por día. Lo comparten el plan vigente y los períodos archivados. */
+function agruparBloquesPorDia(filas: unknown[], supabase: ClienteSupabase): Map<string, BloquePlanificado[]> {
+  const porDia = new Map<string, BloquePlanificado[]>();
+  for (const row of filas) {
+    const r = row as BloqueRow;
+    const ejercicios: EjercicioPlanificado[] = (r.rutina_ejercicios ?? [])
+      .map((re) => {
+        const ejercicio = Array.isArray(re.ejercicios) ? re.ejercicios[0] : re.ejercicios;
+        return {
+          id: re.id,
+          ejercicioId: re.ejercicio_id,
+          nombre: ejercicio?.nombre ?? "Ejercicio",
+          series: re.series,
+          repeticiones: re.repeticiones,
+          orden: re.orden,
+          observaciones: re.observaciones,
+          porLado: re.por_lado,
+          tipoMedida: re.tipo_medida,
+          unidadTiempo: re.unidad_tiempo,
+          sinPeso: re.sin_peso,
+          alFallo: re.al_fallo,
+          agrupadoConAnterior: re.agrupado_con_anterior,
+          media: (ejercicio?.ejercicio_media ?? []).map((m) => ({
+            id: m.id,
+            tipo: m.tipo,
+            url:
+              m.tipo === "imagen"
+                ? (supabase?.storage.from("ejercicio-media").getPublicUrl(m.valor).data.publicUrl ?? "")
+                : m.valor,
+          })),
+        };
+      })
+      .sort((a, b) => a.orden - b.orden);
+
+    const lista = porDia.get(r.dia_id) ?? [];
+    lista.push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
+    porDia.set(r.dia_id, lista);
+  }
+  return porDia;
+}
+
+/** Lo que el alumno registró, por día. */
+function agruparSesionesPorDia(filas: unknown[]): Map<string, SesionRegistrada> {
+  const porDia = new Map<string, SesionRegistrada>();
+  for (const row of filas as SesionRow[]) {
+    porDia.set(row.dia_id, {
+      fecha: fechaISODesdeTimestamp(row.created_at),
+      comentario: row.comentario,
+      ejercicios: (row.sesion_ejercicios ?? []).map((se) => {
+        const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
+        return {
+          rutinaEjercicioId: se.rutina_ejercicio_id,
+          ejercicioId: se.ejercicio_id,
+          nombre: ejercicio?.nombre ?? "Ejercicio",
+          rpe: se.rpe,
+          comentario: se.comentario,
+          porLado: se.por_lado,
+          tipoMedida: se.tipo_medida,
+          unidadTiempo: se.unidad_tiempo,
+          sinPeso: se.sin_peso,
+          alFallo: se.al_fallo,
+          series: (se.sesion_series ?? [])
+            .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
+            .sort((a, b) => a.numeroSerie - b.numeroSerie),
+        };
+      }),
+    });
+  }
+  return porDia;
+}
+
+/**
+ * Días agrupados en semanas, ordenados. `semanaActiva` sólo define el `estado`
+ * de cada semana; en un período archivado no hay semana en curso y se pasa 0,
+ * con lo que todas quedan como "pasada".
+ */
+function armarSemanas(
+  filas: DiaRow[],
+  bloquesPorDia: Map<string, BloquePlanificado[]>,
+  sesionPorDia: Map<string, SesionRegistrada>,
+  semanaActiva: number,
+): EntrenamientoSemana[] {
+  const porNumero = new Map<number, EntrenamientoDia[]>();
+  for (const row of filas) {
+    const dia: EntrenamientoDia = {
+      id: row.id,
+      numeroDia: row.numero_dia,
+      nombre: row.nombre,
+      bloques: bloquesPorDia.get(row.id) ?? [],
+      sesion: sesionPorDia.get(row.id) ?? null,
+    };
+    const lista = porNumero.get(row.numero_semana) ?? [];
+    lista.push(dia);
+    porNumero.set(row.numero_semana, lista);
+  }
+
+  return [...porNumero.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([numeroSemana, dias]) => ({
+      numeroSemana,
+      estado: estadoDeSemana(numeroSemana, semanaActiva),
+      dias: dias.sort((a, b) => a.numeroDia - b.numeroDia),
+    }));
+}
+
 /**
  * Plan completo del alumno: todas sus semanas y días, con el plan de
  * ejercicios y, si ya la completó, la sesión registrada de cada uno. Cualquier
@@ -123,162 +279,34 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
       .from("entrenamiento_dias")
       .select("id, numero_semana, numero_dia, nombre")
       .eq("alumno_id", alumno.id)
+      // Los días de períodos ya cerrados no son parte del plan: se miran desde
+      // el historial (ver getPeriodosArchivadosAlumno).
+      .is("periodo_archivado_id", null)
       .order("numero_semana", { ascending: true })
       .order("numero_dia", { ascending: true }),
     supabase
       .from("rutina_bloques")
-      .select(
-        "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))",
-      )
+      .select(SELECT_BLOQUES)
       .eq("alumno_id", alumno.id)
       .order("orden", { ascending: true })
       .order("orden", { referencedTable: "rutina_ejercicios", ascending: true }),
-    supabase
-      .from("sesiones")
-      .select(
-        "dia_id, comentario, created_at, sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
-      )
-      .eq("alumno_id", alumno.id)
-      .order("created_at", { ascending: true }),
+    supabase.from("sesiones").select(SELECT_SESIONES).eq("alumno_id", alumno.id).order("created_at", { ascending: true }),
   ]);
 
-  type EjercicioRow = {
-    id: string;
-    series: number;
-    repeticiones: string;
-    orden: number;
-    observaciones: string | null;
-    por_lado: boolean;
-    tipo_medida: TipoMedida;
-    unidad_tiempo: UnidadTiempo;
-    sin_peso: boolean;
-    al_fallo: boolean;
-    agrupado_con_anterior: boolean;
-    ejercicio_id: string;
-    ejercicios:
-      | { nombre: string; ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string }[] | null }
-      | { nombre: string; ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string }[] | null }[]
-      | null;
-  };
+  const bloquesPorDia = agruparBloquesPorDia(bloqueRows ?? [], supabase);
+  const sesionPorDia = agruparSesionesPorDia(sesionRows ?? []);
 
-  const bloquesPorDia = new Map<string, BloquePlanificado[]>();
-  for (const row of bloqueRows ?? []) {
-    const r = row as {
-      id: string;
-      dia_id: string;
-      nombre: string;
-      orden: number;
-      rutina_ejercicios: EjercicioRow[] | null;
-    };
-    const ejercicios: EjercicioPlanificado[] = (r.rutina_ejercicios ?? [])
-      .map((re) => {
-        const ejercicio = Array.isArray(re.ejercicios) ? re.ejercicios[0] : re.ejercicios;
-        return {
-          id: re.id,
-          ejercicioId: re.ejercicio_id,
-          nombre: ejercicio?.nombre ?? "Ejercicio",
-          series: re.series,
-          repeticiones: re.repeticiones,
-          orden: re.orden,
-          observaciones: re.observaciones,
-          porLado: re.por_lado,
-          tipoMedida: re.tipo_medida,
-          unidadTiempo: re.unidad_tiempo,
-          sinPeso: re.sin_peso,
-          alFallo: re.al_fallo,
-          agrupadoConAnterior: re.agrupado_con_anterior,
-          media: (ejercicio?.ejercicio_media ?? []).map((m) => ({
-            id: m.id,
-            tipo: m.tipo,
-            url:
-              m.tipo === "imagen"
-                ? supabase.storage.from("ejercicio-media").getPublicUrl(m.valor).data.publicUrl
-                : m.valor,
-          })),
-        };
-      })
-      .sort((a, b) => a.orden - b.orden);
-
-    const lista = bloquesPorDia.get(r.dia_id) ?? [];
-    lista.push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
-    bloquesPorDia.set(r.dia_id, lista);
-  }
-
-  type SesionRow = {
-    dia_id: string;
-    comentario: string | null;
-    created_at: string;
-    sesion_ejercicios: {
-      ejercicio_id: string;
-      rutina_ejercicio_id: string | null;
-      rpe: number | null;
-      comentario: string | null;
-      por_lado: boolean;
-      tipo_medida: TipoMedida;
-      unidad_tiempo: UnidadTiempo;
-      sin_peso: boolean;
-      al_fallo: boolean;
-      ejercicios: { nombre: string } | { nombre: string }[] | null;
-      sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
-    }[];
-  };
-
-  const sesionPorDia = new Map<string, SesionRegistrada>();
+  // El contador del mes cuenta TODAS las sesiones del mes calendario, incluso
+  // las de días que quedaron en un período ya archivado: el alumno entrenó igual.
   const inicioMesISO = (() => {
     const hoy = hoyArgentina();
-    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-01`;
+    return hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0") + "-01";
   })();
-  let sesionesEsteMes = 0;
+  const sesionesEsteMes = ((sesionRows ?? []) as SesionRow[]).filter(
+    (row) => fechaISODesdeTimestamp(row.created_at) >= inicioMesISO,
+  ).length;
 
-  for (const row of (sesionRows ?? []) as SesionRow[]) {
-    const fecha = fechaISODesdeTimestamp(row.created_at);
-    if (fecha >= inicioMesISO) sesionesEsteMes++;
-
-    sesionPorDia.set(row.dia_id, {
-      fecha,
-      comentario: row.comentario,
-      ejercicios: (row.sesion_ejercicios ?? []).map((se) => {
-        const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
-        return {
-          rutinaEjercicioId: se.rutina_ejercicio_id,
-          ejercicioId: se.ejercicio_id,
-          nombre: ejercicio?.nombre ?? "Ejercicio",
-          rpe: se.rpe,
-          comentario: se.comentario,
-          porLado: se.por_lado,
-          tipoMedida: se.tipo_medida,
-          unidadTiempo: se.unidad_tiempo,
-          sinPeso: se.sin_peso,
-          alFallo: se.al_fallo,
-          series: (se.sesion_series ?? [])
-            .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
-            .sort((a, b) => a.numeroSerie - b.numeroSerie),
-        };
-      }),
-    });
-  }
-
-  const semanasPorNumero = new Map<number, EntrenamientoDia[]>();
-  for (const row of (diaRows ?? []) as { id: string; numero_semana: number; numero_dia: number; nombre: string | null }[]) {
-    const dia: EntrenamientoDia = {
-      id: row.id,
-      numeroDia: row.numero_dia,
-      nombre: row.nombre,
-      bloques: bloquesPorDia.get(row.id) ?? [],
-      sesion: sesionPorDia.get(row.id) ?? null,
-    };
-    const lista = semanasPorNumero.get(row.numero_semana) ?? [];
-    lista.push(dia);
-    semanasPorNumero.set(row.numero_semana, lista);
-  }
-
-  const semanas: EntrenamientoSemana[] = [...semanasPorNumero.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([numeroSemana, dias]) => ({
-      numeroSemana,
-      estado: estadoDeSemana(numeroSemana, semanaActivaNum),
-      dias: dias.sort((a, b) => a.numeroDia - b.numeroDia),
-    }));
+  const semanas = armarSemanas((diaRows ?? []) as DiaRow[], bloquesPorDia, sesionPorDia, semanaActivaNum);
 
   // Si el profe no cargó `entrenamientos_por_semana`, la deducimos del plan que
   // ya armó: la semana más cargada dice cuántos días por semana entrena. Así el
@@ -288,6 +316,84 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
   const metaEsteMes = porSemana > 0 ? Math.round((porSemana * diasEnElMes(hoyArgentina())) / 7) : null;
 
   return { semanas, sesionesEsteMes, metaEsteMes, requierePeriodoInicio: false };
+}
+
+export type PeriodoArchivadoAlumno = {
+  id: string;
+  numero: number;
+  inicio: string | null;
+  fin: string | null;
+  mensaje: string | null;
+  semanas: EntrenamientoSemana[];
+};
+
+/**
+ * Los períodos ya cerrados del alumno, del más nuevo al más viejo, con sus
+ * semanas, días y lo que registró en cada uno. Es lo mismo que `getPlanAlumno`
+ * pero mirando para atrás: se usa en /entrenamientos/historial.
+ *
+ * Las tres consultas van juntas y se agrupan en memoria en vez de pedir una
+ * tanda por período: son pocos períodos y pocos días, y así no crece el número
+ * de viajes a la base con cada período nuevo.
+ */
+export async function getPeriodosArchivadosAlumno(alumnoId: string): Promise<PeriodoArchivadoAlumno[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+
+  const { data: periodoRows } = await supabase
+    .from("periodos_archivados")
+    .select("id, numero, inicio, fin, mensaje")
+    .eq("alumno_id", alumnoId)
+    .order("numero", { ascending: false });
+
+  const periodos = (periodoRows ?? []) as {
+    id: string;
+    numero: number;
+    inicio: string | null;
+    fin: string | null;
+    mensaje: string | null;
+  }[];
+  if (periodos.length === 0) return [];
+
+  const [{ data: diaRows }, { data: bloqueRows }, { data: sesionRows }] = await Promise.all([
+    supabase
+      .from("entrenamiento_dias")
+      .select("id, numero_semana, numero_dia, nombre, periodo_archivado_id")
+      .eq("alumno_id", alumnoId)
+      .in(
+        "periodo_archivado_id",
+        periodos.map((p) => p.id),
+      )
+      .order("numero_semana", { ascending: true })
+      .order("numero_dia", { ascending: true }),
+    supabase
+      .from("rutina_bloques")
+      .select(SELECT_BLOQUES)
+      .eq("alumno_id", alumnoId)
+      .order("orden", { ascending: true })
+      .order("orden", { referencedTable: "rutina_ejercicios", ascending: true }),
+    supabase.from("sesiones").select(SELECT_SESIONES).eq("alumno_id", alumnoId),
+  ]);
+
+  const bloquesPorDia = agruparBloquesPorDia(bloqueRows ?? [], supabase);
+  const sesionPorDia = agruparSesionesPorDia(sesionRows ?? []);
+
+  const diasPorPeriodo = new Map<string, DiaRow[]>();
+  for (const row of (diaRows ?? []) as (DiaRow & { periodo_archivado_id: string })[]) {
+    const lista = diasPorPeriodo.get(row.periodo_archivado_id) ?? [];
+    lista.push(row);
+    diasPorPeriodo.set(row.periodo_archivado_id, lista);
+  }
+
+  return periodos.map((p) => ({
+    id: p.id,
+    numero: p.numero,
+    inicio: p.inicio,
+    fin: p.fin,
+    mensaje: p.mensaje,
+    // Semana activa 0: en un período cerrado ninguna semana está en curso.
+    semanas: armarSemanas(diasPorPeriodo.get(p.id) ?? [], bloquesPorDia, sesionPorDia, 0),
+  }));
 }
 
 export type EstadoDiaCalendario = "completado" | "descanso";
