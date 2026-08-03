@@ -240,8 +240,13 @@ export function AlumnoDetalle({
       {fichaAbierta && (
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
           <InfoPersonal
+            // La ficha guarda las fechas del período en estado propio: al
+            // arrancar uno nuevo hay que remontarla, si no sigue mostrando las
+            // del período que se acaba de archivar.
+            key={`${alumno.periodoInicio ?? ""}-${alumno.cantidadSemanas ?? ""}`}
             alumno={alumno}
             onPeriodoNuevo={() => {
+              obtenerAlumnoAction(id).then((a) => a && setAlumno(a));
               router.refresh();
               verPeriodo(null);
             }}
@@ -423,7 +428,7 @@ function AccionesDelPeriodo({
     const ok = await confirm({
       title: "¿Vaciar las rutinas del período?",
       description:
-        "Se borran los ejercicios cargados en todos los días de este período. Las semanas, los días y los entrenamientos que el alumno ya registró quedan como están.",
+        "Se borran los ejercicios cargados en los días pendientes de este período, para volver a asignarlos desde cero. Las semanas, los días y los entrenamientos que el alumno ya completó quedan como están.",
       confirmLabel: "Vaciar rutinas",
     });
     if (!ok) return;

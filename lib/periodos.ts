@@ -160,28 +160,34 @@ export async function crearNuevoPeriodo(
 
 /**
  * Deja el período actual en blanco: borra los bloques (y en cascada sus
- * ejercicios) de todos los días no archivados. Semanas, días y sesiones
- * registradas quedan como están.
+ * ejercicios) de los días del período vigente que todavía están pendientes.
+ * Semanas, días y sesiones registradas quedan como están.
  *
- * No borra días a propósito: `sesiones.dia_id` es `on delete cascade`, así que
- * borrar un día se llevaría puesto el entrenamiento que el alumno ya registró
- * ahí. Esto es "me equivoqué de rutina, la cargo de nuevo", no "borremos el
- * historial".
+ * Dos cosas que NO hace, a propósito:
+ *
+ * - No borra días: `sesiones.dia_id` es `on delete cascade`, así que borrar un
+ *   día se llevaría puesto el entrenamiento que el alumno ya registró ahí. Esto
+ *   es "me equivoqué de rutina, la cargo de nuevo", no "borremos el historial".
+ * - No toca los días ya completados: el guardado del constructor rechaza
+ *   escribir sobre un día con sesión, así que vaciarlos los dejaría sin plan y
+ *   sin forma de volver a cargarlo (para eso está "reabrir día").
  */
-export async function vaciarRutinasDelPeriodo(alumnoId: string): Promise<{ ok: true } | { error: string }> {
+export async function vaciarRutinasDelPeriodo(
+  alumnoId: string,
+): Promise<{ ok: true; diasVaciados: number } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
-  const { data: dias } = await supabaseAdmin
-    .from("entrenamiento_dias")
-    .select("id")
-    .eq("alumno_id", alumnoId)
-    .is("periodo_archivado_id", null);
+  const [{ data: dias }, { data: sesiones }] = await Promise.all([
+    supabaseAdmin.from("entrenamiento_dias").select("id").eq("alumno_id", alumnoId).is("periodo_archivado_id", null),
+    supabaseAdmin.from("sesiones").select("dia_id").eq("alumno_id", alumnoId),
+  ]);
 
-  const ids = (dias ?? []).map((d: { id: string }) => d.id);
-  if (ids.length === 0) return { ok: true };
+  const completados = new Set((sesiones ?? []).map((s: { dia_id: string }) => s.dia_id));
+  const ids = (dias ?? []).map((d: { id: string }) => d.id).filter((id) => !completados.has(id));
+  if (ids.length === 0) return { ok: true, diasVaciados: 0 };
 
   const { error } = await supabaseAdmin.from("rutina_bloques").delete().in("dia_id", ids);
   if (error) return { error: "No se pudieron borrar las rutinas." };
 
-  return { ok: true };
+  return { ok: true, diasVaciados: ids.length };
 }

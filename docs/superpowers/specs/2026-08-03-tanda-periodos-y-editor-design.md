@@ -135,13 +135,19 @@ días cargados, no archiva nada: sólo define el período.
 ### Vaciar rutinas del período
 
 Botón "Vaciar rutinas del período" en la ficha del alumno, con confirmación.
-Borra los `rutina_bloques` (y en cascada sus `rutina_ejercicios`) de todos los
-días **no archivados** del alumno. Semanas, días y sesiones registradas quedan
+Borra los `rutina_bloques` (y en cascada sus `rutina_ejercicios`) de los días
+**pendientes** del período vigente. Semanas, días y sesiones registradas quedan
 intactas: el período queda creado y en blanco, listo para volver a cargar. Es la
 salida rápida para cuando Rami le cargó la rutina equivocada a un alumno.
 
-No borra días porque la FK `sesiones.dia_id` es `on delete cascade`: borrar un
-día se llevaría puesto el historial de entrenamientos de ese día sin avisar.
+Dos exclusiones deliberadas:
+
+- **No borra días**: la FK `sesiones.dia_id` es `on delete cascade`, así que
+  borrar un día se llevaría puesto el historial de entrenamientos de ese día sin
+  avisar.
+- **No toca los días ya completados**: el RPC `guardar_rutina_dia` rechaza
+  escribir sobre un día que ya tiene sesión, así que vaciarlos los dejaría sin
+  plan y sin manera de volver a cargarlo (para eso está "reabrir día").
 
 ## Consultas a ajustar
 
