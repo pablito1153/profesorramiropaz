@@ -20,7 +20,6 @@ import {
   obtenerRutinaAlumno,
   reabrirDia,
   renombrarDia,
-  type Ejercicio,
   type EjercicioCatalogo,
 } from "@/lib/rutina-admin";
 import { agregarMediaYoutube, crearEjercicio, extraerYoutubeId } from "@/lib/ejercicios-admin";

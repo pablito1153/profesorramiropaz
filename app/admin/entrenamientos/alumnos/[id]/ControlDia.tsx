@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, CircleHelp, Moon, Smartphone } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { DESCRIPCION_RPE } from "@/lib/rpe";
-import { formatearRepeticiones, unidadCorta } from "@/lib/repeticiones";
+import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
 import { CaraRpe } from "@/components/CaraRpe";
 import { IconoBloque } from "@/components/IconoBloque";
 import { ModalDemoEjercicio, type DemoEjercicio } from "../../constructor/ModalDemoEjercicio";
@@ -137,8 +137,7 @@ export function ControlDia({
                                 className="rounded-md border border-surface-high bg-surface px-3 py-2 text-center text-sm text-body"
                               >
                                 {registrado.sinPeso ? "" : `${s.peso}kg × `}
-                                {s.repeticiones}
-                                {unidadCorta(registrado)}
+                                {formatearValorRegistrado(s.repeticiones, registrado)}
                               </span>
                             ))}
                           </div>

@@ -20,6 +20,7 @@ import type { MediaEjercicio } from "@/lib/rutinas";
 import {
   conCantidadDeSeriesCambiada,
   conValorDeSerieCambiado,
+  aSegundos,
   formatearRepeticiones,
   sufijoMedida,
   valoresPorSerie,
@@ -27,6 +28,7 @@ import {
   type UnidadTiempo,
 } from "@/lib/repeticiones";
 import { InputNumeroSerie } from "./InputNumeroSerie";
+import { InputTiempoSerie } from "./InputTiempoSerie";
 import type { EjercicioBorrador } from "./tipos";
 
 /**
@@ -176,7 +178,7 @@ export function TarjetaEjercicio({
           sinPeso={ejercicio.sinPeso}
           alFallo={ejercicio.alFallo}
           onCerrar={() => setSeriesAbierta(false)}
-          onCambiar={(series, repeticiones) => onCambiar?.({ series, repeticiones })}
+          onCambiar={(cambios) => onCambiar?.(cambios)}
           onCambiarMedida={(cambios) => onCambiar?.(cambios)}
         />
       )}
@@ -221,49 +223,6 @@ function BadgeRepeticiones({
 }
 
 /**
- * Segmentado seg/min, visible sólo cuando el ejercicio es por tiempo. El
- * número guardado no se convierte al cambiar de unidad: "3x2" pasa de 2
- * segundos a 2 minutos, que es lo que el profe quiere decir cuando lo toca
- * (si quisiera 120 escribiría 120).
- */
-function SelectorUnidadTiempo({
-  unidadTiempo,
-  nombreEjercicio,
-  onCambiar,
-}: {
-  unidadTiempo: UnidadTiempo;
-  nombreEjercicio: string;
-  onCambiar: (unidad: UnidadTiempo) => void;
-}) {
-  const opciones: { valor: UnidadTiempo; label: string }[] = [
-    { valor: "segundos", label: "Segundos" },
-    { valor: "minutos", label: "Minutos" },
-  ];
-
-  return (
-    <div
-      role="group"
-      aria-label={`Unidad de tiempo de ${nombreEjercicio}`}
-      className="flex items-center gap-2 rounded-md bg-surface p-1"
-    >
-      {opciones.map((opcion) => (
-        <button
-          key={opcion.valor}
-          type="button"
-          onClick={() => onCambiar(opcion.valor)}
-          aria-pressed={unidadTiempo === opcion.valor}
-          className={`flex-1 rounded-md py-1.5 text-xs font-bold transition-colors ${
-            unidadTiempo === opcion.valor ? "bg-blue text-ink" : "text-muted hover:text-blue-light"
-          }`}
-        >
-          {opcion.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/**
  * Detalle de series/repeticiones en un modal aparte (mismo lenguaje visual
  * que `ModalDemoEjercicio`: fondo oscuro, tarjeta centrada, Escape/backdrop
  * cierran). Una fila por serie con su propia etiqueta ("Serie N") — se eligió
@@ -298,7 +257,7 @@ function ModalRepeticiones({
   sinPeso: boolean;
   alFallo: boolean;
   onCerrar: () => void;
-  onCambiar: (series: number, repeticiones: string) => void;
+  onCambiar: (cambios: { series: number; repeticiones: string; unidadTiempo?: UnidadTiempo }) => void;
   onCambiarMedida: (cambios: {
     porLado?: boolean;
     tipoMedida?: TipoMedida;
@@ -322,18 +281,26 @@ function ModalRepeticiones({
 
   function cambiarValor(indice: number, nuevoValor: number) {
     const cambio = conValorDeSerieCambiado(series, repeticiones, indice, nuevoValor);
-    onCambiar(cambio.series, cambio.repeticiones);
+    onCambiar(cambio);
+  }
+
+  /**
+   * Los campos de duración entregan segundos totales, así que la fila pasa a
+   * estar en segundos aunque se hubiera guardado en minutos allá lejos. Es la
+   * única forma en que una fila vieja se convierte: tocándola.
+   */
+  function cambiarSegundos(indice: number, segundos: number) {
+    const cambio = conValorDeSerieCambiado(series, repeticiones, indice, segundos);
+    onCambiar({ ...cambio, unidadTiempo: "segundos" });
   }
 
   function agregarSerie() {
-    const cambio = conCantidadDeSeriesCambiada(series, repeticiones, valores.length + 1);
-    onCambiar(cambio.series, cambio.repeticiones);
+    onCambiar(conCantidadDeSeriesCambiada(series, repeticiones, valores.length + 1));
   }
 
   function quitarSerie() {
     if (valores.length <= 1) return;
-    const cambio = conCantidadDeSeriesCambiada(series, repeticiones, valores.length - 1);
-    onCambiar(cambio.series, cambio.repeticiones);
+    onCambiar(conCantidadDeSeriesCambiada(series, repeticiones, valores.length - 1));
   }
 
   return (
@@ -425,12 +392,13 @@ function ModalRepeticiones({
               </button>
             </div>
 
-            {esPorTiempo && (
-              <SelectorUnidadTiempo
-                unidadTiempo={unidadTiempo}
-                nombreEjercicio={nombreEjercicio}
-                onCambiar={(nueva) => onCambiarMedida({ unidadTiempo: nueva })}
-              />
+            {esPorTiempo && !alFallo && (
+              <div className="flex items-center justify-end gap-1 pr-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                <span className="w-12 text-center">Min</span>
+                <span className="w-2" />
+                <span className="w-12 text-center">Seg</span>
+                {sufijo && <span className="w-8 shrink-0" />}
+              </div>
             )}
 
             <div className="scroll-blue flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
@@ -443,12 +411,20 @@ function ModalRepeticiones({
                     <span className="text-sm font-bold text-blue-light">Al fallo</span>
                   ) : (
                     <div className="flex items-center gap-1.5">
-                      <InputNumeroSerie
-                        valor={valor}
-                        onCommit={(n) => cambiarValor(indice, n)}
-                        ariaLabel={`Serie ${indice + 1} de ${nombreEjercicio}`}
-                        className="hover-field w-16 rounded-md bg-surface px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
-                      />
+                      {esPorTiempo ? (
+                        <InputTiempoSerie
+                          segundosTotales={aSegundos(valor, unidadTiempo)}
+                          onCommit={(segundos) => cambiarSegundos(indice, segundos)}
+                          etiqueta={`serie ${indice + 1} de ${nombreEjercicio}`}
+                        />
+                      ) : (
+                        <InputNumeroSerie
+                          valor={valor}
+                          onCommit={(n) => cambiarValor(indice, n)}
+                          ariaLabel={`Serie ${indice + 1} de ${nombreEjercicio}`}
+                          className="hover-field w-16 rounded-md bg-surface px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
+                        />
+                      )}
                       {sufijo && <span className="w-8 shrink-0 text-xs text-muted">{sufijo}</span>}
                     </div>
                   )}

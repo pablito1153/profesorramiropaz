@@ -6,7 +6,14 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, ChevronDown, Dumbbell, History, Loader2, X } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
-import { etiquetaColumnaCarga, formatearObjetivo, repeticionesDeLaSerie } from "@/lib/repeticiones";
+import {
+  aSegundos,
+  etiquetaColumnaCarga,
+  formatearObjetivo,
+  partirTiempo,
+  repeticionesDeLaSerie,
+} from "@/lib/repeticiones";
+import { CampoCargaSerie, SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
 import { claseTamanioNombre } from "@/lib/texto";
 import { fechaCorta } from "@/lib/fecha";
 import { agruparEnCorridas } from "@/lib/agrupamiento";
@@ -54,16 +61,21 @@ export function RegistrarEntrenamiento({
   // fallido con inputs sin controlar le borraba al alumno todo lo que ya
   // había tipeado. Con estado propio, el valor sobrevive al re-render que
   // dispara el error.
-  const [valores, setValores] = useState<Record<string, { peso: string; repeticiones: string }>>(() => {
-    const iniciales: Record<string, { peso: string; repeticiones: string }> = {};
+  const [valores, setValores] = useState<Record<string, ValorSerie>>(() => {
+    const iniciales: Record<string, ValorSerie> = {};
     for (const bloque of plan) {
       for (const ej of bloque.ejercicios) {
+        const porTiempo = ej.tipoMedida === "tiempo";
         for (let numeroSerie = 1; numeroSerie <= ej.series; numeroSerie++) {
+          // Al fallo el objetivo no es un número: arranca vacío para que el
+          // alumno escriba lo que le salió, sin un valor sugerido que copiar.
+          const objetivo = ej.alFallo ? null : repeticionesDeLaSerie(ej.repeticiones, numeroSerie);
+          const duracion = objetivo === null ? null : partirTiempo(aSegundos(objetivo, ej.unidadTiempo));
           iniciales[`${ej.id}-${numeroSerie}`] = {
             peso: "",
-            // Al fallo el objetivo no es un número: arranca vacía para que el
-            // alumno escriba lo que le salió, sin un valor sugerido que copiar.
-            repeticiones: ej.alFallo ? "" : String(repeticionesDeLaSerie(ej.repeticiones, numeroSerie)),
+            repeticiones: objetivo === null || porTiempo ? "" : String(objetivo),
+            minutos: duracion && porTiempo ? String(duracion.minutos) : "",
+            segundos: duracion && porTiempo ? String(duracion.segundos) : "",
           };
         }
       }
@@ -85,7 +97,7 @@ export function RegistrarEntrenamiento({
 
   const [comentarioSesion, setComentarioSesion] = useState("");
 
-  function actualizarValor(clave: string, campo: "peso" | "repeticiones", valor: string) {
+  function actualizarValor(clave: string, campo: keyof ValorSerie, valor: string) {
     setValores((prev) => ({
       ...prev,
       [clave]: { ...prev[clave], [campo]: valor },
@@ -195,7 +207,10 @@ export function RegistrarEntrenamiento({
                     <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
                     <input type="hidden" name={`porLado-${ej.id}`} value={ej.porLado ? "1" : "0"} />
                     <input type="hidden" name={`tipoMedida-${ej.id}`} value={ej.tipoMedida} />
-                    <input type="hidden" name={`unidadTiempo-${ej.id}`} value={ej.unidadTiempo} />
+                    {/* Siempre "segundos", nunca la unidad del plan: los campos
+                        de duración mandan el total en segundos aunque el
+                        ejercicio se haya planificado en minutos hace tiempo. */}
+                    <input type="hidden" name={`unidadTiempo-${ej.id}`} value="segundos" />
                     <input type="hidden" name={`alFallo-${ej.id}`} value={ej.alFallo ? "1" : "0"} />
                     <input type="hidden" name={`sinPeso-${ej.id}`} value={ej.sinPeso ? "1" : "0"} />
 
@@ -248,7 +263,15 @@ export function RegistrarEntrenamiento({
                           </>
                         )}
                       </span>
-                      <div className="grid grid-cols-[0.6fr_0.8fr_1fr_1fr] items-center gap-x-2 gap-y-2 rounded-md bg-surface p-3">
+                      {/* Por tiempo la columna de carga lleva dos casilleros, así
+                          que se le da más lugar que a un campo de repeticiones. */}
+                      <div
+                        className={`grid items-center gap-x-2 gap-y-2 rounded-md bg-surface p-3 ${
+                          ej.tipoMedida === "tiempo"
+                            ? "grid-cols-[0.5fr_1.5fr_0.8fr_0.9fr]"
+                            : "grid-cols-[0.6fr_0.8fr_1fr_1fr]"
+                        }`}
+                      >
                         <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                           Serie
                         </span>
@@ -269,7 +292,7 @@ export function RegistrarEntrenamiento({
                         {Array.from({ length: ej.series }, (_, idx) => {
                           const numeroSerie = idx + 1;
                           const clave = `${ej.id}-${numeroSerie}`;
-                          const valor = valores[clave] ?? { peso: "", repeticiones: "" };
+                          const valor = valores[clave] ?? SERIE_VACIA;
                           const pesoAnterior = ultimoRegistro?.series.find((s) => s.numeroSerie === numeroSerie)?.peso;
 
                           return (
@@ -277,15 +300,13 @@ export function RegistrarEntrenamiento({
                               <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-md bg-blue text-sm font-bold text-ink">
                                 {numeroSerie}
                               </span>
-                              <input
-                                type="number"
-                                inputMode="numeric"
-                                min="0"
-                                name={`reps-${ej.id}-${numeroSerie}`}
-                                value={valor.repeticiones}
-                                onChange={(e) => actualizarValor(clave, "repeticiones", e.target.value)}
-                                aria-label={`${etiquetaColumnaCarga({ tipoMedida: ej.tipoMedida, unidadTiempo: ej.unidadTiempo })}, serie ${numeroSerie} de ${ej.nombre}`}
-                                className="hover-field w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                              <CampoCargaSerie
+                                ejercicio={ej}
+                                valor={valor}
+                                clave={clave}
+                                numeroSerie={numeroSerie}
+                                etiquetaSerie="serie"
+                                onCambiar={actualizarValor}
                               />
                               <span className="w-full rounded-md bg-transparent px-2 py-1.5 text-center text-sm italic text-muted">
                                 {ej.sinPeso ? "—" : pesoAnterior !== undefined ? pesoAnterior : "—"}

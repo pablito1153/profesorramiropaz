@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, History, Trophy } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { getCalendarioActividad, getHistorialEjercicios, getPeriodosArchivadosAlumno } from "@/lib/rutinas";
-import { unidadCorta } from "@/lib/repeticiones";
+import { formatearValorRegistrado } from "@/lib/repeticiones";
 import { CalendarioActividad } from "./CalendarioActividad";
 import { PeriodosAnteriores } from "./PeriodosAnteriores";
 
@@ -76,8 +76,7 @@ export default async function HistorialPage() {
                             className="rounded-md bg-surface-high px-2.5 py-1 text-xs text-body"
                           >
                             {s.sinPeso ? "" : `${serie.peso}kg × `}
-                            {serie.repeticiones}
-                            {unidadCorta(s)}
+                            {formatearValorRegistrado(serie.repeticiones, s)}
                           </span>
                         ))}
                       </div>

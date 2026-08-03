@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Feather, Flame, Layers, Repeat2, StickyNote, Timer, X, type LucideIcon } from "lucide-react";
+import { Equal, Feather, Flame, Layers, Repeat2, StickyNote, Timer, X, type LucideIcon } from "lucide-react";
 import {
+  aSegundos,
   conCantidadDeSeriesCambiada,
   conValorDeSerieCambiado,
+  esRepeticionesVariable,
+  formatearRepeticiones,
   valoresPorSerie,
   type TipoMedida,
-  type UnidadTiempo,
 } from "@/lib/repeticiones";
 import { InputNumeroSerie } from "./InputNumeroSerie";
+import { InputTiempoSerie } from "./InputTiempoSerie";
 import type { BloqueBorrador, EjercicioBorrador } from "./tipos";
 
 /**
@@ -183,6 +186,22 @@ function FilaEjercicio({
     onCambiar(conValorDeSerieCambiado(series, repeticiones, indice, nuevoValor));
   }
 
+  /** Los campos de duración dan segundos totales, así que la fila queda en segundos. */
+  function cambiarSegundosDeSerie(indice: number, segundos: number) {
+    onCambiar({ ...conValorDeSerieCambiado(series, repeticiones, indice, segundos), unidadTiempo: "segundos" });
+  }
+
+  /**
+   * Copia el tiempo de la primera serie a todas. Lo habitual es que las series
+   * de un ejercicio por tiempo duren lo mismo, y cargarlas una por una son dos
+   * campos por serie. Sólo tiene sentido si hay más de una y alguna difiere.
+   */
+  const puedeIgualar = valores.length > 1 && esRepeticionesVariable(repeticiones);
+
+  function igualarALaPrimera() {
+    onCambiar({ series: valores.length, repeticiones: String(valores[0] ?? 0), unidadTiempo: "segundos" });
+  }
+
   // "Por tiempo" y "al fallo" son excluyentes, igual que en la tarjeta.
   function cambiarTipoMedida(activo: boolean) {
     const tipoMedida: TipoMedida = activo ? "tiempo" : "repeticiones";
@@ -208,6 +227,13 @@ function FilaEjercicio({
 
       {alFallo ? (
         <span className="text-xs font-bold text-blue-light">Al fallo</span>
+      ) : esPorTiempo ? (
+        // Por tiempo los casilleros van en su propio renglón (abajo): son el
+        // doble y no entran acá sin desalinear la fila. En su lugar queda el
+        // resumen, que además es cómo se va a leer el objetivo.
+        <span className="text-sm text-muted">
+          {formatearRepeticiones(series, repeticiones, { tipoMedida, unidadTiempo })}
+        </span>
       ) : (
         <div className="grid grid-cols-8 gap-1.5">
           {valores.map((valor, indice) => (
@@ -222,25 +248,12 @@ function FilaEjercicio({
         </div>
       )}
 
-      <div className="flex flex-col items-center gap-1">
-        <CasilleroMedida
-          activo={esPorTiempo}
-          onCambiar={cambiarTipoMedida}
-          ariaLabel={`¿${ejercicio.nombre} es por tiempo?`}
-          Icono={Timer}
-        />
-        {esPorTiempo && (
-          <select
-            value={unidadTiempo}
-            onChange={(e) => onCambiar({ unidadTiempo: e.target.value as UnidadTiempo })}
-            aria-label={`Unidad de tiempo de ${ejercicio.nombre}`}
-            className="hover-field w-full rounded-md bg-surface-high px-1 py-1 text-center text-[0.65rem] font-bold text-ink outline-none focus:ring-2 focus:ring-blue-light"
-          >
-            <option value="segundos">seg</option>
-            <option value="minutos">min</option>
-          </select>
-        )}
-      </div>
+      <CasilleroMedida
+        activo={esPorTiempo}
+        onCambiar={cambiarTipoMedida}
+        ariaLabel={`¿${ejercicio.nombre} es por tiempo?`}
+        Icono={Timer}
+      />
 
       <CasilleroMedida
         activo={porLado}
@@ -276,6 +289,50 @@ function FilaEjercicio({
       >
         <StickyNote className="h-4 w-4" />
       </button>
+
+      {/* Renglón aparte, a todo el ancho: los pares min:seg no entran en la
+          celda de repeticiones sin partirse y descolocar la fila entera. Acá
+          entran seis series antes de envolver, y si envuelven lo hacen solas,
+          sin arrastrar al nombre ni a los toggles. */}
+      {esPorTiempo && !alFallo && (
+        <div className="col-span-full -mt-1 mb-1 flex items-end gap-x-3 pl-1">
+          <span className="shrink-0 pb-2 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+            Tiempo por serie
+          </span>
+          {/* Los pares se reparten el ancho en partes iguales: apretados a la
+              izquierda cuesta ver dónde termina una serie y empieza la otra. */}
+          <div className="flex flex-1 flex-wrap gap-y-2">
+            {valores.map((valor, indice) => (
+              <div key={indice} className="flex min-w-[7.5rem] flex-1 flex-col items-center gap-1">
+                <div
+                  aria-hidden
+                  className="flex items-center gap-1 text-[0.6rem] font-bold uppercase tracking-wide text-muted"
+                >
+                  <span className="w-12 text-center">Min</span>
+                  <span className="w-2" />
+                  <span className="w-12 text-center">Seg</span>
+                </div>
+                <InputTiempoSerie
+                  segundosTotales={aSegundos(valor, unidadTiempo)}
+                  onCommit={(segundos) => cambiarSegundosDeSerie(indice, segundos)}
+                  etiqueta={`serie ${indice + 1} de ${ejercicio.nombre}`}
+                  fondo="bg-surface-high"
+                />
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={igualarALaPrimera}
+            disabled={!puedeIgualar}
+            title={`Copiar el tiempo de la serie 1 a las otras ${valores.length - 1} series`}
+            className="flex shrink-0 items-center gap-1 self-end rounded-md border border-surface-high px-2 py-1.5 text-[0.65rem] font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-surface-high disabled:hover:text-muted"
+          >
+            <Equal className="h-3 w-3" />
+            Igualar
+          </button>
+        </div>
+      )}
     </div>
   );
 }

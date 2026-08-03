@@ -5,6 +5,7 @@ import type { EjercicioPlanificado, MediaEjercicio, UltimoRegistroEjercicio } fr
 import { cantidadDeVueltas, nombreDeGrupo } from "@/lib/agrupamiento";
 import { fechaCorta } from "@/lib/fecha";
 import { etiquetaColumnaCarga, formatearObjetivo } from "@/lib/repeticiones";
+import { CampoCargaSerie, SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
 import { claseTamanioNombre } from "@/lib/texto";
 import { BloqueRpe } from "@/components/BloqueRpe";
 import { CarruselDemo } from "@/components/CarruselDemo";
@@ -32,10 +33,10 @@ export function GrupoAlternado({
 }: {
   grupo: EjercicioPlanificado[];
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
-  valores: Record<string, { peso: string; repeticiones: string }>;
+  valores: Record<string, ValorSerie>;
   detalleEjercicio: Record<string, { rpe: number; comentario: string }>;
   comentariosAbiertos: Set<string>;
-  onCambiarValor: (clave: string, campo: "peso" | "repeticiones", valor: string) => void;
+  onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
   onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario", valor: number | string) => void;
   onToggleComentario: (ejercicioId: string) => void;
   onAmpliarMedia: (media: MediaEjercicio, nombreEjercicio: string, disparador: HTMLElement) => void;
@@ -57,7 +58,9 @@ export function GrupoAlternado({
           <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
           <input type="hidden" name={`porLado-${ej.id}`} value={ej.porLado ? "1" : "0"} />
           <input type="hidden" name={`tipoMedida-${ej.id}`} value={ej.tipoMedida} />
-          <input type="hidden" name={`unidadTiempo-${ej.id}`} value={ej.unidadTiempo} />
+          {/* Siempre "segundos": lo que se carga es el total, no la unidad con
+              la que el ejercicio quedó planificado. */}
+          <input type="hidden" name={`unidadTiempo-${ej.id}`} value="segundos" />
           <input type="hidden" name={`sinPeso-${ej.id}`} value={ej.sinPeso ? "1" : "0"} />
           <input type="hidden" name={`alFallo-${ej.id}`} value={ej.alFallo ? "1" : "0"} />
         </div>
@@ -152,23 +155,28 @@ export function GrupoAlternado({
 
               {deLaVuelta.map((ej) => {
                 const clave = `${ej.id}-${numeroSerie}`;
-                const valor = valores[clave] ?? { peso: "", repeticiones: "" };
+                const valor = valores[clave] ?? SERIE_VACIA;
                 const pesoAnterior = ultimosRegistros[ej.ejercicioId]?.series.find(
                   (s) => s.numeroSerie === numeroSerie,
                 )?.peso;
 
                 return (
-                  <div key={ej.id} className="grid grid-cols-[1.4fr_0.8fr_0.7fr_1fr] items-center gap-2">
+                  <div
+                    key={ej.id}
+                    className={`grid items-center gap-2 ${
+                      ej.tipoMedida === "tiempo"
+                        ? "grid-cols-[1fr_1.5fr_0.5fr_0.8fr]"
+                        : "grid-cols-[1.4fr_0.8fr_0.7fr_1fr]"
+                    }`}
+                  >
                     <span className="min-w-0 truncate text-xs font-bold text-ink">{ej.nombre}</span>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min="0"
-                      name={`reps-${ej.id}-${numeroSerie}`}
-                      value={valor.repeticiones}
-                      onChange={(e) => onCambiarValor(clave, "repeticiones", e.target.value)}
-                      aria-label={`${etiquetaColumnaCarga({ tipoMedida: ej.tipoMedida, unidadTiempo: ej.unidadTiempo })}, vuelta ${numeroSerie} de ${ej.nombre}`}
-                      className="hover-field w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                    <CampoCargaSerie
+                      ejercicio={ej}
+                      valor={valor}
+                      clave={clave}
+                      numeroSerie={numeroSerie}
+                      etiquetaSerie="vuelta"
+                      onCambiar={onCambiarValor}
                     />
                     <span className="w-full px-1 text-center text-sm italic text-muted">
                       {ej.sinPeso ? "—" : pesoAnterior !== undefined ? pesoAnterior : "—"}

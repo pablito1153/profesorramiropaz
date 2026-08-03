@@ -10,10 +10,14 @@
 export type TipoMedida = "repeticiones" | "tiempo";
 
 /**
- * Cómo hay que leer el número cuando el ejercicio es por tiempo. No se
- * normaliza todo a segundos: "2 minutos" y "120 segundos" son la misma
- * duración pero no la misma intención, y el alumno carga en la unidad que el
- * profe eligió.
+ * Cómo hay que leer el número guardado cuando el ejercicio es por tiempo.
+ *
+ * Todo lo que se carga hoy se guarda en segundos totales: la duración se
+ * escribe en dos campos (minutos y segundos) que se suman, así que la unidad
+ * dejó de ser una decisión del profe. `"minutos"` sobrevive sólo para las filas
+ * que quedaron de cuando sí se elegía —siguen valiendo lo mismo que el día que
+ * se guardaron— y se convierten solas la próxima vez que se editan. Por eso
+ * nada lee el número crudo: todo pasa por `aSegundos`.
  */
 export type UnidadTiempo = "segundos" | "minutos";
 
@@ -42,22 +46,57 @@ type OpcionesMedida = {
   alFallo?: boolean;
 };
 
-/** "min"/"s" si es por tiempo (según la unidad), "" si es por repeticiones. */
-export function unidadCorta(opciones?: OpcionesMedida): string {
-  if (opciones?.tipoMedida !== "tiempo") return "";
-  return opciones?.unidadTiempo === "minutos" ? "min" : "s";
+const SEGUNDOS_POR_MINUTO = 60;
+
+/**
+ * Los segundos que vale un número guardado. Es el único punto donde importa
+ * con qué unidad se escribió la fila, y por eso todo lo demás lo usa en vez de
+ * mirar `unidadTiempo` por su cuenta.
+ */
+export function aSegundos(valor: number, unidadTiempo?: UnidadTiempo): number {
+  return unidadTiempo === "minutos" ? valor * SEGUNDOS_POR_MINUTO : valor;
 }
 
-/** "x2" si es por lado, "s"/"min" si es por tiempo, "sx2" si las dos, "" si ninguna. */
+/** Reparte un total en los dos campos que se ven en pantalla. */
+export function partirTiempo(segundosTotales: number): { minutos: number; segundos: number } {
+  const total = Math.max(0, Math.floor(segundosTotales));
+  return { minutos: Math.floor(total / SEGUNDOS_POR_MINUTO), segundos: total % SEGUNDOS_POR_MINUTO };
+}
+
+/**
+ * Lo inverso, y a propósito sin normalizar la entrada: 1 minuto y 90 segundos
+ * son 150 segundos, no un error a corregir mientras se escribe. Al reabrir el
+ * editor eso se ve repartido como 2:30, que es la misma duración.
+ */
+export function combinarTiempo(minutos: number, segundos: number): number {
+  const total = Math.floor(minutos) * SEGUNDOS_POR_MINUTO + Math.floor(segundos);
+  return Math.max(0, total);
+}
+
+/** "45s" abajo del minuto, "2:30" de ahí en adelante. */
+export function formatearTiempo(segundosTotales: number): string {
+  const { minutos, segundos } = partirTiempo(segundosTotales);
+  if (minutos === 0) return `${segundos}s`;
+  return `${minutos}:${String(segundos).padStart(2, "0")}`;
+}
+
+/**
+ * Un valor que el alumno ya registró, listo para mostrar: duración con formato
+ * si el ejercicio es por tiempo, el número pelado si es por repeticiones.
+ */
+export function formatearValorRegistrado(valor: number, opciones?: OpcionesMedida): string {
+  if (opciones?.tipoMedida !== "tiempo") return String(valor);
+  return formatearTiempo(aSegundos(valor, opciones.unidadTiempo));
+}
+
+/** "x2" si es por lado, "" si no. La unidad ya no se sufija: va dentro del tiempo formateado. */
 export function sufijoMedida(opciones?: OpcionesMedida): string {
-  const lado = opciones?.porLado ?? false;
-  return `${unidadCorta(opciones)}${lado ? "x2" : ""}`;
+  return opciones?.porLado ? "x2" : "";
 }
 
-/** Etiqueta de la columna donde el alumno carga lo que hizo: "Reps", "Seg" o "Min". */
+/** Etiqueta de la columna donde el alumno carga lo que hizo. */
 export function etiquetaColumnaCarga(opciones?: OpcionesMedida): string {
-  if (opciones?.tipoMedida !== "tiempo") return "Reps";
-  return opciones?.unidadTiempo === "minutos" ? "Min" : "Seg";
+  return opciones?.tipoMedida === "tiempo" ? "Tiempo" : "Reps";
 }
 
 /** Solo dígitos y guiones — para sanear mientras se escribe, sin bloquear estados intermedios como "8-". */
@@ -88,9 +127,9 @@ export function seriesCoincideConRepeticiones(series: number, repeticiones: stri
 
 /**
  * "4x10" para uniforme; el detalle tal cual ("8-8-6-4") para variable, ahí la
- * cantidad de series ya se lee sola. `opciones` agrega el sufijo de unidad:
- * "x2" (por lado), "s"/"min" (por tiempo), "sx2" (las dos), a partir
- * de lib/repeticiones.ts:sufijoMedida.
+ * cantidad de series ya se lee sola. Por tiempo cada valor se muestra como
+ * duración ("4x2:30", "45s-30s"), así que el número nunca aparece crudo: un
+ * objetivo de 150 se lee 2:30 y no "150". `opciones` agrega "x2" si es por lado.
  *
  * Al fallo gana sobre todo lo demás: el número por serie se sigue guardando
  * (para no perderlo si el profe apaga el toggle) pero no se muestra, porque
@@ -98,8 +137,20 @@ export function seriesCoincideConRepeticiones(series: number, repeticiones: stri
  */
 export function formatearRepeticiones(series: number, repeticiones: string, opciones?: OpcionesMedida): string {
   if (opciones?.alFallo) return `${series}x fallo`;
+  const lado = sufijoMedida(opciones);
+
+  if (opciones?.tipoMedida === "tiempo") {
+    const duraciones = parsearRepeticiones(repeticiones).map((v) =>
+      formatearTiempo(aSegundos(v, opciones.unidadTiempo)),
+    );
+    const base = esRepeticionesVariable(repeticiones)
+      ? duraciones.join("-")
+      : `${series}x${duraciones[0] ?? "0s"}`;
+    return `${base}${lado}`;
+  }
+
   const base = esRepeticionesVariable(repeticiones) ? repeticiones : `${series}x${repeticiones}`;
-  return `${base}${sufijoMedida(opciones)}`;
+  return `${base}${lado}`;
 }
 
 /** Igual pero en palabras, para el "Objetivo:" que lee el alumno. */
