@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, CircleHelp, Moon } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { DESCRIPCION_RPE } from "@/lib/rpe";
-import { formatearRepeticiones } from "@/lib/repeticiones";
+import { formatearRepeticiones, unidadCorta } from "@/lib/repeticiones";
 import { CaraRpe } from "@/components/CaraRpe";
 import { IconoBloque } from "@/components/IconoBloque";
 import { ModalDemoEjercicio, type DemoEjercicio } from "../../constructor/ModalDemoEjercicio";
@@ -93,6 +93,8 @@ export function ControlDia({
                           {formatearRepeticiones(ej.series, ej.repeticiones, {
                             porLado: ej.porLado,
                             tipoMedida: ej.tipoMedida,
+                            unidadTiempo: ej.unidadTiempo,
+                            alFallo: ej.alFallo,
                           })}{" "}
                           objetivo
                         </span>
@@ -112,7 +114,7 @@ export function ControlDia({
                               >
                                 {registrado.sinPeso ? "" : `${s.peso}kg × `}
                                 {s.repeticiones}
-                                {registrado.tipoMedida === "tiempo" ? "s" : ""}
+                                {unidadCorta(registrado)}
                               </span>
                             ))}
                           </div>

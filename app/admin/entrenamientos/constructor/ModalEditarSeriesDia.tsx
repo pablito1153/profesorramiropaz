@@ -2,12 +2,13 @@
 
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Feather, Layers, Repeat2, Timer, X, type LucideIcon } from "lucide-react";
+import { Feather, Flame, Layers, Repeat2, Timer, X, type LucideIcon } from "lucide-react";
 import {
   conCantidadDeSeriesCambiada,
   conValorDeSerieCambiado,
   valoresPorSerie,
   type TipoMedida,
+  type UnidadTiempo,
 } from "@/lib/repeticiones";
 import { InputNumeroSerie } from "./InputNumeroSerie";
 import type { BloqueBorrador, EjercicioBorrador } from "./tipos";
@@ -88,7 +89,7 @@ export function ModalEditarSeriesDia({
                       {bloque.nombre}
                     </h4>
 
-                    <div className="grid grid-cols-[minmax(8rem,1fr)_3.5rem_minmax(0,3fr)_5.5rem_5.5rem_5.5rem] items-center gap-x-3 gap-y-2">
+                    <div className="grid grid-cols-[minmax(8rem,1fr)_3.5rem_minmax(0,3fr)_6.5rem_5.5rem_5.5rem_5.5rem] items-center gap-x-3 gap-y-2">
                       <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">Ejercicio</span>
                       <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                         Series
@@ -104,6 +105,9 @@ export function ModalEditarSeriesDia({
                       </span>
                       <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                         ¿Sin peso?
+                      </span>
+                      <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                        ¿Al fallo?
                       </span>
 
                       {bloque.ejercicios.map((ejercicio) => (
@@ -140,8 +144,9 @@ function FilaEjercicio({
   ejercicio: EjercicioBorrador;
   onCambiar: (cambios: Partial<EjercicioBorrador>) => void;
 }) {
-  const { series, repeticiones, porLado, tipoMedida, sinPeso } = ejercicio;
+  const { series, repeticiones, porLado, tipoMedida, unidadTiempo, sinPeso, alFallo } = ejercicio;
   const valores = valoresPorSerie(series, repeticiones);
+  const esPorTiempo = tipoMedida === "tiempo";
 
   function cambiarCantidadDeSeries(nuevaCantidad: number) {
     onCambiar(conCantidadDeSeriesCambiada(series, repeticiones, nuevaCantidad));
@@ -151,9 +156,14 @@ function FilaEjercicio({
     onCambiar(conValorDeSerieCambiado(series, repeticiones, indice, nuevoValor));
   }
 
-  function cambiarTipoMedida(esPorTiempo: boolean) {
-    const tipoMedida: TipoMedida = esPorTiempo ? "tiempo" : "repeticiones";
-    onCambiar({ tipoMedida });
+  // "Por tiempo" y "al fallo" son excluyentes, igual que en la tarjeta.
+  function cambiarTipoMedida(activo: boolean) {
+    const tipoMedida: TipoMedida = activo ? "tiempo" : "repeticiones";
+    onCambiar(activo ? { tipoMedida, alFallo: false } : { tipoMedida });
+  }
+
+  function cambiarAlFallo(activo: boolean) {
+    onCambiar(activo ? { alFallo: true, tipoMedida: "repeticiones" } : { alFallo: false });
   }
 
   return (
@@ -169,24 +179,41 @@ function FilaEjercicio({
         className="hover-field w-14 justify-self-center rounded-md bg-surface-high px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
       />
 
-      <div className="grid grid-cols-8 gap-1.5">
-        {valores.map((valor, indice) => (
-          <InputNumeroSerie
-            key={indice}
-            valor={valor}
-            onCommit={(n) => cambiarValorDeSerie(indice, n)}
-            ariaLabel={`Serie ${indice + 1} de ${ejercicio.nombre}`}
-            className="hover-field w-full min-w-0 rounded-md bg-surface-high px-1 py-1.5 text-center text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-          />
-        ))}
-      </div>
+      {alFallo ? (
+        <span className="text-xs font-bold text-blue-light">Al fallo</span>
+      ) : (
+        <div className="grid grid-cols-8 gap-1.5">
+          {valores.map((valor, indice) => (
+            <InputNumeroSerie
+              key={indice}
+              valor={valor}
+              onCommit={(n) => cambiarValorDeSerie(indice, n)}
+              ariaLabel={`Serie ${indice + 1} de ${ejercicio.nombre}`}
+              className="hover-field w-full min-w-0 rounded-md bg-surface-high px-1 py-1.5 text-center text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+            />
+          ))}
+        </div>
+      )}
 
-      <CasilleroMedida
-        activo={tipoMedida === "tiempo"}
-        onCambiar={cambiarTipoMedida}
-        ariaLabel={`¿${ejercicio.nombre} es por tiempo?`}
-        Icono={Timer}
-      />
+      <div className="flex flex-col items-center gap-1">
+        <CasilleroMedida
+          activo={esPorTiempo}
+          onCambiar={cambiarTipoMedida}
+          ariaLabel={`¿${ejercicio.nombre} es por tiempo?`}
+          Icono={Timer}
+        />
+        {esPorTiempo && (
+          <select
+            value={unidadTiempo}
+            onChange={(e) => onCambiar({ unidadTiempo: e.target.value as UnidadTiempo })}
+            aria-label={`Unidad de tiempo de ${ejercicio.nombre}`}
+            className="hover-field w-full rounded-md bg-surface-high px-1 py-1 text-center text-[0.65rem] font-bold text-ink outline-none focus:ring-2 focus:ring-blue-light"
+          >
+            <option value="segundos">seg</option>
+            <option value="minutos">min</option>
+          </select>
+        )}
+      </div>
 
       <CasilleroMedida
         activo={porLado}
@@ -200,6 +227,13 @@ function FilaEjercicio({
         onCambiar={(activo) => onCambiar({ sinPeso: activo })}
         ariaLabel={`¿${ejercicio.nombre} es sin peso?`}
         Icono={Feather}
+      />
+
+      <CasilleroMedida
+        activo={alFallo}
+        onCambiar={cambiarAlFallo}
+        ariaLabel={`¿${ejercicio.nombre} es al fallo?`}
+        Icono={Flame}
       />
     </div>
   );

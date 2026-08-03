@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
-import type { TipoMedida } from "./repeticiones";
+import type { TipoMedida, UnidadTiempo } from "./repeticiones";
 
 export type EjercicioPlantilla = {
   id: string; // plantilla_ejercicio id
@@ -12,7 +12,9 @@ export type EjercicioPlantilla = {
   orden: number;
   porLado: boolean;
   tipoMedida: TipoMedida;
+  unidadTiempo: UnidadTiempo;
   sinPeso: boolean;
+  alFallo: boolean;
   agrupadoConAnterior: boolean;
 };
 
@@ -23,7 +25,7 @@ export type Plantilla = {
 };
 
 const SELECT_PLANTILLA =
-  "id, nombre, plantilla_ejercicios(id, series, repeticiones, orden, por_lado, tipo_medida, sin_peso, agrupado_con_anterior, ejercicio_id, ejercicios(nombre))";
+  "id, nombre, plantilla_ejercicios(id, series, repeticiones, orden, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre))";
 
 type EjercicioRow = {
   id: string;
@@ -32,7 +34,9 @@ type EjercicioRow = {
   orden: number;
   por_lado: boolean;
   tipo_medida: TipoMedida;
+  unidad_tiempo: UnidadTiempo;
   sin_peso: boolean;
+  al_fallo: boolean;
   agrupado_con_anterior: boolean;
   ejercicio_id: string;
   ejercicios: { nombre: string } | { nombre: string }[] | null;
@@ -51,7 +55,9 @@ function mapearFilaPlantilla(row: { id: string; nombre: string; plantilla_ejerci
         orden: pe.orden,
         porLado: pe.por_lado,
         tipoMedida: pe.tipo_medida,
+        unidadTiempo: pe.unidad_tiempo,
         sinPeso: pe.sin_peso,
+        alFallo: pe.al_fallo,
         agrupadoConAnterior: pe.agrupado_con_anterior,
       };
     })
@@ -92,7 +98,9 @@ export type EjercicioPlantillaPayload = {
   repeticiones: string;
   porLado: boolean;
   tipoMedida: TipoMedida;
+  unidadTiempo: UnidadTiempo;
   sinPeso: boolean;
+  alFallo: boolean;
   agrupadoConAnterior: boolean;
 };
 
@@ -109,7 +117,9 @@ async function insertarEjerciciosPlantilla(
     orden: i + 1,
     por_lado: e.porLado,
     tipo_medida: e.tipoMedida,
+    unidad_tiempo: e.unidadTiempo,
     sin_peso: e.sinPeso,
+    al_fallo: e.alFallo,
     agrupado_con_anterior: e.agrupadoConAnterior,
   }));
 

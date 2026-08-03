@@ -56,7 +56,9 @@ import {
   REPETICIONES_POR_DEFECTO,
   SERIES_POR_DEFECTO,
   SIN_PESO_POR_DEFECTO,
+  AL_FALLO_POR_DEFECTO,
   TIPO_MEDIDA_POR_DEFECTO,
+  UNIDAD_TIEMPO_POR_DEFECTO,
   type BloqueBorrador,
   type Ejercicio,
   type EjercicioBorrador,
@@ -253,7 +255,9 @@ export function EditorBloques({
       observaciones: null,
       porLado: POR_LADO_POR_DEFECTO,
       tipoMedida: TIPO_MEDIDA_POR_DEFECTO,
+      unidadTiempo: UNIDAD_TIEMPO_POR_DEFECTO,
       sinPeso: SIN_PESO_POR_DEFECTO,
+      alFallo: AL_FALLO_POR_DEFECTO,
       agrupadoConAnterior: AGRUPADO_POR_DEFECTO,
     };
   }

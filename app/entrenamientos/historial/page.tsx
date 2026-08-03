@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, History, Trophy } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { getCalendarioActividad, getHistorialEjercicios } from "@/lib/rutinas";
+import { unidadCorta } from "@/lib/repeticiones";
 import { CalendarioActividad } from "./CalendarioActividad";
 
 function fechaLegible(fecha: string): string {
@@ -60,7 +61,10 @@ export default async function HistorialPage() {
                 <div className="mt-3 flex flex-col gap-3 border-t border-surface-high pt-3">
                   {h.sesiones.map((s) => (
                     <div key={s.fecha} className="flex flex-col gap-1.5">
-                      <p className="text-xs font-bold uppercase tracking-wide text-muted">{fechaLegible(s.fecha)}</p>
+                      <p className="text-xs font-bold uppercase tracking-wide text-muted">
+                        {fechaLegible(s.fecha)}
+                        {s.alFallo && <span className="text-blue-light"> · al fallo</span>}
+                      </p>
                       <div className="flex flex-wrap gap-1.5">
                         {s.series.map((serie) => (
                           <span
@@ -69,7 +73,7 @@ export default async function HistorialPage() {
                           >
                             {s.sinPeso ? "" : `${serie.peso}kg × `}
                             {serie.repeticiones}
-                            {s.tipoMedida === "tiempo" ? "s" : ""}
+                            {unidadCorta(s)}
                           </span>
                         ))}
                       </div>

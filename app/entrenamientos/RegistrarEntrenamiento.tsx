@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, ChevronDown, Dumbbell, History, Loader2, X } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
-import { formatearRepeticiones, repeticionesDeLaSerie } from "@/lib/repeticiones";
+import { etiquetaColumnaCarga, formatearObjetivo, repeticionesDeLaSerie } from "@/lib/repeticiones";
 import { claseTamanioNombre } from "@/lib/texto";
 import { fechaCorta } from "@/lib/fecha";
 import { agruparEnCorridas } from "@/lib/agrupamiento";
@@ -52,7 +52,9 @@ export function RegistrarEntrenamiento({
         for (let numeroSerie = 1; numeroSerie <= ej.series; numeroSerie++) {
           iniciales[`${ej.id}-${numeroSerie}`] = {
             peso: "",
-            repeticiones: String(repeticionesDeLaSerie(ej.repeticiones, numeroSerie)),
+            // Al fallo el objetivo no es un número: arranca vacía para que el
+            // alumno escriba lo que le salió, sin un valor sugerido que copiar.
+            repeticiones: ej.alFallo ? "" : String(repeticionesDeLaSerie(ej.repeticiones, numeroSerie)),
           };
         }
       }
@@ -179,6 +181,8 @@ export function RegistrarEntrenamiento({
                     <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
                     <input type="hidden" name={`porLado-${ej.id}`} value={ej.porLado ? "1" : "0"} />
                     <input type="hidden" name={`tipoMedida-${ej.id}`} value={ej.tipoMedida} />
+                    <input type="hidden" name={`unidadTiempo-${ej.id}`} value={ej.unidadTiempo} />
+                    <input type="hidden" name={`alFallo-${ej.id}`} value={ej.alFallo ? "1" : "0"} />
                     <input type="hidden" name={`sinPeso-${ej.id}`} value={ej.sinPeso ? "1" : "0"} />
 
                     {/* 1. Nombre + observaciones del profesor. Div normal, no <legend>: un
@@ -215,9 +219,11 @@ export function RegistrarEntrenamiento({
                       <span className="flex items-center gap-1.5 px-1 text-xs font-normal uppercase tracking-wide text-muted">
                         <span className="text-yellow-400">
                           Objetivo:{" "}
-                          {formatearRepeticiones(ej.series, ej.repeticiones, {
+                          {formatearObjetivo(ej.series, ej.repeticiones, {
                             porLado: ej.porLado,
                             tipoMedida: ej.tipoMedida,
+                            unidadTiempo: ej.unidadTiempo,
+                            alFallo: ej.alFallo,
                           })}
                         </span>
                         {ultimoRegistro && (
@@ -233,7 +239,7 @@ export function RegistrarEntrenamiento({
                           Serie
                         </span>
                         <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                          {ej.tipoMedida === "tiempo" ? "Seg" : "Reps"}
+                          {etiquetaColumnaCarga({ tipoMedida: ej.tipoMedida, unidadTiempo: ej.unidadTiempo })}
                         </span>
                         <span
                           className={`text-center text-[0.65rem] font-bold uppercase tracking-wide ${ej.sinPeso ? "text-muted/50" : "text-muted"}`}
@@ -264,7 +270,7 @@ export function RegistrarEntrenamiento({
                                 name={`reps-${ej.id}-${numeroSerie}`}
                                 value={valor.repeticiones}
                                 onChange={(e) => actualizarValor(clave, "repeticiones", e.target.value)}
-                                aria-label={`${ej.tipoMedida === "tiempo" ? "Segundos" : "Repeticiones"}, serie ${numeroSerie} de ${ej.nombre}`}
+                                aria-label={`${etiquetaColumnaCarga({ tipoMedida: ej.tipoMedida, unidadTiempo: ej.unidadTiempo })}, serie ${numeroSerie} de ${ej.nombre}`}
                                 className="hover-field w-full rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
                               />
                               <span className="w-full rounded-md bg-transparent px-2 py-1.5 text-center text-sm italic text-muted">

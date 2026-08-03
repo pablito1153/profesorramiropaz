@@ -1,6 +1,6 @@
 import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
 import { nombreParaBloqueNuevo as nombreParaBloqueNuevoFijo } from "@/lib/bloque-nombres";
-import type { TipoMedida } from "@/lib/repeticiones";
+import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
 import type { EjercicioPlantilla, Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 
@@ -29,7 +29,11 @@ export type EjercicioBorrador = {
   observaciones: string | null;
   porLado: boolean;
   tipoMedida: TipoMedida;
+  /** Sólo aplica con `tipoMedida: "tiempo"`: si el número son segundos o minutos. */
+  unidadTiempo: UnidadTiempo;
   sinPeso: boolean;
+  /** El objetivo es hacer las que salgan; el número por serie se guarda pero no se muestra. */
+  alFallo: boolean;
   /** true si va alternado con el ejercicio anterior del bloque (biserie/triserie). Ver lib/agrupamiento.ts. */
   agrupadoConAnterior: boolean;
 };
@@ -45,7 +49,9 @@ export const SERIES_POR_DEFECTO = 4;
 export const REPETICIONES_POR_DEFECTO = "10";
 export const POR_LADO_POR_DEFECTO = false;
 export const TIPO_MEDIDA_POR_DEFECTO: TipoMedida = "repeticiones";
+export const UNIDAD_TIEMPO_POR_DEFECTO: UnidadTiempo = "segundos";
 export const SIN_PESO_POR_DEFECTO = false;
+export const AL_FALLO_POR_DEFECTO = false;
 export const AGRUPADO_POR_DEFECTO = false;
 
 let contadorClaves = 0;
@@ -76,7 +82,9 @@ export function bloquesDesdePlan(bloques: BloquePlanificado[]): BloqueBorrador[]
           observaciones: e.observaciones,
           porLado: e.porLado,
           tipoMedida: e.tipoMedida,
+          unidadTiempo: e.unidadTiempo,
           sinPeso: e.sinPeso,
+          alFallo: e.alFallo,
           agrupadoConAnterior: e.agrupadoConAnterior,
         })),
     }));
@@ -100,7 +108,9 @@ function ejercicioDesdePlantilla(e: EjercicioPlantilla): EjercicioBorrador {
     observaciones: null,
     porLado: e.porLado,
     tipoMedida: e.tipoMedida,
+    unidadTiempo: e.unidadTiempo,
     sinPeso: e.sinPeso,
+    alFallo: e.alFallo,
     agrupadoConAnterior: e.agrupadoConAnterior,
   };
 }
@@ -140,7 +150,9 @@ export function serializarBorrador(bloques: BloqueBorrador[]) {
       observaciones: e.observaciones,
       porLado: e.porLado,
       tipoMedida: e.tipoMedida,
+      unidadTiempo: e.unidadTiempo,
       sinPeso: e.sinPeso,
+      alFallo: e.alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
     })),
   }));

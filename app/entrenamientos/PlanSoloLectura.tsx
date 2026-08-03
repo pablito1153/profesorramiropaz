@@ -3,7 +3,7 @@
 import { ChevronDown, CheckCircle2, Dumbbell, Eye, Repeat } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { claseTamanioNombre } from "@/lib/texto";
-import { formatearRepeticiones } from "@/lib/repeticiones";
+import { formatearRepeticiones, unidadCorta } from "@/lib/repeticiones";
 import { IconoBloque } from "@/components/IconoBloque";
 import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
 
@@ -57,6 +57,8 @@ export function PlanSoloLectura({
                           {formatearRepeticiones(ej.series, ej.repeticiones, {
                             porLado: ej.porLado,
                             tipoMedida: ej.tipoMedida,
+                            unidadTiempo: ej.unidadTiempo,
+                            alFallo: ej.alFallo,
                           })}
                         </span>
                       </div>
@@ -75,14 +77,14 @@ export function PlanSoloLectura({
                                 {previa.sinPeso ? (
                                   <span className="text-lg font-extrabold text-ink">
                                     {s.repeticiones}
-                                    {previa.tipoMedida === "tiempo" ? "s" : ""}
+                                    {unidadCorta(previa)}
                                   </span>
                                 ) : (
                                   <>
                                     <span className="text-lg font-extrabold text-ink">{s.peso}kg</span>
                                     <span className="text-xs text-muted">
                                       × {s.repeticiones}
-                                      {previa.tipoMedida === "tiempo" ? "s" : ""}
+                                      {unidadCorta(previa)}
                                     </span>
                                   </>
                                 )}

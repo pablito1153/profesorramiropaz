@@ -13,7 +13,9 @@ function ejercicio(nombre: string, orden: number, extra: Partial<EjercicioPlanti
     orden,
     porLado: false,
     tipoMedida: "repeticiones",
+    unidadTiempo: "segundos",
     sinPeso: false,
+    alFallo: false,
     agrupadoConAnterior: false,
     ...extra,
   };

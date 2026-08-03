@@ -1,11 +1,29 @@
 import type { BloqueBorradorPayload } from "./rutina-admin";
 import {
   parsearTipoMedida,
+  parsearUnidadTiempo,
   repeticionesValidas,
   sanearRepeticiones,
   seriesCoincideConRepeticiones,
   type TipoMedida,
+  type UnidadTiempo,
 } from "./repeticiones";
+
+/**
+ * `unidadTiempo` y `alFallo` se leen con default en vez de exigirse: un
+ * cliente con el bundle viejo todavía abierto manda el borrador sin ellos, y
+ * ese guardado tiene que seguir funcionando igual que antes en vez de
+ * rebotar entero.
+ */
+function unidadTiempoODefault(valor: unknown): UnidadTiempo | null {
+  if (valor === undefined || valor === null) return "segundos";
+  return parsearUnidadTiempo(valor);
+}
+
+function booleanoODefault(valor: unknown): boolean | null {
+  if (valor === undefined || valor === null) return false;
+  return typeof valor === "boolean" ? valor : null;
+}
 
 /**
  * Validación de lo que manda el editor de bloques. Vive acá y no en un
@@ -46,6 +64,10 @@ export function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
       if (e.observaciones !== null && typeof e.observaciones !== "string") return null;
       const tipoMedida = parsearTipoMedida(e.tipoMedida);
       if (!tipoMedida) return null;
+      const unidadTiempo = unidadTiempoODefault(e.unidadTiempo);
+      if (!unidadTiempo) return null;
+      const alFallo = booleanoODefault(e.alFallo);
+      if (alFallo === null) return null;
       if (typeof e.porLado !== "boolean") return null;
       if (typeof e.sinPeso !== "boolean") return null;
       if (typeof e.agrupadoConAnterior !== "boolean") return null;
@@ -58,7 +80,9 @@ export function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
         observaciones: (e.observaciones as string | null) ?? null,
         porLado: e.porLado,
         tipoMedida,
+        unidadTiempo,
         sinPeso: e.sinPeso,
+        alFallo,
         agrupadoConAnterior: e.agrupadoConAnterior,
       });
     }
@@ -74,7 +98,9 @@ export type EjercicioPlantillaParseado = {
   repeticiones: string;
   porLado: boolean;
   tipoMedida: TipoMedida;
+  unidadTiempo: UnidadTiempo;
   sinPeso: boolean;
+  alFallo: boolean;
   agrupadoConAnterior: boolean;
 };
 
@@ -99,6 +125,10 @@ export function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaPar
     if (!repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) return null;
     const tipoMedida = parsearTipoMedida(e.tipoMedida);
     if (!tipoMedida) return null;
+    const unidadTiempo = unidadTiempoODefault(e.unidadTiempo);
+    if (!unidadTiempo) return null;
+    const alFallo = booleanoODefault(e.alFallo);
+    if (alFallo === null) return null;
     if (typeof e.porLado !== "boolean") return null;
     if (typeof e.sinPeso !== "boolean") return null;
     if (typeof e.agrupadoConAnterior !== "boolean") return null;
@@ -108,7 +138,9 @@ export function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaPar
       repeticiones,
       porLado: e.porLado,
       tipoMedida,
+      unidadTiempo,
       sinPeso: e.sinPeso,
+      alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
     });
   }
@@ -125,7 +157,9 @@ export function bloquesParaPlantilla(bloques: BloqueBorradorPayload[]) {
       repeticiones: e.repeticiones,
       porLado: e.porLado,
       tipoMedida: e.tipoMedida,
+      unidadTiempo: e.unidadTiempo,
       sinPeso: e.sinPeso,
+      alFallo: e.alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
     })),
   }));

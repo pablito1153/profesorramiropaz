@@ -2,7 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CircleHelp, Feather, GripVertical, Minus, Plus, Repeat2, Rows3, StickyNote, Timer, Trash2, X } from "lucide-react";
+import {
+  CircleHelp,
+  Feather,
+  Flame,
+  GripVertical,
+  Minus,
+  Plus,
+  Repeat2,
+  Rows3,
+  StickyNote,
+  Timer,
+  Trash2,
+  X,
+} from "lucide-react";
 import type { MediaEjercicio } from "@/lib/rutinas";
 import {
   conCantidadDeSeriesCambiada,
@@ -11,6 +24,7 @@ import {
   sufijoMedida,
   valoresPorSerie,
   type TipoMedida,
+  type UnidadTiempo,
 } from "@/lib/repeticiones";
 import { InputNumeroSerie } from "./InputNumeroSerie";
 import type { EjercicioBorrador } from "./tipos";
@@ -88,6 +102,8 @@ export function TarjetaEjercicio({
               {formatearRepeticiones(ejercicio.series, ejercicio.repeticiones, {
                 porLado: ejercicio.porLado,
                 tipoMedida: ejercicio.tipoMedida,
+                unidadTiempo: ejercicio.unidadTiempo,
+                alFallo: ejercicio.alFallo,
               })}
             </span>
           ) : (
@@ -97,6 +113,8 @@ export function TarjetaEjercicio({
               repeticiones={ejercicio.repeticiones}
               porLado={ejercicio.porLado}
               tipoMedida={ejercicio.tipoMedida}
+              unidadTiempo={ejercicio.unidadTiempo}
+              alFallo={ejercicio.alFallo}
               onAbrir={() => setSeriesAbierta(true)}
             />
           )}
@@ -154,7 +172,9 @@ export function TarjetaEjercicio({
           repeticiones={ejercicio.repeticiones}
           porLado={ejercicio.porLado}
           tipoMedida={ejercicio.tipoMedida}
+          unidadTiempo={ejercicio.unidadTiempo}
           sinPeso={ejercicio.sinPeso}
+          alFallo={ejercicio.alFallo}
           onCerrar={() => setSeriesAbierta(false)}
           onCambiar={(series, repeticiones) => onCambiar?.({ series, repeticiones })}
           onCambiarMedida={(cambios) => onCambiar?.(cambios)}
@@ -174,6 +194,8 @@ function BadgeRepeticiones({
   repeticiones,
   porLado,
   tipoMedida,
+  unidadTiempo,
+  alFallo,
   onAbrir,
 }: {
   nombreEjercicio: string;
@@ -181,6 +203,8 @@ function BadgeRepeticiones({
   repeticiones: string;
   porLado: boolean;
   tipoMedida: TipoMedida;
+  unidadTiempo: UnidadTiempo;
+  alFallo: boolean;
   onAbrir: () => void;
 }) {
   return (
@@ -190,9 +214,52 @@ function BadgeRepeticiones({
       aria-label={`Editar series y repeticiones de ${nombreEjercicio}`}
       className="flex shrink-0 items-center gap-1 rounded-md bg-surface px-2 py-1 text-xs text-ink transition-colors hover:text-blue-light"
     >
-      {formatearRepeticiones(series, repeticiones, { porLado, tipoMedida })}
+      {formatearRepeticiones(series, repeticiones, { porLado, tipoMedida, unidadTiempo, alFallo })}
       <Rows3 className="h-3 w-3" />
     </button>
+  );
+}
+
+/**
+ * Segmentado seg/min, visible sólo cuando el ejercicio es por tiempo. El
+ * número guardado no se convierte al cambiar de unidad: "3x2" pasa de 2
+ * segundos a 2 minutos, que es lo que el profe quiere decir cuando lo toca
+ * (si quisiera 120 escribiría 120).
+ */
+function SelectorUnidadTiempo({
+  unidadTiempo,
+  nombreEjercicio,
+  onCambiar,
+}: {
+  unidadTiempo: UnidadTiempo;
+  nombreEjercicio: string;
+  onCambiar: (unidad: UnidadTiempo) => void;
+}) {
+  const opciones: { valor: UnidadTiempo; label: string }[] = [
+    { valor: "segundos", label: "Segundos" },
+    { valor: "minutos", label: "Minutos" },
+  ];
+
+  return (
+    <div
+      role="group"
+      aria-label={`Unidad de tiempo de ${nombreEjercicio}`}
+      className="flex items-center gap-2 rounded-md bg-surface p-1"
+    >
+      {opciones.map((opcion) => (
+        <button
+          key={opcion.valor}
+          type="button"
+          onClick={() => onCambiar(opcion.valor)}
+          aria-pressed={unidadTiempo === opcion.valor}
+          className={`flex-1 rounded-md py-1.5 text-xs font-bold transition-colors ${
+            unidadTiempo === opcion.valor ? "bg-blue text-ink" : "text-muted hover:text-blue-light"
+          }`}
+        >
+          {opcion.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -214,7 +281,9 @@ function ModalRepeticiones({
   repeticiones,
   porLado,
   tipoMedida,
+  unidadTiempo,
   sinPeso,
+  alFallo,
   onCerrar,
   onCambiar,
   onCambiarMedida,
@@ -225,13 +294,22 @@ function ModalRepeticiones({
   repeticiones: string;
   porLado: boolean;
   tipoMedida: TipoMedida;
+  unidadTiempo: UnidadTiempo;
   sinPeso: boolean;
+  alFallo: boolean;
   onCerrar: () => void;
   onCambiar: (series: number, repeticiones: string) => void;
-  onCambiarMedida: (cambios: { porLado?: boolean; tipoMedida?: TipoMedida; sinPeso?: boolean }) => void;
+  onCambiarMedida: (cambios: {
+    porLado?: boolean;
+    tipoMedida?: TipoMedida;
+    unidadTiempo?: UnidadTiempo;
+    sinPeso?: boolean;
+    alFallo?: boolean;
+  }) => void;
 }) {
   const valores = valoresPorSerie(series, repeticiones);
-  const sufijo = sufijoMedida({ porLado, tipoMedida });
+  const esPorTiempo = tipoMedida === "tiempo";
+  const sufijo = sufijoMedida({ porLado, tipoMedida, unidadTiempo });
 
   useEffect(() => {
     if (!abierto) return;
@@ -292,24 +370,30 @@ function ModalRepeticiones({
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => onCambiarMedida({ porLado: !porLado })}
                 aria-pressed={porLado}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
+                className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
                   porLado ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
                 }`}
               >
                 <Repeat2 className="h-3.5 w-3.5" />
                 Por lado
               </button>
+              {/* Por tiempo y al fallo son excluyentes: "al fallo" es un objetivo
+                  de repeticiones, no de duración. Prender uno apaga el otro. */}
               <button
                 type="button"
-                onClick={() => onCambiarMedida({ tipoMedida: tipoMedida === "tiempo" ? "repeticiones" : "tiempo" })}
-                aria-pressed={tipoMedida === "tiempo"}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
-                  tipoMedida === "tiempo" ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
+                onClick={() =>
+                  onCambiarMedida(
+                    esPorTiempo ? { tipoMedida: "repeticiones" } : { tipoMedida: "tiempo", alFallo: false },
+                  )
+                }
+                aria-pressed={esPorTiempo}
+                className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
+                  esPorTiempo ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
                 }`}
               >
                 <Timer className="h-3.5 w-3.5" />
@@ -319,28 +403,55 @@ function ModalRepeticiones({
                 type="button"
                 onClick={() => onCambiarMedida({ sinPeso: !sinPeso })}
                 aria-pressed={sinPeso}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
+                className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
                   sinPeso ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
                 }`}
               >
                 <Feather className="h-3.5 w-3.5" />
                 Sin peso
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onCambiarMedida(alFallo ? { alFallo: false } : { alFallo: true, tipoMedida: "repeticiones" })
+                }
+                aria-pressed={alFallo}
+                className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
+                  alFallo ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5" />
+                Al fallo
+              </button>
             </div>
+
+            {esPorTiempo && (
+              <SelectorUnidadTiempo
+                unidadTiempo={unidadTiempo}
+                nombreEjercicio={nombreEjercicio}
+                onCambiar={(nueva) => onCambiarMedida({ unidadTiempo: nueva })}
+              />
+            )}
 
             <div className="scroll-blue flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
               {valores.map((valor, indice) => (
                 <div key={indice} className="flex items-center justify-between gap-3">
                   <span className="text-sm text-muted">Serie {indice + 1}</span>
-                  <div className="flex items-center gap-1.5">
-                    <InputNumeroSerie
-                      valor={valor}
-                      onCommit={(n) => cambiarValor(indice, n)}
-                      ariaLabel={`Serie ${indice + 1} de ${nombreEjercicio}`}
-                      className="hover-field w-16 rounded-md bg-surface px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
-                    />
-                    {sufijo && <span className="w-8 shrink-0 text-xs text-muted">{sufijo}</span>}
-                  </div>
+                  {alFallo ? (
+                    // El número por serie sigue guardado (vuelve si se apaga el
+                    // toggle) pero no se edita: acá el objetivo no es un número.
+                    <span className="text-sm font-bold text-blue-light">Al fallo</span>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <InputNumeroSerie
+                        valor={valor}
+                        onCommit={(n) => cambiarValor(indice, n)}
+                        ariaLabel={`Serie ${indice + 1} de ${nombreEjercicio}`}
+                        className="hover-field w-16 rounded-md bg-surface px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
+                      />
+                      {sufijo && <span className="w-8 shrink-0 text-xs text-muted">{sufijo}</span>}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

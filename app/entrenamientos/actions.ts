@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { createClient } from "@/lib/supabase/server";
 import { hoyArgentina, numeroSemanaActiva } from "@/lib/fecha";
-import type { TipoMedida } from "@/lib/repeticiones";
+import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
 
 export type CambiarPasswordState = { ok: true } | { ok: false; error: string } | undefined;
 
@@ -69,7 +69,9 @@ export async function guardarSesionAction(
   const comentarioPorEjercicio = new Map<string, string>();
   const porLadoPorEjercicio = new Map<string, boolean>();
   const tipoMedidaPorEjercicio = new Map<string, TipoMedida>();
+  const unidadTiempoPorEjercicio = new Map<string, UnidadTiempo>();
   const sinPesoPorEjercicio = new Map<string, boolean>();
+  const alFalloPorEjercicio = new Map<string, boolean>();
 
   for (const [key, value] of formData.entries()) {
     const matchEjercicio = key.match(/^ejercicio-(.+)$/);
@@ -90,9 +92,21 @@ export async function guardarSesionAction(
       continue;
     }
 
+    const matchUnidadTiempo = key.match(/^unidadTiempo-(.+)$/);
+    if (matchUnidadTiempo) {
+      unidadTiempoPorEjercicio.set(matchUnidadTiempo[1], String(value) === "minutos" ? "minutos" : "segundos");
+      continue;
+    }
+
     const matchSinPeso = key.match(/^sinPeso-(.+)$/);
     if (matchSinPeso) {
       sinPesoPorEjercicio.set(matchSinPeso[1], String(value) === "1");
+      continue;
+    }
+
+    const matchAlFallo = key.match(/^alFallo-(.+)$/);
+    if (matchAlFallo) {
+      alFalloPorEjercicio.set(matchAlFallo[1], String(value) === "1");
       continue;
     }
 
@@ -144,7 +158,9 @@ export async function guardarSesionAction(
       // se pone en NULL cuando esa fila se borra/reemplaza en una semana futura).
       porLado: porLadoPorEjercicio.get(rutinaEjercicioId) ?? false,
       tipoMedida: tipoMedidaPorEjercicio.get(rutinaEjercicioId) ?? "repeticiones",
+      unidadTiempo: unidadTiempoPorEjercicio.get(rutinaEjercicioId) ?? "segundos",
       sinPeso: sinPesoPorEjercicio.get(rutinaEjercicioId) ?? false,
+      alFallo: alFalloPorEjercicio.get(rutinaEjercicioId) ?? false,
     }))
     .filter((e) => e.ejercicioId);
 
@@ -215,7 +231,9 @@ export async function guardarSesionAction(
         comentario: ejercicio.comentario,
         por_lado: ejercicio.porLado,
         tipo_medida: ejercicio.tipoMedida,
+        unidad_tiempo: ejercicio.unidadTiempo,
         sin_peso: ejercicio.sinPeso,
+        al_fallo: ejercicio.alFallo,
       })
       .select("id")
       .single();
