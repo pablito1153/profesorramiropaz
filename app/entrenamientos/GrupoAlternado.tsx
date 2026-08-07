@@ -1,14 +1,12 @@
 "use client";
 
-import { Dumbbell, History, Repeat } from "lucide-react";
+import { Repeat } from "lucide-react";
 import type { EjercicioPlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { cantidadDeVueltas, nombreDeGrupo } from "@/lib/agrupamiento";
-import { fechaCorta } from "@/lib/fecha";
-import { etiquetaColumnaCarga, formatearObjetivo } from "@/lib/repeticiones";
+import { etiquetaColumnaCarga } from "@/lib/repeticiones";
 import { CampoCargaSerie, SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
-import { claseTamanioNombre } from "@/lib/texto";
 import { BloqueRpe } from "@/components/BloqueRpe";
-import { CarruselDemo } from "@/components/CarruselDemo";
+import { SelectorEjercicioGrupo } from "./SelectorEjercicioGrupo";
 
 /**
  * Un grupo de ejercicios alternados (biserie/triserie/circuito), en una sola
@@ -75,55 +73,14 @@ export function GrupoAlternado({
         <span className="text-xs text-muted">Hacé una serie de cada ejercicio, alternando.</span>
       </div>
 
-      {/* 2. Franja por ejercicio: nombre, objetivo, observaciones y demos. Los
-          videos viven acá porque en la tabla por vueltas ya no hay un lugar
-          natural por ejercicio. */}
-      <div className="flex flex-col gap-2">
-        {grupo.map((ej) => {
-          const ultimoRegistro = ultimosRegistros[ej.ejercicioId];
-          return (
-            <div key={`franja-${ej.id}`} className="flex flex-col gap-2 rounded-md bg-surface p-3">
-              <div className="flex items-start justify-between gap-2 font-bold text-ink">
-                <span className="flex min-w-0 items-center gap-2">
-                  <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
-                  <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
-                </span>
-                {ej.observaciones && (
-                  <span className="max-w-[65%] text-right text-xs font-normal italic text-emerald-500">
-                    {ej.observaciones}
-                  </span>
-                )}
-              </div>
-
-              <span className="flex items-center gap-1.5 text-xs font-normal uppercase tracking-wide text-muted">
-                <span className="text-yellow-400">
-                  Objetivo:{" "}
-                  {formatearObjetivo(ej.series, ej.repeticiones, {
-                    porLado: ej.porLado,
-                    tipoMedida: ej.tipoMedida,
-                    unidadTiempo: ej.unidadTiempo,
-                    alFallo: ej.alFallo,
-                  })}
-                </span>
-                {ultimoRegistro && (
-                  <>
-                    <span className="text-surface-high">·</span>
-                    <History className="h-3 w-3 text-blue-light" />
-                    Última vez: {fechaCorta(ultimoRegistro.fecha)}
-                  </>
-                )}
-              </span>
-
-              <CarruselDemo
-                media={ej.media}
-                nombreEjercicio={ej.nombre}
-                onAmpliar={(media, disparador) => onAmpliarMedia(media, ej.nombre, disparador)}
-                className="scroll-blue flex snap-x gap-2 overflow-x-auto"
-              />
-            </div>
-          );
-        })}
-      </div>
+      {/* 2. Los ejercicios del grupo, de a uno por vez. Sus datos viven acá
+          porque en la tabla por vueltas ya no hay un lugar natural por
+          ejercicio. */}
+      <SelectorEjercicioGrupo
+        grupo={grupo}
+        ultimosRegistros={ultimosRegistros}
+        onAmpliarMedia={onAmpliarMedia}
+      />
 
       {/* 3. Las vueltas: el orden real de ejecución */}
       <div className="flex flex-col gap-3">
