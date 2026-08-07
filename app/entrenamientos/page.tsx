@@ -54,7 +54,6 @@ export default async function EntrenamientosPage() {
         ultimosRegistros={ultimosRegistros}
         periodoInicio={alumno?.periodoInicio ?? null}
         periodoFin={alumno?.periodoFin ?? null}
-        mensajePeriodo={alumno?.mensajePeriodo ?? null}
         hoyISO={fechaISO(hoyArgentina())}
       />
     </main>

@@ -14,6 +14,13 @@ export type Alumno = {
   entrenamientosPorSemana: number | null;
   /** Nota que el profe escribe junto con las fechas del período (ej. "este mes es para definir"); null si no escribió nada. */
   mensajePeriodo: string | null;
+  /**
+   * El texto de `mensajePeriodo` que el alumno ya vio en el modal del nav. Se
+   * guarda el texto y no un "visto: sí" para que, cuando el profe escriba otra
+   * cosa, deje de coincidir y el modal reaparezca solo — sin tener que limpiar
+   * la marca al guardar el período ni al abrir uno nuevo.
+   */
+  mensajePeriodoVisto: string | null;
 };
 
 /** El alumno logueado en la sesión actual, o null si no hay sesión o Supabase no está configurado. */
@@ -28,7 +35,9 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
 
   const { data } = await supabase
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, mensaje_periodo")
+    .select(
+      "id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, mensaje_periodo, mensaje_periodo_visto",
+    )
     .eq("id", user.id)
     .maybeSingle();
 
@@ -42,6 +51,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
       periodoFin: null,
       entrenamientosPorSemana: null,
       mensajePeriodo: null,
+      mensajePeriodoVisto: null,
     };
   }
 
@@ -54,6 +64,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
     periodoFin: data.periodo_fin,
     entrenamientosPorSemana: data.entrenamientos_por_semana,
     mensajePeriodo: data.mensaje_periodo,
+    mensajePeriodoVisto: data.mensaje_periodo_visto,
   };
 }
 

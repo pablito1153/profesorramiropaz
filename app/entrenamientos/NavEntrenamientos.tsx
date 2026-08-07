@@ -4,16 +4,35 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { CircleCheck, ClipboardList, Dumbbell, History, KeyRound, LogOut, Menu, Salad, X } from "lucide-react";
+import {
+  CircleCheck,
+  ClipboardList,
+  Dumbbell,
+  History,
+  KeyRound,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Salad,
+  X,
+} from "lucide-react";
 import { logout } from "@/app/login/actions";
+import { marcarMensajeVistoAction } from "./actions";
 import { CambiarPassword } from "./CambiarPassword";
 
-type ModalAbierto = "recomendaciones" | "password" | null;
+type ModalAbierto = "mensaje" | "recomendaciones" | "password" | null;
+
+/** La ruta del dashboard: el único lugar donde el mensaje del profe se abre solo. */
+const RUTA_DASHBOARD = "/entrenamientos";
 
 const ITEM_CLASE = (activo: boolean) =>
   `flex items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-bold transition-colors ${
     activo ? "bg-blue-light/20 text-blue-light" : "text-body hover:bg-surface-high hover:text-blue-light"
   }`;
+
+/** Tarjeta interna de los modales que traen su propio contenido (no `CambiarPassword`, que ya trae la suya). */
+const TARJETA_MODAL =
+  "flex flex-col gap-4 rounded-lg border border-blue-light/30 bg-surface-high p-6 shadow-[0_0_40px_-14px_rgb(237_100_110_/_0.5)]";
 
 /**
  * Nav del área del alumno: sidebar fija en desktop (`lg:flex`, siempre
@@ -23,10 +42,23 @@ const ITEM_CLASE = (activo: boolean) =>
  * abre con el botón hamburguesa). Vive en `layout.tsx` para estar presente
  * en todas las páginas del alumno (dashboard, historial, mis datos) sin
  * repetirse. Los items que son páginas (Historial, Mis datos) navegan con
- * `Link`; los que son contenido puntual (Recomendaciones, Cambiar
- * contraseña) abren un modal acá mismo en vez de una ruta nueva.
+ * `Link`; los que son contenido puntual (Mensaje del profe, Recomendaciones,
+ * Cambiar contraseña) abren un modal acá mismo en vez de una ruta nueva.
+ *
+ * El mensaje del profe además se abre solo la primera vez que el alumno lo
+ * recibe (ver abajo). Vive acá y no en el dashboard justamente para que el
+ * item del menú y la apertura automática sean el mismo modal, con un solo
+ * estado, en vez de dos copias en dos lugares.
  */
-export function NavEntrenamientos({ alumno }: { alumno: { nombre: string; email: string } }) {
+export function NavEntrenamientos({
+  alumno,
+  mensajePeriodo,
+  mensajeSinVer,
+}: {
+  alumno: { nombre: string; email: string };
+  mensajePeriodo: string | null;
+  mensajeSinVer: boolean;
+}) {
   const pathname = usePathname();
   const [mobileAbierto, setMobileAbierto] = useState(false);
   const [modal, setModal] = useState<ModalAbierto>(null);
@@ -50,6 +82,34 @@ export function NavEntrenamientos({ alumno }: { alumno: { nombre: string; email:
     setModal(null);
   }
 
+  // Apertura automática del mensaje del profe, sólo en el dashboard (en
+  // Historial y Mis datos la nota es irrelevante y no tiene por qué
+  // interrumpir). No alcanza con inicializar `modal` en el useState: como el
+  // nav no se remonta al navegar, alguien que entra directo a Historial y
+  // después va al dashboard no vería nada hasta la próxima carga real. Por eso
+  // se evalúa en cada render, con el mismo patrón que el bloque de arriba —
+  // y va DESPUÉS a propósito: al navegar hacia el dashboard los dos corren en
+  // el mismo render, y este tiene que pisar el `null` del otro.
+  const [yaSeAutoAbrio, setYaSeAutoAbrio] = useState(false);
+  if (mensajeSinVer && pathname === RUTA_DASHBOARD && !yaSeAutoAbrio) {
+    setYaSeAutoAbrio(true);
+    setModal("mensaje");
+  }
+
+  // `mensajeSinVer` viene del server y no se recalcula mientras el alumno
+  // sigue en la página, así que sin este flag cerrar el modal mandaría otra
+  // escritura idéntica cada vez que lo reabre desde el menú.
+  const [yaSeMarco, setYaSeMarco] = useState(false);
+
+  function cerrarMensaje() {
+    setModal(null);
+    if (!mensajeSinVer || yaSeMarco || !mensajePeriodo) return;
+    setYaSeMarco(true);
+    // Sin await: el modal ya se cerró y nadie espera la respuesta. Si la
+    // escritura falla, el alumno vuelve a ver la nota la próxima vez.
+    void marcarMensajeVistoAction(mensajePeriodo);
+  }
+
   return (
     <>
       <button
@@ -62,18 +122,30 @@ export function NavEntrenamientos({ alumno }: { alumno: { nombre: string; email:
       </button>
 
       <nav className="hidden shrink-0 flex-col border-r border-surface-high bg-surface/60 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:overflow-y-auto">
-        <ContenidoNav pathname={pathname} alumno={alumno} onAbrirModal={abrirModal} onNavegar={() => {}} />
+        <ContenidoNav
+          pathname={pathname}
+          alumno={alumno}
+          hayMensaje={Boolean(mensajePeriodo)}
+          onAbrirModal={abrirModal}
+          onNavegar={() => {}}
+        />
       </nav>
 
       <DrawerMobile abierto={mobileAbierto} onCerrar={() => setMobileAbierto(false)}>
         <ContenidoNav
           pathname={pathname}
           alumno={alumno}
+          hayMensaje={Boolean(mensajePeriodo)}
           onAbrirModal={abrirModal}
           onNavegar={() => setMobileAbierto(false)}
         />
       </DrawerMobile>
 
+      <ModalMensajeDelProfe
+        abierto={modal === "mensaje"}
+        mensaje={mensajePeriodo ?? ""}
+        onCerrar={cerrarMensaje}
+      />
       <ModalRecomendaciones abierto={modal === "recomendaciones"} onCerrar={() => setModal(null)} />
       <ModalCambiarPassword abierto={modal === "password"} onCerrar={() => setModal(null)} />
     </>
@@ -89,11 +161,13 @@ export function NavEntrenamientos({ alumno }: { alumno: { nombre: string; email:
 function ContenidoNav({
   pathname,
   alumno,
+  hayMensaje,
   onAbrirModal,
   onNavegar,
 }: {
   pathname: string;
   alumno: { nombre: string; email: string };
+  hayMensaje: boolean;
   onAbrirModal: (cual: ModalAbierto) => void;
   onNavegar: () => void;
 }) {
@@ -109,7 +183,12 @@ function ContenidoNav({
       </div>
 
       <div className="flex flex-col gap-1 px-3">
-        <ItemsNav pathname={pathname} onAbrirModal={onAbrirModal} onNavegar={onNavegar} />
+        <ItemsNav
+          pathname={pathname}
+          hayMensaje={hayMensaje}
+          onAbrirModal={onAbrirModal}
+          onNavegar={onNavegar}
+        />
       </div>
 
       <div className="mt-auto flex flex-col gap-2 border-t border-surface-high px-3 pb-4 pt-3">
@@ -125,15 +204,27 @@ function ContenidoNav({
 
 function ItemsNav({
   pathname,
+  hayMensaje,
   onAbrirModal,
   onNavegar,
 }: {
   pathname: string;
+  hayMensaje: boolean;
   onAbrirModal: (cual: ModalAbierto) => void;
   onNavegar: () => void;
 }) {
   return (
     <>
+      {/* Primero de la lista: es lo más "de ahora" que hay acá. Si el profe no
+          dejó ninguna nota, el item directamente no existe. A diferencia de la
+          apertura automática, está disponible en todas las páginas del alumno:
+          es la forma de releer la nota después de haber cerrado el modal. */}
+      {hayMensaje && (
+        <button type="button" onClick={() => onAbrirModal("mensaje")} className={ITEM_CLASE(false)}>
+          <MessageSquare className="h-4 w-4 shrink-0" />
+          Mensaje del profe
+        </button>
+      )}
       <Link
         href="/entrenamientos/historial"
         onClick={onNavegar}
@@ -240,7 +331,25 @@ const RECOMENDACIONES_ALIMENTICIAS = [
   "Dormí bien: es parte de la recuperación.",
 ];
 
-function ModalRecomendaciones({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
+/**
+ * El envoltorio común de los modales del nav: backdrop, X arriba a la derecha,
+ * cierre con Escape / click afuera, y la caja animada del ancho estándar. Los
+ * tres (mensaje, recomendaciones, contraseña) eran el mismo bloque copiado; lo
+ * único que cambia entre ellos es qué va adentro, así que eso queda en
+ * `children` y el resto vive una sola vez acá.
+ */
+function ModalNav({
+  abierto,
+  etiqueta,
+  onCerrar,
+  children,
+}: {
+  abierto: boolean;
+  /** `aria-label` del diálogo, para quien lo escuche con lector de pantalla. */
+  etiqueta: string;
+  onCerrar: () => void;
+  children: React.ReactNode;
+}) {
   useEffect(() => {
     if (!abierto) return;
     function alTeclear(e: KeyboardEvent) {
@@ -260,72 +369,7 @@ function ModalRecomendaciones({ abierto, onCerrar }: { abierto: boolean; onCerra
           transition={{ duration: 0.15 }}
           role="dialog"
           aria-modal="true"
-          aria-label="Recomendaciones alimenticias"
-          onClick={onCerrar}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-night/90 p-4"
-        >
-          <button
-            type="button"
-            onClick={onCerrar}
-            aria-label="Cerrar"
-            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors hover:text-blue-light"
-          >
-            <X className="h-5 w-5" />
-          </button>
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            onClick={(e) => e.stopPropagation()}
-            className="flex w-[min(90vw,26rem)] flex-col gap-4 rounded-lg border border-blue-light/30 bg-surface-high p-6 shadow-[0_0_40px_-14px_rgb(237_100_110_/_0.5)]"
-          >
-            <p className="flex items-center gap-2 font-bold text-ink">
-              <Salad className="h-5 w-5 text-blue-light" />
-              Recomendaciones alimenticias
-            </p>
-
-            <ul className="flex flex-col gap-3 text-sm text-body">
-              {RECOMENDACIONES_ALIMENTICIAS.map((texto) => (
-                <li key={texto} className="flex items-start gap-2.5">
-                  <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-light" />
-                  <span>{texto}</span>
-                </li>
-              ))}
-            </ul>
-
-            <p className="text-xs italic text-muted">
-              Pronto vas a poder descargar acá la guía completa en PDF.
-            </p>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-function ModalCambiarPassword({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
-  useEffect(() => {
-    if (!abierto) return;
-    function alTeclear(e: KeyboardEvent) {
-      if (e.key === "Escape") onCerrar();
-    }
-    window.addEventListener("keydown", alTeclear);
-    return () => window.removeEventListener("keydown", alTeclear);
-  }, [abierto, onCerrar]);
-
-  return (
-    <AnimatePresence>
-      {abierto && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Cambiar contraseña"
+          aria-label={etiqueta}
           onClick={onCerrar}
           className="fixed inset-0 z-[70] flex items-center justify-center bg-night/90 p-4"
         >
@@ -346,10 +390,81 @@ function ModalCambiarPassword({ abierto, onCerrar }: { abierto: boolean; onCerra
             onClick={(e) => e.stopPropagation()}
             className="w-[min(90vw,26rem)]"
           >
-            <CambiarPassword abiertoPorDefecto />
+            {children}
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/**
+ * La nota que el profe dejó para este período. Se abre solo la primera vez que
+ * el alumno entra al dashboard con una nota que todavía no vio (ver
+ * `NavEntrenamientos`), y después queda a mano en el item del menú.
+ */
+function ModalMensajeDelProfe({
+  abierto,
+  mensaje,
+  onCerrar,
+}: {
+  abierto: boolean;
+  mensaje: string;
+  onCerrar: () => void;
+}) {
+  return (
+    <ModalNav abierto={abierto} etiqueta="Mensaje del profe" onCerrar={onCerrar}>
+      <div className={TARJETA_MODAL}>
+        <p className="flex items-center gap-2 font-bold text-ink">
+          <MessageSquare className="h-5 w-5 text-blue-light" />
+          Mensaje del profe
+        </p>
+
+        <p className="whitespace-pre-line text-sm text-body">{mensaje}</p>
+
+        <button
+          type="button"
+          onClick={onCerrar}
+          className="glow-blue rounded-full bg-blue py-3 font-bold text-ink transition-transform hover:-translate-y-0.5"
+        >
+          Entendido
+        </button>
+      </div>
+    </ModalNav>
+  );
+}
+
+function ModalRecomendaciones({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
+  return (
+    <ModalNav abierto={abierto} etiqueta="Recomendaciones alimenticias" onCerrar={onCerrar}>
+      <div className={TARJETA_MODAL}>
+        <p className="flex items-center gap-2 font-bold text-ink">
+          <Salad className="h-5 w-5 text-blue-light" />
+          Recomendaciones alimenticias
+        </p>
+
+        <ul className="flex flex-col gap-3 text-sm text-body">
+          {RECOMENDACIONES_ALIMENTICIAS.map((texto) => (
+            <li key={texto} className="flex items-start gap-2.5">
+              <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-light" />
+              <span>{texto}</span>
+            </li>
+          ))}
+        </ul>
+
+        <p className="text-xs italic text-muted">
+          Pronto vas a poder descargar acá la guía completa en PDF.
+        </p>
+      </div>
+    </ModalNav>
+  );
+}
+
+function ModalCambiarPassword({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
+  return (
+    <ModalNav abierto={abierto} etiqueta="Cambiar contraseña" onCerrar={onCerrar}>
+      {/* Sin `TARJETA_MODAL`: `CambiarPassword` ya trae su propia caja. */}
+      <CambiarPassword abiertoPorDefecto />
+    </ModalNav>
   );
 }

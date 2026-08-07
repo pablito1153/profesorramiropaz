@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { createClient } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
 
 export type CambiarPasswordState = { ok: true } | { ok: false; error: string } | undefined;
@@ -260,4 +261,36 @@ export async function guardarSesionAction(
 
   revalidatePath("/entrenamientos");
   return { ok: true };
+}
+
+/**
+ * Marca que el alumno ya vio la nota del profe, para que el modal del nav no se
+ * vuelva a abrir solo. Lo que se guarda es EL TEXTO visto, no un "visto: sí":
+ * cuando el profe escribe otra cosa deja de coincidir y el modal reaparece por
+ * su cuenta, sin que nadie tenga que limpiar la marca al guardar el período ni
+ * al abrir uno nuevo.
+ *
+ * El texto llega por parámetro y no se relee de la base a propósito: si el
+ * profe cambió la nota entre que se renderizó la página y el alumno cerró el
+ * modal, marcamos como vista la que el alumno efectivamente leyó, y la nueva le
+ * va a aparecer igual.
+ *
+ * Va con `supabaseAdmin` porque `alumnos` sólo tiene política de SELECT para el
+ * alumno; el filtro por el id de la sesión (nunca uno que venga del cliente) es
+ * lo que acota la escritura a su propia fila.
+ *
+ * No devuelve nada: se dispara al cerrar el modal sin que nadie espere la
+ * respuesta. Si falla, el alumno ya siguió con lo suyo y a lo sumo lo ve de
+ * nuevo la próxima vez.
+ */
+export async function marcarMensajeVistoAction(mensaje: string): Promise<void> {
+  if (!supabaseAdmin) return;
+
+  const alumno = await getAlumnoActual();
+  if (!alumno) return;
+
+  await supabaseAdmin
+    .from("alumnos")
+    .update({ mensaje_periodo_visto: mensaje })
+    .eq("id", alumno.id);
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Lock, MessageSquare } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Dumbbell, Lock } from "lucide-react";
 import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { fechaCorta } from "@/lib/fecha";
 import { PlanSoloLectura } from "./PlanSoloLectura";
@@ -19,89 +19,17 @@ function diasHasta(fecha: string, hoyISO: string): number {
   return Math.round((parsearFecha(fecha).getTime() - parsearFecha(hoyISO).getTime()) / MS_POR_DIA);
 }
 
-const CLAVE_MENSAJE_CERRADO = "mensaje-periodo-cerrado";
-
-// Mini store sobre localStorage. `localStorage` no dispara ningún evento en la
-// pestaña que lo escribe, así que el aviso lo damos nosotros; y el valor se lee
-// con useSyncExternalStore en vez de con un efecto para que el server render y
-// la hidratación coincidan (en el servidor no hay preferencia guardada).
-const escuchasMensaje = new Set<() => void>();
-
-function suscribirseAlMensajeCerrado(alCambiar: () => void) {
-  escuchasMensaje.add(alCambiar);
-  return () => {
-    escuchasMensaje.delete(alCambiar);
-  };
-}
-
-function leerMensajeCerrado(): string | null {
-  try {
-    return window.localStorage.getItem(CLAVE_MENSAJE_CERRADO);
-  } catch {
-    // Modo privado o storage bloqueado: sin preferencia, o sea abierto.
-    return null;
-  }
-}
-
-function guardarMensajeCerrado(mensaje: string | null) {
-  try {
-    if (mensaje === null) window.localStorage.removeItem(CLAVE_MENSAJE_CERRADO);
-    else window.localStorage.setItem(CLAVE_MENSAJE_CERRADO, mensaje);
-  } catch {
-    // Si no se puede persistir, igual abre y cierra durante la visita.
-  }
-  escuchasMensaje.forEach((alCambiar) => alCambiar());
-}
-
-/**
- * La nota que el profe dejó para este período. Se puede cerrar (no hace falta
- * releerla cada vez que entrás), y lo que se guarda no es un "cerrado: sí"
- * sino EL TEXTO cerrado: cuando el profe escribe otra cosa, el guardado deja
- * de coincidir y el mensaje nuevo aparece abierto solo, sin necesidad de una
- * columna de "visto" en la base.
- */
-function MensajeDelProfe({ mensaje }: { mensaje: string }) {
-  const cerrado = useSyncExternalStore(suscribirseAlMensajeCerrado, leerMensajeCerrado, () => null);
-  const abierto = cerrado !== mensaje;
-
-  function alternar() {
-    guardarMensajeCerrado(abierto ? mensaje : null);
-  }
-
-  return (
-    <section className="flex flex-col gap-2 rounded-lg border border-blue-light/40 bg-blue-light/5 p-4">
-      <button
-        type="button"
-        onClick={alternar}
-        aria-expanded={abierto}
-        className="flex items-center justify-between gap-2 text-left"
-      >
-        <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-blue-light">
-          <MessageSquare className="h-3.5 w-3.5 shrink-0" />
-          Mensaje del profe
-        </span>
-        <ChevronDown
-          className={`h-4 w-4 shrink-0 text-muted transition-transform ${abierto ? "rotate-180" : ""}`}
-        />
-      </button>
-      {abierto && <p className="whitespace-pre-line text-sm text-body">{mensaje}</p>}
-    </section>
-  );
-}
-
 export function EntrenamientoDashboard({
   plan,
   ultimosRegistros,
   periodoInicio,
   periodoFin,
-  mensajePeriodo,
   hoyISO,
 }: {
   plan: PlanAlumno;
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   periodoInicio: string | null;
   periodoFin: string | null;
-  mensajePeriodo: string | null;
   hoyISO: string;
 }) {
   const { semanas, sesionesEsteMes, metaEsteMes, requierePeriodoInicio } = plan;
@@ -149,8 +77,6 @@ export function EntrenamientoDashboard({
 
   return (
     <div className="flex flex-col gap-6">
-      {mensajePeriodo && <MensajeDelProfe mensaje={mensajePeriodo} />}
-
       {porVencer && periodoFin && (
         <div className="flex items-center gap-3 rounded-lg bg-amber-500/10 p-4 text-sm text-amber-500">
           <AlertTriangle className="h-5 w-5 shrink-0" />
