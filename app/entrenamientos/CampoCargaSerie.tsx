@@ -22,6 +22,33 @@ export function valorAEnviar(valor: ValorSerie, porTiempo: boolean): string {
   return String(combinarTiempo(Number(valor.minutos) || 0, Number(valor.segundos) || 0));
 }
 
+/**
+ * Si a un ejercicio le queda algo por completar: alguna serie sin lo que hizo
+ * (reps o tiempo), o sin los kilos — salvo que sea `sinPeso`, donde el campo
+ * está deshabilitado y no hay nada que esperar.
+ *
+ * Lo usa el selector de un grupo alternado para marcar con un punto la pestaña
+ * del ejercicio que todavía no se tocó: desde que cada ejercicio del grupo
+ * carga adentro de su pestaña, los del fondo no se ven, y sin la marca el
+ * alumno puede terminar el día sin enterarse de que existían.
+ *
+ * "Vacío" se mide con `valorAEnviar`, la misma noción que usa el submit: si
+ * esto dice que falta algo, es porque efectivamente hay algo que no va a
+ * viajar.
+ */
+export function faltaCargar(
+  ejercicio: { id: string; series: number; tipoMedida: TipoMedida; sinPeso: boolean },
+  valores: Record<string, ValorSerie>,
+): boolean {
+  const porTiempo = ejercicio.tipoMedida === "tiempo";
+  for (let numeroSerie = 1; numeroSerie <= ejercicio.series; numeroSerie++) {
+    const valor = valores[`${ejercicio.id}-${numeroSerie}`] ?? SERIE_VACIA;
+    if (valorAEnviar(valor, porTiempo).trim() === "") return true;
+    if (!ejercicio.sinPeso && valor.peso.trim() === "") return true;
+  }
+  return false;
+}
+
 const CAMPO =
   "hover-field w-full min-w-0 rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light";
 

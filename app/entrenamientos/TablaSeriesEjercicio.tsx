@@ -1,0 +1,100 @@
+"use client";
+
+import type { EjercicioPlanificado, UltimoRegistroEjercicio } from "@/lib/rutinas";
+import { etiquetaColumnaCarga } from "@/lib/repeticiones";
+import { CampoCargaSerie, SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
+
+/**
+ * La grilla donde el alumno carga UN ejercicio: una fila por serie, con lo que
+ * hizo (reps o tiempo), los kilos de la última vez como referencia y los kilos
+ * de hoy.
+ *
+ * Vive aparte porque la comparten la tarjeta de ejercicio suelto y cada panel
+ * de un grupo alternado — desde que el grupo se carga por ejercicio y no por
+ * vueltas, las dos dibujan exactamente la misma tabla.
+ *
+ * No incluye la línea de "Objetivo · Última vez": en la tarjeta suelta va justo
+ * arriba de la tabla, pero en el grupo ya viene dentro de la franja del
+ * ejercicio, así que la pone cada llamador donde le corresponde.
+ */
+export function TablaSeriesEjercicio({
+  ejercicio,
+  valores,
+  ultimoRegistro,
+  onCambiarValor,
+}: {
+  ejercicio: EjercicioPlanificado;
+  valores: Record<string, ValorSerie>;
+  ultimoRegistro: UltimoRegistroEjercicio | undefined;
+  onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
+}) {
+  return (
+    // Por tiempo la columna de carga lleva dos casilleros, así que se le da más
+    // lugar que a un campo de repeticiones.
+    <div
+      className={`grid items-center gap-x-2 gap-y-2 rounded-md bg-surface p-3 ${
+        ejercicio.tipoMedida === "tiempo"
+          ? "grid-cols-[0.5fr_1.5fr_0.8fr_0.9fr]"
+          : "grid-cols-[0.6fr_0.8fr_1fr_1fr]"
+      }`}
+    >
+      <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">Serie</span>
+      <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+        {etiquetaColumnaCarga({ tipoMedida: ejercicio.tipoMedida, unidadTiempo: ejercicio.unidadTiempo })}
+      </span>
+      <span
+        className={`text-center text-[0.65rem] font-bold uppercase tracking-wide ${ejercicio.sinPeso ? "text-muted/50" : "text-muted"}`}
+      >
+        Últ. vez
+      </span>
+      <span
+        className={`text-center text-[0.65rem] font-bold uppercase tracking-wide ${ejercicio.sinPeso ? "text-muted/50" : "text-blue-light"}`}
+      >
+        Hoy
+      </span>
+
+      {Array.from({ length: ejercicio.series }, (_, idx) => {
+        const numeroSerie = idx + 1;
+        const clave = `${ejercicio.id}-${numeroSerie}`;
+        const valor = valores[clave] ?? SERIE_VACIA;
+        const pesoAnterior = ultimoRegistro?.series.find((s) => s.numeroSerie === numeroSerie)?.peso;
+
+        return (
+          <div key={numeroSerie} className="contents">
+            <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-md bg-blue text-sm font-bold text-ink">
+              {numeroSerie}
+            </span>
+            <CampoCargaSerie
+              ejercicio={ejercicio}
+              valor={valor}
+              clave={clave}
+              numeroSerie={numeroSerie}
+              etiquetaSerie="serie"
+              onCambiar={onCambiarValor}
+            />
+            <span className="w-full rounded-md bg-transparent px-2 py-1.5 text-center text-sm italic text-muted">
+              {ejercicio.sinPeso ? "—" : pesoAnterior !== undefined ? pesoAnterior : "—"}
+            </span>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.5"
+              min="0"
+              name={`peso-${ejercicio.id}-${numeroSerie}`}
+              value={valor.peso}
+              onChange={(e) => onCambiarValor(clave, "peso", e.target.value)}
+              disabled={ejercicio.sinPeso}
+              placeholder={ejercicio.sinPeso ? "—" : "kg"}
+              aria-label={`Kilos, serie ${numeroSerie} de ${ejercicio.nombre}`}
+              className={`hover-field w-full rounded-md px-2 py-1.5 text-center text-sm outline-none transition-shadow focus:ring-2 focus:ring-blue-light ${
+                ejercicio.sinPeso
+                  ? "cursor-not-allowed border border-surface-high bg-surface text-muted opacity-50"
+                  : "border border-blue-light/50 bg-surface-high text-ink"
+              }`}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+}

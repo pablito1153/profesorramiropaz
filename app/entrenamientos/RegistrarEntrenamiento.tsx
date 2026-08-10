@@ -6,14 +6,9 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, ChevronDown, Dumbbell, History, Loader2, X } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
-import {
-  aSegundos,
-  etiquetaColumnaCarga,
-  formatearObjetivo,
-  partirTiempo,
-  repeticionesDeLaSerie,
-} from "@/lib/repeticiones";
-import { CampoCargaSerie, SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
+import { aSegundos, formatearObjetivo, partirTiempo, repeticionesDeLaSerie } from "@/lib/repeticiones";
+import { type ValorSerie } from "./CampoCargaSerie";
+import { TablaSeriesEjercicio } from "./TablaSeriesEjercicio";
 import { claseTamanioNombre } from "@/lib/texto";
 import { fechaCorta } from "@/lib/fecha";
 import { agruparEnCorridas } from "@/lib/agrupamiento";
@@ -263,75 +258,12 @@ export function RegistrarEntrenamiento({
                           </>
                         )}
                       </span>
-                      {/* Por tiempo la columna de carga lleva dos casilleros, así
-                          que se le da más lugar que a un campo de repeticiones. */}
-                      <div
-                        className={`grid items-center gap-x-2 gap-y-2 rounded-md bg-surface p-3 ${
-                          ej.tipoMedida === "tiempo"
-                            ? "grid-cols-[0.5fr_1.5fr_0.8fr_0.9fr]"
-                            : "grid-cols-[0.6fr_0.8fr_1fr_1fr]"
-                        }`}
-                      >
-                        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                          Serie
-                        </span>
-                        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                          {etiquetaColumnaCarga({ tipoMedida: ej.tipoMedida, unidadTiempo: ej.unidadTiempo })}
-                        </span>
-                        <span
-                          className={`text-center text-[0.65rem] font-bold uppercase tracking-wide ${ej.sinPeso ? "text-muted/50" : "text-muted"}`}
-                        >
-                          Últ. vez
-                        </span>
-                        <span
-                          className={`text-center text-[0.65rem] font-bold uppercase tracking-wide ${ej.sinPeso ? "text-muted/50" : "text-blue-light"}`}
-                        >
-                          Hoy
-                        </span>
-
-                        {Array.from({ length: ej.series }, (_, idx) => {
-                          const numeroSerie = idx + 1;
-                          const clave = `${ej.id}-${numeroSerie}`;
-                          const valor = valores[clave] ?? SERIE_VACIA;
-                          const pesoAnterior = ultimoRegistro?.series.find((s) => s.numeroSerie === numeroSerie)?.peso;
-
-                          return (
-                            <div key={numeroSerie} className="contents">
-                              <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-md bg-blue text-sm font-bold text-ink">
-                                {numeroSerie}
-                              </span>
-                              <CampoCargaSerie
-                                ejercicio={ej}
-                                valor={valor}
-                                clave={clave}
-                                numeroSerie={numeroSerie}
-                                etiquetaSerie="serie"
-                                onCambiar={actualizarValor}
-                              />
-                              <span className="w-full rounded-md bg-transparent px-2 py-1.5 text-center text-sm italic text-muted">
-                                {ej.sinPeso ? "—" : pesoAnterior !== undefined ? pesoAnterior : "—"}
-                              </span>
-                              <input
-                                type="number"
-                                inputMode="decimal"
-                                step="0.5"
-                                min="0"
-                                name={`peso-${ej.id}-${numeroSerie}`}
-                                value={valor.peso}
-                                onChange={(e) => actualizarValor(clave, "peso", e.target.value)}
-                                disabled={ej.sinPeso}
-                                placeholder={ej.sinPeso ? "—" : "kg"}
-                                aria-label={`Kilos, serie ${numeroSerie} de ${ej.nombre}`}
-                                className={`hover-field w-full rounded-md px-2 py-1.5 text-center text-sm outline-none transition-shadow focus:ring-2 focus:ring-blue-light ${
-                                  ej.sinPeso
-                                    ? "cursor-not-allowed border border-surface-high bg-surface text-muted opacity-50"
-                                    : "border border-blue-light/50 bg-surface-high text-ink"
-                                }`}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
+                      <TablaSeriesEjercicio
+                        ejercicio={ej}
+                        valores={valores}
+                        ultimoRegistro={ultimoRegistro}
+                        onCambiarValor={actualizarValor}
+                      />
                     </div>
 
                     {/* 4. RPE y 5. Comentarios del alumno para este ejercicio */}
