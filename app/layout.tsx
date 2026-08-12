@@ -32,7 +32,14 @@ const SITE_URL =
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Profesor Ramiro Paz",
+  // Cada sección pone su propio `title` y el template le antepone la marca,
+  // así la pestaña dice de qué pantalla es ("Ramiro Paz | Entrenamientos") en
+  // vez de repetir lo mismo en todas. `default` es obligatorio cuando hay
+  // template, y es lo que ven las rutas que no definen ninguno.
+  title: {
+    default: "Ramiro Paz",
+    template: "Ramiro Paz | %s",
+  },
   description:
     "Profesor de educación física y antropometrista. Antropometrías, rutinas de entrenamiento y seguimiento de tu progreso.",
   appleWebApp: {

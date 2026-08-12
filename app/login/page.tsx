@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import { LogIn } from "lucide-react";
 import { ErrorBanner } from "./ErrorBanner";
 import { LoginForm } from "./LoginForm";
+
+export const metadata: Metadata = {
+  title: "Ingresar",
+};
 
 export default async function LoginPage({
   searchParams,

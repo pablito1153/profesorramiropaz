@@ -9,7 +9,7 @@ import { Destacado, ListaLegal, PaginaLegal, SeccionLegal } from "@/components/P
 const ULTIMA_ACTUALIZACION = "Agosto de 2026";
 
 export const metadata: Metadata = {
-  title: "Términos y Condiciones · Profesor Ramiro Paz",
+  title: "Términos y Condiciones",
   description:
     "Términos y condiciones de uso de la app de entrenamientos y turnos de antropometría de Ramiro Paz.",
 };

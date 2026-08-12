@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { BackButton } from "@/components/BackButton";
 import { NavEntrenamientos } from "./NavEntrenamientos";
+
+/** Va en el layout y no en cada página para que lo hereden las subrutas. */
+export const metadata: Metadata = {
+  title: "Entrenamientos",
+};
 
 /**
  * Envuelve todas las rutas bajo /entrenamientos, incluida

@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarPlus, Search } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Antropometría",
+};
 
 export default function AntropometriaHome() {
   return (

@@ -9,7 +9,7 @@ import { Destacado, ListaLegal, PaginaLegal, SeccionLegal } from "@/components/P
 const ULTIMA_ACTUALIZACION = "Agosto de 2026";
 
 export const metadata: Metadata = {
-  title: "Políticas de Privacidad · Profesor Ramiro Paz",
+  title: "Políticas de Privacidad",
   description:
     "Cómo la app de entrenamientos y antropometrías de Ramiro Paz recopila, usa y protege los datos de sus usuarios.",
 };
