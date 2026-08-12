@@ -8,7 +8,7 @@ import { formatearObjetivo } from "@/lib/repeticiones";
 import { claseTamanioNombre } from "@/lib/texto";
 import { CarruselDemo } from "@/components/CarruselDemo";
 import { BloqueRpe } from "@/components/BloqueRpe";
-import { faltaCargar, type ValorSerie } from "./CampoCargaSerie";
+import { type ValorSerie } from "./CampoCargaSerie";
 import { TablaSeriesEjercicio } from "./TablaSeriesEjercicio";
 
 /**
@@ -149,14 +149,12 @@ export function SelectorEjercicioGrupo({
   // Defensivo: si el grupo se achicara con una pestaña alta seleccionada, el
   // índice guardado apuntaría al vacío.
   const activo = grupo[indiceActivo] ?? grupo[0];
-  const pendientes = new Set(grupo.filter((ej) => faltaCargar(ej, valores)).map((ej) => ej.id));
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-1.5 px-1">
         {grupo.map((ej, indice) => {
           const seleccionado = ej.id === activo.id;
-          const pendiente = pendientes.has(ej.id);
           return (
             // `<span role="button">` y no `<button>` por el mismo motivo que
             // CarruselDemo: en la vista previa del profe todo esto vive dentro
@@ -168,38 +166,35 @@ export function SelectorEjercicioGrupo({
               role="button"
               tabIndex={0}
               aria-pressed={seleccionado}
-              aria-label={`Ver ${ej.nombre}${pendiente ? " (falta cargar)" : ""}`}
+              aria-label={`Ver ${ej.nombre}`}
               onClick={() => setIndiceActivo(indice)}
               onKeyDown={(e) => {
                 if (e.key !== "Enter" && e.key !== " ") return;
                 e.preventDefault();
                 setIndiceActivo(indice);
               }}
-              className={`hover-select relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-xs font-bold transition-colors ${
-                seleccionado ? "bg-blue text-ink" : "bg-surface text-body"
+              // Todas las pestañas van en amarillo con el número oscuro; la
+              // seleccionada se marca sólo con el recuadro rojo.
+              //
+              // El recuadro es un `outline` con `offset`, no un borde pegado al
+              // amarillo: el hueco oscuro que deja el offset es lo que lo hace
+              // visible. Pegado al amarillo hay que usar crimson (coral ahí da
+              // 2.1:1) y el crimson es tan oscuro que se pierde contra el fondo;
+              // separado, el rojo se lee contra `surface-high`, donde el coral
+              // sí pasa holgado y además es mucho más brillante.
+              //
+              // Estas pestañas no usan `.hover-select` a propósito: esa clase
+              // fuerza `outline: none` y se queda con el `box-shadow`, así que
+              // tapaba este recuadro. El hover y el foco se resuelven acá.
+              className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md bg-yellow-400 text-xs font-bold text-night transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ink ${
+                seleccionado ? "outline-[3px] outline-blue-light outline-offset-2" : ""
               }`}
             >
               {indice + 1}
-              {pendiente && (
-                <span
-                  aria-hidden
-                  className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-yellow-400 ring-2 ring-surface-high"
-                />
-              )}
             </span>
           );
         })}
 
-        {/* La referencia del punto, al lado de las pestañas: sin esto el punto
-            es un adorno que no explica nada. Se va sola cuando no queda
-            ninguno prendido — una leyenda de un símbolo que no está en
-            pantalla es ruido. */}
-        {pendientes.size > 0 && (
-          <span className="ml-auto flex min-w-0 items-center gap-1.5 text-[0.65rem] leading-tight text-muted">
-            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-yellow-400" />
-            Falta cargar
-          </span>
-        )}
       </div>
 
       {grupo.map((ej) => (
