@@ -26,6 +26,12 @@ export type AlumnoResumen = {
   cantidadSemanas: number | null;
   /** Nota del profe para este período, la ve el alumno en su panel; null si no escribió nada. */
   mensajePeriodo: string | null;
+  /**
+   * Cuenta de prueba del equipo, no un alumno real. El panel de admin las
+   * esconde de todos los filtros salvo el de "Alumnos de prueba", para que no
+   * se mezclen con la gente que entrena de verdad.
+   */
+  esPrueba: boolean;
 };
 export type Ejercicio = {
   id: string;
@@ -343,7 +349,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
   if (!supabaseAdmin) return [];
   const { data } = await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba")
     .order("nombre");
   return (data ?? []).map((a) => ({
     id: a.id,
@@ -356,14 +362,43 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
     entrenamientosPorSemana: a.entrenamientos_por_semana,
     cantidadSemanas: a.cantidad_semanas,
     mensajePeriodo: a.mensaje_periodo,
+    esPrueba: a.es_prueba,
   }));
+}
+
+/**
+ * El último `created_at` de cada alumno, para la columna "última actividad" del
+ * panel. Sirve para detectar al que dejó de entrenar sin entrar a su ficha.
+ *
+ * DEUDA CONOCIDA: esto trae *todas* las filas de `sesiones` y se queda con la
+ * primera de cada alumno, porque el cliente de Supabase no expone `GROUP BY`.
+ * Con la escala actual (decenas de alumnos) no se nota. Si el historial crece,
+ * moverlo a un RPC que haga `select alumno_id, max(created_at) group by
+ * alumno_id`. Se dejó así a propósito para no sumarle una migración a un cambio
+ * que es de UI — ver el spec 2026-08-12-panel-alumnos-desktop-design.md.
+ */
+export async function listarUltimaActividad(): Promise<Record<string, string>> {
+  if (!supabaseAdmin) return {};
+
+  const { data } = await supabaseAdmin
+    .from("sesiones")
+    .select("alumno_id, created_at")
+    .order("created_at", { ascending: false });
+
+  const ultima: Record<string, string> = {};
+  for (const fila of data ?? []) {
+    // Vienen ordenadas de más nueva a más vieja: la primera de cada alumno ya
+    // es la última que cargó.
+    if (fila.alumno_id && !ultima[fila.alumno_id]) ultima[fila.alumno_id] = fila.created_at;
+  }
+  return ultima;
 }
 
 export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | null> {
   if (!supabaseAdmin) return null;
   const { data } = await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba")
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
@@ -378,6 +413,7 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
     entrenamientosPorSemana: data.entrenamientos_por_semana,
     cantidadSemanas: data.cantidad_semanas,
     mensajePeriodo: data.mensaje_periodo,
+    esPrueba: data.es_prueba,
   };
 }
 

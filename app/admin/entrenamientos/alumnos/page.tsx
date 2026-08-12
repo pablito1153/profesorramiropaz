@@ -9,7 +9,7 @@ export default async function AdminAlumnosPage() {
   if (!admin) redirect("/admin/login");
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-3xl">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-7xl">
       <div className="flex flex-col gap-8">
         <header className="flex flex-col gap-2">
           <div className="flex items-start justify-between gap-4">

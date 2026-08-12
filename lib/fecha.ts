@@ -43,6 +43,22 @@ export function fechaISODesdeTimestamp(iso: string): string {
 }
 
 /**
+ * Cuántos días calendario argentinos pasaron entre un timestamp y hoy. Se usa
+ * para la columna "última actividad" del panel de alumnos.
+ *
+ * Compara días de calendario, no instantes: una sesión de anoche a las 23:00 y
+ * una de esta mañana a las 07:00 dan 1 y 0 respectivamente, aunque las separen
+ * ocho horas. Es lo que se espera al leer "ayer" y "hoy".
+ *
+ * `hoy` se puede inyectar para poder testearlo sin depender del día real.
+ */
+export function diasDesde(timestamp: string, hoy: Date = hoyArgentina()): number {
+  const [anio, mes, dia] = fechaISODesdeTimestamp(timestamp).split("-").map(Number);
+  const entonces = new Date(anio, mes - 1, dia);
+  return Math.round((hoy.getTime() - entonces.getTime()) / 86_400_000);
+}
+
+/**
  * ISO de un instante real (no de un "Date de calendario"): las 00:00:00 del
  * día `fecha` en huso horario de Argentina (GMT-3, sin horario de verano, por
  * eso el offset fijo `-03:00`). A diferencia de `fecha.toISOString()` —que

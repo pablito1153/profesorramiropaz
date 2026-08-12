@@ -15,6 +15,7 @@ import {
   cambiarEstadoAlumno,
   eliminarAlumnoPermanente,
   listarAlumnos,
+  listarUltimaActividad,
   obtenerAlumnoPorId,
   obtenerHistorialEjerciciosAlumno,
 } from "@/lib/rutina-admin";
@@ -25,6 +26,12 @@ import { fechaFinDesdeSemanas } from "@/lib/fecha";
 export async function listarAlumnosAction() {
   if (!(await getAdminActual())) return [];
   return listarAlumnos();
+}
+
+/** Último `created_at` por alumno, para la columna "última actividad". */
+export async function listarUltimaActividadAction() {
+  if (!(await getAdminActual())) return {};
+  return listarUltimaActividad();
 }
 
 export async function obtenerAlumnoAction(id: string) {
