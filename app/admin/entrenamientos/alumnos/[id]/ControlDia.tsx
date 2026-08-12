@@ -169,8 +169,12 @@ export function ControlDia({
                               <span className="hidden md:inline">· {DESCRIPCION_RPE[registrado.rpe]}</span>
                             </p>
                           )}
+                          {/* Mismo recuadro `surface` que las cajas de series:
+                              sobre el tinte, el texto pelado se perdía. `w-fit`
+                              para que el recuadro abrace al comentario y no
+                              quede un cajón vacío cuando son cuatro palabras. */}
                           {registrado.comentario && (
-                            <p className="col-span-2 col-start-1 row-start-3 max-w-prose text-sm italic text-body md:col-span-3 md:row-start-2">
+                            <p className="col-span-2 col-start-1 row-start-3 w-fit max-w-prose rounded-md bg-surface px-3 py-2 text-sm italic text-body md:col-span-3 md:row-start-2">
                               {registrado.comentario}
                             </p>
                           )}
