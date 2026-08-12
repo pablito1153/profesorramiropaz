@@ -58,3 +58,17 @@ export const CARA_RPE: Record<number, CaraNivel> = {
     boca: "M 38 60 Q 50 47 62 60 Q 50 73 38 60 Z",
   },
 };
+
+/**
+ * Fondo de la fila de un ejercicio en el control del admin: el color del RPE
+ * al 40% sobre `surface-high`. Vive acá y no inline en el JSX para que ese 40%
+ * (elegido por contraste) se toque en un solo lugar.
+ *
+ * A esa opacidad el texto tiene que ser `ink` o `body`: `muted` cae a ~2.2:1
+ * contra los tintes amarillos y deja de leerse. Ver el spec del 2026-08-12.
+ */
+export function colorTinteRpe(valor: number): string | undefined {
+  const cara = CARA_RPE[valor];
+  if (!cara) return undefined;
+  return `color-mix(in srgb, ${cara.color} 40%, var(--color-surface-high))`;
+}

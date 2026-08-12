@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, CircleHelp, Moon, Smartphone } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
-import { DESCRIPCION_RPE } from "@/lib/rpe";
+import { DESCRIPCION_RPE, colorTinteRpe } from "@/lib/rpe";
 import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
 import { CaraRpe } from "@/components/CaraRpe";
 import { IconoBloque } from "@/components/IconoBloque";
@@ -97,23 +97,42 @@ export function ControlDia({
                   const registrado = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
                   const media = mediaPorEjercicio.get(ej.ejercicioId) ?? [];
 
+                  const cargado = registrado && registrado.series.length > 0;
+                  // El tinte sale del RPE, así que una fila sin registrar queda
+                  // en `surface-high` pelado: un vacío no puede parecerse a un
+                  // RPE bajo, que también sería verdoso.
+                  const tinte = cargado && registrado.rpe != null ? colorTinteRpe(registrado.rpe) : undefined;
+
                   return (
-                    <div key={ej.id} className="flex flex-col items-center gap-3 rounded-md bg-surface-high p-4">
-                      <div className="flex flex-col items-center gap-1">
-                        <span className="flex items-center justify-center gap-2 text-center text-base font-bold text-ink sm:text-lg">
-                          {ej.nombre}
+                    <div
+                      key={ej.id}
+                      style={tinte ? { backgroundColor: tinte } : undefined}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 rounded-md bg-surface-high px-4 py-3 md:grid-cols-[minmax(14rem,26rem)_1fr_auto] md:items-center"
+                    >
+                      {/* Nada en `muted` acá adentro: sobre el tinte al 40% cae
+                          por debajo del piso de contraste (ver colorTinteRpe). */}
+                      <div className="col-start-1 row-start-1 flex min-w-0 flex-col">
+                        <span className="flex items-center gap-2 text-base font-bold text-ink">
+                          {/* Una sola línea siempre: si la fila crece a dos
+                              renglones se pierde la grilla horizontal que hace
+                              que el día se lea de un vistazo. Los nombres que
+                              no entran se cortan con "…" y quedan completos en
+                              el title. */}
+                          <span className="truncate" title={ej.nombre}>
+                            {ej.nombre}
+                          </span>
                           {media.length > 0 && (
                             <button
                               type="button"
                               onClick={() => setDemo({ nombre: ej.nombre, media })}
                               aria-label={`Ver demostración de ${ej.nombre}`}
-                              className="shrink-0 text-muted transition-colors hover:text-blue-light"
+                              className="shrink-0 text-body transition-colors hover:text-ink"
                             >
                               <CircleHelp className="h-4 w-4" />
                             </button>
                           )}
                         </span>
-                        <span className="text-xs text-muted">
+                        <span className="text-xs text-body">
                           {formatearRepeticiones(ej.series, ej.repeticiones, {
                             porLado: ej.porLado,
                             tipoMedida: ej.tipoMedida,
@@ -124,17 +143,17 @@ export function ControlDia({
                         </span>
                       </div>
 
-                      {registrado && registrado.series.length > 0 ? (
+                      {cargado ? (
                         <>
                           {/* Una caja por serie CARGADA (no por serie planificada):
-                              si el plan pedía 4 y cargó 3, se ven 3. El tope de
-                              ancho es para que dos series se vean como dos cajas
-                              y no como dos cajones estirados a media pantalla. */}
-                          <div className="grid w-full justify-center gap-2 [grid-template-columns:repeat(auto-fit,minmax(6rem,11rem))]">
+                              si el plan pedía 4 y cargó 3, se ven 3. El ancho
+                              mínimo fijo es lo que las alinea en columna entre
+                              filas, que es de dónde sale la lectura rápida. */}
+                          <div className="col-span-2 col-start-1 row-start-2 flex flex-wrap gap-2 md:col-span-1 md:col-start-2 md:row-start-1">
                             {registrado.series.map((s) => (
                               <span
                                 key={s.numeroSerie}
-                                className="rounded-md border border-surface-high bg-surface px-3 py-2 text-center text-sm text-body"
+                                className="min-w-[5.5rem] rounded-md bg-surface px-2.5 py-1.5 text-center text-sm text-body"
                               >
                                 {registrado.sinPeso ? "" : `${s.peso}kg × `}
                                 {formatearValorRegistrado(s.repeticiones, registrado)}
@@ -142,20 +161,24 @@ export function ControlDia({
                             ))}
                           </div>
                           {registrado.rpe != null && (
-                            <p className="flex items-center justify-center gap-1.5 text-sm text-muted">
+                            <p className="col-start-2 row-start-1 flex items-center gap-1.5 justify-self-end text-sm text-body md:col-start-3">
                               <CaraRpe valor={registrado.rpe} className="h-5 w-5 shrink-0" />
-                              RPE <span className="font-bold text-blue-light">{registrado.rpe}</span>/10 ·{" "}
-                              {DESCRIPCION_RPE[registrado.rpe]}
+                              RPE <span className="font-bold text-ink">{registrado.rpe}</span>/10
+                              {/* En mobile la descripción se come el ancho y el
+                                  tinte de fondo ya dice lo mismo. */}
+                              <span className="hidden md:inline">· {DESCRIPCION_RPE[registrado.rpe]}</span>
                             </p>
                           )}
                           {registrado.comentario && (
-                            <p className="max-w-prose text-center text-sm italic text-body">
+                            <p className="col-span-2 col-start-1 row-start-3 max-w-prose text-sm italic text-body md:col-span-3 md:row-start-2">
                               {registrado.comentario}
                             </p>
                           )}
                         </>
                       ) : (
-                        <p className="text-xs text-muted">Todavía no registró este ejercicio.</p>
+                        <p className="col-span-2 col-start-1 row-start-2 text-xs text-body md:col-span-2 md:col-start-2 md:row-start-1">
+                          Todavía no registró este ejercicio.
+                        </p>
                       )}
                     </div>
                   );
