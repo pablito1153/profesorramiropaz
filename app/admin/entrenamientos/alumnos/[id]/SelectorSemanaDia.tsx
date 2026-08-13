@@ -1,0 +1,360 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
+import { Plus, RotateCcw, Trash2 } from "lucide-react";
+import { useConfirm } from "@/components/useConfirm";
+import { MAX_DIAS_POR_SEMANA, moverDiaEnLista } from "@/lib/orden-dias";
+import type { DiaAdmin } from "@/lib/rutina-admin";
+import {
+  crearDiaAction,
+  crearSemanaAction,
+  eliminarDiaAction,
+  eliminarSemanaAction,
+  moverDiaAction,
+  reabrirDiaAction,
+} from "../../actions";
+import { useArrastreDia, type Fantasma } from "./useArrastreDia";
+
+/**
+ * Navegación semana → día: reemplaza la tira de 7 días por fecha calendario.
+ * Cada semana es colapsable; dentro, los días (completados en verde,
+ * pendientes en gris) con acciones para agregar el siguiente día/semana,
+ * renombrar y reabrir un día completado.
+ *
+ * Los días se arrastran para cambiarles el orden o pasarlos a otra semana. El
+ * reacomodo se pinta apenas soltás (contra el estado local, vía
+ * `moverDiaEnLista`) y recién después se confirma contra la base; si el
+ * servidor rechaza el movimiento, se vuelve a la foto previa al arrastre.
+ */
+export function SelectorSemanaDia({
+  alumnoId,
+  dias,
+  semanasExistentes,
+  diaSeleccionadoId,
+  onSeleccionar,
+  onCambio,
+  onDiasOptimistas,
+  soloLectura = false,
+}: {
+  alumnoId: string;
+  dias: DiaAdmin[];
+  /** Todos los números de semana que existen, incluidas las vacías (sin días todavía) — ver lib/rutina-admin.ts:listarSemanasAlumno. */
+  semanasExistentes: number[];
+  diaSeleccionadoId: string | null;
+  onSeleccionar: (id: string) => void;
+  onCambio: () => void;
+  /** Pisa la lista de días mientras dura el arrastre, antes de que conteste el servidor. */
+  onDiasOptimistas: (dias: DiaAdmin[]) => void;
+  /** En un período archivado se puede navegar pero no tocar nada. */
+  soloLectura?: boolean;
+}) {
+  const { confirm, dialog } = useConfirm();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const semanas = useMemo(() => {
+    const porSemana = new Map<number, DiaAdmin[]>();
+    for (const numeroSemana of semanasExistentes) porSemana.set(numeroSemana, []);
+    for (const d of dias) {
+      const lista = porSemana.get(d.numeroSemana) ?? [];
+      lista.push(d);
+      porSemana.set(d.numeroSemana, lista);
+    }
+    return [...porSemana.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([numeroSemana, dias]) => ({ numeroSemana, dias: dias.sort((a, b) => a.numeroDia - b.numeroDia) }));
+  }, [dias, semanasExistentes]);
+
+  // El arrastre corre fuera de React (listeners de pointer en window), así que
+  // sus callbacks leen la lista de acá y no de la clausura, que a mitad del
+  // gesto ya quedó vieja.
+  const diasRef = useRef(dias);
+  useEffect(() => {
+    diasRef.current = dias;
+  }, [dias]);
+
+  /** La lista tal como estaba antes de empezar a arrastrar, para poder volver. */
+  const previoAlArrastre = useRef<DiaAdmin[] | null>(null);
+
+  const alPreview = useCallback(
+    (diaId: string, semana: number, posicion: number) => {
+      const resultado = moverDiaEnLista(diasRef.current, diaId, semana, posicion);
+      if (!resultado.ok) return false;
+      // Se guarda la foto en el primer movimiento aceptado, que es el momento
+      // exacto en que la lista deja de ser la original.
+      previoAlArrastre.current ??= diasRef.current;
+      // El ref se adelanta al render: si llegan dos `pointermove` antes de que
+      // React commitee, el segundo tiene que calcular sobre el resultado del
+      // primero y no sobre la lista vieja.
+      diasRef.current = resultado.dias;
+      onDiasOptimistas(resultado.dias);
+      return true;
+    },
+    [onDiasOptimistas],
+  );
+
+  const revertir = useCallback(() => {
+    if (previoAlArrastre.current) onDiasOptimistas(previoAlArrastre.current);
+    previoAlArrastre.current = null;
+  }, [onDiasOptimistas]);
+
+  const alSoltarDia = useCallback(
+    (diaId: string) => {
+      const antes = previoAlArrastre.current;
+      previoAlArrastre.current = null;
+      if (!antes) return; // nunca llegó a moverse de lugar
+
+      const original = antes.find((d) => d.id === diaId);
+      const movido = diasRef.current.find((d) => d.id === diaId);
+      if (!original || !movido) return;
+      if (original.numeroSemana === movido.numeroSemana && original.numeroDia === movido.numeroDia) return;
+
+      setError(null);
+      startTransition(async () => {
+        // La base trabaja con posiciones base 0; en pantalla el día 1 es el primero.
+        const res = await moverDiaAction(alumnoId, diaId, movido.numeroSemana, movido.numeroDia - 1);
+        if (res?.ok) {
+          onCambio();
+        } else {
+          onDiasOptimistas(antes);
+          setError(res?.error ?? "No se pudo mover el día.");
+        }
+      });
+    },
+    [alumnoId, onCambio, onDiasOptimistas],
+  );
+
+  const { fantasma, destinoInvalido, alPresionar } = useArrastreDia({
+    onPreview: alPreview,
+    onSoltar: alSoltarDia,
+    onCancelar: revertir,
+  });
+
+  const diaFantasma = fantasma ? dias.find((d) => d.id === fantasma.diaId) : undefined;
+
+  function agregarDia(numeroSemana: number) {
+    setError(null);
+    startTransition(async () => {
+      const res = await crearDiaAction(alumnoId, numeroSemana, null);
+      if (res?.ok) {
+        await onCambio();
+        onSeleccionar(res.id);
+      } else {
+        setError(res?.error ?? "No se pudo crear el día.");
+      }
+    });
+  }
+
+  /** Crea la semana sin ningún día — el profe le agrega días o le duplica un día de otra semana desde el constructor. */
+  function agregarSemana() {
+    setError(null);
+    startTransition(async () => {
+      const res = await crearSemanaAction(alumnoId);
+      if (res?.ok) {
+        await onCambio();
+      } else {
+        setError(res?.error ?? "No se pudo crear la semana.");
+      }
+    });
+  }
+
+  function borrarSemanaVacia(numeroSemana: number) {
+    setError(null);
+    startTransition(async () => {
+      const res = await eliminarSemanaAction(alumnoId, numeroSemana);
+      if (res?.ok) onCambio();
+      else setError(res?.error ?? "No se pudo borrar la semana.");
+    });
+  }
+
+  async function reabrir(dia: DiaAdmin) {
+    setError(null);
+    const ok = await confirm({
+      title: "¿Reabrir este día?",
+      description: `Se va a borrar lo que el alumno cargó para el Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}. No se puede deshacer.`,
+      confirmLabel: "Reabrir",
+    });
+    if (!ok) return;
+    startTransition(async () => {
+      const res = await reabrirDiaAction(alumnoId, dia.id);
+      if (res?.ok) onCambio();
+      else setError(res?.error ?? "No se pudo reabrir el día.");
+    });
+  }
+
+  async function eliminar(dia: DiaAdmin) {
+    setError(null);
+    const ok = await confirm({
+      title: "¿Borrar este día?",
+      description: `Se va a borrar el Día ${dia.numeroDia} de la Semana ${dia.numeroSemana} junto con sus ejercicios${
+        dia.completado ? " y lo que el alumno haya cargado" : ""
+      }. No se puede deshacer.`,
+      confirmLabel: "Borrar",
+    });
+    if (!ok) return;
+    startTransition(async () => {
+      const res = await eliminarDiaAction(alumnoId, dia.id);
+      if (res?.ok) onCambio();
+      else setError(res?.error ?? "No se pudo borrar el día.");
+    });
+  }
+
+  const arrastrable = !soloLectura;
+
+  return (
+    <section className="flex flex-col gap-3 rounded-lg bg-surface p-3">
+      {dialog}
+      {error && <p className="text-xs text-danger">{error}</p>}
+
+      {semanas.map((semana) => (
+        <div
+          key={semana.numeroSemana}
+          data-zona="semana"
+          data-semana={semana.numeroSemana}
+          className="flex flex-col gap-1.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Semana {semana.numeroSemana}</span>
+            <div className="flex items-center gap-3">
+              {semana.dias.length === 0 && !soloLectura && (
+                <button
+                  type="button"
+                  onClick={() => borrarSemanaVacia(semana.numeroSemana)}
+                  disabled={pending}
+                  aria-label={`Borrar Semana ${semana.numeroSemana} (vacía)`}
+                  title="Borrar semana vacía"
+                  className="text-muted transition-colors hover:text-danger disabled:opacity-50"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+              {semana.dias.length < MAX_DIAS_POR_SEMANA && !soloLectura && (
+                <button
+                  type="button"
+                  onClick={() => agregarDia(semana.numeroSemana)}
+                  disabled={pending}
+                  className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light disabled:opacity-50"
+                >
+                  <Plus className="h-3 w-3" />
+                  Día
+                </button>
+              )}
+            </div>
+          </div>
+          {semana.dias.length === 0 ? (
+            <p className="rounded-md border border-dashed border-surface-high py-2 text-center text-xs text-muted">
+              {soloLectura ? "Semana sin días." : "Semana vacía — agregale un día o duplicale uno de otra semana."}
+            </p>
+          ) : (
+            <div className="grid grid-cols-5 gap-1.5">
+              {semana.dias.map((dia, indice) => {
+                const seleccionado = dia.id === diaSeleccionadoId;
+                const levantado = fantasma?.diaId === dia.id;
+                return (
+                  <div
+                    key={dia.id}
+                    data-zona="dia"
+                    data-indice={indice}
+                    onPointerDown={arrastrable ? (e) => alPresionar(e, dia.id) : undefined}
+                    // Sin `touch-none` a propósito: el día ocupa toda su celda
+                    // y es también el área de scroll del dedo. En táctil el
+                    // arrastre lo dispara la presión sostenida, igual que las
+                    // tarjetas del constructor.
+                    className={`group relative ${levantado ? "opacity-30" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSeleccionar(dia.id)}
+                      aria-pressed={seleccionado}
+                      title={dia.nombre ?? undefined}
+                      className={`hover-select flex w-full flex-col items-center gap-0.5 rounded-md p-1.5 text-center transition-colors ${
+                        arrastrable ? "cursor-grab" : ""
+                      } ${dia.completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"} ${
+                        seleccionado ? "dia-seleccionado" : ""
+                      }`}
+                    >
+                      <span className="text-sm font-extrabold">{dia.numeroDia}</span>
+                    </button>
+                    {dia.completado && !soloLectura && (
+                      <button
+                        type="button"
+                        data-sin-arrastre
+                        onClick={() => reabrir(dia)}
+                        disabled={pending}
+                        aria-label={`Reabrir Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
+                        title="Reabrir día"
+                        className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-surface text-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                      </button>
+                    )}
+                    {!soloLectura && (
+                      <button
+                        type="button"
+                        data-sin-arrastre
+                        onClick={() => eliminar(dia)}
+                        disabled={pending}
+                        aria-label={`Borrar Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
+                        title="Borrar día"
+                        className="absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-surface text-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ))}
+
+      {!soloLectura && (
+        <button
+          type="button"
+          onClick={agregarSemana}
+          disabled={pending}
+          className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-surface-high py-2 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Agregar semana
+        </button>
+      )}
+
+      {fantasma && diaFantasma && <FantasmaDia fantasma={fantasma} dia={diaFantasma} invalido={destinoInvalido} />}
+    </section>
+  );
+}
+
+/**
+ * La copia del día que sigue al cursor. Va en un portal a `document.body`, no
+ * dentro del selector, por el mismo motivo que el fantasma del constructor
+ * (ver EditorBloques): cualquier ancestro con `transform` convertiría el
+ * `position: fixed` en relativo a ese ancestro y el fantasma quedaría corrido.
+ */
+function FantasmaDia({ fantasma, dia, invalido }: { fantasma: Fantasma; dia: DiaAdmin; invalido: boolean }) {
+  return createPortal(
+    // `pointer-events-none` no es cosmético: sin eso el fantasma tapa la grilla
+    // y `elementsFromPoint` nunca encontraría la semana de abajo.
+    <div
+      aria-hidden
+      className="pointer-events-none fixed z-[60]"
+      style={{
+        width: fantasma.ancho,
+        height: fantasma.alto,
+        left: fantasma.x - fantasma.offsetX,
+        top: fantasma.y - fantasma.offsetY,
+      }}
+    >
+      <div
+        className={`flex h-full w-full items-center justify-center rounded-md shadow-xl ring-2 ${
+          dia.completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"
+        } ${invalido ? "ring-danger" : "ring-blue-light"}`}
+      >
+        <span className="text-sm font-extrabold">{dia.numeroDia}</span>
+      </div>
+    </div>,
+    document.body,
+  );
+}

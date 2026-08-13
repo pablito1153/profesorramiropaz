@@ -9,6 +9,7 @@ import type {
   SesionRegistrada,
 } from "./rutinas";
 import type { TipoMedida, UnidadTiempo } from "./repeticiones";
+import { MAX_DIAS_POR_SEMANA } from "./orden-dias";
 
 export type EstadoPeriodo = "vencido" | "proximo" | "activo" | "sin-periodo";
 
@@ -57,16 +58,30 @@ export type DiaAdmin = {
   completado: boolean;
 };
 
-const MAX_DIAS_POR_SEMANA = 5;
+/**
+ * Deja el motivo real en el log del servidor cuando una consulta falla, y
+ * devuelve los datos igual para seguir de largo.
+ *
+ * Las lecturas de este archivo degradan a lista vacía (o null) si la base
+ * contesta mal, porque el panel no tiene dónde mostrar un error de consulta.
+ * El problema era que así "falló la consulta" y "no hay nada cargado" quedaban
+ * idénticos — en pantalla y también en los logs, donde no aparecía nada. Esto
+ * no cambia lo que ve el profe, pero hace que el fallo se pueda encontrar: sale
+ * por la terminal del dev y por los logs de Vercel.
+ */
+function avisar<T>(donde: string, respuesta: { data: T; error: { message: string } | null }): T {
+  if (respuesta.error) console.error(`[rutina-admin:${donde}] ${respuesta.error.message}`);
+  return respuesta.data;
+}
 
 /** Todos los números de semana que existen para el alumno, incluidas las semanas vacías (sin ningún día todavía). */
 export async function listarSemanasAlumno(alumnoId: string): Promise<number[]> {
   if (!supabaseAdmin) return [];
-  const { data } = await supabaseAdmin
+  const data = avisar("listarSemanasAlumno", await supabaseAdmin
     .from("entrenamiento_semanas")
     .select("numero_semana")
     .eq("alumno_id", alumnoId)
-    .order("numero_semana", { ascending: true });
+    .order("numero_semana", { ascending: true }));
   return (data ?? []).map((s: { numero_semana: number }) => s.numero_semana);
 }
 
@@ -80,13 +95,13 @@ export async function listarSemanasAlumno(alumnoId: string): Promise<number[]> {
 export async function crearSemana(alumnoId: string): Promise<{ numeroSemana: number } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
-  const { data } = await supabaseAdmin
+  const data = avisar("crearSemana", await supabaseAdmin
     .from("entrenamiento_semanas")
     .select("numero_semana")
     .eq("alumno_id", alumnoId)
     .order("numero_semana", { ascending: false })
     .limit(1)
-    .maybeSingle();
+    .maybeSingle());
   const numeroSemana = (data?.numero_semana ?? 0) + 1;
 
   const { error } = await supabaseAdmin
@@ -101,13 +116,19 @@ export async function crearSemana(alumnoId: string): Promise<{ numeroSemana: num
 export async function eliminarSemana(alumnoId: string, numeroSemana: number): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
-  const { count } = await supabaseAdmin
+  const conteo = await supabaseAdmin
     .from("entrenamiento_dias")
     .select("*", { count: "exact", head: true })
     .eq("alumno_id", alumnoId)
     .eq("numero_semana", numeroSemana)
     .is("periodo_archivado_id", null);
-  if ((count ?? 0) > 0) return { error: "Esta semana todavía tiene días cargados." };
+  // Acá el fallo sí se puede frenar: dar por buena una cuenta que no llegó
+  // borraría una semana que quizá tiene días adentro.
+  if (conteo.error) {
+    console.error(`[rutina-admin:eliminarSemana] ${conteo.error.message}`);
+    return { error: "No se pudo verificar si la semana tiene días." };
+  }
+  if ((conteo.count ?? 0) > 0) return { error: "Esta semana todavía tiene días cargados." };
 
   const { error } = await supabaseAdmin
     .from("entrenamiento_semanas")
@@ -137,12 +158,14 @@ export async function listarDiasAlumno(
     .order("numero_semana", { ascending: true })
     .order("numero_dia", { ascending: true });
 
-  const [{ data: diaRows }, { data: sesionRows }] = await Promise.all([
+  const [respuestaDias, respuestaSesiones] = await Promise.all([
     periodoArchivadoId
       ? consultaDias.eq("periodo_archivado_id", periodoArchivadoId)
       : consultaDias.is("periodo_archivado_id", null),
     supabaseAdmin.from("sesiones").select("dia_id").eq("alumno_id", alumnoId),
   ]);
+  const diaRows = avisar("listarDiasAlumno/dias", respuestaDias);
+  const sesionRows = avisar("listarDiasAlumno/sesiones", respuestaSesiones);
 
   const diasCompletados = new Set((sesionRows ?? []).map((s: { dia_id: string }) => s.dia_id));
 
@@ -179,7 +202,7 @@ export async function crearDia(
 
   let dia = numeroDia;
   if (dia === null) {
-    const { data } = await supabaseAdmin
+    const data = avisar("crearDia", await supabaseAdmin
       .from("entrenamiento_dias")
       .select("numero_dia")
       .eq("alumno_id", alumnoId)
@@ -187,7 +210,7 @@ export async function crearDia(
       .is("periodo_archivado_id", null)
       .order("numero_dia", { ascending: false })
       .limit(1)
-      .maybeSingle();
+      .maybeSingle());
     dia = Number(data?.numero_dia ?? 0) + 1;
   }
   if (dia > MAX_DIAS_POR_SEMANA) return { error: `Esta semana ya tiene el máximo de ${MAX_DIAS_POR_SEMANA} días.` };
@@ -228,12 +251,12 @@ export async function reabrirDia(alumnoId: string, diaId: string): Promise<{ ok:
   // la propia sesión, así que primero se confirma que el día sea del alumno
   // antes de borrar su sesión (mismo motivo de defensa en profundidad que en
   // renombrarDia).
-  const { data: dia } = await supabaseAdmin
+  const dia = avisar("reabrirDia", await supabaseAdmin
     .from("entrenamiento_dias")
     .select("id")
     .eq("id", diaId)
     .eq("alumno_id", alumnoId)
-    .maybeSingle();
+    .maybeSingle());
   if (!dia) return { error: "Ese día no pertenece a este alumno." };
 
   const { error } = await supabaseAdmin.from("sesiones").delete().eq("dia_id", diaId);
@@ -254,24 +277,24 @@ export async function reabrirDia(alumnoId: string, diaId: string): Promise<{ ok:
 export async function eliminarDia(alumnoId: string, diaId: string): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
-  const { data: dia } = await supabaseAdmin
+  const dia = avisar("eliminarDia", await supabaseAdmin
     .from("entrenamiento_dias")
     .select("id, numero_semana, numero_dia")
     .eq("id", diaId)
     .eq("alumno_id", alumnoId)
-    .maybeSingle();
+    .maybeSingle());
   if (!dia) return { error: "Ese día no pertenece a este alumno." };
 
   const { error: errorBorrado } = await supabaseAdmin.from("entrenamiento_dias").delete().eq("id", diaId);
   if (errorBorrado) return { error: "No se pudo borrar el día." };
 
-  const { data: siguientes } = await supabaseAdmin
+  const siguientes = avisar("eliminarDia/renumerar", await supabaseAdmin
     .from("entrenamiento_dias")
     .select("id, numero_dia")
     .eq("alumno_id", alumnoId)
     .eq("numero_semana", dia.numero_semana)
     .gt("numero_dia", dia.numero_dia)
-    .order("numero_dia", { ascending: true });
+    .order("numero_dia", { ascending: true }));
 
   // Secuencial y ascendente a propósito: corrida hacia abajo de a uno para
   // nunca pisar un numero_dia todavía ocupado (unique(alumno_id,
@@ -284,6 +307,48 @@ export async function eliminarDia(alumnoId: string, diaId: string): Promise<{ ok
   }
 
   return { ok: true };
+}
+
+/**
+ * Reubica un día: a otra posición dentro de su semana, o a otra semana
+ * (renumerando las dos, sin dejar huecos). El día se lleva puesto todo lo
+ * suyo — bloques, ejercicios y la sesión que el alumno haya cargado —, porque
+ * nada de eso está atado al número de semana/día sino al id del día.
+ *
+ * Todo el reacomodo vive en la función `mover_dia` de Postgres y no acá: el
+ * índice único `(alumno_id, numero_semana, numero_dia)` no es deferrable, así
+ * que renumerar exige pasar por un estado intermedio inválido que sólo es
+ * seguro dentro de una transacción. Hacerlo con updates sueltos desde acá
+ * (como hace `eliminarDia`, que puede correr los días de a uno sin chocar)
+ * dejaría días perdidos si fallara a mitad de camino.
+ *
+ * `posicionDestino` es un índice base 0 dentro de la semana destino.
+ */
+export async function moverDia(
+  alumnoId: string,
+  diaId: string,
+  semanaDestino: number,
+  posicionDestino: number,
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const { error } = await supabaseAdmin.rpc("mover_dia", {
+    p_alumno_id: alumnoId,
+    p_dia_id: diaId,
+    p_semana_destino: semanaDestino,
+    p_posicion_destino: posicionDestino,
+  });
+  if (!error) return { ok: true };
+
+  // La función levanta códigos propios (no mensajes de usuario) para que la
+  // traducción a castellano viva de este lado, junto al resto de los errores
+  // que ve el profe.
+  if (error.message.includes("SEMANA_LLENA")) {
+    return { error: `La Semana ${semanaDestino} ya tiene el máximo de ${MAX_DIAS_POR_SEMANA} días.` };
+  }
+  if (error.message.includes("SEMANA_INEXISTENTE")) return { error: "Esa semana ya no existe." };
+  if (error.message.includes("DIA_INEXISTENTE")) return { error: "Ese día ya no existe." };
+  return { error: "No se pudo mover el día." };
 }
 
 type MediaRow = { id: string; tipo: "imagen" | "youtube"; valor: string; orden: number };
@@ -313,14 +378,14 @@ async function adjuntarMedia(
 ): Promise<Ejercicio[]> {
   if (!supabaseAdmin || base.length === 0) return base.map((e) => ({ ...e, media: [] }));
 
-  const { data } = await supabaseAdmin
+  const data = avisar("adjuntarMedia", await supabaseAdmin
     .from("ejercicio_media")
     .select("id, ejercicio_id, tipo, valor, orden")
     .in(
       "ejercicio_id",
       base.map((e) => e.id),
     )
-    .order("orden", { ascending: true });
+    .order("orden", { ascending: true }));
 
   const porEjercicio = new Map<string, MediaRow[]>();
   for (const m of (data ?? []) as (MediaRow & { ejercicio_id: string })[]) {
@@ -347,10 +412,10 @@ export function calcularEstadoPeriodo(periodoFin: string | null, hoy = hoyArgent
 
 export async function listarAlumnos(): Promise<AlumnoResumen[]> {
   if (!supabaseAdmin) return [];
-  const { data } = await supabaseAdmin
+  const data = avisar("listarAlumnos", await supabaseAdmin
     .from("alumnos")
     .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba")
-    .order("nombre");
+    .order("nombre"));
   return (data ?? []).map((a) => ({
     id: a.id,
     nombre: a.nombre,
@@ -380,10 +445,10 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
 export async function listarUltimaActividad(): Promise<Record<string, string>> {
   if (!supabaseAdmin) return {};
 
-  const { data } = await supabaseAdmin
+  const data = avisar("listarUltimaActividad", await supabaseAdmin
     .from("sesiones")
     .select("alumno_id, created_at")
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }));
 
   const ultima: Record<string, string> = {};
   for (const fila of data ?? []) {
@@ -396,11 +461,11 @@ export async function listarUltimaActividad(): Promise<Record<string, string>> {
 
 export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | null> {
   if (!supabaseAdmin) return null;
-  const { data } = await supabaseAdmin
+  const data = avisar("obtenerAlumnoPorId", await supabaseAdmin
     .from("alumnos")
     .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle());
   if (!data) return null;
   return {
     id: data.id,
@@ -470,11 +535,11 @@ type EjercicioRowConMedia = {
 
 export async function listarEjercicios(): Promise<EjercicioCatalogo[]> {
   if (!supabaseAdmin) return [];
-  const { data } = await supabaseAdmin
+  const data = avisar("listarEjercicios", await supabaseAdmin
     .from("ejercicios")
     .select("id, nombre, categoria, favorito, created_at, ejercicio_media(id, tipo, valor, orden)")
     .order("categoria", { nullsFirst: false })
-    .order("nombre");
+    .order("nombre"));
   return ((data ?? []) as EjercicioRowConMedia[]).map((r) => ({
     id: r.id,
     nombre: r.nombre,
@@ -494,11 +559,11 @@ export async function listarEjercicios(): Promise<EjercicioCatalogo[]> {
  */
 export async function obtenerEjercicioPorId(id: string): Promise<EjercicioCatalogo | null> {
   if (!supabaseAdmin) return null;
-  const { data } = await supabaseAdmin
+  const data = avisar("obtenerEjercicioPorId", await supabaseAdmin
     .from("ejercicios")
     .select("id, nombre, categoria, favorito, created_at, ejercicio_media(id, tipo, valor, orden)")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle());
   if (!data) return null;
   const r = data as EjercicioRowConMedia;
   return {
@@ -516,19 +581,19 @@ const LIMITE_SUGERENCIAS = 15;
 /** Últimos ejercicios usados por el profesor en cualquier planificación (sin duplicados). */
 export async function listarEjerciciosRecientes(limite = LIMITE_SUGERENCIAS): Promise<Ejercicio[]> {
   if (!supabaseAdmin) return [];
-  const { data } = await supabaseAdmin.rpc("ejercicios_recientes", { p_limit: limite });
+  const data = avisar("listarEjerciciosRecientes", await supabaseAdmin.rpc("ejercicios_recientes", { p_limit: limite }));
   return adjuntarMedia(data ?? []);
 }
 
 /** Ejercicios ordenados por cantidad de veces que fueron agregados a una planificación (contador incremental). */
 export async function listarEjerciciosMasUtilizados(limite = LIMITE_SUGERENCIAS): Promise<Ejercicio[]> {
   if (!supabaseAdmin) return [];
-  const { data } = await supabaseAdmin
+  const data = avisar("listarEjerciciosMasUtilizados", await supabaseAdmin
     .from("ejercicios")
     .select("id, nombre, categoria, favorito, ejercicio_media(id, tipo, valor, orden)")
     .gt("veces_usado", 0)
     .order("veces_usado", { ascending: false })
-    .limit(limite);
+    .limit(limite));
   return ((data ?? []) as EjercicioRowConMedia[]).map((r) => ({
     id: r.id,
     nombre: r.nombre,
@@ -544,10 +609,10 @@ export async function listarEjerciciosEntrenadosAlumno(
   limite = LIMITE_SUGERENCIAS,
 ): Promise<Ejercicio[]> {
   if (!supabaseAdmin) return [];
-  const { data } = await supabaseAdmin.rpc("ejercicios_entrenados_alumno", {
+  const data = avisar("listarEjerciciosEntrenadosAlumno", await supabaseAdmin.rpc("ejercicios_entrenados_alumno", {
     p_alumno_id: alumnoId,
     p_limit: limite,
-  });
+  }));
   return adjuntarMedia(data ?? []);
 }
 
@@ -555,14 +620,14 @@ export async function listarEjerciciosEntrenadosAlumno(
 export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<string, BloquePlanificado[]>> {
   if (!supabaseAdmin) return {};
 
-  const { data } = await supabaseAdmin
+  const data = avisar("obtenerRutinaAlumno", await supabaseAdmin
     .from("rutina_bloques")
     .select(
       "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre))",
     )
     .eq("alumno_id", alumnoId)
     .order("orden", { ascending: true })
-    .order("orden", { referencedTable: "rutina_ejercicios", ascending: true });
+    .order("orden", { referencedTable: "rutina_ejercicios", ascending: true }));
 
   type EjercicioRow = {
     id: string;
@@ -628,12 +693,12 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
 export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<string, SesionRegistrada>> {
   if (!supabaseAdmin) return {};
 
-  const { data } = await supabaseAdmin
+  const data = avisar("obtenerSesionesAlumno", await supabaseAdmin
     .from("sesiones")
     .select(
       "dia_id, comentario, created_at, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
     )
-    .eq("alumno_id", alumnoId);
+    .eq("alumno_id", alumnoId));
 
   type Row = {
     dia_id: string;
@@ -860,13 +925,13 @@ export async function duplicarRutinaDia(
 export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promise<HistorialEjercicio[]> {
   if (!supabaseAdmin) return [];
 
-  const { data } = await supabaseAdmin
+  const data = avisar("obtenerHistorialEjerciciosAlumno", await supabaseAdmin
     .from("sesiones")
     .select(
       "created_at, sesion_ejercicios(ejercicio_id, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
     )
     .eq("alumno_id", alumnoId)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }));
 
   type Row = {
     created_at: string;

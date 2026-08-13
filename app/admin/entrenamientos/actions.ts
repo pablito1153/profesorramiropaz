@@ -16,6 +16,7 @@ import {
   listarEjerciciosMasUtilizados,
   listarEjerciciosRecientes,
   listarSemanasAlumno,
+  moverDia,
   obtenerEjercicioPorId,
   obtenerRutinaAlumno,
   reabrirDia,
@@ -258,6 +259,28 @@ export async function reabrirDiaAction(alumnoId: string, diaId: string): Promise
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
   const resultado = await reabrirDia(alumnoId, diaId);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  return { ok: true };
+}
+
+/**
+ * Reubica un día arrastrado en el selector. `posicionDestino` es base 0
+ * dentro de la semana destino, tal como lo calcula el arrastre en pantalla.
+ */
+export async function moverDiaAction(
+  alumnoId: string,
+  diaId: string,
+  semanaDestino: number,
+  posicionDestino: number,
+): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!alumnoId || !diaId) return { ok: false, error: "Datos inválidos." };
+  if (!Number.isInteger(semanaDestino) || semanaDestino < 1) return { ok: false, error: "Datos inválidos." };
+  if (!Number.isInteger(posicionDestino) || posicionDestino < 0) return { ok: false, error: "Datos inválidos." };
+
+  const resultado = await moverDia(alumnoId, diaId, semanaDestino, posicionDestino);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);

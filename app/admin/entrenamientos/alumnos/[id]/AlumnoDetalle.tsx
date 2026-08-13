@@ -11,10 +11,7 @@ import {
   FileText,
   Loader2,
   Pencil,
-  Plus,
   Eraser,
-  RotateCcw,
-  Trash2,
   Trophy,
   User,
   UserCheck,
@@ -28,6 +25,7 @@ import type { BloquePlanificado, HistorialEjercicio, SesionRegistrada } from "@/
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import { ControlDia } from "./ControlDia";
+import { SelectorSemanaDia } from "./SelectorSemanaDia";
 import type {
   DiasEntrenamientoActual,
   LimitacionFisica,
@@ -51,16 +49,7 @@ import {
   subirResultadoAntropometriaAction,
   vaciarRutinasDelPeriodoAction,
 } from "../actions";
-import {
-  crearDiaAction,
-  crearSemanaAction,
-  eliminarDiaAction,
-  eliminarSemanaAction,
-  listarDiasAlumnoAction,
-  listarSemanasAlumnoAction,
-  reabrirDiaAction,
-  renombrarDiaAction,
-} from "../../actions";
+import { listarDiasAlumnoAction, listarSemanasAlumnoAction } from "../../actions";
 
 const ESTADO_INFO: Record<EstadoPeriodo, { label: string; className: string }> = {
   vencido: { label: "Vencido", className: "bg-danger/15 text-danger" },
@@ -173,6 +162,7 @@ export function AlumnoDetalle({
       diaSeleccionadoId={diaSeleccionadoId}
       onSeleccionar={setDiaSeleccionadoId}
       onCambio={recargarPlan}
+      onDiasOptimistas={setDias}
       soloLectura={soloLectura}
     />
   );
@@ -515,218 +505,6 @@ function AccionesDelPeriodo({
         </div>
       )}
     </div>
-  );
-}
-
-/**
- * Navegación semana → día: reemplaza la tira de 7 días por fecha calendario.
- * Cada semana es colapsable; dentro, los días (completados en verde,
- * pendientes en gris) con acciones para agregar el siguiente día/semana,
- * renombrar y reabrir un día completado.
- */
-function SelectorSemanaDia({
-  alumnoId,
-  dias,
-  semanasExistentes,
-  diaSeleccionadoId,
-  onSeleccionar,
-  onCambio,
-  soloLectura = false,
-}: {
-  alumnoId: string;
-  dias: DiaAdmin[];
-  /** Todos los números de semana que existen, incluidas las vacías (sin días todavía) — ver lib/rutina-admin.ts:listarSemanasAlumno. */
-  semanasExistentes: number[];
-  diaSeleccionadoId: string | null;
-  onSeleccionar: (id: string) => void;
-  onCambio: () => void;
-  /** En un período archivado se puede navegar pero no tocar nada. */
-  soloLectura?: boolean;
-}) {
-  const { confirm, dialog } = useConfirm();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  const semanas = useMemo(() => {
-    const porSemana = new Map<number, DiaAdmin[]>();
-    for (const numeroSemana of semanasExistentes) porSemana.set(numeroSemana, []);
-    for (const d of dias) {
-      const lista = porSemana.get(d.numeroSemana) ?? [];
-      lista.push(d);
-      porSemana.set(d.numeroSemana, lista);
-    }
-    return [...porSemana.entries()]
-      .sort(([a], [b]) => a - b)
-      .map(([numeroSemana, dias]) => ({ numeroSemana, dias: dias.sort((a, b) => a.numeroDia - b.numeroDia) }));
-  }, [dias, semanasExistentes]);
-
-  function agregarDia(numeroSemana: number) {
-    setError(null);
-    startTransition(async () => {
-      const res = await crearDiaAction(alumnoId, numeroSemana, null);
-      if (res?.ok) {
-        await onCambio();
-        onSeleccionar(res.id);
-      } else {
-        setError(res?.error ?? "No se pudo crear el día.");
-      }
-    });
-  }
-
-  /** Crea la semana sin ningún día — el profe le agrega días o le duplica un día de otra semana desde el constructor. */
-  function agregarSemana() {
-    setError(null);
-    startTransition(async () => {
-      const res = await crearSemanaAction(alumnoId);
-      if (res?.ok) {
-        await onCambio();
-      } else {
-        setError(res?.error ?? "No se pudo crear la semana.");
-      }
-    });
-  }
-
-  function borrarSemanaVacia(numeroSemana: number) {
-    setError(null);
-    startTransition(async () => {
-      const res = await eliminarSemanaAction(alumnoId, numeroSemana);
-      if (res?.ok) onCambio();
-      else setError(res?.error ?? "No se pudo borrar la semana.");
-    });
-  }
-
-  async function reabrir(dia: DiaAdmin) {
-    setError(null);
-    const ok = await confirm({
-      title: "¿Reabrir este día?",
-      description: `Se va a borrar lo que el alumno cargó para el Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}. No se puede deshacer.`,
-      confirmLabel: "Reabrir",
-    });
-    if (!ok) return;
-    startTransition(async () => {
-      const res = await reabrirDiaAction(alumnoId, dia.id);
-      if (res?.ok) onCambio();
-      else setError(res?.error ?? "No se pudo reabrir el día.");
-    });
-  }
-
-  async function eliminar(dia: DiaAdmin) {
-    setError(null);
-    const ok = await confirm({
-      title: "¿Borrar este día?",
-      description: `Se va a borrar el Día ${dia.numeroDia} de la Semana ${dia.numeroSemana} junto con sus ejercicios${
-        dia.completado ? " y lo que el alumno haya cargado" : ""
-      }. No se puede deshacer.`,
-      confirmLabel: "Borrar",
-    });
-    if (!ok) return;
-    startTransition(async () => {
-      const res = await eliminarDiaAction(alumnoId, dia.id);
-      if (res?.ok) onCambio();
-      else setError(res?.error ?? "No se pudo borrar el día.");
-    });
-  }
-
-  return (
-    <section className="flex flex-col gap-3 rounded-lg bg-surface p-3">
-      {dialog}
-      {error && <p className="text-xs text-danger">{error}</p>}
-
-      {semanas.map((semana) => (
-        <div key={semana.numeroSemana} className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wide text-muted">Semana {semana.numeroSemana}</span>
-            <div className="flex items-center gap-3">
-              {semana.dias.length === 0 && !soloLectura && (
-                <button
-                  type="button"
-                  onClick={() => borrarSemanaVacia(semana.numeroSemana)}
-                  disabled={pending}
-                  aria-label={`Borrar Semana ${semana.numeroSemana} (vacía)`}
-                  title="Borrar semana vacía"
-                  className="text-muted transition-colors hover:text-danger disabled:opacity-50"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              )}
-              {semana.dias.length < 5 && !soloLectura && (
-                <button
-                  type="button"
-                  onClick={() => agregarDia(semana.numeroSemana)}
-                  disabled={pending}
-                  className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light disabled:opacity-50"
-                >
-                  <Plus className="h-3 w-3" />
-                  Día
-                </button>
-              )}
-            </div>
-          </div>
-          {semana.dias.length === 0 ? (
-            <p className="rounded-md border border-dashed border-surface-high py-2 text-center text-xs text-muted">
-              {soloLectura ? "Semana sin días." : "Semana vacía — agregale un día o duplicale uno de otra semana."}
-            </p>
-          ) : (
-            <div className="grid grid-cols-5 gap-1.5">
-              {semana.dias.map((dia) => {
-              const seleccionado = dia.id === diaSeleccionadoId;
-              return (
-                <div key={dia.id} className="group relative">
-                  <button
-                    type="button"
-                    onClick={() => onSeleccionar(dia.id)}
-                    aria-pressed={seleccionado}
-                    title={dia.nombre ?? undefined}
-                    className={`hover-select flex w-full flex-col items-center gap-0.5 rounded-md p-1.5 text-center transition-colors ${
-                      dia.completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"
-                    } ${seleccionado ? "dia-seleccionado" : ""}`}
-                  >
-                    <span className="text-sm font-extrabold">{dia.numeroDia}</span>
-                  </button>
-                  {dia.completado && !soloLectura && (
-                    <button
-                      type="button"
-                      onClick={() => reabrir(dia)}
-                      disabled={pending}
-                      aria-label={`Reabrir Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
-                      title="Reabrir día"
-                      className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-surface text-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                    </button>
-                  )}
-                  {!soloLectura && (
-                    <button
-                      type="button"
-                      onClick={() => eliminar(dia)}
-                      disabled={pending}
-                      aria-label={`Borrar Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
-                      title="Borrar día"
-                      className="absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-surface text-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            </div>
-          )}
-        </div>
-      ))}
-
-      {!soloLectura && (
-        <button
-          type="button"
-          onClick={agregarSemana}
-          disabled={pending}
-          className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-surface-high py-2 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Agregar semana
-        </button>
-      )}
-    </section>
   );
 }
 
