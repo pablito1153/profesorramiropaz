@@ -1,6 +1,17 @@
 "use client";
 
-import { combinarTiempo, etiquetaColumnaCarga, type TipoMedida, type UnidadTiempo } from "@/lib/repeticiones";
+import { useState } from "react";
+import { AnimatePresence } from "framer-motion";
+import { Timer } from "lucide-react";
+import {
+  combinarTiempo,
+  etiquetaColumnaCarga,
+  partirTiempo,
+  type TipoMedida,
+  type UnidadTiempo,
+} from "@/lib/repeticiones";
+import { objetivoDeLaSerieEnSegundos } from "@/lib/cronometro";
+import { ModalCronometro } from "./ModalCronometro";
 
 /**
  * Lo tecleado en una serie. Por repeticiones se usa `repeticiones`; por tiempo,
@@ -28,7 +39,9 @@ const CAMPO =
 /**
  * La celda donde el alumno carga lo que hizo en una serie. Por tiempo son dos
  * casilleros (minutos y segundos) más un hidden con la suma: el servidor recibe
- * un número igual que con repeticiones y no tiene que saber nada de esto.
+ * un número igual que con repeticiones y no tiene que saber nada de esto. Al
+ * lado va el botón de reloj, que abre el cronómetro de esa serie — es opcional:
+ * el que prefiera su reloj o su app de siempre escribe el tiempo a mano y listo.
  *
  * Vive aparte porque lo usan las dos formas de mostrar un día — la lista normal
  * y la tabla por vueltas de las biseries — y son lo bastante distintas como
@@ -42,7 +55,14 @@ export function CampoCargaSerie({
   etiquetaSerie,
   onCambiar,
 }: {
-  ejercicio: { id: string; nombre: string; tipoMedida: TipoMedida; unidadTiempo: UnidadTiempo };
+  ejercicio: {
+    id: string;
+    nombre: string;
+    tipoMedida: TipoMedida;
+    unidadTiempo: UnidadTiempo;
+    repeticiones: string;
+    alFallo: boolean;
+  };
   valor: ValorSerie;
   clave: string;
   numeroSerie: number;
@@ -53,6 +73,7 @@ export function CampoCargaSerie({
   const { id, nombre, tipoMedida, unidadTiempo } = ejercicio;
   const porTiempo = tipoMedida === "tiempo";
   const donde = `${etiquetaSerie} ${numeroSerie} de ${nombre}`;
+  const [cronometroAbierto, setCronometroAbierto] = useState(false);
 
   if (!porTiempo) {
     return (
@@ -67,6 +88,13 @@ export function CampoCargaSerie({
         className={CAMPO}
       />
     );
+  }
+
+  /** Lo que el cronómetro midió, repartido en los mismos dos casilleros que escribe el alumno. */
+  function cargarDesdeCronometro(segundos: number) {
+    const { minutos, segundos: resto } = partirTiempo(segundos);
+    onCambiar(clave, "minutos", String(minutos));
+    onCambiar(clave, "segundos", String(resto));
   }
 
   return (
@@ -95,6 +123,27 @@ export function CampoCargaSerie({
         aria-label={`Segundos, ${donde}`}
         className={CAMPO}
       />
+      {/* type="button" y no submit: esto vive adentro del form del día. En la
+          vista previa del profe queda deshabilitado solo, por el fieldset. */}
+      <button
+        type="button"
+        onClick={() => setCronometroAbierto(true)}
+        aria-label={`Tomar el tiempo con el cronómetro, ${donde}`}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-high text-blue-light transition-colors hover:text-ink disabled:opacity-40"
+      >
+        <Timer className="h-4 w-4" />
+      </button>
+
+      <AnimatePresence>
+        {cronometroAbierto && (
+          <ModalCronometro
+            titulo={`${etiquetaSerie.charAt(0).toUpperCase()}${etiquetaSerie.slice(1)} ${numeroSerie} de ${nombre}`}
+            objetivoSegundos={objetivoDeLaSerieEnSegundos(ejercicio, numeroSerie)}
+            onCargar={cargarDesdeCronometro}
+            onCerrar={() => setCronometroAbierto(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

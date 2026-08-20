@@ -29,12 +29,13 @@ export function TablaSeriesEjercicio({
   onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
 }) {
   return (
-    // Por tiempo la columna de carga lleva dos casilleros, así que se le da más
-    // lugar que a un campo de repeticiones.
+    // Por tiempo la columna de carga lleva dos casilleros y el botón del
+    // cronómetro, así que se le da bastante más lugar que a un campo de
+    // repeticiones.
     <div
       className={`grid items-center gap-x-2 gap-y-2 rounded-md bg-surface p-3 ${
         ejercicio.tipoMedida === "tiempo"
-          ? "grid-cols-[0.5fr_1.5fr_0.8fr_0.9fr]"
+          ? "grid-cols-[0.45fr_2fr_0.7fr_0.85fr]"
           : "grid-cols-[0.6fr_0.8fr_1fr_1fr]"
       }`}
     >
