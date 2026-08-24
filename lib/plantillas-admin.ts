@@ -10,6 +10,7 @@ export type EjercicioPlantilla = {
   /** "10" (igual en todas las series) o "8-8-6-4" (una por serie) — ver lib/repeticiones.ts. */
   repeticiones: string;
   orden: number;
+  observaciones: string | null;
   porLado: boolean;
   tipoMedida: TipoMedida;
   unidadTiempo: UnidadTiempo;
@@ -25,13 +26,14 @@ export type Plantilla = {
 };
 
 const SELECT_PLANTILLA =
-  "id, nombre, plantilla_ejercicios(id, series, repeticiones, orden, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre))";
+  "id, nombre, plantilla_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre))";
 
 type EjercicioRow = {
   id: string;
   series: number;
   repeticiones: string;
   orden: number;
+  observaciones: string | null;
   por_lado: boolean;
   tipo_medida: TipoMedida;
   unidad_tiempo: UnidadTiempo;
@@ -53,6 +55,7 @@ function mapearFilaPlantilla(row: { id: string; nombre: string; plantilla_ejerci
         series: pe.series,
         repeticiones: pe.repeticiones,
         orden: pe.orden,
+        observaciones: pe.observaciones,
         porLado: pe.por_lado,
         tipoMedida: pe.tipo_medida,
         unidadTiempo: pe.unidad_tiempo,
@@ -96,6 +99,7 @@ export type EjercicioPlantillaPayload = {
   ejercicioId: string;
   series: number;
   repeticiones: string;
+  observaciones: string | null;
   porLado: boolean;
   tipoMedida: TipoMedida;
   unidadTiempo: UnidadTiempo;
@@ -115,6 +119,7 @@ async function insertarEjerciciosPlantilla(
     series: e.series,
     repeticiones: e.repeticiones,
     orden: i + 1,
+    observaciones: e.observaciones,
     por_lado: e.porLado,
     tipo_medida: e.tipoMedida,
     unidad_tiempo: e.unidadTiempo,

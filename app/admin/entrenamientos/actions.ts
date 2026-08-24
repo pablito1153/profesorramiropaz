@@ -338,11 +338,11 @@ export type CrearPlantillaDiaState =
   | undefined;
 
 /**
- * Guarda el día completo del constructor (todos sus bloques, con nombre y
- * ejercicios) como plantilla de día reutilizable. Reusa el mismo parser que
- * el guardado normal del día (`parsearBorrador`): la forma que viaja es
- * idéntica, acá sólo se ignoran `id` y `observaciones` porque una plantilla
- * no referencia filas concretas de `rutina_ejercicios` ni notas puntuales.
+ * Guarda el día completo del constructor (todos sus bloques, con nombre,
+ * ejercicios y sus observaciones) como plantilla de día reutilizable. Reusa
+ * el mismo parser que el guardado normal del día (`parsearBorrador`): la
+ * forma que viaja es idéntica, acá sólo se ignora `id` porque una plantilla
+ * no referencia filas concretas de `rutina_ejercicios`.
  */
 export async function crearPlantillaDiaDesdeDiaAction(
   _state: CrearPlantillaDiaState,

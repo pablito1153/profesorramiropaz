@@ -96,6 +96,7 @@ export type EjercicioPlantillaParseado = {
   ejercicioId: string;
   series: number;
   repeticiones: string;
+  observaciones: string | null;
   porLado: boolean;
   tipoMedida: TipoMedida;
   unidadTiempo: UnidadTiempo;
@@ -123,6 +124,7 @@ export function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaPar
     const repeticiones = sanearRepeticiones(String(e.repeticiones ?? ""));
     if (!Number.isInteger(series) || series <= 0) return null;
     if (!repeticionesValidas(repeticiones) || !seriesCoincideConRepeticiones(series, repeticiones)) return null;
+    if (e.observaciones !== null && typeof e.observaciones !== "string") return null;
     const tipoMedida = parsearTipoMedida(e.tipoMedida);
     if (!tipoMedida) return null;
     const unidadTiempo = unidadTiempoODefault(e.unidadTiempo);
@@ -136,6 +138,7 @@ export function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaPar
       ejercicioId: e.ejercicioId,
       series,
       repeticiones,
+      observaciones: (e.observaciones as string | null) ?? null,
       porLado: e.porLado,
       tipoMedida,
       unidadTiempo,
@@ -147,7 +150,7 @@ export function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaPar
   return ejercicios;
 }
 
-/** Los bloques del payload en la forma que esperan las plantillas: sin ids ni observaciones. */
+/** Los bloques del payload en la forma que esperan las plantillas: sin ids, con observaciones. */
 export function bloquesParaPlantilla(bloques: BloqueBorradorPayload[]) {
   return bloques.map((b) => ({
     nombre: b.nombre,
@@ -155,6 +158,7 @@ export function bloquesParaPlantilla(bloques: BloqueBorradorPayload[]) {
       ejercicioId: e.ejercicioId,
       series: e.series,
       repeticiones: e.repeticiones,
+      observaciones: e.observaciones,
       porLado: e.porLado,
       tipoMedida: e.tipoMedida,
       unidadTiempo: e.unidadTiempo,

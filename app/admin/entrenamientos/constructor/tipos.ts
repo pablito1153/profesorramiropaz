@@ -2,7 +2,7 @@ import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
 import { nombreParaBloqueNuevo as nombreParaBloqueNuevoFijo } from "@/lib/bloque-nombres";
 import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
 import type { EjercicioPlantilla, Plantilla } from "@/lib/plantillas-admin";
-import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
+import type { EjercicioPlantillaDia, PlantillaDia } from "@/lib/plantillas-dia-admin";
 
 export type Ejercicio = {
   id: string;
@@ -102,9 +102,11 @@ export function bloquesDesdePlan(bloques: BloquePlanificado[]): BloqueBorrador[]
  * Ejercicio de plantilla → tarjeta del borrador. `id: null` en todo: una
  * plantilla se COPIA, nunca se referencia. Eso es lo que hace que aplicarla en
  * la rutina de un alumno, o abrirla en el editor para partir de ella, no
- * puedan tocar la plantilla original — no queda ningún hilo hasta ella.
+ * puedan tocar la plantilla original — no queda ningún hilo hasta ella. Las
+ * observaciones sí viajan: son parte del bloque/día que se guardó como
+ * plantilla, así que aplicarla tiene que traérselas también.
  */
-function ejercicioDesdePlantilla(e: EjercicioPlantilla): EjercicioBorrador {
+function ejercicioDesdePlantilla(e: EjercicioPlantilla | EjercicioPlantillaDia): EjercicioBorrador {
   return {
     id: null,
     clave: nuevaClave("ej"),
@@ -112,8 +114,7 @@ function ejercicioDesdePlantilla(e: EjercicioPlantilla): EjercicioBorrador {
     nombre: e.nombre,
     series: e.series,
     repeticiones: e.repeticiones,
-    // Las observaciones son de la rutina de un alumno concreto, no de la plantilla.
-    observaciones: null,
+    observaciones: e.observaciones,
     porLado: e.porLado,
     tipoMedida: e.tipoMedida,
     unidadTiempo: e.unidadTiempo,

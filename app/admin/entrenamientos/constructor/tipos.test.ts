@@ -18,6 +18,7 @@ function ejercicio(nombre: string, orden: number, extra: Partial<EjercicioPlanti
     series: 4,
     repeticiones: "10",
     orden,
+    observaciones: null,
     porLado: false,
     tipoMedida: "repeticiones",
     unidadTiempo: "segundos",
@@ -32,7 +33,7 @@ const plantillaBloque: Plantilla = {
   id: "pl-1",
   nombre: "Calentamiento tren superior",
   ejercicios: [
-    ejercicio("Banco plano", 1, { series: 3, repeticiones: "8-8-6", sinPeso: true }),
+    ejercicio("Banco plano", 1, { series: 3, repeticiones: "8-8-6", sinPeso: true, observaciones: "bajar lento" }),
     ejercicio("Remo", 2, { porLado: true, tipoMedida: "tiempo", agrupadoConAnterior: true }),
   ],
 };
@@ -46,7 +47,10 @@ const plantillaDia: PlantillaDia = {
       id: "b-2",
       nombre: "Fuerza",
       orden: 2,
-      ejercicios: [ejercicio("Sentadilla", 1), ejercicio("Prensa", 2, { agrupadoConAnterior: true })],
+      ejercicios: [
+        ejercicio("Sentadilla", 1, { observaciones: "bajar lento" }),
+        ejercicio("Prensa", 2, { agrupadoConAnterior: true }),
+      ],
     },
   ],
 };
@@ -82,8 +86,10 @@ describe("bloquesDesdePlantilla", () => {
     expect(remo).toMatchObject({ porLado: true, tipoMedida: "tiempo", agrupadoConAnterior: true });
   });
 
-  it("descarta las observaciones: son de la rutina de un alumno, no de la plantilla", () => {
-    expect(bloquesDesdePlantilla(plantillaBloque)[0].ejercicios.every((e) => e.observaciones === null)).toBe(true);
+  it("preserva las observaciones: son parte del bloque que se guardó como plantilla", () => {
+    const [banco, remo] = bloquesDesdePlantilla(plantillaBloque)[0].ejercicios;
+    expect(banco.observaciones).toBe("bajar lento");
+    expect(remo.observaciones).toBeNull();
   });
 
   it("con una plantilla vacía devuelve el bloque sin ejercicios", () => {
@@ -111,6 +117,11 @@ describe("bloquesDesdePlantillaDia", () => {
 
   it("una plantilla sin bloques devuelve una lista vacía", () => {
     expect(bloquesDesdePlantillaDia({ id: "pd-0", nombre: "Vacía", bloques: [] })).toEqual([]);
+  });
+
+  it("preserva las observaciones: la plantilla de día sale de un día concreto y hay que poder duplicarlo con sus comentarios", () => {
+    const fuerza = bloquesDesdePlantillaDia(plantillaDia)[1];
+    expect(fuerza.ejercicios.map((e) => e.observaciones)).toEqual(["bajar lento", null]);
   });
 });
 
