@@ -22,6 +22,7 @@ import {
 import { crearNuevoPeriodo, listarPeriodosArchivados, vaciarRutinasDelPeriodo } from "@/lib/periodos";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { fechaFinDesdeSemanas } from "@/lib/fecha";
+import { calcularAjusteMensualidad, moverMensualidad, borrarMensualidad } from "@/lib/finanzas";
 import type { EstadoPago } from "@/lib/finanzas";
 
 export async function listarAlumnosAction() {
@@ -115,7 +116,8 @@ export async function eliminarAlumnoAction(id: string): Promise<AccionState> {
 }
 
 export async function actualizarPeriodoAction(_state: AccionState, formData: FormData): Promise<AccionState> {
-  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
 
   const alumnoId = String(formData.get("alumnoId") ?? "");
   const inicio = String(formData.get("periodoInicio") ?? "").trim();
@@ -150,6 +152,17 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
   }
   if (!supabaseAdmin) return { ok: false, error: "Falta configurar Supabase." };
 
+  // Sincronizar Finanzas con el período editado. Se lee el periodo_inicio
+  // ANTERIOR del alumno (antes de este update) para saber si hay que mover o
+  // borrar la mensualidad vigente — nunca toca una ya archivada, porque una
+  // vez archivado el período viejo, alumnos.periodo_inicio ya no apunta a él.
+  const { data: alumnoAntes } = await supabaseAdmin
+    .from("alumnos")
+    .select("periodo_inicio")
+    .eq("id", alumnoId)
+    .maybeSingle();
+  const periodoInicioAnterior = alumnoAntes?.periodo_inicio ?? null;
+
   const { error } = await supabaseAdmin
     .from("alumnos")
     .update({
@@ -163,10 +176,19 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
 
   if (error) return { ok: false, error: "No se pudo guardar el período." };
 
+  const periodoInicioNuevo = inicio || null;
+  const ajuste = calcularAjusteMensualidad(periodoInicioAnterior, periodoInicioNuevo);
+  if (ajuste.accion === "mover" && periodoInicioAnterior) {
+    await moverMensualidad({ adminId: admin.id, alumnoId, periodoInicioAnterior, periodoInicioNuevo: ajuste.nuevoPeriodoInicio });
+  } else if (ajuste.accion === "borrar" && periodoInicioAnterior) {
+    await borrarMensualidad({ adminId: admin.id, alumnoId, periodoInicio: periodoInicioAnterior });
+  }
+
   revalidatePath("/admin/entrenamientos/alumnos");
   // El mensaje del período lo lee el alumno en su panel: sin esto lo seguiría
   // viendo viejo hasta que la página se revalide sola.
   revalidatePath("/entrenamientos");
+  revalidatePath("/admin/finanzas");
   return { ok: true };
 }
 
