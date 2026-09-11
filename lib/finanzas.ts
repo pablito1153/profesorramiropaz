@@ -187,3 +187,117 @@ export async function listarMensualidadesDelMes(
     .filter((row) => claveMesFinanzas(row.periodo_inicio) === clave)
     .map(mapearMensualidad);
 }
+
+export type IngresoExtra = {
+  id: string;
+  adminId: string;
+  concepto: "antropometria" | "otro";
+  descripcion: string | null;
+  cantidad: number | null;
+  monto: number;
+  fecha: string;
+};
+
+type IngresoExtraRow = {
+  id: string;
+  admin_id: string;
+  concepto: "antropometria" | "otro";
+  descripcion: string | null;
+  cantidad: number | null;
+  monto: number;
+  fecha: string;
+};
+
+function mapearIngresoExtra(row: IngresoExtraRow): IngresoExtra {
+  return {
+    id: row.id,
+    adminId: row.admin_id,
+    concepto: row.concepto,
+    descripcion: row.descripcion,
+    cantidad: row.cantidad,
+    monto: row.monto,
+    fecha: row.fecha,
+  };
+}
+
+/** Registra un ingreso de antropometrías (agregado del día) u otro ingreso. Cada envío es una fila nueva: no hay upsert acá, no hay clave natural de unicidad. */
+export async function registrarIngresoExtra(
+  params: {
+    adminId: string;
+    concepto: "antropometria" | "otro";
+    descripcion: string | null;
+    cantidad: number | null;
+    monto: number;
+    fecha: string;
+  },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<{ ok: true } | { error: string }> {
+  if (!cliente) return { error: "Falta configurar Supabase." };
+  const { error } = await cliente.from("finanzas_ingresos_extra").insert({
+    admin_id: params.adminId,
+    concepto: params.concepto,
+    descripcion: params.descripcion,
+    cantidad: params.cantidad,
+    monto: params.monto,
+    fecha: params.fecha,
+  });
+  if (error) return { error: "No se pudo registrar el ingreso." };
+  return { ok: true };
+}
+
+/** Ingresos extra (antropometrías + otros) de un admin cuya fecha cae en ese mes calendario. */
+export async function listarIngresosExtraDelMes(
+  adminId: string,
+  anio: number,
+  mes: number,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<IngresoExtra[]> {
+  if (!cliente) return [];
+  const { data } = await cliente.from("finanzas_ingresos_extra").select("*").eq("admin_id", adminId);
+  const clave = `${anio}-${String(mes).padStart(2, "0")}`;
+  return ((data ?? []) as IngresoExtraRow[])
+    .filter((row) => claveMesFinanzas(row.fecha) === clave)
+    .map(mapearIngresoExtra);
+}
+
+type AlumnoRegularRow = {
+  activo: boolean;
+  es_prueba: boolean;
+  periodo_inicio: string | null;
+};
+
+/**
+ * Cantidad de alumnos regulares (activo, sin prueba, con período) cuyo
+ * periodo_inicio cae en ese mes. No depende de admin_id: los alumnos son
+ * compartidos por todos los admins, como el resto del panel.
+ */
+export async function contarAlumnosRegularesDelMes(
+  anio: number,
+  mes: number,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<number> {
+  if (!cliente) return 0;
+  const { data } = await cliente.from("alumnos").select("activo, es_prueba, periodo_inicio");
+  const clave = `${anio}-${String(mes).padStart(2, "0")}`;
+  return ((data ?? []) as AlumnoRegularRow[]).filter(
+    (a) => a.activo && !a.es_prueba && a.periodo_inicio !== null && claveMesFinanzas(a.periodo_inicio) === clave,
+  ).length;
+}
+
+export type ResumenFinanciero = ResumenNumeros & { anio: number; mes: number };
+
+/** El resumen financiero completo de un admin para un mes dado. */
+export async function obtenerResumenFinanciero(
+  adminId: string,
+  anio: number,
+  mes: number,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResumenFinanciero> {
+  const [mensualidades, ingresos, alumnosRegulares] = await Promise.all([
+    listarMensualidadesDelMes(adminId, anio, mes, cliente),
+    listarIngresosExtraDelMes(adminId, anio, mes, cliente),
+    contarAlumnosRegularesDelMes(anio, mes, cliente),
+  ]);
+  const numeros = calcularResumen(mensualidades, ingresos, alumnosRegulares);
+  return { ...numeros, anio, mes };
+}

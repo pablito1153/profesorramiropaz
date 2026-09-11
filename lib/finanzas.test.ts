@@ -4,8 +4,12 @@ import {
   calcularAjusteMensualidad,
   calcularResumen,
   claveMesFinanzas,
+  contarAlumnosRegularesDelMes,
+  listarIngresosExtraDelMes,
   listarMensualidadesDelMes,
   moverMensualidad,
+  obtenerResumenFinanciero,
+  registrarIngresoExtra,
   upsertMensualidad,
 } from "./finanzas";
 import type { ClienteFinanzas } from "./finanzas";
@@ -19,10 +23,12 @@ import type { ClienteFinanzas } from "./finanzas";
 function crearClienteFalso(datosIniciales: {
   finanzas_mensualidades?: Record<string, unknown>[];
   finanzas_ingresos_extra?: Record<string, unknown>[];
+  alumnos?: Record<string, unknown>[];
 }): { cliente: ClienteFinanzas; tablas: Record<string, Record<string, unknown>[]> } {
   const tablas: Record<string, Record<string, unknown>[]> = {
     finanzas_mensualidades: [...(datosIniciales.finanzas_mensualidades ?? [])],
     finanzas_ingresos_extra: [...(datosIniciales.finanzas_ingresos_extra ?? [])],
+    alumnos: [...(datosIniciales.alumnos ?? [])],
   };
 
   function coincide(fila: Record<string, unknown>, filtros: [string, unknown][]) {
@@ -267,5 +273,91 @@ describe("listarMensualidadesDelMes: aislamiento por admin", () => {
     });
     const filas = await listarMensualidadesDelMes("admin-1", 2026, 9, cliente);
     expect(filas.map((f) => f.alumnoId)).toEqual(["a1"]);
+  });
+});
+
+describe("registrarIngresoExtra y listarIngresosExtraDelMes", () => {
+  it("registra un ingreso de antropometrías", async () => {
+    const { cliente, tablas } = crearClienteFalso({});
+    await registrarIngresoExtra(
+      { adminId: "admin-1", concepto: "antropometria", descripcion: null, cantidad: 4, monto: 80000, fecha: "2026-09-09" },
+      cliente,
+    );
+    expect(tablas.finanzas_ingresos_extra).toHaveLength(1);
+    expect(tablas.finanzas_ingresos_extra[0]).toMatchObject({ concepto: "antropometria", cantidad: 4, monto: 80000 });
+  });
+
+  it("dos registros el mismo día se suman, no se pisan", async () => {
+    const { cliente, tablas } = crearClienteFalso({});
+    await registrarIngresoExtra(
+      { adminId: "admin-1", concepto: "antropometria", descripcion: null, cantidad: 4, monto: 80000, fecha: "2026-09-09" },
+      cliente,
+    );
+    await registrarIngresoExtra(
+      { adminId: "admin-1", concepto: "antropometria", descripcion: null, cantidad: 2, monto: 40000, fecha: "2026-09-09" },
+      cliente,
+    );
+    expect(tablas.finanzas_ingresos_extra).toHaveLength(2);
+  });
+
+  it("listarIngresosExtraDelMes nunca devuelve filas de otro admin ni de otro mes", async () => {
+    const { cliente } = crearClienteFalso({
+      finanzas_ingresos_extra: [
+        { id: "i-1", admin_id: "admin-1", concepto: "otro", descripcion: "Venta", cantidad: null, monto: 20000, fecha: "2026-09-05" },
+        { id: "i-2", admin_id: "admin-2", concepto: "otro", descripcion: "Venta", cantidad: null, monto: 99999, fecha: "2026-09-05" },
+        { id: "i-3", admin_id: "admin-1", concepto: "otro", descripcion: "Vieja", cantidad: null, monto: 111, fecha: "2026-08-05" },
+      ],
+    });
+    const filas = await listarIngresosExtraDelMes("admin-1", 2026, 9, cliente);
+    expect(filas.map((f) => f.id)).toEqual(["i-1"]);
+  });
+});
+
+describe("contarAlumnosRegularesDelMes", () => {
+  function alumno(extra: Record<string, unknown>) {
+    return { id: "a", nombre: "x", activo: true, es_prueba: false, periodo_inicio: "2026-09-01", ...extra };
+  }
+
+  it("cuenta activos, sin prueba, con periodo_inicio en el mes", async () => {
+    const { cliente } = crearClienteFalso({
+      alumnos: [
+        alumno({ id: "a1" }),
+        alumno({ id: "a2", activo: false }), // dado de baja, no cuenta
+        alumno({ id: "a3", es_prueba: true }), // cuenta de prueba, no cuenta
+        alumno({ id: "a4", periodo_inicio: null }), // sin período, no cuenta
+        alumno({ id: "a5", periodo_inicio: "2026-08-15" }), // otro mes, no cuenta
+      ],
+    });
+    expect(await contarAlumnosRegularesDelMes(2026, 9, cliente)).toBe(1);
+  });
+});
+
+describe("obtenerResumenFinanciero", () => {
+  it("combina mensualidades, ingresos extra y alumnos regulares del mes pedido", async () => {
+    const { cliente } = crearClienteFalso({
+      alumnos: [
+        { id: "a1", nombre: "Juan", activo: true, es_prueba: false, periodo_inicio: "2026-09-01" },
+        { id: "a2", nombre: "Pedro", activo: true, es_prueba: false, periodo_inicio: "2026-09-03" },
+      ],
+      finanzas_mensualidades: [
+        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
+      ],
+      finanzas_ingresos_extra: [
+        { id: "i-1", admin_id: "admin-1", concepto: "antropometria", descripcion: null, cantidad: 4, monto: 80000, fecha: "2026-09-09" },
+      ],
+    });
+    const resumen = await obtenerResumenFinanciero("admin-1", 2026, 9, cliente);
+    expect(resumen).toEqual({
+      anio: 2026,
+      mes: 9,
+      ingresosTotales: 110000,
+      mensualidades: 30000,
+      antropometrias: 80000,
+      otros: 0,
+      alumnosRegulares: 2,
+      pagados: 1,
+      pendientes: 1,
+      antropometriasRealizadas: 4,
+    });
   });
 });
