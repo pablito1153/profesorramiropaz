@@ -310,7 +310,7 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
     <nav
       aria-label="Secciones principales del alumno"
       data-footer-visible={footerCerca ? "true" : "false"}
-      className="mobile-glass-dock fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 grid grid-cols-3 gap-1.5 p-1.5 lg:hidden"
+      className="mobile-glass-dock fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit items-center gap-1 p-1 lg:hidden"
     >
       {items.map((item) => {
         const variante = glassButtonVariants({ size: "sm" });
@@ -318,21 +318,21 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
           <div
             key={item.href}
             data-active={item.activo ? "true" : "false"}
-            className="glass-button-wrap mobile-nav-glass-wrap min-w-0 rounded-[1.15rem]"
+            className="glass-button-wrap mobile-nav-glass-wrap rounded-[1rem]"
           >
             <Link
               href={item.href}
               aria-current={item.activo ? "page" : undefined}
               aria-label={item.etiqueta}
-              className={`glass-button mobile-nav-glass-button group ${variante} flex min-h-14 w-full min-w-0 items-center justify-center rounded-[1.15rem] px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
+              className={`glass-button mobile-nav-glass-button group ${variante} flex h-11 w-11 items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
                 item.activo ? "text-ink" : "text-muted"
               }`}
             >
               <span className="glass-button-text flex items-center justify-center">
-                <item.icono className="h-6 w-6 transition-transform duration-150 group-active:scale-95" />
+                <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
               </span>
             </Link>
-            <span aria-hidden="true" className="glass-button-shadow rounded-[1.15rem]" />
+            <span aria-hidden="true" className="glass-button-shadow rounded-[1rem]" />
           </div>
         );
       })}
