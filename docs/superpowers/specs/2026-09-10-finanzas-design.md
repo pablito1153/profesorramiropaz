@@ -191,6 +191,16 @@ operación de período falla antes de llegar ahí):
   caso ya soportado hoy), la fila de Finanzas correspondiente se borra también
   — sin período no hay mensualidad que rastrear.
 
+  **Invariante:** esta actualización solo puede alcanzar la fila cuyo
+  `periodo_inicio` coincide con el `periodo_inicio` *vigente* de `alumnos`
+  (el que trae el formulario antes de guardar el cambio). Una vez que
+  `crearNuevoPeriodoAction` archiva un período, `alumnos.periodo_inicio` pasa a
+  apuntar al período nuevo — la fila vieja de `finanzas_mensualidades` (con el
+  `periodo_inicio` archivado) deja de ser alcanzable por este mecanismo y queda
+  congelada como historial. Ninguna función de Finanzas debe buscar o modificar
+  una fila por otro criterio que no sea "el `periodo_inicio` actual de
+  `alumnos`" — así se evita tocar mensualidades ya cerradas por accidente.
+
 **Estado de pagos** (pantalla de Finanzas) es la otra vía de escritura/lectura:
 lista a todos los alumnos regulares (definición de arriba) cuyo
 `periodo_inicio` cae en el mes seleccionado, cruzando con
