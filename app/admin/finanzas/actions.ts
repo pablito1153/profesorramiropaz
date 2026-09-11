@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
-import { cambiarEstadoPago, registrarIngresoExtra, type EstadoPago } from "@/lib/finanzas";
+import { cambiarEstadoPago, registrarIngresoExtra, upsertMensualidad, type EstadoPago } from "@/lib/finanzas";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type AccionFinanzasState = { ok: true } | { ok: false; error: string } | undefined;
 
@@ -15,6 +16,38 @@ export async function cambiarEstadoPagoAction(
   if (!admin) return { ok: false, error: "No autorizado." };
 
   const resultado = await cambiarEstadoPago({ adminId: admin.id, alumnoId, periodoInicio, estadoPago });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/finanzas");
+  revalidatePath("/admin/finanzas/pagos");
+  return { ok: true };
+}
+
+/** Cambia (o crea) el monto de la mensualidad vigente de un alumno, sin pisar el estado de pago si ya existía. */
+export async function actualizarMontoMensualidadAction(
+  alumnoId: string,
+  periodoInicio: string,
+  monto: number | null,
+): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+
+  if (monto !== null && !(Number.isInteger(monto) && monto >= 0)) {
+    return { ok: false, error: "El monto tiene que ser un número entero mayor o igual a 0." };
+  }
+
+  let estadoPagoExistente: EstadoPago = "pendiente";
+  if (supabaseAdmin) {
+    const { data } = await supabaseAdmin
+      .from("finanzas_mensualidades")
+      .select("estado_pago")
+      .eq("admin_id", admin.id)
+      .eq("alumno_id", alumnoId)
+      .eq("periodo_inicio", periodoInicio);
+    estadoPagoExistente = ((data ?? []) as { estado_pago: EstadoPago }[])[0]?.estado_pago ?? "pendiente";
+  }
+
+  const resultado = await upsertMensualidad({ adminId: admin.id, alumnoId, periodoInicio, monto, estadoPago: estadoPagoExistente });
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/finanzas");

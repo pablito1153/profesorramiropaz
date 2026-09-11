@@ -4,12 +4,12 @@ import { useState, useTransition } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import type { FilaPago } from "@/lib/finanzas";
 import { fechaCorta } from "@/lib/fecha";
-import { formatearPesos } from "@/lib/formato";
-import { cambiarEstadoPagoAction } from "../actions";
+import { cambiarEstadoPagoAction, actualizarMontoMensualidadAction } from "../actions";
 
 export function PagosPanel({ filasIniciales }: { filasIniciales: FilaPago[] }) {
   const [filas, setFilas] = useState(filasIniciales);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [montoPendienteId, setMontoPendienteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
@@ -24,6 +24,26 @@ export function PagosPanel({ filasIniciales }: { filasIniciales: FilaPago[] }) {
         setFilas((prev) => prev.map((f) => (f.alumnoId === fila.alumnoId ? { ...f, estadoPago: nuevoEstado } : f)));
       } else {
         setError(res?.error ?? "No se pudo cambiar el estado de pago.");
+      }
+    });
+  }
+
+  function guardarMonto(fila: FilaPago, valorCrudo: string) {
+    const texto = valorCrudo.trim();
+    const nuevoMonto = texto === "" ? null : Number(texto);
+
+    if (nuevoMonto === fila.monto) return;
+    if (nuevoMonto !== null && !Number.isInteger(nuevoMonto)) return;
+
+    setError(null);
+    setMontoPendienteId(fila.alumnoId);
+    startTransition(async () => {
+      const res = await actualizarMontoMensualidadAction(fila.alumnoId, fila.periodoInicio, nuevoMonto);
+      setMontoPendienteId(null);
+      if (res?.ok) {
+        setFilas((prev) => prev.map((f) => (f.alumnoId === fila.alumnoId ? { ...f, monto: nuevoMonto } : f)));
+      } else {
+        setError(res?.error ?? "No se pudo guardar el monto.");
       }
     });
   }
@@ -48,7 +68,21 @@ export function PagosPanel({ filasIniciales }: { filasIniciales: FilaPago[] }) {
               <span className="text-xs text-muted">Desde el {fechaCorta(fila.periodoInicio)}</span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-sm text-body">{formatearPesos(fila.monto)}</span>
+              <div className="flex items-center gap-1">
+                <span className="text-sm text-muted">$</span>
+                <input
+                  key={fila.monto}
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  placeholder="—"
+                  defaultValue={fila.monto ?? ""}
+                  disabled={montoPendienteId === fila.alumnoId}
+                  onBlur={(e) => guardarMonto(fila, e.target.value)}
+                  className="hover-field w-24 rounded-md bg-surface-high px-2 py-1 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:opacity-50"
+                />
+                {montoPendienteId === fila.alumnoId && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted" />}
+              </div>
               <button
                 type="button"
                 onClick={() => alternar(fila)}
