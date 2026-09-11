@@ -286,6 +286,12 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
 
   const items = [
     {
+      href: "/nutricion",
+      etiqueta: "Nutrición",
+      icono: Salad,
+      activo: pathname.startsWith("/nutricion"),
+    },
+    {
       href: "/entrenamientos",
       etiqueta: "Entrenamiento",
       icono: Dumbbell,
@@ -296,12 +302,6 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
       etiqueta: "Historial",
       icono: History,
       activo: pathname === "/entrenamientos/historial",
-    },
-    {
-      href: "/nutricion",
-      etiqueta: "Nutrición",
-      icono: Salad,
-      activo: pathname.startsWith("/nutricion"),
     },
   ];
 
@@ -322,13 +322,13 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
             <Link
               href={item.href}
               aria-current={item.activo ? "page" : undefined}
-              className={`glass-button mobile-nav-glass-button group ${variante} flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-[1.15rem] px-1 text-[0.55rem] font-bold leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
+              aria-label={item.etiqueta}
+              className={`glass-button mobile-nav-glass-button group ${variante} flex min-h-14 w-full min-w-0 items-center justify-center rounded-[1.15rem] px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
                 item.activo ? "text-ink" : "text-muted"
               }`}
             >
-              <span className="glass-button-text flex min-w-0 flex-col items-center gap-1">
-                <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
-                <span className="max-w-full truncate">{item.etiqueta}</span>
+              <span className="glass-button-text flex items-center justify-center">
+                <item.icono className="h-6 w-6 transition-transform duration-150 group-active:scale-95" />
               </span>
             </Link>
             <span aria-hidden="true" className="glass-button-shadow rounded-[1.15rem]" />
