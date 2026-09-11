@@ -383,6 +383,8 @@ function AccionesDelPeriodo({
   const [abierto, setAbierto] = useState(false);
   const [inicio, setInicio] = useState("");
   const [cantidadSemanas, setCantidadSemanas] = useState("");
+  const [montoMensualidad, setMontoMensualidad] = useState("");
+  const [estadoPago, setEstadoPago] = useState<"pendiente" | "pagado">("pendiente");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -400,6 +402,8 @@ function AccionesDelPeriodo({
     formData.set("alumnoId", alumno.id);
     formData.set("periodoInicio", inicio);
     formData.set("cantidadSemanas", cantidadSemanas);
+    formData.set("montoMensualidad", montoMensualidad);
+    formData.set("estadoPago", estadoPago);
 
     startTransition(async () => {
       const res = await crearNuevoPeriodoAction(undefined, formData);
@@ -407,6 +411,8 @@ function AccionesDelPeriodo({
         setAbierto(false);
         setInicio("");
         setCantidadSemanas("");
+        setMontoMensualidad("");
+        setEstadoPago("pendiente");
         onPeriodoNuevo();
       } else {
         setError(res?.error ?? "No se pudo crear el período.");
@@ -468,6 +474,31 @@ function AccionesDelPeriodo({
             El período actual queda archivado como historial (con sus días y todo lo que el alumno registró) y arranca
             uno nuevo, con las semanas vacías.
           </p>
+          <div className="flex gap-2">
+            <label className="flex w-full flex-col gap-1">
+              <span className="text-xs text-muted">Monto de la mensualidad (opcional)</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min="0"
+                placeholder="Ej: 30000"
+                value={montoMensualidad}
+                onChange={(e) => setMontoMensualidad(e.target.value)}
+                className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+              />
+            </label>
+            <label className="flex w-full flex-col gap-1">
+              <span className="text-xs text-muted">Estado del pago</span>
+              <select
+                value={estadoPago}
+                onChange={(e) => setEstadoPago(e.target.value as "pendiente" | "pagado")}
+                className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+              >
+                <option value="pendiente">Pendiente</option>
+                <option value="pagado">Pagado</option>
+              </select>
+            </label>
+          </div>
           <div className="flex gap-2">
             <label className="flex w-full flex-col gap-1">
               <span className="text-xs text-muted">Inicio</span>
