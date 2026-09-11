@@ -61,6 +61,7 @@ export function CarruselDemo({
                 src={`https://img.youtube.com/vi/${m.url}/hqdefault.jpg`}
                 alt={nombreEjercicio}
                 fill
+                unoptimized
                 sizes="(min-width: 640px) 480px, 100vw"
                 className="object-cover"
               />
