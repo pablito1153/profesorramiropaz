@@ -274,9 +274,10 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
 
     const observador = new IntersectionObserver(
       ([entrada]) => setFooterCerca(entrada.isIntersecting),
-      // Extiende el área observada hacia abajo aproximadamente lo que ocupa
-      // el dock: desaparece antes de empezar a superponerse con el footer.
-      { rootMargin: "0px 0px 96px 0px", threshold: 0 },
+      // Margen chico, solo para que el dock ya haya terminado de deslizarse
+      // hacia abajo antes de que el footer llegue a superponerse — no para
+      // ocultarlo apenas el footer asoma en el viewport.
+      { rootMargin: "0px 0px 24px 0px", threshold: 0 },
     );
 
     observador.observe(footer);
@@ -321,7 +322,7 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
             <Link
               href={item.href}
               aria-current={item.activo ? "page" : undefined}
-              className={`glass-button mobile-nav-glass-button group ${variante} flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-[1.15rem] px-1 text-[0.65rem] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
+              className={`glass-button mobile-nav-glass-button group ${variante} flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-[1.15rem] px-1 text-[0.55rem] font-bold leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
                 item.activo ? "text-ink" : "text-muted"
               }`}
             >
