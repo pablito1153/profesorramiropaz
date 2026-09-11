@@ -3,8 +3,10 @@ import {
   borrarMensualidad,
   calcularAjusteMensualidad,
   calcularResumen,
+  cambiarEstadoPago,
   claveMesFinanzas,
   contarAlumnosRegularesDelMes,
+  listarEstadoDePagos,
   listarIngresosExtraDelMes,
   listarMensualidadesDelMes,
   moverMensualidad,
@@ -359,5 +361,57 @@ describe("obtenerResumenFinanciero", () => {
       pendientes: 1,
       antropometriasRealizadas: 4,
     });
+  });
+});
+
+describe("listarEstadoDePagos", () => {
+  it("lista a todos los alumnos regulares del mes, con o sin fila de mensualidad", async () => {
+    const { cliente } = crearClienteFalso({
+      alumnos: [
+        { id: "a1", nombre: "Juan Pérez", activo: true, es_prueba: false, periodo_inicio: "2026-09-01" },
+        { id: "a2", nombre: "Pedro López", activo: true, es_prueba: false, periodo_inicio: "2026-09-03" },
+      ],
+      finanzas_mensualidades: [
+        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
+      ],
+    });
+    const filas = await listarEstadoDePagos("admin-1", 2026, 9, cliente);
+    expect(filas).toEqual([
+      { alumnoId: "a1", nombre: "Juan Pérez", periodoInicio: "2026-09-01", monto: 30000, estadoPago: "pagado" },
+      { alumnoId: "a2", nombre: "Pedro López", periodoInicio: "2026-09-03", monto: null, estadoPago: "pendiente" },
+    ]);
+  });
+
+  it("no muestra la mensualidad de otro admin para el mismo alumno", async () => {
+    const { cliente } = crearClienteFalso({
+      alumnos: [{ id: "a1", nombre: "Juan Pérez", activo: true, es_prueba: false, periodo_inicio: "2026-09-01" }],
+      finanzas_mensualidades: [
+        { id: "m-1", admin_id: "admin-2", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 99999, estado_pago: "pagado" },
+      ],
+    });
+    const filas = await listarEstadoDePagos("admin-1", 2026, 9, cliente);
+    expect(filas[0]).toMatchObject({ monto: null, estadoPago: "pendiente" });
+  });
+});
+
+describe("cambiarEstadoPago", () => {
+  it("crea la fila (monto null) si el alumno todavía no tenía mensualidad", async () => {
+    const { cliente, tablas } = crearClienteFalso({});
+    const res = await cambiarEstadoPago(
+      { adminId: "admin-1", alumnoId: "a1", periodoInicio: "2026-09-01", estadoPago: "pagado" },
+      cliente,
+    );
+    expect(res).toEqual({ ok: true });
+    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ monto: null, estado_pago: "pagado" });
+  });
+
+  it("solo cambia el estado si ya había fila, sin tocar el monto", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      finanzas_mensualidades: [
+        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pendiente" },
+      ],
+    });
+    await cambiarEstadoPago({ adminId: "admin-1", alumnoId: "a1", periodoInicio: "2026-09-01", estadoPago: "pagado" }, cliente);
+    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ monto: 30000, estado_pago: "pagado" });
   });
 });

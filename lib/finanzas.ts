@@ -284,6 +284,73 @@ export async function contarAlumnosRegularesDelMes(
   ).length;
 }
 
+export type FilaPago = {
+  alumnoId: string;
+  nombre: string;
+  periodoInicio: string;
+  monto: number | null;
+  estadoPago: EstadoPago;
+};
+
+type AlumnoRegularConNombreRow = {
+  id: string;
+  nombre: string;
+  activo: boolean;
+  es_prueba: boolean;
+  periodo_inicio: string | null;
+};
+
+/** El estado de pagos del mes: un alumno regular por fila, con su mensualidad (o "pendiente" sin monto si todavía no tiene fila). */
+export async function listarEstadoDePagos(
+  adminId: string,
+  anio: number,
+  mes: number,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<FilaPago[]> {
+  if (!cliente) return [];
+  const clave = `${anio}-${String(mes).padStart(2, "0")}`;
+
+  const [{ data: alumnosData }, mensualidades] = await Promise.all([
+    cliente.from("alumnos").select("id, nombre, activo, es_prueba, periodo_inicio"),
+    listarMensualidadesDelMes(adminId, anio, mes, cliente),
+  ]);
+
+  const porAlumno = new Map(mensualidades.map((m) => [m.alumnoId, m]));
+
+  return ((alumnosData ?? []) as AlumnoRegularConNombreRow[])
+    .filter((a) => a.activo && !a.es_prueba && a.periodo_inicio !== null && claveMesFinanzas(a.periodo_inicio) === clave)
+    .map((a) => {
+      const mensualidad = porAlumno.get(a.id);
+      return {
+        alumnoId: a.id,
+        nombre: a.nombre,
+        periodoInicio: a.periodo_inicio as string,
+        monto: mensualidad?.monto ?? null,
+        estadoPago: mensualidad?.estadoPago ?? "pendiente",
+      };
+    });
+}
+
+/** Cambia (o crea) el estado de pago de la mensualidad vigente de un alumno, sin pisar el monto si ya existía. */
+export async function cambiarEstadoPago(
+  params: { adminId: string; alumnoId: string; periodoInicio: string; estadoPago: EstadoPago },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<{ ok: true } | { error: string }> {
+  if (!cliente) return { error: "Falta configurar Supabase." };
+  const { data } = await cliente
+    .from("finanzas_mensualidades")
+    .select("monto")
+    .eq("admin_id", params.adminId)
+    .eq("alumno_id", params.alumnoId)
+    .eq("periodo_inicio", params.periodoInicio);
+  const montoExistente = ((data ?? []) as { monto: number | null }[])[0]?.monto ?? null;
+
+  return upsertMensualidad(
+    { adminId: params.adminId, alumnoId: params.alumnoId, periodoInicio: params.periodoInicio, monto: montoExistente, estadoPago: params.estadoPago },
+    cliente,
+  );
+}
+
 export type ResumenFinanciero = ResumenNumeros & { anio: number; mes: number };
 
 /** El resumen financiero completo de un admin para un mes dado. */
