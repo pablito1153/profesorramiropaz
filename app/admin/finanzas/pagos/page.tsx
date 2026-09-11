@@ -1,7 +1,10 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ArrowLeft, LogOut } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
 import { listarEstadoDePagos } from "@/lib/finanzas";
-import { hoyArgentina } from "@/lib/fecha";
+import { parsearMes, MESES } from "@/lib/fecha";
+import { logout } from "@/app/admin/login/actions";
 import { PagosPanel } from "./PagosPanel";
 
 export default async function AdminFinanzasPagosPage({
@@ -13,21 +16,41 @@ export default async function AdminFinanzasPagosPage({
   if (!admin) redirect("/admin/login");
 
   const { mes: mesParam } = await searchParams;
-  const hoy = hoyArgentina();
-  let anio = hoy.getFullYear();
-  let mes = hoy.getMonth() + 1;
-  if (mesParam && /^\d{4}-\d{2}$/.test(mesParam)) {
-    [anio, mes] = mesParam.split("-").map(Number);
-  }
+  const { anio, mes } = parsearMes(mesParam);
 
   const filas = await listarEstadoDePagos(admin.id, anio, mes);
+
+  const claveMesUrl = `${anio}-${String(mes).padStart(2, "0")}`;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-3xl">
       <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-2">
-          <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Finanzas</p>
-          <h1 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">Estado de pagos</h1>
+          <div className="flex items-center justify-between gap-4">
+            <Link
+              href={`/admin/finanzas?mes=${claveMesUrl}`}
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-surface-high px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Volver
+            </Link>
+            <form action={logout}>
+              <button
+                type="submit"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-surface-high px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Salir
+              </button>
+            </form>
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Finanzas</p>
+            <h1 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">Estado de pagos</h1>
+          </div>
+          <p className="text-body">
+            {MESES[mes - 1]} {anio}
+          </p>
         </header>
         <PagosPanel filasIniciales={filas} />
       </div>

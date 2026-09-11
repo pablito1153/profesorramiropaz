@@ -147,6 +147,21 @@ export function anioActual(): number {
   return hoyArgentina().getFullYear();
 }
 
+/**
+ * Parsea un parámetro de mes ("YYYY-MM", de un `searchParams` de URL) a
+ * {anio, mes}, cayendo al mes actual (Argentina) si falta, tiene formato
+ * inválido, o el mes está fuera de rango 1-12. Usado por las páginas de
+ * Finanzas que aceptan `?mes=` para no divergir en la validación.
+ */
+export function parsearMes(mesParam: string | undefined): { anio: number; mes: number } {
+  const hoy = hoyArgentina();
+  const actual = { anio: hoy.getFullYear(), mes: hoy.getMonth() + 1 };
+  if (!mesParam || !/^\d{4}-\d{2}$/.test(mesParam)) return actual;
+  const [anio, mes] = mesParam.split("-").map(Number);
+  if (mes < 1 || mes > 12) return actual;
+  return { anio, mes };
+}
+
 export const MESES = [
   "Enero",
   "Febrero",

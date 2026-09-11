@@ -32,6 +32,16 @@ export type ResumenNumeros = {
  * un alumno regular sin fila todavía cuenta como pendiente, tal como pide el
  * spec — por eso `pendientes` sale de restar sobre ese total y no de contar
  * filas con estado_pago = 'pendiente'.
+ *
+ * Un mismo alumno puede tener dos filas de mensualidad "pagado" cayendo en
+ * el mismo mes calendario (ej. archivó un período y arrancó otro dentro del
+ * mismo mes): `mensualidades` suma TODAS esas filas a propósito, tratando
+ * cada una como un cobro real — dos pagos reales en un mes son legítimos
+ * (ej. un alumno que reinició a mitad de mes). Lo que sí puede pasar en ese
+ * caso es que `pagados.length` supere a `alumnosRegularesCount` (un alumno
+ * cuenta una sola vez como "regular" pero puede tener 2+ filas "pagado" ese
+ * mes) — por eso `pendientes` se acota con `Math.max(0, …)`: nunca puede ser
+ * negativo aunque haya más filas pagadas que alumnos regulares.
  */
 export function calcularResumen(
   mensualidadesDelMes: MensualidadCalculo[],
@@ -54,7 +64,7 @@ export function calcularResumen(
     otros,
     alumnosRegulares: alumnosRegularesCount,
     pagados: pagados.length,
-    pendientes: alumnosRegularesCount - pagados.length,
+    pendientes: Math.max(0, alumnosRegularesCount - pagados.length),
     antropometriasRealizadas,
   };
 }
@@ -82,6 +92,11 @@ export function calcularAjusteMensualidad(
 /** El mes calendario ("YYYY-MM") de una fecha "YYYY-MM-DD". */
 export function claveMesFinanzas(fecha: string): string {
   return fecha.slice(0, 7);
+}
+
+/** La clave de mes calendario ("YYYY-MM") a partir de año y mes sueltos. */
+export function claveMes(anio: number, mes: number): string {
+  return `${anio}-${String(mes).padStart(2, "0")}`;
 }
 
 /**
@@ -182,7 +197,7 @@ export async function listarMensualidadesDelMes(
 ): Promise<Mensualidad[]> {
   if (!cliente) return [];
   const { data } = await cliente.from("finanzas_mensualidades").select("*").eq("admin_id", adminId);
-  const clave = `${anio}-${String(mes).padStart(2, "0")}`;
+  const clave = claveMes(anio, mes);
   return ((data ?? []) as MensualidadRow[])
     .filter((row) => claveMesFinanzas(row.periodo_inicio) === clave)
     .map(mapearMensualidad);
@@ -254,7 +269,7 @@ export async function listarIngresosExtraDelMes(
 ): Promise<IngresoExtra[]> {
   if (!cliente) return [];
   const { data } = await cliente.from("finanzas_ingresos_extra").select("*").eq("admin_id", adminId);
-  const clave = `${anio}-${String(mes).padStart(2, "0")}`;
+  const clave = claveMes(anio, mes);
   return ((data ?? []) as IngresoExtraRow[])
     .filter((row) => claveMesFinanzas(row.fecha) === clave)
     .map(mapearIngresoExtra);
@@ -278,7 +293,7 @@ export async function contarAlumnosRegularesDelMes(
 ): Promise<number> {
   if (!cliente) return 0;
   const { data } = await cliente.from("alumnos").select("activo, es_prueba, periodo_inicio");
-  const clave = `${anio}-${String(mes).padStart(2, "0")}`;
+  const clave = claveMes(anio, mes);
   return ((data ?? []) as AlumnoRegularRow[]).filter(
     (a) => a.activo && !a.es_prueba && a.periodo_inicio !== null && claveMesFinanzas(a.periodo_inicio) === clave,
   ).length;
@@ -308,19 +323,27 @@ export async function listarEstadoDePagos(
   cliente: ClienteFinanzas | null = supabaseAdmin,
 ): Promise<FilaPago[]> {
   if (!cliente) return [];
-  const clave = `${anio}-${String(mes).padStart(2, "0")}`;
+  const clave = claveMes(anio, mes);
 
   const [{ data: alumnosData }, mensualidades] = await Promise.all([
     cliente.from("alumnos").select("id, nombre, activo, es_prueba, periodo_inicio"),
     listarMensualidadesDelMes(adminId, anio, mes, cliente),
   ]);
 
-  const porAlumno = new Map(mensualidades.map((m) => [m.alumnoId, m]));
+  // Clave compuesta alumno+periodo_inicio, no solo alumnoId: si el mismo
+  // alumno tiene dos filas de mensualidad con periodo_inicio distinto cayendo
+  // en este mismo mes calendario (ej. archivó un período y arrancó otro
+  // dentro del mismo mes), el Map por alumnoId se queda con una fila
+  // arbitraria — que puede no ser la del período VIGENTE del alumno, mientras
+  // que el botón de alternar siempre escribe sobre `a.periodo_inicio`
+  // (el vigente). Con la clave compuesta, cada alumno solo puede matchear la
+  // fila de SU período actual.
+  const porAlumnoYPeriodo = new Map(mensualidades.map((m) => [`${m.alumnoId}:${m.periodoInicio}`, m]));
 
   return ((alumnosData ?? []) as AlumnoRegularConNombreRow[])
     .filter((a) => a.activo && !a.es_prueba && a.periodo_inicio !== null && claveMesFinanzas(a.periodo_inicio) === clave)
     .map((a) => {
-      const mensualidad = porAlumno.get(a.id);
+      const mensualidad = porAlumnoYPeriodo.get(`${a.id}:${a.periodo_inicio}`);
       return {
         alumnoId: a.id,
         nombre: a.nombre,

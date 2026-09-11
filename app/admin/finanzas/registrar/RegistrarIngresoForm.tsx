@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { registrarIngresoExtraAction } from "../actions";
 import { hoyArgentina, fechaISO } from "@/lib/fecha";
@@ -47,10 +48,15 @@ export function RegistrarIngresoForm() {
         </p>
       )}
       {guardado && !pending && (
-        <p className="flex items-center gap-1.5 text-xs font-bold text-blue-light">
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          Ingreso registrado.
-        </p>
+        <div className="flex flex-col gap-1.5">
+          <p className="flex items-center gap-1.5 text-xs font-bold text-blue-light">
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            Ingreso registrado.
+          </p>
+          <Link href="/admin/finanzas" className="text-xs font-bold text-muted underline hover:text-blue-light">
+            Ver el resumen actualizado
+          </Link>
+        </div>
       )}
 
       <label className="flex flex-col gap-1">

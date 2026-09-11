@@ -4,10 +4,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, ClipboardList, PlusCircle } from "lucide-react";
 import type { ResumenFinanciero } from "@/lib/finanzas";
 import { MESES } from "@/lib/fecha";
-
-function formatearPesos(n: number): string {
-  return `$${n.toLocaleString("es-AR")}`;
-}
+import { formatearPesos } from "@/lib/formato";
 
 function mesAdyacente(anio: number, mes: number, delta: 1 | -1): string {
   const fecha = new Date(anio, mes - 1 + delta, 1);
@@ -59,7 +56,7 @@ export function ResumenMensual({ resumen }: { resumen: ResumenFinanciero }) {
 
       <div className="flex flex-wrap gap-3">
         <Link
-          href="/admin/finanzas/pagos"
+          href={`/admin/finanzas/pagos?mes=${resumen.anio}-${String(resumen.mes).padStart(2, "0")}`}
           className="flex items-center gap-2 rounded-full border border-surface-high px-4 py-2 text-sm font-bold text-muted transition-colors hover:border-blue-light hover:text-blue-light"
         >
           <ClipboardList className="h-4 w-4" />

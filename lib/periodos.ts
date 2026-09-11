@@ -160,9 +160,17 @@ export async function crearNuevoPeriodo(
   // La mensualidad no bloquea la creación del período si falla: el período
   // nuevo ya existe y es lo prioritario. El admin puede corregir el monto
   // después desde "Estado de pagos".
-  await upsertMensualidad(
+  //
+  // Nota (edge case conocido, fuera de alcance): si se re-crea un período con
+  // el mismo `inicio` que uno ya archivado, este upsert pisa la mensualidad
+  // archivada (la clave es admin_id+alumno_id+periodo_inicio, sin distinguir
+  // "vigente" de "archivado"). Arreglarlo necesita un cambio de esquema.
+  const resultadoMensualidad = await upsertMensualidad(
     { adminId: mensualidad.adminId, alumnoId, periodoInicio: inicio, monto: mensualidad.monto, estadoPago: mensualidad.estadoPago },
   );
+  if ("error" in resultadoMensualidad) {
+    console.error("Finanzas: no se pudo sincronizar la mensualidad", resultadoMensualidad.error);
+  }
 
   return { ok: true };
 }

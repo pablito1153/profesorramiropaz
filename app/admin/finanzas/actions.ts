@@ -29,7 +29,7 @@ export async function registrarIngresoExtraAction(
   const admin = await getAdminActual();
   if (!admin) return { ok: false, error: "No autorizado." };
 
-  const concepto = String(formData.get("concepto") ?? "");
+  const concepto = String(formData.get("concepto") ?? "").trim();
   const fecha = String(formData.get("fecha") ?? "").trim();
   const montoCrudo = String(formData.get("monto") ?? "").trim();
 

@@ -147,6 +147,22 @@ describe("calcularResumen", () => {
     expect(resumen.otros).toBe(20000);
   });
 
+  it("pendientes nunca es negativo, aunque haya más filas pagadas que alumnos regulares", () => {
+    // Un mismo alumno con dos periodos en el mismo mes puede generar 2 filas
+    // "pagado" en finanzas_mensualidades, mientras solo cuenta una vez como
+    // alumno regular: pagados.length (2) > alumnosRegularesCount (1).
+    const resumen = calcularResumen(
+      [
+        { monto: 30000, estadoPago: "pagado" },
+        { monto: 15000, estadoPago: "pagado" },
+      ],
+      [],
+      1,
+    );
+    expect(resumen.pagados).toBe(2);
+    expect(resumen.pendientes).toBe(0);
+  });
+
   it("el total de ingresos suma los tres conceptos", () => {
     const resumen = calcularResumen(
       [{ monto: 30000, estadoPago: "pagado" }],
@@ -391,6 +407,25 @@ describe("listarEstadoDePagos", () => {
     });
     const filas = await listarEstadoDePagos("admin-1", 2026, 9, cliente);
     expect(filas[0]).toMatchObject({ monto: null, estadoPago: "pendiente" });
+  });
+
+  it("muestra la mensualidad del período VIGENTE del alumno, no otra fila del mismo mes", async () => {
+    // El alumno archivó un período (inicio 2026-09-01, ya pagado) y arrancó
+    // uno nuevo dentro del mismo mes calendario (inicio 2026-09-20, todavía
+    // pendiente). alumnos.periodo_inicio ya apunta al nuevo: la fila que se
+    // muestre (y sobre la que escribe el botón de alternar) tiene que ser la
+    // del período vigente, no la archivada, aunque ambas caigan en septiembre.
+    const { cliente } = crearClienteFalso({
+      alumnos: [{ id: "a1", nombre: "Juan Pérez", activo: true, es_prueba: false, periodo_inicio: "2026-09-20" }],
+      finanzas_mensualidades: [
+        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
+        { id: "m-2", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-20", monto: 25000, estado_pago: "pendiente" },
+      ],
+    });
+    const filas = await listarEstadoDePagos("admin-1", 2026, 9, cliente);
+    expect(filas).toEqual([
+      { alumnoId: "a1", nombre: "Juan Pérez", periodoInicio: "2026-09-20", monto: 25000, estadoPago: "pendiente" },
+    ]);
   });
 });
 

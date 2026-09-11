@@ -156,11 +156,14 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
   // ANTERIOR del alumno (antes de este update) para saber si hay que mover o
   // borrar la mensualidad vigente — nunca toca una ya archivada, porque una
   // vez archivado el período viejo, alumnos.periodo_inicio ya no apunta a él.
-  const { data: alumnoAntes } = await supabaseAdmin
+  const { data: alumnoAntes, error: errorAlumnoAntes } = await supabaseAdmin
     .from("alumnos")
     .select("periodo_inicio")
     .eq("id", alumnoId)
     .maybeSingle();
+  if (errorAlumnoAntes) {
+    console.error("Finanzas: no se pudo leer el periodo_inicio anterior del alumno", errorAlumnoAntes);
+  }
   const periodoInicioAnterior = alumnoAntes?.periodo_inicio ?? null;
 
   const { error } = await supabaseAdmin
@@ -179,9 +182,11 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
   const periodoInicioNuevo = inicio || null;
   const ajuste = calcularAjusteMensualidad(periodoInicioAnterior, periodoInicioNuevo);
   if (ajuste.accion === "mover" && periodoInicioAnterior) {
-    await moverMensualidad({ adminId: admin.id, alumnoId, periodoInicioAnterior, periodoInicioNuevo: ajuste.nuevoPeriodoInicio });
+    const resultado = await moverMensualidad({ adminId: admin.id, alumnoId, periodoInicioAnterior, periodoInicioNuevo: ajuste.nuevoPeriodoInicio });
+    if ("error" in resultado) console.error("Finanzas: no se pudo sincronizar la mensualidad", resultado.error);
   } else if (ajuste.accion === "borrar" && periodoInicioAnterior) {
-    await borrarMensualidad({ adminId: admin.id, alumnoId, periodoInicio: periodoInicioAnterior });
+    const resultado = await borrarMensualidad({ adminId: admin.id, alumnoId, periodoInicio: periodoInicioAnterior });
+    if ("error" in resultado) console.error("Finanzas: no se pudo sincronizar la mensualidad", resultado.error);
   }
 
   revalidatePath("/admin/entrenamientos/alumnos");

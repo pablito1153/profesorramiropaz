@@ -2,21 +2,9 @@ import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
 import { obtenerResumenFinanciero } from "@/lib/finanzas";
-import { hoyArgentina } from "@/lib/fecha";
+import { parsearMes } from "@/lib/fecha";
 import { logout } from "@/app/admin/login/actions";
 import { ResumenMensual } from "./ResumenMensual";
-
-function parsearMes(mesParam: string | undefined): { anio: number; mes: number } {
-  const hoy = hoyArgentina();
-  if (!mesParam || !/^\d{4}-\d{2}$/.test(mesParam)) {
-    return { anio: hoy.getFullYear(), mes: hoy.getMonth() + 1 };
-  }
-  const [anio, mes] = mesParam.split("-").map(Number);
-  if (mes < 1 || mes > 12) {
-    return { anio: hoy.getFullYear(), mes: hoy.getMonth() + 1 };
-  }
-  return { anio, mes };
-}
 
 export default async function AdminFinanzasPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const admin = await getAdminActual();
