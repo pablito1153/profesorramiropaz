@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
 import { fechaFinDesdeSemanas } from "./fecha";
+import { upsertMensualidad, type EstadoPago } from "./finanzas";
 
 /**
  * Un período de entrenamiento ya cerrado. El período VIGENTE no vive acá: son
@@ -71,6 +72,7 @@ export async function crearNuevoPeriodo(
   alumnoId: string,
   inicio: string,
   cantidadSemanas: number,
+  mensualidad: { adminId: string; monto: number | null; estadoPago: EstadoPago },
 ): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
   if (!inicio) return { error: "Elegí la fecha de inicio del período nuevo." };
@@ -154,6 +156,13 @@ export async function crearNuevoPeriodo(
   }));
   const { error: errorNuevas } = await supabaseAdmin.from("entrenamiento_semanas").insert(semanas);
   if (errorNuevas) return { error: "El período se creó pero no se pudieron crear las semanas." };
+
+  // La mensualidad no bloquea la creación del período si falla: el período
+  // nuevo ya existe y es lo prioritario. El admin puede corregir el monto
+  // después desde "Estado de pagos".
+  await upsertMensualidad(
+    { adminId: mensualidad.adminId, alumnoId, periodoInicio: inicio, monto: mensualidad.monto, estadoPago: mensualidad.estadoPago },
+  );
 
   return { ok: true };
 }

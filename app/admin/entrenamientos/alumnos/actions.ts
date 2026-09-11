@@ -22,6 +22,7 @@ import {
 import { crearNuevoPeriodo, listarPeriodosArchivados, vaciarRutinasDelPeriodo } from "@/lib/periodos";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { fechaFinDesdeSemanas } from "@/lib/fecha";
+import type { EstadoPago } from "@/lib/finanzas";
 
 export async function listarAlumnosAction() {
   if (!(await getAdminActual())) return [];
@@ -180,11 +181,14 @@ export async function listarPeriodosArchivadosAction(alumnoId: string) {
  * alumno registró) y arranca uno nuevo, en blanco, con las semanas ya creadas.
  */
 export async function crearNuevoPeriodoAction(_state: AccionState, formData: FormData): Promise<AccionState> {
-  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
 
   const alumnoId = String(formData.get("alumnoId") ?? "");
   const inicio = String(formData.get("periodoInicio") ?? "").trim();
   const cantidadSemanas = Number(String(formData.get("cantidadSemanas") ?? "").trim());
+  const montoCrudo = String(formData.get("montoMensualidad") ?? "").trim();
+  const estadoPagoCrudo = String(formData.get("estadoPago") ?? "pendiente").trim();
 
   if (!alumnoId) return { ok: false, error: "Falta el alumno." };
   if (!inicio) return { ok: false, error: "Elegí la fecha de inicio del período nuevo." };
@@ -192,11 +196,22 @@ export async function crearNuevoPeriodoAction(_state: AccionState, formData: For
     return { ok: false, error: "Elegí una cantidad de semanas válida (mayor a 0)." };
   }
 
-  const resultado = await crearNuevoPeriodo(alumnoId, inicio, cantidadSemanas);
+  let monto: number | null = null;
+  if (montoCrudo) {
+    const n = Number(montoCrudo);
+    if (!Number.isInteger(n) || n < 0) {
+      return { ok: false, error: "El monto de la mensualidad tiene que ser un número entero mayor o igual a 0." };
+    }
+    monto = n;
+  }
+  const estadoPago: EstadoPago = estadoPagoCrudo === "pagado" ? "pagado" : "pendiente";
+
+  const resultado = await crearNuevoPeriodo(alumnoId, inicio, cantidadSemanas, { adminId: admin.id, monto, estadoPago });
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
   revalidatePath("/entrenamientos");
+  revalidatePath("/admin/finanzas");
   return { ok: true };
 }
 
