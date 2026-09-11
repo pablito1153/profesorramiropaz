@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./supabase/admin";
+import { hoyArgentina, MESES } from "./fecha";
 
 export type EstadoPago = "pendiente" | "pagado";
 
@@ -372,6 +373,71 @@ export async function cambiarEstadoPago(
     { adminId: params.adminId, alumnoId: params.alumnoId, periodoInicio: params.periodoInicio, monto: montoExistente, estadoPago: params.estadoPago },
     cliente,
   );
+}
+
+/** Las N claves de mes ("YYYY-MM") terminando en el mes de `hoy`, de la más vieja a la más nueva. Mismo criterio que `ultimosMeses` de `lib/estadisticas.ts`. */
+export function ultimosMesesClaves(hoy: Date, n: number): string[] {
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth() - (n - 1 - i), 1);
+    return claveMes(d.getFullYear(), d.getMonth() + 1);
+  });
+}
+
+export type PuntoFinanciero = {
+  mes: string;
+  ingresosTotales: number;
+  mensualidades: number;
+  antropometrias: number;
+  otros: number;
+  antropometriasRealizadas: number;
+};
+
+/**
+ * Agrupa mensualidades e ingresos extra por mes calendario, para los
+ * gráficos de tendencia. Reutiliza `calcularResumen` por mes (con
+ * `alumnosRegularesCount: 0`, ya que el historial no necesita alumnos
+ * regulares/pagados/pendientes — eso solo tiene sentido para el mes
+ * vigente, no para una tendencia histórica).
+ */
+export function calcularHistorialFinanciero(
+  mensualidades: (MensualidadCalculo & { periodoInicio: string })[],
+  ingresos: (IngresoExtraCalculo & { fecha: string })[],
+  claves: string[],
+): PuntoFinanciero[] {
+  return claves.map((clave) => {
+    const mensualidadesDelMes = mensualidades.filter((m) => claveMesFinanzas(m.periodoInicio) === clave);
+    const ingresosDelMes = ingresos.filter((i) => claveMesFinanzas(i.fecha) === clave);
+    const numeros = calcularResumen(mensualidadesDelMes, ingresosDelMes, 0);
+    const [, mes] = clave.split("-").map(Number);
+    return {
+      mes: MESES[mes - 1].slice(0, 3),
+      ingresosTotales: numeros.ingresosTotales,
+      mensualidades: numeros.mensualidades,
+      antropometrias: numeros.antropometrias,
+      otros: numeros.otros,
+      antropometriasRealizadas: numeros.antropometriasRealizadas,
+    };
+  });
+}
+
+/** El historial financiero de un admin de los últimos `meses` meses (incluyendo el actual), para los gráficos de tendencia. */
+export async function obtenerHistorialFinanciero(
+  adminId: string,
+  meses: number = 6,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<PuntoFinanciero[]> {
+  if (!cliente) return [];
+  const claves = ultimosMesesClaves(hoyArgentina(), meses);
+
+  const [{ data: mensualidadesData }, { data: ingresosData }] = await Promise.all([
+    cliente.from("finanzas_mensualidades").select("*").eq("admin_id", adminId),
+    cliente.from("finanzas_ingresos_extra").select("*").eq("admin_id", adminId),
+  ]);
+
+  const mensualidades = ((mensualidadesData ?? []) as MensualidadRow[]).map(mapearMensualidad);
+  const ingresos = ((ingresosData ?? []) as IngresoExtraRow[]).map(mapearIngresoExtra);
+
+  return calcularHistorialFinanciero(mensualidades, ingresos, claves);
 }
 
 export type ResumenFinanciero = ResumenNumeros & { anio: number; mes: number };

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   borrarMensualidad,
   calcularAjusteMensualidad,
+  calcularHistorialFinanciero,
   calcularResumen,
   cambiarEstadoPago,
   claveMesFinanzas,
@@ -10,8 +11,10 @@ import {
   listarIngresosExtraDelMes,
   listarMensualidadesDelMes,
   moverMensualidad,
+  obtenerHistorialFinanciero,
   obtenerResumenFinanciero,
   registrarIngresoExtra,
+  ultimosMesesClaves,
   upsertMensualidad,
 } from "./finanzas";
 import type { ClienteFinanzas } from "./finanzas";
@@ -448,5 +451,97 @@ describe("cambiarEstadoPago", () => {
     });
     await cambiarEstadoPago({ adminId: "admin-1", alumnoId: "a1", periodoInicio: "2026-09-01", estadoPago: "pagado" }, cliente);
     expect(tablas.finanzas_mensualidades[0]).toMatchObject({ monto: 30000, estado_pago: "pagado" });
+  });
+});
+
+describe("ultimosMesesClaves", () => {
+  it("devuelve N claves terminando en el mes de hoy, de más vieja a más nueva", () => {
+    const hoy = new Date(2026, 8, 15); // 15 de septiembre de 2026
+    expect(ultimosMesesClaves(hoy, 6)).toEqual([
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+    ]);
+  });
+
+  it("cruza el año hacia atrás sin romperse", () => {
+    const hoy = new Date(2026, 1, 10); // 10 de febrero de 2026
+    expect(ultimosMesesClaves(hoy, 6)).toEqual([
+      "2025-09",
+      "2025-10",
+      "2025-11",
+      "2025-12",
+      "2026-01",
+      "2026-02",
+    ]);
+  });
+});
+
+describe("calcularHistorialFinanciero", () => {
+  const claves = ["2026-07", "2026-08", "2026-09"];
+
+  it("agrupa mensualidades e ingresos por mes, con etiqueta corta en español", () => {
+    const historial = calcularHistorialFinanciero(
+      [
+        { periodoInicio: "2026-08-01", monto: 30000, estadoPago: "pagado" },
+        { periodoInicio: "2026-09-01", monto: 25000, estadoPago: "pagado" },
+      ],
+      [
+        { fecha: "2026-09-09", concepto: "antropometria", monto: 80000, cantidad: 4 },
+        { fecha: "2026-09-10", concepto: "otro", monto: 20000, cantidad: null },
+      ],
+      claves,
+    );
+    expect(historial).toEqual([
+      { mes: "Jul", ingresosTotales: 0, mensualidades: 0, antropometrias: 0, otros: 0, antropometriasRealizadas: 0 },
+      { mes: "Ago", ingresosTotales: 30000, mensualidades: 30000, antropometrias: 0, otros: 0, antropometriasRealizadas: 0 },
+      {
+        mes: "Sep",
+        ingresosTotales: 125000,
+        mensualidades: 25000,
+        antropometrias: 80000,
+        otros: 20000,
+        antropometriasRealizadas: 4,
+      },
+    ]);
+  });
+
+  it("un mes sin ningún dato da todo en cero, no se cae", () => {
+    const historial = calcularHistorialFinanciero([], [], ["2026-01"]);
+    expect(historial).toEqual([
+      { mes: "Ene", ingresosTotales: 0, mensualidades: 0, antropometrias: 0, otros: 0, antropometriasRealizadas: 0 },
+    ]);
+  });
+
+  it("no cuenta mensualidades pendientes como ingreso del mes", () => {
+    const historial = calcularHistorialFinanciero(
+      [{ periodoInicio: "2026-09-01", monto: 30000, estadoPago: "pendiente" }],
+      [],
+      ["2026-09"],
+    );
+    expect(historial[0].mensualidades).toBe(0);
+  });
+});
+
+describe("obtenerHistorialFinanciero", () => {
+  it("nunca devuelve datos de otro admin_id", async () => {
+    const { cliente } = crearClienteFalso({
+      finanzas_mensualidades: [
+        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
+        { id: "m-2", admin_id: "admin-2", alumno_id: "a2", periodo_inicio: "2026-09-01", monto: 99999, estado_pago: "pagado" },
+      ],
+    });
+    const historial = await obtenerHistorialFinanciero("admin-1", 6, cliente);
+    const mesActual = historial.at(-1);
+    expect(mesActual?.mensualidades).toBe(30000);
+  });
+
+  it("devuelve la cantidad de meses pedida", async () => {
+    const { cliente } = crearClienteFalso({});
+    const historial = await obtenerHistorialFinanciero("admin-1", 6, cliente);
+    expect(historial).toHaveLength(6);
   });
 });

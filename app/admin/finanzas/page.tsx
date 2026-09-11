@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
-import { obtenerResumenFinanciero } from "@/lib/finanzas";
+import { obtenerHistorialFinanciero, obtenerResumenFinanciero } from "@/lib/finanzas";
 import { parsearMes } from "@/lib/fecha";
 import { logout } from "@/app/admin/login/actions";
 import { ResumenMensual } from "./ResumenMensual";
@@ -12,7 +12,10 @@ export default async function AdminFinanzasPage({ searchParams }: { searchParams
 
   const { mes: mesParam } = await searchParams;
   const { anio, mes } = parsearMes(mesParam);
-  const resumen = await obtenerResumenFinanciero(admin.id, anio, mes);
+  const [resumen, historial] = await Promise.all([
+    obtenerResumenFinanciero(admin.id, anio, mes),
+    obtenerHistorialFinanciero(admin.id, 6),
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-3xl">
@@ -36,7 +39,7 @@ export default async function AdminFinanzasPage({ searchParams }: { searchParams
           <p className="text-body">Cómo viene el mes: ingresos, pagos y antropometrías.</p>
         </header>
 
-        <ResumenMensual resumen={resumen} />
+        <ResumenMensual resumen={resumen} historial={historial} />
       </div>
     </main>
   );

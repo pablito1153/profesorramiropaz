@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ClipboardList, PlusCircle } from "lucide-react";
-import type { ResumenFinanciero } from "@/lib/finanzas";
+import { ChevronLeft, ChevronRight, ClipboardList, PlusCircle, TrendingUp } from "lucide-react";
+import type { PuntoFinanciero, ResumenFinanciero } from "@/lib/finanzas";
 import { MESES } from "@/lib/fecha";
 import { formatearPesos } from "@/lib/formato";
 
@@ -20,7 +20,123 @@ function Tarjeta({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-export function ResumenMensual({ resumen }: { resumen: ResumenFinanciero }) {
+/**
+ * Barra de tendencia mensual, mismo patrón visual que `BarraMensual` de
+ * Estadísticas (barras CSS puras, sin librería de gráficos): cada columna es
+ * un `div` con altura en porcentaje relativo al máximo de la serie.
+ */
+function BarraTendencia({
+  titulo,
+  puntos,
+  formatearValor,
+}: {
+  titulo: string;
+  puntos: { mes: string; valor: number }[];
+  formatearValor: (n: number) => string;
+}) {
+  const max = Math.max(1, ...puntos.map((p) => p.valor));
+
+  return (
+    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
+      <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+        <TrendingUp className="h-5 w-5 text-blue-light" />
+        {titulo}
+      </h2>
+      <div className="flex items-end justify-between gap-2 sm:gap-3">
+        {puntos.map((p, i) => (
+          <div key={`${p.mes}-${i}`} className="flex flex-1 flex-col items-center gap-1.5">
+            <span className="text-[0.65rem] font-bold text-body sm:text-xs">{formatearValor(p.valor)}</span>
+            <div className="flex h-24 w-full items-end">
+              <div
+                className="w-full rounded-t-md bg-blue transition-all"
+                style={{ height: `${Math.max((p.valor / max) * 100, p.valor > 0 ? 6 : 2)}%` }}
+              />
+            </div>
+            <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">{p.mes}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Reparto del mes actual por concepto: una barra apilada con un segmento por
+ * concepto, usando variantes de opacidad del mismo azul del panel (sin
+ * agregar colores nuevos a la paleta).
+ */
+function DesgloseDelMes({ resumen }: { resumen: ResumenFinanciero }) {
+  const conceptos = [
+    { etiqueta: "Mensualidades", valor: resumen.mensualidades, clase: "bg-blue" },
+    { etiqueta: "Antropometrías", valor: resumen.antropometrias, clase: "bg-blue/70" },
+    { etiqueta: "Otros ingresos", valor: resumen.otros, clase: "bg-blue/40" },
+  ];
+  const total = resumen.ingresosTotales;
+
+  return (
+    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
+      <h2 className="text-lg font-bold text-ink">Reparto del mes por concepto</h2>
+      {total === 0 ? (
+        <p className="text-sm text-muted">Todavía no hay ingresos cargados este mes.</p>
+      ) : (
+        <>
+          <div className="flex h-4 w-full overflow-hidden rounded-full bg-surface-high">
+            {conceptos.map((c) => (
+              <div
+                key={c.etiqueta}
+                className={`h-full ${c.clase}`}
+                style={{ width: `${(c.valor / total) * 100}%` }}
+              />
+            ))}
+          </div>
+          <ul className="flex flex-col gap-2">
+            {conceptos.map((c) => (
+              <li key={c.etiqueta} className="flex items-center justify-between gap-3 text-sm">
+                <span className="flex items-center gap-2 text-body">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${c.clase}`} />
+                  {c.etiqueta}
+                </span>
+                <span className="font-bold text-ink">{formatearPesos(c.valor)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Barra de progreso pagado/pendiente, en vez de solo el texto "18 / 22". */
+function ProgresoPagos({ resumen }: { resumen: ResumenFinanciero }) {
+  const porcentaje = resumen.alumnosRegulares === 0 ? 0 : (resumen.pagados / resumen.alumnosRegulares) * 100;
+
+  return (
+    <section className="flex flex-col gap-3 rounded-lg bg-surface p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-ink">Progreso de pagos</h2>
+        <span className="font-display text-xl text-ink">
+          {resumen.pagados} / {resumen.alumnosRegulares}
+        </span>
+      </div>
+      <div className="h-3 w-full overflow-hidden rounded-full bg-surface-high">
+        <div className="h-full rounded-full bg-blue transition-all" style={{ width: `${porcentaje}%` }} />
+      </div>
+      <p className="text-xs text-muted">
+        {resumen.pendientes === 0
+          ? "Todos los alumnos regulares están al día."
+          : `${resumen.pendientes} ${resumen.pendientes === 1 ? "alumno" : "alumnos"} pendiente${resumen.pendientes === 1 ? "" : "s"} de pago.`}
+      </p>
+    </section>
+  );
+}
+
+export function ResumenMensual({
+  resumen,
+  historial,
+}: {
+  resumen: ResumenFinanciero;
+  historial: PuntoFinanciero[];
+}) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
@@ -53,6 +169,19 @@ export function ResumenMensual({ resumen }: { resumen: ResumenFinanciero }) {
         <Tarjeta etiqueta="Pendientes" valor={String(resumen.pendientes)} />
         <Tarjeta etiqueta="Antropometrías realizadas" valor={String(resumen.antropometriasRealizadas)} />
       </div>
+
+      <ProgresoPagos resumen={resumen} />
+      <DesgloseDelMes resumen={resumen} />
+      <BarraTendencia
+        titulo="Ingresos por mes"
+        puntos={historial.map((p) => ({ mes: p.mes, valor: p.ingresosTotales }))}
+        formatearValor={(n) => formatearPesos(n)}
+      />
+      <BarraTendencia
+        titulo="Antropometrías realizadas por mes"
+        puntos={historial.map((p) => ({ mes: p.mes, valor: p.antropometriasRealizadas }))}
+        formatearValor={(n) => String(n)}
+      />
 
       <div className="flex flex-wrap gap-3">
         <Link
