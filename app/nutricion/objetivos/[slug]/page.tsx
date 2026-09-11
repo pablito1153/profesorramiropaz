@@ -1,0 +1,43 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { getAlumnoActual } from "@/lib/alumnos";
+import { listarCatalogosNutricion, listarRecetasPublicadas } from "@/lib/nutricion";
+import { DisclaimerNutricion } from "@/components/nutricion/DisclaimerNutricion";
+import { ExploradorRecetas } from "../../ExploradorRecetas";
+
+export default async function ObjetivoNutricionPage({ params }: PageProps<"/nutricion/objetivos/[slug]">) {
+  const alumno = await getAlumnoActual();
+  if (!alumno || !alumno.activo) redirect("/entrenamientos");
+
+  const { slug } = await params;
+  const catalogos = await listarCatalogosNutricion();
+  const objetivo = catalogos.objetivos.find((item) => item.slug === slug);
+  if (!objetivo) notFound();
+
+  const recetas = await listarRecetasPublicadas(objetivo.id);
+
+  return (
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-7 px-4 py-8 sm:py-12 lg:max-w-2xl">
+      <header className="flex flex-col gap-3 pr-12 lg:pr-0">
+        <Link
+          href="/nutricion"
+          className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Nutrición
+        </Link>
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Objetivo</p>
+          <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
+            {objetivo.nombre}
+          </h1>
+        </div>
+        <p className="text-body">{objetivo.descripcion}</p>
+      </header>
+
+      <ExploradorRecetas recetas={recetas} categorias={catalogos.categorias} />
+      <DisclaimerNutricion />
+    </main>
+  );
+}

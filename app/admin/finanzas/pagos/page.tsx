@@ -23,7 +23,7 @@ export default async function AdminFinanzasPagosPage({
   const claveMesUrl = `${anio}-${String(mes).padStart(2, "0")}`;
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-3xl">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-4xl">
       <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-4">

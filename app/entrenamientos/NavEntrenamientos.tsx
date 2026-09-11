@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  CircleCheck,
   ClipboardList,
   Dumbbell,
   History,
@@ -17,10 +16,11 @@ import {
   X,
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
+import { glassButtonVariants } from "@/components/ui/glass-button";
 import { marcarMensajeVistoAction } from "./actions";
 import { CambiarPassword } from "./CambiarPassword";
 
-type ModalAbierto = "mensaje" | "recomendaciones" | "password" | null;
+type ModalAbierto = "mensaje" | "password" | null;
 
 /** La ruta del dashboard: el único lugar donde el mensaje del profe se abre solo. */
 const RUTA_DASHBOARD = "/entrenamientos";
@@ -41,9 +41,8 @@ const TARJETA_MODAL =
  * el ancho es fijo), drawer deslizante en mobile (oculto por defecto, se
  * abre con el botón hamburguesa). Vive en `layout.tsx` para estar presente
  * en todas las páginas del alumno (dashboard, historial, mis datos) sin
- * repetirse. Los items que son páginas (Historial, Mis datos) navegan con
- * `Link`; los que son contenido puntual (Mensaje del profe, Recomendaciones,
- * Cambiar contraseña) abren un modal acá mismo en vez de una ruta nueva.
+ * repetirse. Las tres áreas principales también aparecen como barra inferior
+ * en mobile; el drawer conserva las acciones secundarias de la cuenta.
  *
  * El mensaje del profe además se abre solo la primera vez que el alumno lo
  * recibe (ver abajo). Vive acá y no en el dashboard justamente para que el
@@ -141,12 +140,13 @@ export function NavEntrenamientos({
         />
       </DrawerMobile>
 
+      <NavegacionInferior pathname={pathname} />
+
       <ModalMensajeDelProfe
         abierto={modal === "mensaje"}
         mensaje={mensajePeriodo ?? ""}
         onCerrar={cerrarMensaje}
       />
-      <ModalRecomendaciones abierto={modal === "recomendaciones"} onCerrar={() => setModal(null)} />
       <ModalCambiarPassword abierto={modal === "password"} onCerrar={() => setModal(null)} />
     </>
   );
@@ -226,6 +226,14 @@ function ItemsNav({
         </button>
       )}
       <Link
+        href="/entrenamientos"
+        onClick={onNavegar}
+        className={ITEM_CLASE(pathname === "/entrenamientos")}
+      >
+        <Dumbbell className="h-4 w-4 shrink-0" />
+        Entrenamiento
+      </Link>
+      <Link
         href="/entrenamientos/historial"
         onClick={onNavegar}
         className={ITEM_CLASE(pathname === "/entrenamientos/historial")}
@@ -233,10 +241,14 @@ function ItemsNav({
         <History className="h-4 w-4 shrink-0" />
         Historial
       </Link>
-      <button type="button" onClick={() => onAbrirModal("recomendaciones")} className={ITEM_CLASE(false)}>
+      <Link
+        href="/nutricion"
+        onClick={onNavegar}
+        className={ITEM_CLASE(pathname.startsWith("/nutricion"))}
+      >
         <Salad className="h-4 w-4 shrink-0" />
-        Recomendaciones alimenticias
-      </button>
+        Nutrición
+      </Link>
       <Link
         href="/entrenamientos/cuestionario"
         onClick={onNavegar}
@@ -250,6 +262,79 @@ function ItemsNav({
         Cambiar contraseña
       </button>
     </>
+  );
+}
+
+function NavegacionInferior({ pathname }: { pathname: string }) {
+  const [footerCerca, setFooterCerca] = useState(false);
+
+  useEffect(() => {
+    const footer = document.querySelector<HTMLElement>("[data-site-footer]");
+    if (!footer) return;
+
+    const observador = new IntersectionObserver(
+      ([entrada]) => setFooterCerca(entrada.isIntersecting),
+      // Extiende el área observada hacia abajo aproximadamente lo que ocupa
+      // el dock: desaparece antes de empezar a superponerse con el footer.
+      { rootMargin: "0px 0px 96px 0px", threshold: 0 },
+    );
+
+    observador.observe(footer);
+    return () => observador.disconnect();
+  }, []);
+
+  const items = [
+    {
+      href: "/entrenamientos",
+      etiqueta: "Entrenamiento",
+      icono: Dumbbell,
+      activo: pathname === "/entrenamientos",
+    },
+    {
+      href: "/entrenamientos/historial",
+      etiqueta: "Historial",
+      icono: History,
+      activo: pathname === "/entrenamientos/historial",
+    },
+    {
+      href: "/nutricion",
+      etiqueta: "Nutrición",
+      icono: Salad,
+      activo: pathname.startsWith("/nutricion"),
+    },
+  ];
+
+  return (
+    <nav
+      aria-label="Secciones principales del alumno"
+      data-footer-visible={footerCerca ? "true" : "false"}
+      className="mobile-glass-dock fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 grid grid-cols-3 gap-1.5 p-1.5 lg:hidden"
+    >
+      {items.map((item) => {
+        const variante = glassButtonVariants({ size: "sm" });
+        return (
+          <div
+            key={item.href}
+            data-active={item.activo ? "true" : "false"}
+            className="glass-button-wrap mobile-nav-glass-wrap min-w-0 rounded-[1.15rem]"
+          >
+            <Link
+              href={item.href}
+              aria-current={item.activo ? "page" : undefined}
+              className={`glass-button mobile-nav-glass-button group ${variante} flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-[1.15rem] px-1 text-[0.65rem] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
+                item.activo ? "text-ink" : "text-muted"
+              }`}
+            >
+              <span className="glass-button-text flex min-w-0 flex-col items-center gap-1">
+                <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
+                <span className="max-w-full truncate">{item.etiqueta}</span>
+              </span>
+            </Link>
+            <span aria-hidden="true" className="glass-button-shadow rounded-[1.15rem]" />
+          </div>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -323,18 +408,10 @@ function DrawerMobile({
   );
 }
 
-const RECOMENDACIONES_ALIMENTICIAS = [
-  "Tomá agua durante todo el día, no solo en el entreno.",
-  "Sumá una fuente de proteína en cada comida principal.",
-  "Comé algo liviano 1-2h antes de entrenar, y proteína + carbos después.",
-  "Priorizá comida real por sobre suplementos.",
-  "Dormí bien: es parte de la recuperación.",
-];
-
 /**
  * El envoltorio común de los modales del nav: backdrop, X arriba a la derecha,
  * cierre con Escape / click afuera, y la caja animada del ancho estándar. Los
- * tres (mensaje, recomendaciones, contraseña) eran el mismo bloque copiado; lo
+ * los modales (mensaje y contraseña) comparten el mismo bloque visual; lo
  * único que cambia entre ellos es qué va adentro, así que eso queda en
  * `children` y el resto vive una sola vez acá.
  */
@@ -429,32 +506,6 @@ function ModalMensajeDelProfe({
         >
           Entendido
         </button>
-      </div>
-    </ModalNav>
-  );
-}
-
-function ModalRecomendaciones({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
-  return (
-    <ModalNav abierto={abierto} etiqueta="Recomendaciones alimenticias" onCerrar={onCerrar}>
-      <div className={TARJETA_MODAL}>
-        <p className="flex items-center gap-2 font-bold text-ink">
-          <Salad className="h-5 w-5 text-blue-light" />
-          Recomendaciones alimenticias
-        </p>
-
-        <ul className="flex flex-col gap-3 text-sm text-body">
-          {RECOMENDACIONES_ALIMENTICIAS.map((texto) => (
-            <li key={texto} className="flex items-start gap-2.5">
-              <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-light" />
-              <span>{texto}</span>
-            </li>
-          ))}
-        </ul>
-
-        <p className="text-xs italic text-muted">
-          Pronto vas a poder descargar acá la guía completa en PDF.
-        </p>
       </div>
     </ModalNav>
   );

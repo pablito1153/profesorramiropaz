@@ -78,7 +78,10 @@ export default function RootLayout({
             bloque final abajo de todo cuando el contenido no llena la
             pantalla. */}
         <BackButton />
-        <footer className="border-t border-surface-high bg-surface/60 px-4 py-5 text-xs text-muted">
+        <footer
+          data-site-footer
+          className="border-t border-surface-high bg-surface/60 px-4 py-5 text-xs text-muted"
+        >
           {/* Grilla de tres columnas iguales, no `justify-between`: con
               `justify-between` el grupo del medio queda centrado ENTRE los
               costados, y como el copyright es más largo que los créditos, se

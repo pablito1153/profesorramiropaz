@@ -1,0 +1,148 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Dumbbell,
+  RefreshCw,
+  ScanLine,
+  Search,
+  TrendingDown,
+  Utensils,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type { ObjetivoNutricion, RecetaNutricion } from "@/lib/nutricion";
+import { normalizarTexto } from "@/lib/texto";
+import { RecetaCard } from "@/components/nutricion/RecetaCard";
+
+const ICONOS: Record<string, LucideIcon> = {
+  "bajar-de-peso": TrendingDown,
+  "ganar-masa-muscular": Dumbbell,
+  definicion: ScanLine,
+  mantenimiento: RefreshCw,
+};
+
+export function BibliotecaNutricion({
+  objetivos,
+  recetas,
+}: {
+  objetivos: ObjetivoNutricion[];
+  recetas: RecetaNutricion[];
+}) {
+  const [busqueda, setBusqueda] = useState("");
+  const resultados = useMemo(() => {
+    const termino = normalizarTexto(busqueda.trim());
+    if (!termino) return [];
+    return recetas.filter((receta) =>
+      normalizarTexto(
+        `${receta.nombre} ${receta.descripcion} ${receta.etiquetas.map((item) => item.nombre).join(" ")}`,
+      ).includes(termino),
+    );
+  }, [busqueda, recetas]);
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" />
+        <input
+          type="search"
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+          placeholder="Buscar una receta…"
+          aria-label="Buscar recetas"
+          className="hover-field w-full rounded-lg bg-surface py-4 pl-12 pr-4 text-base text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light"
+        />
+      </div>
+
+      {busqueda.trim() ? (
+        <section className="flex flex-col gap-3" aria-live="polite">
+          <div className="flex items-end justify-between gap-3">
+            <h2 className="text-lg font-extrabold text-ink">Resultados</h2>
+            <span className="text-xs text-muted">
+              {resultados.length} {resultados.length === 1 ? "receta" : "recetas"}
+            </span>
+          </div>
+          {resultados.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              {resultados.map((receta) => <RecetaCard key={receta.id} receta={receta} />)}
+            </div>
+          ) : (
+            <EstadoVacio
+              titulo="No encontramos esa receta"
+              texto="Probá con otro nombre o con una característica, por ejemplo “fácil”."
+            />
+          )}
+        </section>
+      ) : (
+        <>
+          <section className="flex flex-col gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Elegí tu enfoque</p>
+              <h2 className="mt-1 text-lg font-extrabold text-ink">¿Qué objetivo querés acompañar?</h2>
+            </div>
+
+            {objetivos.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3">
+                {objetivos.map((objetivo, indice) => {
+                  const Icono = ICONOS[objetivo.slug] ?? Utensils;
+                  return (
+                    <Link
+                      key={objetivo.id}
+                      href={`/nutricion/objetivos/${objetivo.slug}`}
+                      className="group relative flex min-h-40 overflow-hidden rounded-lg border border-surface-high bg-surface p-4 outline-none transition-all hover:-translate-y-0.5 hover:border-blue-light focus-visible:ring-2 focus-visible:ring-blue-light"
+                    >
+                      <span
+                        className={`absolute inset-0 opacity-80 ${
+                          indice % 2 === 0
+                            ? "bg-[radial-gradient(circle_at_90%_10%,rgb(201_23_37_/_32%),transparent_55%)]"
+                            : "bg-[radial-gradient(circle_at_10%_90%,rgb(237_100_110_/_22%),transparent_58%)]"
+                        }`}
+                      />
+                      <span className="relative flex w-full flex-col justify-between gap-6">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-md bg-blue text-ink shadow-[0_8px_24px_-8px_rgb(201_23_37_/_45%)]">
+                          <Icono className="h-5 w-5" />
+                        </span>
+                        <span className="flex items-end justify-between gap-2">
+                          <span className="text-left text-sm font-extrabold leading-tight text-ink sm:text-base">
+                            {objetivo.nombre}
+                          </span>
+                          <ArrowRight className="h-4 w-4 shrink-0 text-blue-light transition-transform group-hover:translate-x-0.5" />
+                        </span>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : (
+              <EstadoVacio titulo="Todavía no hay objetivos disponibles" texto="Volvé a intentar más tarde." />
+            )}
+          </section>
+
+          <Link
+            href="/nutricion/todas"
+            className="group flex items-center justify-between gap-4 rounded-lg border border-surface-high px-5 py-4 outline-none transition-colors hover:border-blue-light focus-visible:ring-2 focus-visible:ring-blue-light"
+          >
+            <span>
+              <span className="block font-extrabold text-ink">Ver todas las recetas</span>
+              <span className="text-sm text-muted">Explorá la biblioteca completa sin elegir un objetivo.</span>
+            </span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-blue-light transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </>
+      )}
+    </div>
+  );
+}
+
+function EstadoVacio({ titulo, texto }: { titulo: string; texto: string }) {
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-lg bg-surface p-8 text-center">
+      <span className="flex h-11 w-11 items-center justify-center rounded-md bg-surface-high text-blue-light">
+        <Utensils className="h-5 w-5" />
+      </span>
+      <p className="font-bold text-ink">{titulo}</p>
+      <p className="max-w-sm text-sm text-muted">{texto}</p>
+    </div>
+  );
+}

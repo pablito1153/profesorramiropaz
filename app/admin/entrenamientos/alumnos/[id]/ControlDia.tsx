@@ -9,6 +9,10 @@ import { CaraRpe } from "@/components/CaraRpe";
 import { IconoBloque } from "@/components/IconoBloque";
 import { ModalDemoEjercicio, type DemoEjercicio } from "../../constructor/ModalDemoEjercicio";
 import { ModalVistaPreviaDia } from "../../constructor/ModalVistaPreviaDia";
+import {
+  BotonGuardarBloqueComoPlantilla,
+  BotonGuardarDiaComoPlantilla,
+} from "../../constructor/BotonesGuardarPlantilla";
 import type { Ejercicio } from "../../constructor/tipos";
 import type { DiaAdmin } from "@/lib/rutina-admin";
 
@@ -30,12 +34,15 @@ export function ControlDia({
   sesion,
   catalogo,
   selectorDia,
+  permitirCrearPlantillas = false,
 }: {
   dia: DiaAdmin;
   plan: BloquePlanificado[];
   sesion?: SesionRegistrada;
   catalogo: Ejercicio[];
   selectorDia?: React.ReactNode;
+  /** En un período archivado la rutina sigue inmutable, pero se puede copiar a plantillas reutilizables. */
+  permitirCrearPlantillas?: boolean;
 }) {
   const bloquesConContenido = plan.filter((b) => b.ejercicios.length > 0);
   const mediaPorEjercicio = useMemo(() => new Map(catalogo.map((e) => [e.id, e.media])), [catalogo]);
@@ -53,15 +60,18 @@ export function ControlDia({
           {dia.nombre && <span className="ml-2 text-blue-light">{dia.nombre}</span>}
         </h3>
         {bloquesConContenido.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setVistaPreviaAbierta(true)}
-            title="Ver cómo le queda el día al alumno"
-            className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
-          >
-            <Smartphone className="h-3.5 w-3.5" />
-            Vista previa
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {permitirCrearPlantillas && <BotonGuardarDiaComoPlantilla bloques={bloquesConContenido} />}
+            <button
+              type="button"
+              onClick={() => setVistaPreviaAbierta(true)}
+              title="Ver cómo le queda el día al alumno"
+              className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              Vista previa
+            </button>
+          </div>
         )}
       </div>
 
@@ -93,6 +103,17 @@ export function ControlDia({
               </summary>
 
               <div className="flex flex-col gap-2 pt-3">
+                {permitirCrearPlantillas && (
+                  <div className="flex justify-end">
+                    <div className="flex items-center gap-1.5 text-xs text-muted">
+                      Guardar bloque como plantilla
+                      <BotonGuardarBloqueComoPlantilla
+                        nombreSugerido={bloque.nombre}
+                        ejercicios={bloque.ejercicios}
+                      />
+                    </div>
+                  </div>
+                )}
                 {bloque.ejercicios.map((ej) => {
                   const registrado = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
                   const media = mediaPorEjercicio.get(ej.ejercicioId) ?? [];

@@ -18,13 +18,15 @@ export default async function AdminFinanzasPage({ searchParams }: { searchParams
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-3xl">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-5xl">
       <div className="flex flex-col gap-8">
         <header className="flex flex-col gap-2">
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Admin</p>
-              <h1 className="font-display text-4xl uppercase leading-none tracking-tight text-ink">Finanzas</h1>
+              <h1 className="font-display text-4xl uppercase leading-none tracking-tight text-ink lg:text-5xl">
+                Finanzas
+              </h1>
             </div>
             <form action={logout}>
               <button

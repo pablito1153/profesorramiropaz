@@ -1,25 +1,14 @@
 "use client";
 
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useTransition,
-  type CSSProperties,
-  type Dispatch,
-  type SetStateAction,
-} from "react";
+import { useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
-  BookmarkPlus,
   GripVertical,
   Layers,
   Link2,
   Link2Off,
-  Loader2,
   Plus,
   Repeat,
   Table2,
@@ -39,7 +28,7 @@ import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import { colorDeBloque, esNombreLibre, OPCIONES_BLOQUE, OTRO } from "@/lib/bloque-nombres";
 import { ManijaRedimensionar } from "@/components/admin/ManijaRedimensionar";
 import { useAnchoRedimensionable } from "@/components/admin/useAnchoRedimensionable";
-import { crearPlantillaDesdeBloqueAction } from "../actions";
+import { BotonGuardarBloqueComoPlantilla } from "./BotonesGuardarPlantilla";
 import { CajonEjercicios } from "./CajonEjercicios";
 import { ModalDemoEjercicio, type DemoEjercicio } from "./ModalDemoEjercicio";
 import { ModalEditarSeriesDia } from "./ModalEditarSeriesDia";
@@ -639,7 +628,7 @@ function BloqueRutina({
           </button>
         )}
         {onPlantillaCreada && (
-          <BotonGuardarPlantilla
+          <BotonGuardarBloqueComoPlantilla
             nombreSugerido={bloque.nombre}
             ejercicios={bloque.ejercicios}
             onCreada={onPlantillaCreada}
@@ -726,129 +715,6 @@ function BloqueRutina({
           </p>
         )}
       </div>
-    </div>
-  );
-}
-
-/**
- * Guarda los ejercicios de un bloque como plantilla nueva y reutilizable —
- * el camino inverso de "aplicar plantilla". Popover chico con nombre
- * sugerido (el del bloque); no pide confirmación aparte porque no es
- * destructivo, sólo crea.
- */
-function BotonGuardarPlantilla({
-  nombreSugerido,
-  ejercicios,
-  onCreada,
-}: {
-  nombreSugerido: string;
-  ejercicios: EjercicioBorrador[];
-  onCreada: (plantilla: Plantilla) => void;
-}) {
-  const [abierto, setAbierto] = useState(false);
-  const [nombre, setNombre] = useState(nombreSugerido);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const raiz = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!abierto) return;
-    function alHacerClickFuera(e: MouseEvent) {
-      if (raiz.current && !raiz.current.contains(e.target as Node)) setAbierto(false);
-    }
-    document.addEventListener("mousedown", alHacerClickFuera);
-    return () => document.removeEventListener("mousedown", alHacerClickFuera);
-  }, [abierto]);
-
-  function abrir() {
-    setNombre(nombreSugerido);
-    setError(null);
-    setAbierto(true);
-  }
-
-  function guardar() {
-    const limpio = nombre.trim();
-    if (!limpio) {
-      setError("Ponele un nombre.");
-      return;
-    }
-    setError(null);
-    const formData = new FormData();
-    formData.set("nombre", limpio);
-    formData.set(
-      "ejercicios",
-      JSON.stringify(
-        ejercicios.map((e) => ({
-          ejercicioId: e.ejercicioId,
-          series: e.series,
-          repeticiones: e.repeticiones,
-          porLado: e.porLado,
-          tipoMedida: e.tipoMedida,
-          sinPeso: e.sinPeso,
-          agrupadoConAnterior: e.agrupadoConAnterior,
-        })),
-      ),
-    );
-
-    startTransition(async () => {
-      const res = await crearPlantillaDesdeBloqueAction(undefined, formData);
-      if (res?.ok) {
-        onCreada(res.plantilla);
-        setAbierto(false);
-      } else {
-        setError(res?.error ?? "No se pudo guardar la plantilla.");
-      }
-    });
-  }
-
-  if (ejercicios.length === 0) return null; // no tiene sentido ofrecerlo para un bloque vacío
-
-  return (
-    <div ref={raiz} className="relative">
-      <button
-        type="button"
-        data-sin-arrastre
-        onClick={abrir}
-        aria-label="Guardar este bloque como plantilla"
-        className="shrink-0 rounded p-1 text-muted transition-colors hover:text-blue-light"
-      >
-        <BookmarkPlus className="h-4 w-4" />
-      </button>
-
-      {abierto && (
-        <div
-          data-sin-arrastre
-          className="absolute right-0 top-full z-20 mt-1.5 flex w-64 flex-col gap-2 rounded-md border border-surface-high bg-surface-high p-3 shadow-xl"
-        >
-          <span className="text-xs font-bold uppercase tracking-wide text-muted">Guardar como plantilla</span>
-          <input
-            autoFocus
-            type="text"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && guardar()}
-            className="hover-field rounded-md bg-surface px-2.5 py-1.5 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-          />
-          {error && <p className="text-xs text-danger">{error}</p>}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={guardar}
-              disabled={pending}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-blue py-1.5 text-xs font-extrabold text-ink disabled:opacity-70"
-            >
-              {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Guardar"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setAbierto(false)}
-              className="rounded-full border border-surface-high px-3 text-xs font-bold text-muted"
-            >
-              Cancelar
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

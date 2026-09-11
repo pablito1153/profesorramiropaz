@@ -69,13 +69,23 @@ export function PagosPanel({ filasIniciales }: { filasIniciales: FilaPago[] }) {
         </p>
       )}
       <div className="flex flex-col divide-y divide-surface-high rounded-lg bg-surface">
+        <div className="hidden px-4 pt-3 text-xs font-bold uppercase tracking-wide text-muted lg:grid lg:grid-cols-[1fr_9rem_9rem_9rem]">
+          <span>Alumno</span>
+          <span>Desde</span>
+          <span>Monto</span>
+          <span>Estado</span>
+        </div>
         {filas.map((fila) => (
-          <div key={fila.alumnoId} className="flex items-center justify-between gap-3 p-4">
+          <div
+            key={fila.alumnoId}
+            className="flex items-center justify-between gap-3 p-4 lg:grid lg:grid-cols-[1fr_9rem_9rem_9rem] lg:items-center lg:gap-4"
+          >
             <div className="flex flex-col">
               <span className="text-sm font-bold text-ink">{fila.nombre}</span>
-              <span className="text-xs text-muted">Desde el {fechaCorta(fila.periodoInicio)}</span>
+              <span className="text-xs text-muted lg:hidden">Desde el {fechaCorta(fila.periodoInicio)}</span>
             </div>
-            <div className="flex items-center gap-3">
+            <span className="hidden text-sm text-body lg:block">{fechaCorta(fila.periodoInicio)}</span>
+            <div className="flex items-center gap-3 lg:contents">
               <div className="flex items-center gap-1">
                 <span className="text-sm text-muted">$</span>
                 <input
@@ -95,7 +105,7 @@ export function PagosPanel({ filasIniciales }: { filasIniciales: FilaPago[] }) {
                 type="button"
                 onClick={() => alternar(fila)}
                 disabled={pendingId === fila.alumnoId}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors disabled:opacity-50 ${
+                className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors disabled:opacity-50 lg:w-fit ${
                   fila.estadoPago === "pagado"
                     ? "bg-blue text-ink"
                     : "border border-surface-high text-muted hover:border-blue-light hover:text-blue-light"

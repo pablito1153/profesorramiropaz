@@ -159,7 +159,7 @@ export function ResumenMensual({
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <Tarjeta etiqueta="Ingresos" valor={formatearPesos(resumen.ingresosTotales)} />
         <Tarjeta etiqueta="Mensualidades" valor={formatearPesos(resumen.mensualidades)} />
         <Tarjeta etiqueta="Antropometrías" valor={formatearPesos(resumen.antropometrias)} />
@@ -170,18 +170,23 @@ export function ResumenMensual({
         <Tarjeta etiqueta="Antropometrías realizadas" valor={String(resumen.antropometriasRealizadas)} />
       </div>
 
-      <ProgresoPagos resumen={resumen} />
-      <DesgloseDelMes resumen={resumen} />
-      <BarraTendencia
-        titulo="Ingresos por mes"
-        puntos={historial.map((p) => ({ mes: p.mes, valor: p.ingresosTotales }))}
-        formatearValor={(n) => formatearPesos(n)}
-      />
-      <BarraTendencia
-        titulo="Antropometrías realizadas por mes"
-        puntos={historial.map((p) => ({ mes: p.mes, valor: p.antropometriasRealizadas }))}
-        formatearValor={(n) => String(n)}
-      />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <ProgresoPagos resumen={resumen} />
+        <DesgloseDelMes resumen={resumen} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <BarraTendencia
+          titulo="Ingresos por mes"
+          puntos={historial.map((p) => ({ mes: p.mes, valor: p.ingresosTotales }))}
+          formatearValor={(n) => formatearPesos(n)}
+        />
+        <BarraTendencia
+          titulo="Antropometrías realizadas por mes"
+          puntos={historial.map((p) => ({ mes: p.mes, valor: p.antropometriasRealizadas }))}
+          formatearValor={(n) => String(n)}
+        />
+      </div>
 
       <div className="flex flex-wrap gap-3">
         <Link

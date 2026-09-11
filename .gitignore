@@ -50,6 +50,7 @@ next-env.d.ts
 # skills CLI
 /.agents/
 /.claude/
+/.codex/
 skills-lock.json
 
 # mockups del companion visual de brainstorming

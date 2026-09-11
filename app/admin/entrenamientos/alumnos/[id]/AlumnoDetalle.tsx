@@ -277,7 +277,7 @@ export function AlumnoDetalle({
             {periodoArchivadoVisto.inicio && periodoArchivadoVisto.fin && (
               <> ({fechaCorta(periodoArchivadoVisto.inicio)} al {fechaCorta(periodoArchivadoVisto.fin)})</>
             )}
-            , que ya está archivado. Es sólo lectura.
+            , que ya está archivado. La rutina no se puede editar, pero podés guardarla como plantilla.
           </p>
         </div>
       )}
@@ -315,6 +315,7 @@ export function AlumnoDetalle({
           sesion={sesiones[diaSeleccionadoId]}
           catalogo={catalogo}
           selectorDia={selectorDia}
+          permitirCrearPlantillas={soloLectura || alumno.estadoPeriodo === "vencido"}
         />
       )}
     </div>

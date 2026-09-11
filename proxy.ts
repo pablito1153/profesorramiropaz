@@ -89,6 +89,15 @@ export async function proxy(request: NextRequest) {
     .eq("id", user.id)
     .maybeSingle();
 
+  // Nutrición no tiene modo demo dentro de una sesión real: una cuenta de
+  // admin (o cualquier usuario Auth sin fila de alumno) no debe entrar al
+  // área educativa del alumno.
+  if (request.nextUrl.pathname.startsWith("/nutricion") && !alumno) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("next", request.nextUrl.pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
   if (alumno?.activo) {
     const tienePerfil = Array.isArray(alumno.alumno_perfiles)
       ? alumno.alumno_perfiles.length > 0
@@ -102,5 +111,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/entrenamientos/:path*", "/admin/:path*"],
+  matcher: ["/entrenamientos/:path*", "/nutricion/:path*", "/admin/:path*"],
 };

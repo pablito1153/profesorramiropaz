@@ -57,6 +57,7 @@ export default async function EntrenamientosLayout({ children }: { children: Rea
       <div className="flex min-w-0 flex-1 flex-col">
         {children}
         <BackButton conNavLateral />
+        <div className="h-20 lg:hidden" aria-hidden="true" />
       </div>
     </div>
   );

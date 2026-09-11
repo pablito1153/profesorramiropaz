@@ -9,6 +9,7 @@ import {
   Dumbbell,
   LayoutTemplate,
   LogOut,
+  Salad,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -28,6 +29,7 @@ const SECCION: Item[] = [
 ];
 
 const OTRAS: Item[] = [
+  { href: "/admin/nutricion", etiqueta: "Nutrición", icono: Salad },
   { href: "/admin/turnos", etiqueta: "Turnos", icono: CalendarDays },
   { href: "/admin/estadisticas", etiqueta: "Estadísticas", icono: BarChart3 },
 ];

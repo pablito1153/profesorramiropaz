@@ -19,6 +19,8 @@ const PASO_ANTERIOR: Record<string, string> = {
   "/admin/entrenamientos/admins": "/admin/entrenamientos",
   "/admin/entrenamientos/plantillas": "/admin/entrenamientos",
   "/admin/estadisticas": "/admin",
+  "/admin/nutricion": "/admin",
+  "/admin/nutricion/nueva": "/admin/nutricion",
   "/entrenamientos/historial": "/entrenamientos",
 };
 
@@ -27,7 +29,7 @@ const PASO_ANTERIOR: Record<string, string> = {
  * `app/admin/entrenamientos/layout.tsx` y `app/entrenamientos/layout.tsx`).
  * En esas, el botón lo pone el layout adentro de su columna de contenido.
  */
-const RUTAS_CON_NAV = ["/admin/entrenamientos", "/entrenamientos"];
+const RUTAS_CON_NAV = ["/admin/entrenamientos", "/admin/nutricion", "/entrenamientos", "/nutricion"];
 
 /**
  * Rutas que se llegan desde el footer, o sea desde CUALQUIER pantalla: no
@@ -89,7 +91,11 @@ export function BackButton({ conNavLateral = false }: { conNavLateral?: boolean 
 
   const anterior =
     PASO_ANTERIOR[pathname] ??
-    (pathname.startsWith("/admin/entrenamientos/alumnos/") ? "/admin/entrenamientos/alumnos" : undefined);
+    (pathname.startsWith("/admin/entrenamientos/alumnos/")
+      ? "/admin/entrenamientos/alumnos"
+      : pathname.startsWith("/admin/nutricion/")
+        ? "/admin/nutricion"
+        : undefined);
   if (!anterior) return null;
 
   return (
