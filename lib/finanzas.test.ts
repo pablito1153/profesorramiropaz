@@ -1,5 +1,92 @@
 import { describe, expect, it } from "vitest";
-import { calcularAjusteMensualidad, calcularResumen, claveMesFinanzas } from "./finanzas";
+import {
+  borrarMensualidad,
+  calcularAjusteMensualidad,
+  calcularResumen,
+  claveMesFinanzas,
+  listarMensualidadesDelMes,
+  moverMensualidad,
+  upsertMensualidad,
+} from "./finanzas";
+import type { ClienteFinanzas } from "./finanzas";
+
+/**
+ * Fake mínimo de un cliente Supabase, en memoria, para testear las funciones
+ * de `lib/finanzas.ts` sin pegarle a una base real. Solo implementa lo que
+ * este módulo usa: `.from(tabla).select/eq/upsert/update/delete`. No es un
+ * mock de toda la librería — es a propósito chico y tirable.
+ */
+function crearClienteFalso(datosIniciales: {
+  finanzas_mensualidades?: Record<string, unknown>[];
+  finanzas_ingresos_extra?: Record<string, unknown>[];
+}): { cliente: ClienteFinanzas; tablas: Record<string, Record<string, unknown>[]> } {
+  const tablas: Record<string, Record<string, unknown>[]> = {
+    finanzas_mensualidades: [...(datosIniciales.finanzas_mensualidades ?? [])],
+    finanzas_ingresos_extra: [...(datosIniciales.finanzas_ingresos_extra ?? [])],
+  };
+
+  function coincide(fila: Record<string, unknown>, filtros: [string, unknown][]) {
+    return filtros.every(([campo, valor]) => fila[campo] === valor);
+  }
+
+  const cliente = {
+    from(nombre: string) {
+      const filtros: [string, unknown][] = [];
+      const builder = {
+        eq(campo: string, valor: unknown) {
+          filtros.push([campo, valor]);
+          return builder;
+        },
+        select() {
+          // Igual que update/delete: select().eq(...) tiene que seguir
+          // encadenando después de llamado (el código real hace
+          // `.select("*").eq("admin_id", adminId)`), así que el filtrado se
+          // hace de forma perezosa (recién al resolver la promesa) y el
+          // `eq` que cuelga de esta promesa devuelve la misma promesa para
+          // permitir más `.eq(...)` encadenados.
+          const promesa = Promise.resolve().then(() => ({
+            data: tablas[nombre].filter((f) => coincide(f, filtros)),
+            error: null,
+          }));
+          return Object.assign(promesa, {
+            eq(campo: string, valor: unknown) {
+              filtros.push([campo, valor]);
+              return promesa;
+            },
+          });
+        },
+        upsert(fila: Record<string, unknown>, opciones: { onConflict: string }) {
+          const claves = opciones.onConflict.split(",");
+          const idx = tablas[nombre].findIndex((f) => claves.every((c) => f[c] === fila[c]));
+          if (idx >= 0) tablas[nombre][idx] = { ...tablas[nombre][idx], ...fila };
+          else tablas[nombre].push({ id: `fake-${tablas[nombre].length}`, ...fila });
+          return Promise.resolve({ error: null });
+        },
+        update(cambios: Record<string, unknown>) {
+          const promesa = Promise.resolve().then(() => {
+            tablas[nombre] = tablas[nombre].map((f) => (coincide(f, filtros) ? { ...f, ...cambios } : f));
+            return { error: null };
+          });
+          return Object.assign(promesa, { eq: builder.eq });
+        },
+        delete() {
+          const promesa = Promise.resolve().then(() => {
+            tablas[nombre] = tablas[nombre].filter((f) => !coincide(f, filtros));
+            return { error: null };
+          });
+          return Object.assign(promesa, { eq: builder.eq });
+        },
+        insert(fila: Record<string, unknown>) {
+          tablas[nombre].push({ id: `fake-${tablas[nombre].length}`, ...fila });
+          return Promise.resolve({ error: null });
+        },
+      };
+      return builder;
+    },
+  } as unknown as ClienteFinanzas;
+
+  return { cliente, tablas };
+}
 
 describe("claveMesFinanzas", () => {
   it("extrae el mes calendario de una fecha", () => {
@@ -83,5 +170,102 @@ describe("calcularAjusteMensualidad", () => {
 
   it("no hace nada si nunca hubo período (ambos null)", () => {
     expect(calcularAjusteMensualidad(null, null)).toEqual({ accion: "sin-cambio" });
+  });
+});
+
+describe("upsertMensualidad", () => {
+  it("crea la fila si no existía", async () => {
+    const { cliente, tablas } = crearClienteFalso({});
+    const res = await upsertMensualidad(
+      { adminId: "admin-1", alumnoId: "alumno-1", periodoInicio: "2026-09-01", monto: 30000, estadoPago: "pagado" },
+      cliente,
+    );
+    expect(res).toEqual({ ok: true });
+    expect(tablas.finanzas_mensualidades).toHaveLength(1);
+    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ admin_id: "admin-1", monto: 30000, estado_pago: "pagado" });
+  });
+
+  it("actualiza la fila existente en vez de duplicarla", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      finanzas_mensualidades: [
+        {
+          id: "m-1",
+          admin_id: "admin-1",
+          alumno_id: "alumno-1",
+          periodo_inicio: "2026-09-01",
+          monto: null,
+          estado_pago: "pendiente",
+        },
+      ],
+    });
+    await upsertMensualidad(
+      { adminId: "admin-1", alumnoId: "alumno-1", periodoInicio: "2026-09-01", monto: 30000, estadoPago: "pagado" },
+      cliente,
+    );
+    expect(tablas.finanzas_mensualidades).toHaveLength(1);
+    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ monto: 30000, estado_pago: "pagado" });
+  });
+});
+
+describe("moverMensualidad y borrarMensualidad", () => {
+  function filaBase() {
+    return {
+      id: "m-1",
+      admin_id: "admin-1",
+      alumno_id: "alumno-1",
+      periodo_inicio: "2026-09-01",
+      monto: 30000,
+      estado_pago: "pagado",
+    };
+  }
+
+  it("mueve la fila al nuevo periodo_inicio sin crear una segunda", async () => {
+    const { cliente, tablas } = crearClienteFalso({ finanzas_mensualidades: [filaBase()] });
+    await moverMensualidad(
+      { adminId: "admin-1", alumnoId: "alumno-1", periodoInicioAnterior: "2026-09-01", periodoInicioNuevo: "2026-09-05" },
+      cliente,
+    );
+    expect(tablas.finanzas_mensualidades).toHaveLength(1);
+    expect(tablas.finanzas_mensualidades[0].periodo_inicio).toBe("2026-09-05");
+    expect(tablas.finanzas_mensualidades[0].monto).toBe(30000); // no se pierde al mover
+  });
+
+  it("borra la fila cuando el período se limpia", async () => {
+    const { cliente, tablas } = crearClienteFalso({ finanzas_mensualidades: [filaBase()] });
+    await borrarMensualidad({ adminId: "admin-1", alumnoId: "alumno-1", periodoInicio: "2026-09-01" }, cliente);
+    expect(tablas.finanzas_mensualidades).toHaveLength(0);
+  });
+
+  it("no toca la fila de otro admin aunque coincida alumno y período", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      finanzas_mensualidades: [filaBase(), { ...filaBase(), id: "m-2", admin_id: "admin-2" }],
+    });
+    await borrarMensualidad({ adminId: "admin-1", alumnoId: "alumno-1", periodoInicio: "2026-09-01" }, cliente);
+    expect(tablas.finanzas_mensualidades.find((f) => f.id === "m-2")).toBeDefined();
+  });
+});
+
+describe("listarMensualidadesDelMes: aislamiento por admin", () => {
+  it("nunca devuelve filas de otro admin_id", async () => {
+    const { cliente } = crearClienteFalso({
+      finanzas_mensualidades: [
+        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
+        { id: "m-2", admin_id: "admin-2", alumno_id: "a2", periodo_inicio: "2026-09-02", monto: 99999, estado_pago: "pagado" },
+      ],
+    });
+    const filas = await listarMensualidadesDelMes("admin-1", 2026, 9, cliente);
+    expect(filas).toHaveLength(1);
+    expect(filas[0].adminId).toBe("admin-1");
+  });
+
+  it("filtra por mes calendario de periodo_inicio", async () => {
+    const { cliente } = crearClienteFalso({
+      finanzas_mensualidades: [
+        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
+        { id: "m-2", admin_id: "admin-1", alumno_id: "a2", periodo_inicio: "2026-08-15", monto: 25000, estado_pago: "pagado" },
+      ],
+    });
+    const filas = await listarMensualidadesDelMes("admin-1", 2026, 9, cliente);
+    expect(filas.map((f) => f.alumnoId)).toEqual(["a1"]);
   });
 });
