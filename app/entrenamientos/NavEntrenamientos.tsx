@@ -13,6 +13,7 @@ import {
   Menu,
   MessageSquare,
   Salad,
+  User,
   X,
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
@@ -300,7 +301,7 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
     {
       href: "/entrenamientos/historial",
       etiqueta: "Historial",
-      icono: History,
+      icono: User,
       activo: pathname === "/entrenamientos/historial",
     },
   ];
