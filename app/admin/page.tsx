@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, CalendarDays, Dumbbell, Shield } from "lucide-react";
+import { BarChart3, CalendarDays, DollarSign, Dumbbell, Shield } from "lucide-react";
 
 export default function AdminHome() {
   return (
@@ -58,6 +58,19 @@ export default function AdminHome() {
             <span className="text-sm text-muted">
               Alumnos activos, antropometrías y entrenamientos por mes.
             </span>
+          </span>
+        </Link>
+
+        <Link
+          href="/admin/finanzas"
+          className="flex items-center gap-4 rounded-lg border border-surface-high bg-transparent p-5 transition-colors hover:border-blue-light"
+        >
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
+            <DollarSign className="h-6 w-6" />
+          </span>
+          <span className="flex flex-col text-left">
+            <span className="text-lg font-extrabold text-ink">Finanzas</span>
+            <span className="text-sm text-muted">Ingresos, mensualidades y antropometrías del mes.</span>
           </span>
         </Link>
 
