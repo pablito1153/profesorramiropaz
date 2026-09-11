@@ -28,12 +28,20 @@ export function PagosPanel({ filasIniciales }: { filasIniciales: FilaPago[] }) {
     });
   }
 
-  function guardarMonto(fila: FilaPago, valorCrudo: string) {
-    const texto = valorCrudo.trim();
+  function guardarMonto(fila: FilaPago, input: HTMLInputElement) {
+    const texto = input.value.trim();
     const nuevoMonto = texto === "" ? null : Number(texto);
 
+    // Texto no numérico ("abc") o con decimales ("10.5") da NaN o un número no
+    // entero: no hay nada válido que mandarle al servidor, así que se repone
+    // el último valor confirmado (mismo patrón que InputNumeroSerie.tsx) en
+    // vez de dejar el texto inválido pegado en pantalla sin feedback.
+    if (nuevoMonto !== null && !Number.isInteger(nuevoMonto)) {
+      input.value = fila.monto === null ? "" : String(fila.monto);
+      return;
+    }
+
     if (nuevoMonto === fila.monto) return;
-    if (nuevoMonto !== null && !Number.isInteger(nuevoMonto)) return;
 
     setError(null);
     setMontoPendienteId(fila.alumnoId);
@@ -78,7 +86,7 @@ export function PagosPanel({ filasIniciales }: { filasIniciales: FilaPago[] }) {
                   placeholder="—"
                   defaultValue={fila.monto ?? ""}
                   disabled={montoPendienteId === fila.alumnoId}
-                  onBlur={(e) => guardarMonto(fila, e.target.value)}
+                  onBlur={(e) => guardarMonto(fila, e.target)}
                   className="hover-field w-24 rounded-md bg-surface-high px-2 py-1 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:opacity-50"
                 />
                 {montoPendienteId === fila.alumnoId && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted" />}
