@@ -12,6 +12,7 @@ import { TablaSeriesEjercicio } from "./TablaSeriesEjercicio";
 import { claseTamanioNombre } from "@/lib/texto";
 import { fechaCorta } from "@/lib/fecha";
 import { agruparEnCorridas } from "@/lib/agrupamiento";
+import { claseGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 import { IconoBloque } from "@/components/IconoBloque";
 import { SuccessToast } from "@/components/SuccessToast";
 import { CarruselDemo } from "@/components/CarruselDemo";
@@ -161,22 +162,13 @@ export function RegistrarEntrenamiento({
 
       {plan
         .filter((bloque) => bloque.ejercicios.length > 0)
-        .map((bloque, indice) => (
+        .map((bloque) => (
           <details
             key={bloque.id}
             name="bloques-dia"
-            className="group relative overflow-hidden rounded-lg bg-surface p-3"
+            className={`group overflow-hidden rounded-lg bg-surface p-3 ${claseGradienteTarjeta(bloque.id)}`}
           >
-            {/* Mismo gradiente radial (alternado por índice) que las tarjetas de objetivo de Nutrición — ver app/nutricion/BibliotecaNutricion.tsx. `summary`/el div de abajo llevan `relative` para pintar por encima, ya que `summary` tiene que seguir siendo hijo directo de `details`. */}
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-0 opacity-80 ${
-                indice % 2 === 0
-                  ? "bg-[radial-gradient(circle_at_90%_10%,rgb(201_23_37_/_32%),transparent_55%)]"
-                  : "bg-[radial-gradient(circle_at_10%_90%,rgb(237_100_110_/_22%),transparent_58%)]"
-              }`}
-            />
-            <summary className="relative flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
               <span className="flex items-center gap-2">
                 <IconoBloque nombre={bloque.nombre} className="h-8 w-8 shrink-0 text-blue-light group-open:hidden" />
                 <h3 className="text-xs font-bold uppercase tracking-wide text-body">{bloque.nombre}</h3>
@@ -184,7 +176,7 @@ export function RegistrarEntrenamiento({
               <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
             </summary>
 
-            <div className="relative flex flex-col gap-3 pt-3">
+            <div className="flex flex-col gap-3 pt-3">
               {agruparEnCorridas(bloque.ejercicios).map((corrida) => {
                 if (corrida.length > 1) {
                   return (
