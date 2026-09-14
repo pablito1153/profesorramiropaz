@@ -53,14 +53,14 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
             className="aspect-square w-1/2 shrink-0 rounded-lg"
           />
           <section className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 text-base font-extrabold text-ink sm:text-lg">
-              <ListChecks className="h-4 w-4 shrink-0 text-blue-light sm:h-5 sm:w-5" />
+            <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink sm:text-xl">
+              <ListChecks className="h-5 w-5 shrink-0 text-blue-light sm:h-6 sm:w-6" />
               Ingredientes
             </h2>
-            <ul className="mt-3 flex flex-col gap-2">
+            <ul className="mt-4 flex flex-col gap-3.5">
               {receta.ingredientes.map((ingrediente) => (
-                <li key={ingrediente.id} className="flex items-start gap-2 text-sm text-body">
-                  <span aria-hidden="true" className="mt-[0.45rem] h-1 w-1 shrink-0 rounded-full bg-blue-light" />
+                <li key={ingrediente.id} className="flex items-start gap-2.5 text-base text-body sm:text-lg">
+                  <span aria-hidden="true" className="mt-[0.65rem] h-1.5 w-1.5 shrink-0 rounded-full bg-blue-light" />
                   {ingrediente.nombre}
                 </li>
               ))}
