@@ -47,6 +47,7 @@ export function FormularioReceta({
   const inputImagen = useRef<HTMLInputElement>(null);
   const [nombre, setNombre] = useState(receta?.nombre ?? prellenado?.nombre ?? "");
   const [descripcion, setDescripcion] = useState(receta?.descripcion ?? "");
+  const [videoUrl, setVideoUrl] = useState(receta?.videoUrl ?? "");
   const [estado, setEstado] = useState<EstadoReceta>(receta?.estado ?? "borrador");
   const [objetivos, setObjetivos] = useState(receta?.objetivos.map((item) => item.id) ?? []);
   const [categorias, setCategorias] = useState(receta?.categorias.map((item) => item.id) ?? []);
@@ -85,6 +86,7 @@ export function FormularioReceta({
         if (receta) datos.set("id", receta.id);
         datos.set("nombre", nombre);
         datos.set("descripcion", descripcion);
+        datos.set("videoUrl", videoUrl);
         datos.set("estado", estado);
         datos.set("objetivos", JSON.stringify(objetivos));
         datos.set("categorias", JSON.stringify(categorias));
@@ -147,6 +149,10 @@ export function FormularioReceta({
         <label className="flex flex-col gap-2 text-xs font-bold uppercase tracking-wide text-muted">
           Descripción
           <textarea value={descripcion} onChange={(event) => setDescripcion(event.target.value)} required maxLength={600} rows={4} placeholder="Una introducción breve y clara de la receta." className={`${CAMPO} resize-y normal-case tracking-normal`} />
+        </label>
+        <label className="flex flex-col gap-2 text-xs font-bold uppercase tracking-wide text-muted">
+          Video tutorial (opcional)
+          <input type="url" value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} maxLength={500} placeholder="https://youtube.com/..." className={`${CAMPO} normal-case tracking-normal`} />
         </label>
         <div className="flex flex-col gap-2">
           <span className="text-xs font-bold uppercase tracking-wide text-muted">Imagen</span>

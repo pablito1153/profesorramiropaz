@@ -29,6 +29,7 @@ export type RecetaNutricion = {
   descripcion: string;
   imagenPath: string | null;
   imagenUrl: string | null;
+  videoUrl: string | null;
   estado: EstadoReceta;
   creadoEn: string;
   actualizadoEn: string;
@@ -46,7 +47,7 @@ export type CatalogosNutricion = {
 };
 
 const SELECT_RECETA = `
-  id, slug, nombre, descripcion, imagen_path, estado, created_at, updated_at,
+  id, slug, nombre, descripcion, imagen_path, video_url, estado, created_at, updated_at,
   nutricion_ingredientes(id, nombre, orden),
   nutricion_pasos(id, descripcion, orden),
   nutricion_receta_objetivos(objetivo:nutricion_objetivos(id, slug, nombre, descripcion, orden)),
@@ -63,6 +64,7 @@ type FilaReceta = {
   nombre: string;
   descripcion: string;
   imagen_path: string | null;
+  video_url: string | null;
   estado: EstadoReceta;
   created_at: string;
   updated_at: string;
@@ -115,6 +117,7 @@ async function mapearReceta(
     descripcion: fila.descripcion,
     imagenPath: fila.imagen_path,
     imagenUrl: await urlFirmada(supabase, fila.imagen_path),
+    videoUrl: fila.video_url,
     estado: fila.estado,
     creadoEn: fila.created_at,
     actualizadoEn: fila.updated_at,

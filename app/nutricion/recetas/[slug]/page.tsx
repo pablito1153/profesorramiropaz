@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Check, ListChecks } from "lucide-react";
+import { ArrowLeft, ListChecks, Play } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { obtenerRecetaPublicada } from "@/lib/nutricion";
@@ -25,14 +25,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
       </Link>
 
       <article className="flex flex-col gap-7">
-        <ImagenReceta
-          src={receta.imagenUrl}
-          alt={receta.imagenUrl ? receta.nombre : ""}
-          sizes="(max-width: 768px) 100vw, 768px"
-          priority
-          className="aspect-[4/3] w-full rounded-lg sm:aspect-[16/9]"
-        />
-
+        {/* Nombre primero, arriba de todo: el resto de la página se organiza debajo, imagen + ingredientes lado a lado y recién después la preparación. */}
         <header className="flex flex-col gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Receta</p>
@@ -50,36 +43,56 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
           </div>
         </header>
 
-        <div className="grid gap-6 md:grid-cols-2 md:items-start">
-          <section className="rounded-lg bg-surface p-5">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
-              <ListChecks className="h-5 w-5 text-blue-light" />
+        {/* Imagen + ingredientes lado a lado siempre, incluso en mobile — a pedido, calcando el boceto tal cual. */}
+        <div className="flex items-start gap-4">
+          <ImagenReceta
+            src={receta.imagenUrl}
+            alt={receta.imagenUrl ? receta.nombre : ""}
+            sizes="(max-width: 640px) 40vw, 10rem"
+            priority
+            className="aspect-square w-2/5 max-w-40 shrink-0 rounded-lg"
+          />
+          <section className="min-w-0 flex-1">
+            <h2 className="flex items-center gap-2 text-base font-extrabold text-ink sm:text-lg">
+              <ListChecks className="h-4 w-4 shrink-0 text-blue-light sm:h-5 sm:w-5" />
               Ingredientes
             </h2>
-            <ul className="mt-4 flex flex-col gap-3">
+            <ul className="mt-3 flex flex-col gap-2">
               {receta.ingredientes.map((ingrediente) => (
-                <li key={ingrediente.id} className="flex items-start gap-2.5 text-sm text-body">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-blue-light" />
+                <li key={ingrediente.id} className="flex items-start gap-2 text-sm text-body">
+                  <span aria-hidden="true" className="mt-[0.45rem] h-1 w-1 shrink-0 rounded-full bg-blue-light" />
                   {ingrediente.nombre}
                 </li>
               ))}
             </ul>
           </section>
-
-          <section className="rounded-lg border border-surface-high p-5">
-            <h2 className="text-lg font-extrabold text-ink">Preparación</h2>
-            <ol className="mt-4 flex flex-col gap-4">
-              {receta.pasos.map((paso) => (
-                <li key={paso.id} className="flex items-start gap-3 text-sm text-body">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue text-xs font-extrabold text-ink">
-                    {paso.orden}
-                  </span>
-                  <span className="pt-1">{paso.descripcion}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
         </div>
+
+        <section className="rounded-lg border border-surface-high p-5">
+          <h2 className="text-lg font-extrabold text-ink">Preparación</h2>
+          <ol className="mt-4 flex flex-col gap-4">
+            {receta.pasos.map((paso) => (
+              <li key={paso.id} className="flex items-start gap-3 text-sm text-body">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue text-xs font-extrabold text-ink">
+                  {paso.orden}
+                </span>
+                <span className="pt-1">{paso.descripcion}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {receta.videoUrl && (
+          <a
+            href={receta.videoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-blue-light/40 px-5 text-sm font-bold text-blue-light transition-colors hover:border-blue-light hover:bg-blue-light/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+          >
+            <Play className="h-4 w-4" />
+            Ver video tutorial
+          </a>
+        )}
 
         <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
           <div>

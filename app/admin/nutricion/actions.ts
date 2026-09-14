@@ -66,11 +66,15 @@ export async function guardarRecetaAction(formData: FormData): Promise<Resultado
   const etiquetaIds = leerLista(formData, "etiquetas").filter((valor) => UUID.test(valor));
   const ingredientes = leerLista(formData, "ingredientes");
   const pasos = leerLista(formData, "pasos");
+  const videoUrl = String(formData.get("videoUrl") ?? "").trim() || null;
 
   if (nombre.length < 3) return { ok: false, error: "El nombre debe tener al menos 3 caracteres." };
   if (descripcion.length < 10) return { ok: false, error: "Agregá una descripción un poco más completa." };
   if (!(["borrador", "publicada"] as string[]).includes(estado)) {
     return { ok: false, error: "El estado no es válido." };
+  }
+  if (videoUrl && !/^https?:\/\//i.test(videoUrl)) {
+    return { ok: false, error: "El link del video tiene que empezar con http:// o https://" };
   }
   if (objetivoIds.length === 0) return { ok: false, error: "Elegí al menos un objetivo." };
   if (categoriaIds.length === 0) return { ok: false, error: "Elegí al menos una categoría." };
@@ -126,6 +130,7 @@ export async function guardarRecetaAction(formData: FormData): Promise<Resultado
     p_nombre: nombre,
     p_descripcion: descripcion,
     p_imagen_path: imagenPath,
+    p_video_url: videoUrl,
     p_estado: estado,
     p_objetivo_ids: objetivoIds,
     p_categoria_ids: categoriaIds,
