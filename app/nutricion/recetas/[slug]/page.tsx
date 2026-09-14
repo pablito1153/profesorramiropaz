@@ -48,9 +48,9 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
           <ImagenReceta
             src={receta.imagenUrl}
             alt={receta.imagenUrl ? receta.nombre : ""}
-            sizes="(max-width: 640px) 40vw, 10rem"
+            sizes="(max-width: 640px) 50vw, 24rem"
             priority
-            className="aspect-square w-2/5 max-w-40 shrink-0 rounded-lg"
+            className="aspect-square w-1/2 shrink-0 rounded-lg"
           />
           <section className="min-w-0 flex-1">
             <h2 className="flex items-center gap-2 text-base font-extrabold text-ink sm:text-lg">
