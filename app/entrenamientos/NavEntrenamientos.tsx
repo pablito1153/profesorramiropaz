@@ -179,7 +179,7 @@ function ContenidoNav({
           <Dumbbell className="h-4 w-4" />
         </span>
         <span className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
-          Entrenamientos
+          Profesor Ramiro Paz
         </span>
       </div>
 
