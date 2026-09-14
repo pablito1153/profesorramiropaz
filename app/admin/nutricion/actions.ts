@@ -147,7 +147,25 @@ export async function guardarRecetaAction(formData: FormData): Promise<Resultado
     await supabase.storage.from(BUCKET_NUTRICION).remove([imagenAnterior]);
   }
 
+  // Viene de "Formalizar" una sugerencia (ver FormularioReceta): la receta ya
+  // se creó bien, así que un fallo acá no debería impedir terminar el
+  // guardado — a lo sumo la sugerencia queda pendiente y se puede formalizar
+  // de nuevo (el segundo intento crearía una receta duplicada, pero eso el
+  // admin lo nota enseguida en la biblioteca).
+  const sugerenciaId = String(formData.get("sugerenciaId") ?? "").trim();
+  if (sugerenciaId && UUID.test(sugerenciaId)) {
+    const { error: errorSugerencia } = await supabase
+      .from("nutricion_sugerencias")
+      .update({ estado: "aceptada", receta_id: id, revisada_en: new Date().toISOString() })
+      .eq("id", sugerenciaId)
+      .eq("estado", "pendiente");
+    if (errorSugerencia) {
+      console.error("[nutricion] marcar sugerencia aceptada:", errorSugerencia.message);
+    }
+  }
+
   revalidarNutricion();
+  revalidatePath("/admin/nutricion/sugerencias");
   return { ok: true, id };
 }
 

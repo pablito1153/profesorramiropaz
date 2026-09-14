@@ -5,7 +5,7 @@ import { Check, Loader2, Search, Utensils } from "lucide-react";
 import type { CategoriaNutricion, RecetaNutricion } from "@/lib/nutricion";
 import { normalizarTexto } from "@/lib/texto";
 import { ImagenReceta } from "@/components/nutricion/ImagenReceta";
-import { HojaInferior } from "./HojaInferior";
+import { HojaInferior } from "@/components/HojaInferior";
 
 const TODAS = "todas";
 /** Chips de etiqueta visibles antes de "+N más" — más de esto y la mayoría queda escondida detrás de un scroll horizontal sin ninguna señal de que existen. */

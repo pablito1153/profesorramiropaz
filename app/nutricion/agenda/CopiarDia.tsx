@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { fechaCorta } from "@/lib/fecha";
-import { HojaInferior } from "./HojaInferior";
+import { HojaInferior } from "@/components/HojaInferior";
 import { CalendarioMes } from "./CalendarioMes";
 
 /**

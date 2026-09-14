@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   ArrowUp,
   ImagePlus,
+  Lightbulb,
   Loader2,
   Plus,
   Save,
@@ -29,20 +30,33 @@ const CAMPO = "hover-field w-full rounded-md bg-surface-high px-3 py-3 text-sm t
 export function FormularioReceta({
   catalogos,
   receta,
+  prellenado,
+  sugerenciaId,
+  sugerenciaAlumno,
 }: {
   catalogos: CatalogosNutricion;
   receta?: RecetaNutricion;
+  /** Datos de una sugerencia de alumno para arrancar una receta nueva ya con algo cargado — solo tiene efecto si `receta` no viene (no se usa al editar una existente). */
+  prellenado?: { nombre: string; ingredientes: string[]; pasos: string[] };
+  /** Si viene de "Formalizar" una sugerencia: al guardar, además de crear la receta, marca esa sugerencia como aceptada y la enlaza — ver guardarRecetaAction. */
+  sugerenciaId?: string;
+  /** Nombre del alumno que la sugirió, solo para mostrar de dónde salió este prellenado. */
+  sugerenciaAlumno?: string;
 }) {
   const router = useRouter();
   const inputImagen = useRef<HTMLInputElement>(null);
-  const [nombre, setNombre] = useState(receta?.nombre ?? "");
+  const [nombre, setNombre] = useState(receta?.nombre ?? prellenado?.nombre ?? "");
   const [descripcion, setDescripcion] = useState(receta?.descripcion ?? "");
   const [estado, setEstado] = useState<EstadoReceta>(receta?.estado ?? "borrador");
   const [objetivos, setObjetivos] = useState(receta?.objetivos.map((item) => item.id) ?? []);
   const [categorias, setCategorias] = useState(receta?.categorias.map((item) => item.id) ?? []);
   const [etiquetas, setEtiquetas] = useState(receta?.etiquetas.map((item) => item.id) ?? []);
-  const [ingredientes, setIngredientes] = useState(receta?.ingredientes.map((item) => item.nombre) ?? [""]);
-  const [pasos, setPasos] = useState(receta?.pasos.map((item) => item.descripcion) ?? [""]);
+  const [ingredientes, setIngredientes] = useState(
+    receta?.ingredientes.map((item) => item.nombre) ?? (prellenado?.ingredientes.length ? prellenado.ingredientes : [""]),
+  );
+  const [pasos, setPasos] = useState(
+    receta?.pasos.map((item) => item.descripcion) ?? (prellenado?.pasos.length ? prellenado.pasos : [""]),
+  );
   const [archivo, setArchivo] = useState<File | null>(null);
   const [quitarImagen, setQuitarImagen] = useState(false);
   const [previewArchivo, setPreviewArchivo] = useState<string | null>(null);
@@ -78,6 +92,7 @@ export function FormularioReceta({
         datos.set("ingredientes", JSON.stringify(ingredientes));
         datos.set("pasos", JSON.stringify(pasos));
         datos.set("quitarImagen", String(quitarImagen));
+        if (sugerenciaId) datos.set("sugerenciaId", sugerenciaId);
 
         if (archivo) {
           const comprimida = await comprimirImagen(archivo, 1600, 0.84);
@@ -109,6 +124,13 @@ export function FormularioReceta({
           {guardando ? "Guardando…" : "Guardar receta"}
         </button>
       </div>
+
+      {sugerenciaId && (
+        <div className="flex items-center gap-2 rounded-md border border-blue-light/30 bg-blue-light/10 px-3 py-2.5 text-sm text-blue-light">
+          <Lightbulb className="h-4 w-4 shrink-0" />
+          Prellenado desde la sugerencia{sugerenciaAlumno ? ` de ${sugerenciaAlumno}` : ""}. Completá lo que falte y guardá para publicarla.
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="flex items-start justify-between gap-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-3 text-sm text-danger">

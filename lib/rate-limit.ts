@@ -70,3 +70,4 @@ export async function permitirPorIp(accion: string, max: number, ventanaSeg: num
 
 export const UNA_HORA = 3600;
 export const QUINCE_MINUTOS = 900;
+export const UN_MINUTO = 60;

@@ -5,11 +5,12 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 
 /**
- * Bottom sheet compartido por el selector de receta y "Copiar comidas":
- * mismo backdrop + Escape-para-cerrar que `ModalNav`
- * (app/entrenamientos/NavEntrenamientos.tsx) y `useConfirm`, pero deslizando
- * desde abajo con esquinas redondeadas arriba — el patrón que pide el pedido
- * para elegir cosas en mobile, en vez del modal centrado que ya usa el nav.
+ * Bottom sheet compartido — mismo backdrop + Escape-para-cerrar que
+ * `ModalNav` (app/entrenamientos/NavEntrenamientos.tsx) y `useConfirm`, pero
+ * deslizando desde abajo con esquinas redondeadas arriba, para elegir o
+ * completar cosas chicas en mobile en vez de un modal centrado. Usado por
+ * el selector de receta y "Copiar comidas" de la Agenda de Nutrición, y por
+ * "Sugerir una receta".
  */
 export function HojaInferior({
   abierto,

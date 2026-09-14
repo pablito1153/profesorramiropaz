@@ -5,6 +5,7 @@ import { Search, Utensils } from "lucide-react";
 import type { CategoriaNutricion, RecetaNutricion } from "@/lib/nutricion";
 import { normalizarTexto } from "@/lib/texto";
 import { RecetaCard } from "@/components/nutricion/RecetaCard";
+import { SugerirReceta } from "./SugerirReceta";
 
 const TODAS = "todas";
 
@@ -76,6 +77,8 @@ export function ExploradorRecetas({
           </p>
         </div>
       )}
+
+      <SugerirReceta />
     </div>
   );
 }

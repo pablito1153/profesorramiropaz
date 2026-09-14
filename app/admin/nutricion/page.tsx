@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LogOut, Plus } from "lucide-react";
+import { Lightbulb, LogOut, Plus } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
 import { listarCatalogosNutricion, listarRecetasAdmin } from "@/lib/nutricion";
+import { contarSugerenciasPendientes } from "@/lib/nutricion-sugerencias";
 import { logout } from "@/app/admin/login/actions";
 import { PanelRecetas } from "./PanelRecetas";
 
@@ -10,9 +11,10 @@ export default async function AdminNutricionPage() {
   const admin = await getAdminActual();
   if (!admin) redirect("/admin/login");
 
-  const [catalogos, recetas] = await Promise.all([
+  const [catalogos, recetas, sugerenciasPendientes] = await Promise.all([
     listarCatalogosNutricion(),
     listarRecetasAdmin(),
+    contarSugerenciasPendientes(),
   ]);
 
   return (
@@ -31,9 +33,20 @@ export default async function AdminNutricionPage() {
               </button>
             </form>
           </div>
-          <Link href="/admin/nutricion/nueva" className="glow-blue flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-blue px-5 text-sm font-bold text-ink transition-transform hover:-translate-y-0.5 sm:w-fit sm:self-end">
-            <Plus className="h-4 w-4" />Nueva receta
-          </Link>
+          <div className="flex flex-col gap-2 sm:flex-row sm:self-end">
+            <Link href="/admin/nutricion/sugerencias" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-surface-high px-5 text-sm font-bold text-body transition-colors hover:border-blue-light hover:text-blue-light sm:w-fit">
+              <Lightbulb className="h-4 w-4" />
+              Sugerencias
+              {sugerenciasPendientes > 0 && (
+                <span className="glow-blue flex h-5 min-w-5 items-center justify-center rounded-full bg-blue px-1 text-xs font-bold text-ink">
+                  {sugerenciasPendientes}
+                </span>
+              )}
+            </Link>
+            <Link href="/admin/nutricion/nueva" className="glow-blue flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-blue px-5 text-sm font-bold text-ink transition-transform hover:-translate-y-0.5 sm:w-fit">
+              <Plus className="h-4 w-4" />Nueva receta
+            </Link>
+          </div>
         </header>
 
         <PanelRecetas recetasIniciales={recetas} objetivos={catalogos.objetivos} categorias={catalogos.categorias} />
