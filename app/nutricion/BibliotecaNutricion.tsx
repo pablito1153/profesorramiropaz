@@ -118,6 +118,8 @@ export function BibliotecaNutricion({
                           className="object-cover"
                         />
                       )}
+                      {/* Negro parejo al 30% entre la foto y el gradiente de marca: sin esto el texto claro se perdía contra las partes más brillantes de la foto. */}
+                      {imagen && <span aria-hidden="true" className="absolute inset-0 bg-black/30" />}
                       {/* Siempre abajo a la izquierda, donde vive el nombre del objetivo: las 4 fotos tienen el plato (el foco) a la derecha, así que el gradiente no puede alternar de lado sin terminar tapando la comida en vez de darle fondo al texto. */}
                       <span
                         className={`absolute inset-0 ${
