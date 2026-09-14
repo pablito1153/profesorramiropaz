@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -21,6 +22,14 @@ const ICONOS: Record<string, LucideIcon> = {
   "ganar-masa-muscular": Dumbbell,
   definicion: ScanLine,
   mantenimiento: RefreshCw,
+};
+
+/** Fotos de fondo de cada tarjeta de objetivo — public/objetivos/, comprimidas a WebP. Fijas por slug, no vienen de la base: los 4 objetivos son datos de semilla, no algo que el admin cree/edite. */
+const IMAGENES: Record<string, string> = {
+  "bajar-de-peso": "/objetivos/bajar-de-peso.webp",
+  "ganar-masa-muscular": "/objetivos/ganar-masa-muscular.webp",
+  definicion: "/objetivos/definicion.webp",
+  mantenimiento: "/objetivos/mantenimiento.webp",
 };
 
 export function BibliotecaNutricion({
@@ -86,17 +95,28 @@ export function BibliotecaNutricion({
               <div className="grid grid-cols-2 gap-3">
                 {objetivos.map((objetivo, indice) => {
                   const Icono = ICONOS[objetivo.slug] ?? Utensils;
+                  const imagen = IMAGENES[objetivo.slug];
                   return (
                     <Link
                       key={objetivo.id}
                       href={`/nutricion/objetivos/${objetivo.slug}`}
                       className="group relative flex min-h-40 overflow-hidden rounded-lg border border-surface-high bg-surface p-4 outline-none transition-all hover:-translate-y-0.5 hover:border-blue-light focus-visible:ring-2 focus-visible:ring-blue-light"
                     >
+                      {imagen && (
+                        <Image
+                          src={imagen}
+                          alt=""
+                          fill
+                          sizes="(max-width: 640px) 50vw, 260px"
+                          className="object-cover"
+                        />
+                      )}
+                      {/* Siempre abajo a la izquierda, donde vive el nombre del objetivo: las 4 fotos tienen el plato (el foco) a la derecha, así que el gradiente no puede alternar de lado sin terminar tapando la comida en vez de darle fondo al texto. */}
                       <span
-                        className={`absolute inset-0 opacity-80 ${
+                        className={`absolute inset-0 ${
                           indice % 2 === 0
-                            ? "bg-[radial-gradient(circle_at_90%_10%,rgb(201_23_37_/_32%),transparent_55%)]"
-                            : "bg-[radial-gradient(circle_at_10%_90%,rgb(237_100_110_/_22%),transparent_58%)]"
+                            ? "bg-[radial-gradient(circle_at_10%_90%,rgb(201_23_37_/_38%),transparent_62%)]"
+                            : "bg-[radial-gradient(circle_at_10%_90%,rgb(237_100_110_/_30%),transparent_62%)]"
                         }`}
                       />
                       <span className="relative flex w-full flex-col justify-between gap-6">
