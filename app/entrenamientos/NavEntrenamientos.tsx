@@ -126,16 +126,19 @@ export function NavEntrenamientos({
           pathname={pathname}
           alumno={alumno}
           hayMensaje={Boolean(mensajePeriodo)}
+          mostrarNavPrincipal
           onAbrirModal={abrirModal}
           onNavegar={() => {}}
         />
       </nav>
 
+      {/* Sin Entrenamiento/Historial/Nutrición: en mobile ya están en el dock inferior (NavegacionInferior), este drawer es solo para lo que no vive ahí. */}
       <DrawerMobile abierto={mobileAbierto} onCerrar={() => setMobileAbierto(false)}>
         <ContenidoNav
           pathname={pathname}
           alumno={alumno}
           hayMensaje={Boolean(mensajePeriodo)}
+          mostrarNavPrincipal={false}
           onAbrirModal={abrirModal}
           onNavegar={() => setMobileAbierto(false)}
         />
@@ -155,20 +158,26 @@ export function NavEntrenamientos({
 
 /**
  * Cuerpo del nav — marca arriba, items, nombre/email + "Cerrar sesión"
- * abajo — compartido tal cual entre la sidebar de desktop y el drawer de
- * mobile (a pedido: "usa exactamente la misma navbar"), para que ambas
- * queden visualmente idénticas y no haya dos versiones para mantener.
+ * abajo — compartido entre la sidebar de desktop y el drawer de mobile para
+ * que las dos queden visualmente idénticas y no haya dos versiones para
+ * mantener. Solo difieren en `mostrarNavPrincipal`: en mobile las tres
+ * secciones principales (Entrenamiento/Historial/Nutrición) ya están en el
+ * dock inferior, así que el drawer del hamburguesa se achica a lo que no
+ * está ahí (Mensaje del profe, Mis datos, Cambiar contraseña) en vez de
+ * duplicarlas; en desktop, sin dock, la sidebar las sigue mostrando todas.
  */
 function ContenidoNav({
   pathname,
   alumno,
   hayMensaje,
+  mostrarNavPrincipal,
   onAbrirModal,
   onNavegar,
 }: {
   pathname: string;
   alumno: { nombre: string; email: string };
   hayMensaje: boolean;
+  mostrarNavPrincipal: boolean;
   onAbrirModal: (cual: ModalAbierto) => void;
   onNavegar: () => void;
 }) {
@@ -187,6 +196,7 @@ function ContenidoNav({
         <ItemsNav
           pathname={pathname}
           hayMensaje={hayMensaje}
+          mostrarNavPrincipal={mostrarNavPrincipal}
           onAbrirModal={onAbrirModal}
           onNavegar={onNavegar}
         />
@@ -206,11 +216,14 @@ function ContenidoNav({
 function ItemsNav({
   pathname,
   hayMensaje,
+  mostrarNavPrincipal,
   onAbrirModal,
   onNavegar,
 }: {
   pathname: string;
   hayMensaje: boolean;
+  /** Entrenamiento/Historial/Nutrición: en mobile ya están en el dock inferior, no se repiten acá. */
+  mostrarNavPrincipal: boolean;
   onAbrirModal: (cual: ModalAbierto) => void;
   onNavegar: () => void;
 }) {
@@ -226,30 +239,34 @@ function ItemsNav({
           Mensaje del profe
         </button>
       )}
-      <Link
-        href="/entrenamientos"
-        onClick={onNavegar}
-        className={ITEM_CLASE(pathname === "/entrenamientos")}
-      >
-        <Dumbbell className="h-4 w-4 shrink-0" />
-        Entrenamiento
-      </Link>
-      <Link
-        href="/entrenamientos/historial"
-        onClick={onNavegar}
-        className={ITEM_CLASE(pathname === "/entrenamientos/historial")}
-      >
-        <History className="h-4 w-4 shrink-0" />
-        Historial
-      </Link>
-      <Link
-        href="/nutricion"
-        onClick={onNavegar}
-        className={ITEM_CLASE(pathname.startsWith("/nutricion"))}
-      >
-        <Salad className="h-4 w-4 shrink-0" />
-        Nutrición
-      </Link>
+      {mostrarNavPrincipal && (
+        <>
+          <Link
+            href="/entrenamientos"
+            onClick={onNavegar}
+            className={ITEM_CLASE(pathname === "/entrenamientos")}
+          >
+            <Dumbbell className="h-4 w-4 shrink-0" />
+            Entrenamiento
+          </Link>
+          <Link
+            href="/entrenamientos/historial"
+            onClick={onNavegar}
+            className={ITEM_CLASE(pathname === "/entrenamientos/historial")}
+          >
+            <History className="h-4 w-4 shrink-0" />
+            Historial
+          </Link>
+          <Link
+            href="/nutricion"
+            onClick={onNavegar}
+            className={ITEM_CLASE(pathname.startsWith("/nutricion"))}
+          >
+            <Salad className="h-4 w-4 shrink-0" />
+            Nutrición
+          </Link>
+        </>
+      )}
       <Link
         href="/entrenamientos/cuestionario"
         onClick={onNavegar}
