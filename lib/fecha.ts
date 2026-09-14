@@ -203,6 +203,25 @@ export function rangoMes(anio: number, mes: number): { desde: string; hasta: str
   return { desde: `${anio}-${mm}-01`, hasta: `${anio}-${mm}-${String(ultimoDia).padStart(2, "0")}` };
 }
 
+/** "YYYY-MM" de un año y mes (1-12) — clave del cache de la Agenda de Nutrición, un mes calendario a la vez. */
+export function claveMes(anio: number, mes: number): string {
+  return `${anio}-${String(mes).padStart(2, "0")}`;
+}
+
+/**
+ * Los 7 días (lunes a domingo, misma convención que `construirGrillaMes`) de
+ * la semana que contiene `fecha`. Usado por la vista semanal de la Agenda de
+ * Nutrición — a diferencia de la grilla mensual, acá no hay relleno: los 7
+ * días siempre son "reales", aunque puedan pertenecer a dos meses distintos
+ * (ej. la semana del 31 de agosto al 6 de septiembre).
+ */
+export function diasDeLaSemana(fecha: string): string[] {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  const base = new Date(anio, mes - 1, dia);
+  const offset = (base.getDay() + 6) % 7; // días desde el lunes de esa semana
+  return Array.from({ length: 7 }, (_, i) => fechaISO(new Date(anio, mes - 1, dia - offset + i)));
+}
+
 export type CeldaCalendario = { fecha: string; delMesActual: boolean };
 
 /**

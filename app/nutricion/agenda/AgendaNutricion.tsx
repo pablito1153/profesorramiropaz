@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { AlertCircle, Copy, ImageOff, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { CategoriaNutricion, RecetaNutricion } from "@/lib/nutricion";
-import { diaLargo, fechaCorta } from "@/lib/fecha";
+import { claveMes, diaLargo, diasDeLaSemana, fechaCorta, fechaISO } from "@/lib/fecha";
 import { vibrar } from "@/lib/haptics";
 import { useConfirm } from "@/components/useConfirm";
 import { SuccessToast } from "@/components/SuccessToast";
@@ -12,49 +12,53 @@ import { ImagenReceta } from "@/components/nutricion/ImagenReceta";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
 import { copiarDiaAgendaAction, eliminarComidaAgendaAction, guardarComidaAgendaAction, obtenerAgendaMesAction } from "./actions";
 import { CalendarioMes } from "./CalendarioMes";
+import { CalendarioSemana } from "./CalendarioSemana";
 import { SelectorReceta } from "./SelectorReceta";
 import { CopiarDia } from "./CopiarDia";
 
-/** "YYYY-MM" a partir de un año y mes (1-12), o de una fecha "YYYY-MM-DD". */
-function claveMes(anio: number, mes: number): string {
-  return `${anio}-${String(mes).padStart(2, "0")}`;
-}
-
+type Vista = "semana" | "mes";
 type SheetSelector = { fecha: string; categoria: CategoriaNutricion; comidaExistente?: ComidaAgenda };
 type Toast = { titulo: string; descripcion: string };
 
+/** Meses ("YYYY-MM") que hace falta tener cargados para mostrar `vista` centrada en `foco`. */
+function clavesNecesarias(vista: Vista, foco: string): string[] {
+  if (vista === "mes") {
+    return [claveMes(Number(foco.slice(0, 4)), Number(foco.slice(5, 7)))];
+  }
+  return [...new Set(diasDeLaSemana(foco).map((f) => f.slice(0, 7)))];
+}
+
 /**
- * Orquesta toda la pantalla de Agenda: calendario mensual + detalle del día
- * + selector de receta + copiar comidas. El mes se trae una única vez por
- * mes visitado (`cache`, keyed por "YYYY-MM") — cambiar de día nunca dispara
- * una consulta nueva, sólo lee de lo que ya está en memoria.
+ * Orquesta toda la pantalla de Agenda: toggle Semana/Mes + calendario +
+ * detalle del día + selector de receta + copiar comidas. `fechaFoco` es la
+ * única ancla de navegación (para el mes o la semana que se está mirando);
+ * `cache` guarda cada mes calendario ya traído (keyed por "YYYY-MM") y nunca
+ * se vuelve a pedir — cambiar de día, o alternar entre las dos vistas sin
+ * salir del rango ya cargado, no dispara ninguna consulta nueva.
  */
 export function AgendaNutricion({
   categorias,
   recetas,
-  anioInicial,
-  mesInicial,
-  comidasIniciales,
+  comidasInicialesPorMes,
   hoy,
 }: {
   categorias: CategoriaNutricion[];
   recetas: RecetaNutricion[];
-  anioInicial: number;
-  mesInicial: number;
-  comidasIniciales: ComidaAgenda[];
+  comidasInicialesPorMes: { clave: string; comidas: ComidaAgenda[] }[];
   hoy: string;
 }) {
-  const [anio, setAnio] = useState(anioInicial);
-  const [mes, setMes] = useState(mesInicial);
+  const [vista, setVista] = useState<Vista>("semana");
+  const [fechaFoco, setFechaFoco] = useState(hoy);
   const [cache, setCache] = useState<Map<string, ComidaAgenda[]>>(
-    () => new Map([[claveMes(anioInicial, mesInicial), comidasIniciales]]),
+    () => new Map(comidasInicialesPorMes.map(({ clave, comidas }) => [clave, comidas])),
   );
   const [cargandoMes, setCargandoMes] = useState(false);
   const [errorMes, setErrorMes] = useState<string | null>(null);
 
-  const [fechaSeleccionada, setFechaSeleccionada] = useState<string | null>(
-    hoy.startsWith(claveMes(anioInicial, mesInicial)) ? hoy : null,
-  );
+  // El día de hoy siempre está en el rango inicial (la semana que lo
+  // contiene se carga entera al montar, ver page.tsx), así que arrancar
+  // seleccionado no depende de en qué mes/semana caiga.
+  const [fechaSeleccionada, setFechaSeleccionada] = useState<string | null>(hoy);
 
   const [sheetSelector, setSheetSelector] = useState<SheetSelector | null>(null);
   const [guardandoSeleccion, setGuardandoSeleccion] = useState(false);
@@ -66,16 +70,20 @@ export function AgendaNutricion({
 
   const { confirm, dialog: dialogoConfirmar } = useConfirm();
 
+  // Mapa global (todos los meses cargados hasta ahora, no sólo el visible):
+  // así una semana que cruza dos meses, o alternar de vista, siempre lee de
+  // acá sin tener que fusionar nada aparte.
   const comidasPorDia = useMemo(() => {
-    const comidasDelMes = cache.get(claveMes(anio, mes)) ?? [];
     const mapa = new Map<string, ComidaAgenda[]>();
-    for (const comida of comidasDelMes) {
-      const lista = mapa.get(comida.fecha) ?? [];
-      lista.push(comida);
-      mapa.set(comida.fecha, lista);
+    for (const lista of cache.values()) {
+      for (const comida of lista) {
+        const arr = mapa.get(comida.fecha) ?? [];
+        arr.push(comida);
+        mapa.set(comida.fecha, arr);
+      }
     }
     return mapa;
-  }, [cache, anio, mes]);
+  }, [cache]);
 
   const diasConComida = useMemo(() => new Set(comidasPorDia.keys()), [comidasPorDia]);
 
@@ -90,20 +98,44 @@ export function AgendaNutricion({
     return mapa;
   }, [comidasPorDia, fechaSeleccionada]);
 
-  async function cargarMesSiHaceFalta(a: number, m: number) {
-    if (cache.has(claveMes(a, m))) return;
+  async function asegurarMesesCargados(claves: string[]) {
+    const faltantes = claves.filter((clave) => !cache.has(clave));
+    if (faltantes.length === 0) return;
+
     setCargandoMes(true);
     setErrorMes(null);
-    const res = await obtenerAgendaMesAction(a, m);
+    const resultados = await Promise.all(
+      faltantes.map(async (clave) => {
+        const [a, m] = clave.split("-").map(Number);
+        return { clave, res: await obtenerAgendaMesAction(a, m) };
+      }),
+    );
     setCargandoMes(false);
-    if (!res.ok) {
-      setErrorMes(res.error);
+
+    const fallo = resultados.find((r) => !r.res.ok);
+    if (fallo && !fallo.res.ok) {
+      setErrorMes(fallo.res.error);
       return;
     }
-    setCache((prev) => new Map(prev).set(claveMes(a, m), res.comidas));
+    setCache((prev) => {
+      const copia = new Map(prev);
+      for (const { clave, res } of resultados) {
+        if (res.ok) copia.set(clave, res.comidas);
+      }
+      return copia;
+    });
+  }
+
+  function moverFoco(nuevaFecha: string, vistaDestino: Vista = vista) {
+    setFechaFoco(nuevaFecha);
+    setFechaSeleccionada(null);
+    setErrorAccion(null);
+    void asegurarMesesCargados(clavesNecesarias(vistaDestino, nuevaFecha));
   }
 
   function cambiarMes(delta: -1 | 1) {
+    const anio = Number(fechaFoco.slice(0, 4));
+    const mes = Number(fechaFoco.slice(5, 7));
     let nuevoMes = mes + delta;
     let nuevoAnio = anio;
     if (nuevoMes < 1) {
@@ -113,11 +145,18 @@ export function AgendaNutricion({
       nuevoMes = 1;
       nuevoAnio += 1;
     }
-    setAnio(nuevoAnio);
-    setMes(nuevoMes);
-    setFechaSeleccionada(null);
-    setErrorAccion(null);
-    void cargarMesSiHaceFalta(nuevoAnio, nuevoMes);
+    moverFoco(`${nuevoAnio}-${String(nuevoMes).padStart(2, "0")}-01`);
+  }
+
+  function cambiarSemana(delta: -1 | 1) {
+    const [a, m, d] = fechaFoco.split("-").map(Number);
+    moverFoco(fechaISO(new Date(a, m - 1, d + delta * 7)));
+  }
+
+  function cambiarVista(nueva: Vista) {
+    if (nueva === vista) return;
+    setVista(nueva);
+    void asegurarMesesCargados(clavesNecesarias(nueva, fechaFoco));
   }
 
   function abrirSelector(categoria: CategoriaNutricion, comidaExistente?: ComidaAgenda) {
@@ -228,17 +267,48 @@ export function AgendaNutricion({
         </div>
       )}
 
+      <div className="flex justify-center">
+        <div role="tablist" aria-label="Vista de la agenda" className="inline-flex gap-1 rounded-lg bg-surface p-1">
+          {(["semana", "mes"] as const).map((opcion) => (
+            <button
+              key={opcion}
+              type="button"
+              role="tab"
+              aria-selected={vista === opcion}
+              onClick={() => cambiarVista(opcion)}
+              className={`rounded-md px-6 py-2 text-sm font-bold capitalize outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-light ${
+                vista === opcion ? "bg-blue text-ink" : "text-muted hover:text-ink"
+              }`}
+            >
+              {opcion}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="rounded-lg bg-surface p-4">
-        <CalendarioMes
-          anio={anio}
-          mes={mes}
-          hoy={hoy}
-          fechaSeleccionada={fechaSeleccionada}
-          diasConComida={diasConComida}
-          onSeleccionar={setFechaSeleccionada}
-          onCambiarMes={cambiarMes}
-          cargando={cargandoMes}
-        />
+        {vista === "semana" ? (
+          <CalendarioSemana
+            fechaFoco={fechaFoco}
+            hoy={hoy}
+            fechaSeleccionada={fechaSeleccionada}
+            diasConComida={diasConComida}
+            onSeleccionar={setFechaSeleccionada}
+            onCambiarSemana={cambiarSemana}
+            cargando={cargandoMes}
+          />
+        ) : (
+          <CalendarioMes
+            anio={Number(fechaFoco.slice(0, 4))}
+            mes={Number(fechaFoco.slice(5, 7))}
+            hoy={hoy}
+            fechaSeleccionada={fechaSeleccionada}
+            diasConComida={diasConComida}
+            onSeleccionar={setFechaSeleccionada}
+            onCambiarMes={cambiarMes}
+            cargando={cargandoMes}
+          />
+        )}
       </div>
 
       {errorAccion && (

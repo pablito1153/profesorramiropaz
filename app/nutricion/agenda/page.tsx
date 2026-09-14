@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { listarCatalogosNutricion, listarRecetasPublicadas } from "@/lib/nutricion";
 import { listarAgendaRango } from "@/lib/nutricion-agenda";
-import { hoyArgentina, fechaISO, rangoMes } from "@/lib/fecha";
+import { hoyArgentina, fechaISO, diasDeLaSemana, rangoMes } from "@/lib/fecha";
 import { DisclaimerNutricion } from "@/components/nutricion/DisclaimerNutricion";
 import { TabsNutricion } from "../TabsNutricion";
 import { AgendaNutricion } from "./AgendaNutricion";
@@ -12,14 +12,28 @@ export default async function AgendaNutricionPage() {
   if (!alumno || !alumno.activo) redirect("/entrenamientos");
 
   const hoy = hoyArgentina();
-  const anio = hoy.getFullYear();
-  const mes = hoy.getMonth() + 1;
-  const { desde, hasta } = rangoMes(anio, mes);
+  const hoyISO = fechaISO(hoy);
 
-  const [catalogos, recetas, comidas] = await Promise.all([
-    listarCatalogosNutricion(),
-    listarRecetasPublicadas(),
-    listarAgendaRango(desde, hasta),
+  // La vista por defecto es la semana actual, que puede pisar dos meses
+  // (ej. la semana del 31 de agosto al 6 de septiembre). Se traen todos los
+  // meses que esa semana toca — casi siempre uno solo — para que la Agenda
+  // arranque sin tener que pedir nada más apenas se monta.
+  const clavesMeses = [...new Set(diasDeLaSemana(hoyISO).map((f) => f.slice(0, 7)))];
+
+  const catalogosPromise = listarCatalogosNutricion();
+  const recetasPromise = listarRecetasPublicadas();
+  const comidasPromise = Promise.all(
+    clavesMeses.map(async (clave) => {
+      const [anio, mes] = clave.split("-").map(Number);
+      const { desde, hasta } = rangoMes(anio, mes);
+      return { clave, comidas: await listarAgendaRango(desde, hasta) };
+    }),
+  );
+
+  const [catalogos, recetas, comidasInicialesPorMes] = await Promise.all([
+    catalogosPromise,
+    recetasPromise,
+    comidasPromise,
   ]);
 
   return (
@@ -40,10 +54,8 @@ export default async function AgendaNutricionPage() {
       <AgendaNutricion
         categorias={catalogos.categorias}
         recetas={recetas}
-        anioInicial={anio}
-        mesInicial={mes}
-        comidasIniciales={comidas}
-        hoy={fechaISO(hoy)}
+        comidasInicialesPorMes={comidasInicialesPorMes}
+        hoy={hoyISO}
       />
 
       <DisclaimerNutricion />

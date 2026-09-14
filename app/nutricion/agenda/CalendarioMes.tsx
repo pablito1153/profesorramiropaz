@@ -2,15 +2,14 @@
 
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { construirGrillaMes, MESES } from "@/lib/fecha";
-
-const INICIALES_DIAS = ["L", "M", "M", "J", "V", "S", "D"];
+import { DiaCalendario, INICIALES_DIAS } from "./DiaCalendario";
 
 /**
- * Calendario mensual reutilizado tanto por la Agenda (pantalla principal)
- * como por el selector de destino de "Copiar comidas": grilla de 7 columnas
- * hecha a mano (sin librería, ver lib/fecha.ts), hoy resaltado, punto en los
- * días con comidas cargadas. Los días de meses lindantes (relleno de semana)
- * se muestran atenuados y no son clickeables — mantiene la navegación simple:
+ * Calendario mensual reutilizado tanto por la Agenda (vista "Mes") como por
+ * el selector de destino de "Copiar comidas": grilla de 7 columnas hecha a
+ * mano (sin librería, ver lib/fecha.ts), hoy resaltado, punto en los días
+ * con comidas cargadas. Los días de meses lindantes (relleno de semana) se
+ * muestran atenuados y no son clickeables — mantiene la navegación simple:
  * para ver ese día hay que cambiar de mes con las flechas.
  */
 export function CalendarioMes({
@@ -70,43 +69,18 @@ export function CalendarioMes({
       </div>
 
       <div className="grid grid-cols-7 gap-1">
-        {celdas.map((celda) => {
-          const diaNumero = Number(celda.fecha.slice(-2));
-          const esHoy = celda.fecha === hoy;
-          const seleccionado = celda.fecha === fechaSeleccionada;
-          const tieneComida = diasConComida.has(celda.fecha);
-          const deshabilitado = !celda.delMesActual || celda.fecha === fechaDeshabilitada;
-
-          return (
-            <button
-              key={celda.fecha}
-              type="button"
-              disabled={deshabilitado}
-              onClick={() => onSeleccionar(celda.fecha)}
-              aria-current={esHoy ? "date" : undefined}
-              aria-pressed={seleccionado}
-              className={`relative flex aspect-square flex-col items-center justify-center gap-0.5 rounded-md text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
-                !celda.delMesActual
-                  ? "text-muted/30"
-                  : seleccionado
-                    ? "glow-blue bg-blue text-ink"
-                    : esHoy
-                      ? "text-blue-light ring-1 ring-inset ring-blue-light"
-                      : celda.fecha === fechaDeshabilitada
-                        ? "text-muted/40"
-                        : "text-body hover:bg-surface-high hover:text-ink"
-              }`}
-            >
-              {diaNumero}
-              {tieneComida && celda.delMesActual && (
-                <span
-                  aria-hidden="true"
-                  className={`absolute bottom-1 h-1 w-1 rounded-full ${seleccionado ? "bg-ink" : "bg-blue-light"}`}
-                />
-              )}
-            </button>
-          );
-        })}
+        {celdas.map((celda) => (
+          <DiaCalendario
+            key={celda.fecha}
+            fecha={celda.fecha}
+            esHoy={celda.fecha === hoy}
+            seleccionado={celda.fecha === fechaSeleccionada}
+            tieneComida={celda.delMesActual && diasConComida.has(celda.fecha)}
+            atenuado={!celda.delMesActual}
+            deshabilitado={celda.fecha === fechaDeshabilitada}
+            onSeleccionar={onSeleccionar}
+          />
+        ))}
       </div>
     </div>
   );
