@@ -16,7 +16,6 @@ export function DiaCalendario({
   tieneComida,
   atenuado = false,
   deshabilitado = false,
-  alto = false,
   onSeleccionar,
 }: {
   fecha: string;
@@ -26,8 +25,6 @@ export function DiaCalendario({
   /** Días de relleno de meses lindantes en la vista mensual: se ven pero no se pueden tocar. */
   atenuado?: boolean;
   deshabilitado?: boolean;
-  /** La vista semanal tiene una sola fila y puede darle más alto a cada celda que la grilla mensual. */
-  alto?: boolean;
   onSeleccionar: (fecha: string) => void;
 }) {
   const diaNumero = Number(fecha.slice(-2));
@@ -39,9 +36,7 @@ export function DiaCalendario({
       onClick={() => onSeleccionar(fecha)}
       aria-current={esHoy ? "date" : undefined}
       aria-pressed={seleccionado}
-      className={`relative flex flex-col items-center justify-center gap-0.5 rounded-md text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
-        alto ? "py-3" : "aspect-square"
-      } ${
+      className={`relative flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
         atenuado
           ? "text-muted/30"
           : seleccionado

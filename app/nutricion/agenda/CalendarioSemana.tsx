@@ -67,7 +67,6 @@ export function CalendarioSemana({
               esHoy={fecha === hoy}
               seleccionado={fecha === fechaSeleccionada}
               tieneComida={diasConComida.has(fecha)}
-              alto
               onSeleccionar={onSeleccionar}
             />
           </div>
