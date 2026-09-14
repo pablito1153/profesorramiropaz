@@ -5,11 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
+  BicepsFlexed,
   Dumbbell,
+  Heart,
   RefreshCw,
-  ScanLine,
   Search,
-  TrendingDown,
   Utensils,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -18,10 +18,17 @@ import { normalizarTexto } from "@/lib/texto";
 import { RecetaCard } from "@/components/nutricion/RecetaCard";
 
 const ICONOS: Record<string, LucideIcon> = {
-  "bajar-de-peso": TrendingDown,
-  "ganar-masa-muscular": Dumbbell,
-  definicion: ScanLine,
-  mantenimiento: RefreshCw,
+  "bajar-de-peso": Dumbbell,
+  "ganar-masa-muscular": BicepsFlexed,
+  definicion: RefreshCw,
+  mantenimiento: Heart,
+};
+
+const DESCRIPCIONES: Record<string, string> = {
+  "bajar-de-peso": "Comidas livianas, saciantes y nutritivas.",
+  "ganar-masa-muscular": "Más proteína, más energía, mejores resultados.",
+  definicion: "Mantené tu masa muscular y reducí la grasa.",
+  mantenimiento: "Salud, energía y buenos hábitos a largo plazo.",
 };
 
 /** Fotos de fondo de cada tarjeta de objetivo — public/objetivos/, comprimidas a WebP. Fijas por slug, no vienen de la base: los 4 objetivos son datos de semilla, no algo que el admin cree/edite. */
@@ -124,8 +131,15 @@ export function BibliotecaNutricion({
                           <Icono className="h-5 w-5" />
                         </span>
                         <span className="flex items-end justify-between gap-2">
-                          <span className="text-left text-sm font-extrabold leading-tight text-ink sm:text-base">
-                            {objetivo.nombre}
+                          <span className="flex min-w-0 flex-col gap-1">
+                            <span className="text-left text-sm font-extrabold leading-tight text-ink sm:text-base">
+                              {objetivo.nombre}
+                            </span>
+                            {DESCRIPCIONES[objetivo.slug] && (
+                              <span className="text-left text-xs leading-snug text-body">
+                                {DESCRIPCIONES[objetivo.slug]}
+                              </span>
+                            )}
                           </span>
                           <ArrowRight className="h-4 w-4 shrink-0 text-blue-light transition-transform group-hover:translate-x-0.5" />
                         </span>
