@@ -320,11 +320,12 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
             data-active={item.activo ? "true" : "false"}
             className="glass-button-wrap mobile-nav-glass-wrap rounded-[1rem]"
           >
+            {/* 63×48px: base h-11/w-11 (44px) +10% de alto, y +20% de ancho sobre el +20% ya pedido antes (44 × 1.2 × 1.2 ≈ 63). */}
             <Link
               href={item.href}
               aria-current={item.activo ? "page" : undefined}
               aria-label={item.etiqueta}
-              className={`glass-button mobile-nav-glass-button group ${variante} flex h-11 w-11 items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
+              className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[63px] items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
                 item.activo ? "text-ink" : "text-muted"
               }`}
             >
