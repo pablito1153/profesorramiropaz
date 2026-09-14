@@ -174,10 +174,7 @@ function ContenidoNav({
 }) {
   return (
     <>
-      <div className="flex items-center gap-2 px-5 pb-4 pt-6">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue text-ink">
-          <Dumbbell className="h-4 w-4" />
-        </span>
+      <div className="px-5 pb-6 pt-6">
         <span className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
           Profesor Ramiro Paz
         </span>
