@@ -61,7 +61,7 @@ export function CalendarioMes({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+      <div className="grid grid-cols-7 gap-1 text-center text-[0.6875rem] font-bold uppercase tracking-wide text-muted">
         {INICIALES_DIAS.map((inicial, indice) => (
           // Índice como key: son 7 letras fijas que nunca se reordenan ni cambian, sin identidad propia más allá de la posición.
           <span key={indice}>{inicial}</span>

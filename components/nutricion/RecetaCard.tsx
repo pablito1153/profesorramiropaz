@@ -21,7 +21,7 @@ export function RecetaCard({ receta }: { receta: RecetaNutricion }) {
           {receta.etiquetas.slice(0, 3).map((etiqueta) => (
             <span
               key={etiqueta.id}
-              className="rounded-full bg-surface-high px-2 py-1 text-[0.65rem] font-bold text-body"
+              className="rounded-full bg-surface-high px-2 py-1 text-[0.6875rem] font-bold text-body"
             >
               {etiqueta.nombre}
             </span>

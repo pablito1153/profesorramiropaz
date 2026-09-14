@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Loader2, Search, Utensils } from "lucide-react";
+import { Check, Loader2, Search, Utensils } from "lucide-react";
 import type { CategoriaNutricion, RecetaNutricion } from "@/lib/nutricion";
 import { normalizarTexto } from "@/lib/texto";
 import { ImagenReceta } from "@/components/nutricion/ImagenReceta";
 import { HojaInferior } from "./HojaInferior";
 
 const TODAS = "todas";
+/** Chips de etiqueta visibles antes de "+N más" — más de esto y la mayoría queda escondida detrás de un scroll horizontal sin ninguna señal de que existen. */
+const LIMITE_ETIQUETAS = 4;
 
 /**
  * Bottom sheet para elegir qué receta va en una categoría de comida
@@ -21,6 +23,8 @@ export function SelectorReceta({
   categoria,
   recetas,
   guardando,
+  /** Receta ya cargada en esta comida (al "Cambiar"), para marcarla en la lista — sin esto, cambiar una comida mostraba la misma lista sin forma de recordar qué había elegido antes. */
+  recetaActualId,
   onSeleccionar,
   onCerrar,
 }: {
@@ -28,11 +32,13 @@ export function SelectorReceta({
   categoria: CategoriaNutricion | null;
   recetas: RecetaNutricion[];
   guardando: boolean;
+  recetaActualId?: string;
   onSeleccionar: (recetaId: string) => void;
   onCerrar: () => void;
 }) {
   const [busqueda, setBusqueda] = useState("");
   const [etiquetaFiltro, setEtiquetaFiltro] = useState(TODAS);
+  const [verTodasEtiquetas, setVerTodasEtiquetas] = useState(false);
 
   const compatibles = useMemo(
     () => (categoria ? recetas.filter((r) => r.categorias.some((c) => c.id === categoria.id)) : []),
@@ -61,6 +67,7 @@ export function SelectorReceta({
   function cerrar() {
     setBusqueda("");
     setEtiquetaFiltro(TODAS);
+    setVerTodasEtiquetas(false);
     onCerrar();
   }
 
@@ -70,7 +77,9 @@ export function SelectorReceta({
     <HojaInferior abierto={abierto} etiqueta={`Elegir ${categoria.nombre.toLowerCase()}`} onCerrar={cerrar}>
       <div className="flex flex-col gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Elegir comida</p>
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
+            {recetaActualId ? "Cambiar comida" : "Elegir comida"}
+          </p>
           <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
             {categoria.nombre}
           </h2>
@@ -95,15 +104,22 @@ export function SelectorReceta({
                 <Chip activo={etiquetaFiltro === TODAS} onClick={() => setEtiquetaFiltro(TODAS)}>
                   Todas
                 </Chip>
-                {etiquetasDisponibles.map((etiqueta) => (
-                  <Chip
-                    key={etiqueta.id}
-                    activo={etiquetaFiltro === etiqueta.id}
-                    onClick={() => setEtiquetaFiltro(etiqueta.id)}
-                  >
-                    {etiqueta.nombre}
+                {(verTodasEtiquetas ? etiquetasDisponibles : etiquetasDisponibles.slice(0, LIMITE_ETIQUETAS)).map(
+                  (etiqueta) => (
+                    <Chip
+                      key={etiqueta.id}
+                      activo={etiquetaFiltro === etiqueta.id}
+                      onClick={() => setEtiquetaFiltro(etiqueta.id)}
+                    >
+                      {etiqueta.nombre}
+                    </Chip>
+                  ),
+                )}
+                {!verTodasEtiquetas && etiquetasDisponibles.length > LIMITE_ETIQUETAS && (
+                  <Chip activo={false} onClick={() => setVerTodasEtiquetas(true)}>
+                    +{etiquetasDisponibles.length - LIMITE_ETIQUETAS} más
                   </Chip>
-                ))}
+                )}
               </div>
             )}
           </>
@@ -123,38 +139,52 @@ export function SelectorReceta({
           </div>
         ) : (
           <div className="flex flex-col gap-2 pb-1">
-            {visibles.map((receta) => (
-              <button
-                key={receta.id}
-                type="button"
-                disabled={guardando}
-                onClick={() => onSeleccionar(receta.id)}
-                className="flex items-center gap-3 rounded-lg border border-surface bg-surface p-2.5 text-left outline-none transition-colors hover:border-blue-light focus-visible:ring-2 focus-visible:ring-blue-light disabled:opacity-60"
-              >
-                <ImagenReceta
-                  src={receta.imagenUrl}
-                  alt={receta.imagenUrl ? receta.nombre : ""}
-                  sizes="56px"
-                  className="h-14 w-14 shrink-0 rounded-md"
-                />
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="truncate text-sm font-extrabold text-ink">{receta.nombre}</span>
-                  {receta.etiquetas.length > 0 && (
-                    <span className="flex flex-wrap gap-1">
-                      {receta.etiquetas.slice(0, 2).map((etiqueta) => (
-                        <span
-                          key={etiqueta.id}
-                          className="rounded-full bg-surface-high px-2 py-0.5 text-[0.6rem] font-bold text-body"
-                        >
-                          {etiqueta.nombre}
+            {visibles.map((receta) => {
+              const esActual = receta.id === recetaActualId;
+              return (
+                <button
+                  key={receta.id}
+                  type="button"
+                  disabled={guardando}
+                  onClick={() => onSeleccionar(receta.id)}
+                  aria-pressed={esActual}
+                  className={`flex items-center gap-3 rounded-lg border p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-light disabled:opacity-60 ${
+                    esActual ? "border-blue-light bg-blue-light/10" : "border-surface bg-surface hover:border-blue-light"
+                  }`}
+                >
+                  <ImagenReceta
+                    src={receta.imagenUrl}
+                    alt={receta.imagenUrl ? receta.nombre : ""}
+                    sizes="56px"
+                    className="h-14 w-14 shrink-0 rounded-md"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-sm font-extrabold text-ink">{receta.nombre}</span>
+                      {esActual && (
+                        <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-blue-light/15 px-1.5 py-0.5 text-[0.6875rem] font-bold text-blue-light">
+                          <Check className="h-3 w-3" />
+                          Actual
                         </span>
-                      ))}
+                      )}
                     </span>
-                  )}
-                </span>
-                {guardando && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-light" />}
-              </button>
-            ))}
+                    {receta.etiquetas.length > 0 && (
+                      <span className="flex flex-wrap gap-1">
+                        {receta.etiquetas.slice(0, 2).map((etiqueta) => (
+                          <span
+                            key={etiqueta.id}
+                            className="rounded-full bg-surface-high px-2 py-0.5 text-[0.6875rem] font-bold text-body"
+                          >
+                            {etiqueta.nombre}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                  {guardando && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-light" />}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

@@ -59,7 +59,7 @@ export function CalendarioSemana({
       <div className="grid grid-cols-7 gap-1.5">
         {dias.map((fecha, indice) => (
           <div key={fecha} className="flex flex-col items-center gap-1">
-            <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+            <span className="text-[0.6875rem] font-bold uppercase tracking-wide text-muted">
               {INICIALES_DIAS[indice]}
             </span>
             <DiaCalendario

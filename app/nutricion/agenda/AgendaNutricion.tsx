@@ -384,6 +384,7 @@ export function AgendaNutricion({
         categoria={sheetSelector?.categoria ?? null}
         recetas={recetas}
         guardando={guardandoSeleccion}
+        recetaActualId={sheetSelector?.comidaExistente?.receta?.id}
         onSeleccionar={confirmarSeleccion}
         onCerrar={() => setSheetSelector(null)}
       />
