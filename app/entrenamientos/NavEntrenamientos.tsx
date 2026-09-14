@@ -180,7 +180,8 @@ function ContenidoNav({
         </span>
       </div>
 
-      <div aria-hidden="true" className="mx-6 h-0.5 bg-gradient-to-r from-transparent via-blue to-transparent" />
+      {/* Misma intensidad de rojo que el gradiente de los bloques de entrenamiento — ver lib/gradiente-tarjeta.ts (rgb(201 23 37 / 30%)). */}
+      <div aria-hidden="true" className="mx-6 h-0.5 bg-gradient-to-r from-transparent via-blue/30 to-transparent" />
 
       <div className="mt-4 flex flex-col gap-1 px-3">
         <ItemsNav
