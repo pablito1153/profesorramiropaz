@@ -54,7 +54,8 @@ const SELECT_RECETA = `
   nutricion_receta_etiquetas(etiqueta:nutricion_etiquetas(id, slug, nombre, orden))
 `;
 
-type UnoOMuchos<T> = T | T[] | null;
+/** Exportado: lib/nutricion-agenda.ts arma sus propias filas (select más liviano) y necesita el mismo desempaquetado de relaciones embebidas de Supabase. */
+export type UnoOMuchos<T> = T | T[] | null;
 
 type FilaReceta = {
   id: string;
@@ -72,11 +73,12 @@ type FilaReceta = {
   nutricion_receta_etiquetas: { etiqueta: UnoOMuchos<EtiquetaNutricion> }[] | null;
 };
 
-function primero<T>(valor: UnoOMuchos<T>): T | null {
+export function primero<T>(valor: UnoOMuchos<T>): T | null {
   return Array.isArray(valor) ? valor[0] ?? null : valor;
 }
 
-async function urlFirmada(
+/** Exportada para lib/nutricion-agenda.ts, que arma su propia fila liviana (sin ingredientes/pasos) y necesita firmar la imagen igual que acá. */
+export async function urlFirmada(
   supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
   path: string | null,
 ): Promise<string | null> {

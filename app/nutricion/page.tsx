@@ -3,6 +3,7 @@ import { getAlumnoActual } from "@/lib/alumnos";
 import { listarCatalogosNutricion, listarRecetasPublicadas } from "@/lib/nutricion";
 import { DisclaimerNutricion } from "@/components/nutricion/DisclaimerNutricion";
 import { BibliotecaNutricion } from "./BibliotecaNutricion";
+import { TabsNutricion } from "./TabsNutricion";
 
 export default async function NutricionPage() {
   const alumno = await getAlumnoActual();
@@ -24,6 +25,8 @@ export default async function NutricionPage() {
           Recetas prácticas para inspirarte y organizar tus comidas según el objetivo que quieras acompañar.
         </p>
       </header>
+
+      <TabsNutricion activo="contenido" />
 
       <BibliotecaNutricion objetivos={catalogos.objetivos} recetas={recetas} />
       <DisclaimerNutricion />

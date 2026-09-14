@@ -1,0 +1,73 @@
+"use client";
+
+import { useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { X } from "lucide-react";
+
+/**
+ * Bottom sheet compartido por el selector de receta y "Copiar comidas":
+ * mismo backdrop + Escape-para-cerrar que `ModalNav`
+ * (app/entrenamientos/NavEntrenamientos.tsx) y `useConfirm`, pero deslizando
+ * desde abajo con esquinas redondeadas arriba — el patrón que pide el pedido
+ * para elegir cosas en mobile, en vez del modal centrado que ya usa el nav.
+ */
+export function HojaInferior({
+  abierto,
+  etiqueta,
+  onCerrar,
+  children,
+}: {
+  abierto: boolean;
+  etiqueta: string;
+  onCerrar: () => void;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    if (!abierto) return;
+    function alTeclear(e: KeyboardEvent) {
+      if (e.key === "Escape") onCerrar();
+    }
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [abierto, onCerrar]);
+
+  return (
+    <AnimatePresence>
+      {abierto && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={etiqueta}
+          onClick={onCerrar}
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-night/90 sm:items-center sm:p-4"
+        >
+          <motion.div
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex max-h-[85vh] w-full flex-col rounded-t-2xl bg-surface-high sm:max-h-[80vh] sm:w-[min(92vw,28rem)] sm:rounded-2xl"
+          >
+            <div className="flex shrink-0 items-center justify-center pt-2.5 sm:hidden">
+              <span aria-hidden="true" className="h-1 w-10 rounded-full bg-muted/40" />
+            </div>
+            <button
+              type="button"
+              onClick={onCerrar}
+              aria-label="Cerrar"
+              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink transition-colors hover:text-blue-light"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scroll-blue p-5 pt-4">{children}</div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

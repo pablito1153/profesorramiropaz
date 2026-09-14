@@ -186,6 +186,53 @@ export function diasDelMes(mes: number, anio: number): number {
 }
 
 /**
+ * "Miércoles 16" para el encabezado del detalle de día de la Agenda de
+ * Nutrición. Mismo cuidado que `fechaCorta`: se parsea a mano para no
+ * correrse un día por interpretar `fecha` como UTC.
+ */
+export function diaLargo(fecha: string): string {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  const texto = new Date(anio, mes - 1, dia).toLocaleDateString("es-AR", { weekday: "long", day: "numeric" });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+/** "YYYY-MM-DD" del primer y último día de `mes` (1-12) de `anio` — el rango que trae un mes calendario completo de la Agenda de Nutrición en una sola consulta. */
+export function rangoMes(anio: number, mes: number): { desde: string; hasta: string } {
+  const mm = String(mes).padStart(2, "0");
+  const ultimoDia = diasDelMes(mes, anio);
+  return { desde: `${anio}-${mm}-01`, hasta: `${anio}-${mm}-${String(ultimoDia).padStart(2, "0")}` };
+}
+
+export type CeldaCalendario = { fecha: string; delMesActual: boolean };
+
+/**
+ * Grilla semanal (lunes a domingo, convención local) para pintar un
+ * calendario mensual: los días de `mes`/`anio` más el relleno de los meses
+ * lindantes que hace falta para completar semanas de 7 — así la grilla
+ * siempre es un múltiplo de 7 y nunca corta una semana a la mitad.
+ * `delMesActual` distingue el relleno para poder atenuarlo en vez de
+ * ocultarlo (usado por la Agenda de Nutrición).
+ */
+export function construirGrillaMes(anio: number, mes: number): CeldaCalendario[] {
+  const primerDia = new Date(anio, mes - 1, 1);
+  // getDay(): 0=domingo..6=sábado. Se corrige a 0=lunes..6=domingo para que la semana arranque un lunes.
+  const offsetInicio = (primerDia.getDay() + 6) % 7;
+  const totalDias = diasDelMes(mes, anio);
+
+  const celdas: CeldaCalendario[] = [];
+  for (let i = offsetInicio; i > 0; i--) {
+    celdas.push({ fecha: fechaISO(new Date(anio, mes - 1, 1 - i)), delMesActual: false });
+  }
+  for (let dia = 1; dia <= totalDias; dia++) {
+    celdas.push({ fecha: fechaISO(new Date(anio, mes - 1, dia)), delMesActual: true });
+  }
+  for (let dia = 1; celdas.length % 7 !== 0; dia++) {
+    celdas.push({ fecha: fechaISO(new Date(anio, mes, dia)), delMesActual: false });
+  }
+  return celdas;
+}
+
+/**
  * Arma la fecha de nacimiento en el formato `yyyy-mm-dd` que guarda la base, o
  * devuelve null si las partes no forman una fecha real. Rechaza el 31 de
  * febrero y el 29 de febrero de un año no bisiesto, que es justamente lo que
