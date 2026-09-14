@@ -17,8 +17,15 @@
  * (ej. `plan.filter(...).map((bloque, indice, arr) => ...)`, pasando
  * `arr.length` como `total`): así el 100% cae en el último bloque
  * realmente visible, no en la posición dentro de la lista completa.
+ *
+ * El radio es un tamaño fijo en píxeles (no un porcentaje, que en CSS se
+ * mide contra la distancia al punto más lejano de la propia tarjeta): con
+ * varios bloques el paso entre uno y el siguiente es chico (7 bloques ≈ 14%
+ * cada uno) y un brillo que se estira con el ancho de la tarjeta queda tan
+ * difuso que dos posiciones vecinas se ven iguales. Con un radio fijo el
+ * brillo mismo no cambia de tamaño, así que la posición se nota.
  */
 export function estiloGradienteTarjeta(indice: number, total: number): { backgroundImage: string } {
   const x = total > 1 ? Math.round((indice / (total - 1)) * 100) : 50;
-  return { backgroundImage: `radial-gradient(circle at ${x}% 50%, rgb(201 23 37 / 24%), transparent 58%)` };
+  return { backgroundImage: `radial-gradient(circle 150px at ${x}% 50%, rgb(201 23 37 / 30%), transparent)` };
 }
