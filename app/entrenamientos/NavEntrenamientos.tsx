@@ -174,13 +174,15 @@ function ContenidoNav({
 }) {
   return (
     <>
-      <div className="px-5 pb-6 pt-6">
+      <div className="px-5 pb-5 pt-6 text-center">
         <span className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
           Profesor Ramiro Paz
         </span>
       </div>
 
-      <div className="flex flex-col gap-1 px-3">
+      <div aria-hidden="true" className="mx-6 h-0.5 bg-gradient-to-r from-transparent via-blue to-transparent" />
+
+      <div className="mt-4 flex flex-col gap-1 px-3">
         <ItemsNav
           pathname={pathname}
           hayMensaje={hayMensaje}
