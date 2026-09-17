@@ -340,6 +340,8 @@ function NavegacionInferior({
 
   const variante = glassButtonVariants({ size: "sm" });
 
+  const anillo = verde ? "focus-visible:ring-verde-light" : "focus-visible:ring-blue-light";
+
   return (
     // `sticky` (no `fixed`) + `order-last`: como flex item del mismo
     // contenedor que la columna de contenido (ver `EntrenamientosLayout`),
@@ -350,64 +352,74 @@ function NavegacionInferior({
     // llegar al final queda anclado ahí mismo, sin superponerse al footer, y
     // en páginas cortas (donde el contenido ya entra en el viewport) nace
     // directamente en esa posición en vez de desaparecer.
-    <nav
-      aria-label="Secciones principales del alumno"
-      className={`mobile-glass-dock sticky order-last inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit items-center gap-1 p-1 lg:hidden ${
-        verde ? "mobile-glass-dock-verde" : ""
-      }`}
-    >
-      {items.map((item) => (
-        <div
-          key={item.href}
-          data-active={item.activo ? "true" : "false"}
-          className={`glass-button-wrap mobile-nav-glass-wrap rounded-[1rem] ${
-            item.celeste ? "mobile-nav-glass-wrap-celeste" : verde ? "mobile-nav-glass-wrap-verde" : ""
-          }`}
-        >
-          {/* 63×48px: base h-11/w-11 (44px) +10% de alto, y +20% de ancho sobre el +20% ya pedido antes (44 × 1.2 × 1.2 ≈ 63). */}
-          <Link
-            href={item.href}
-            aria-current={item.activo ? "page" : undefined}
-            aria-label={item.etiqueta}
-            className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[63px] items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 ${
-              verde ? "focus-visible:ring-verde-light" : "focus-visible:ring-blue-light"
-            } ${item.activo ? "text-ink" : "text-muted"}`}
+    //
+    // El sticky vive acá, en el contenedor, y no en el `<nav>`: desde que el
+    // menú es una píldora aparte, los dos tienen que moverse como una sola
+    // pieza.
+    <div className="sticky order-last inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit items-center gap-2 lg:hidden">
+      <nav
+        aria-label="Secciones principales del alumno"
+        className={`mobile-glass-dock flex items-center gap-1 p-1 ${verde ? "mobile-glass-dock-verde" : ""}`}
+      >
+        {items.map((item) => (
+          <div
+            key={item.href}
+            data-active={item.activo ? "true" : "false"}
+            className={`glass-button-wrap mobile-nav-glass-wrap rounded-[1rem] ${
+              item.celeste ? "mobile-nav-glass-wrap-celeste" : verde ? "mobile-nav-glass-wrap-verde" : ""
+            }`}
           >
-            <span className="glass-button-text flex items-center justify-center">
-              <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
-            </span>
-          </Link>
-          <span aria-hidden="true" className="glass-button-shadow rounded-[1rem]" />
-        </div>
-      ))}
+            {/* 63×48px: base h-11/w-11 (44px) +10% de alto, y +20% de ancho sobre el +20% ya pedido antes (44 × 1.2 × 1.2 ≈ 63). */}
+            <Link
+              href={item.href}
+              aria-current={item.activo ? "page" : undefined}
+              aria-label={item.etiqueta}
+              className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[63px] items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 ${anillo} ${
+                item.activo ? "text-ink" : "text-muted"
+              }`}
+            >
+              <span className="glass-button-text flex items-center justify-center">
+                <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
+              </span>
+            </Link>
+            <span aria-hidden="true" className="glass-button-shadow rounded-[1rem]" />
+          </div>
+        ))}
+      </nav>
 
-      {/* Cuarto botón: antes era un hamburguesa fijo arriba a la derecha,
-          suelto del dock. Ahora vive acá adentro, mismo tamaño y look que
-          los otros tres — no es un destino (no tiene ruta propia ni
-          `aria-current`), así que "activo" se calca del drawer abierto en
-          vez de la URL. */}
+      {/* El menú, aparte: no es un destino más (no tiene ruta propia ni
+          `aria-current`, y "activo" se calca del drawer abierto en vez de la
+          URL), así que queda fuera del `<nav>` y en su propia píldora
+          redonda — mismo vidrio y misma altura que el dock. */}
       <div
-        data-active={menuAbierto ? "true" : "false"}
-        className={`glass-button-wrap mobile-nav-glass-wrap rounded-[1rem] ${
-          verde ? "mobile-nav-glass-wrap-verde" : ""
+        className={`mobile-glass-dock mobile-glass-dock-circulo flex items-center p-1 ${
+          verde ? "mobile-glass-dock-verde" : ""
         }`}
       >
-        <button
-          type="button"
-          onClick={onAbrirMenu}
-          aria-label="Abrir menú"
-          aria-expanded={menuAbierto}
-          className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[63px] items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 ${
-            verde ? "focus-visible:ring-verde-light" : "focus-visible:ring-blue-light"
-          } ${menuAbierto ? "text-ink" : "text-muted"}`}
+        <div
+          data-active={menuAbierto ? "true" : "false"}
+          className={`glass-button-wrap mobile-nav-glass-wrap rounded-full ${
+            verde ? "mobile-nav-glass-wrap-verde" : ""
+          }`}
         >
-          <span className="glass-button-text flex items-center justify-center">
-            <Menu className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
-          </span>
-        </button>
-        <span aria-hidden="true" className="glass-button-shadow rounded-[1rem]" />
+          {/* Cuadrado y sin `rounded-[1rem]`: el `rounded-full` que ya trae `glassButtonVariants` lo deja redondo. */}
+          <button
+            type="button"
+            onClick={onAbrirMenu}
+            aria-label="Abrir menú"
+            aria-expanded={menuAbierto}
+            className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[48px] items-center justify-center focus-visible:outline-none focus-visible:ring-2 ${anillo} ${
+              menuAbierto ? "text-ink" : "text-muted"
+            }`}
+          >
+            <span className="glass-button-text flex items-center justify-center">
+              <Menu className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
+            </span>
+          </button>
+          <span aria-hidden="true" className="glass-button-shadow rounded-full" />
+        </div>
       </div>
-    </nav>
+    </div>
   );
 }
 

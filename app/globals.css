@@ -222,6 +222,13 @@ h3 {
       opacity 160ms ease-out;
   }
 
+  /* El botón de menú, al lado del dock pero suelto: mismo vidrio, en círculo.
+     Se suma junto a mobile-glass-dock (no la reemplaza) y sólo pisa el radio,
+     igual criterio que -verde con el box-shadow. */
+  .mobile-glass-dock-circulo {
+    border-radius: 9999px;
+  }
+
   /* Dock del nav en Nutrición: mismo look, resplandor ambiente verde en vez
      de rojo. Se suma como clase extra junto a mobile-glass-dock (no la
      reemplaza), así que solo pisa el box-shadow. */
