@@ -307,24 +307,6 @@ function ItemsNav({
 }
 
 function NavegacionInferior({ pathname, verde }: { pathname: string; verde: boolean }) {
-  const [footerCerca, setFooterCerca] = useState(false);
-
-  useEffect(() => {
-    const footer = document.querySelector<HTMLElement>("[data-site-footer]");
-    if (!footer) return;
-
-    const observador = new IntersectionObserver(
-      ([entrada]) => setFooterCerca(entrada.isIntersecting),
-      // Margen chico, solo para que el dock ya haya terminado de deslizarse
-      // hacia abajo antes de que el footer llegue a superponerse — no para
-      // ocultarlo apenas el footer asoma en el viewport.
-      { rootMargin: "0px 0px 24px 0px", threshold: 0 },
-    );
-
-    observador.observe(footer);
-    return () => observador.disconnect();
-  }, []);
-
   const items = [
     {
       href: "/nutricion",
@@ -347,10 +329,18 @@ function NavegacionInferior({ pathname, verde }: { pathname: string; verde: bool
   ];
 
   return (
+    // `sticky` (no `fixed`) + `order-last`: como flex item del mismo
+    // contenedor que la columna de contenido (ver `EntrenamientosLayout`),
+    // su posición "de flujo" queda última, justo antes del footer del root
+    // layout (que es un hermano posterior a ese contenedor, fuera de acá).
+    // Eso hace que el dock se pegue abajo mientras hay scroll pendiente —
+    // igual que antes con `fixed` — pero no pueda cruzar ese límite: al
+    // llegar al final queda anclado ahí mismo, sin superponerse al footer, y
+    // en páginas cortas (donde el contenido ya entra en el viewport) nace
+    // directamente en esa posición en vez de desaparecer.
     <nav
       aria-label="Secciones principales del alumno"
-      data-footer-visible={footerCerca ? "true" : "false"}
-      className={`mobile-glass-dock fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit items-center gap-1 p-1 lg:hidden ${
+      className={`mobile-glass-dock sticky order-last inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit items-center gap-1 p-1 lg:hidden ${
         verde ? "mobile-glass-dock-verde" : ""
       }`}
     >
