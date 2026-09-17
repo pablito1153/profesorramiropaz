@@ -4,6 +4,7 @@ import { ArrowLeft, History, Trophy } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { getCalendarioActividad, getHistorialEjercicios, getPeriodosArchivadosAlumno } from "@/lib/rutinas";
 import { formatearValorRegistrado } from "@/lib/repeticiones";
+import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 import { CalendarioActividad } from "./CalendarioActividad";
 import { PeriodosAnteriores } from "./PeriodosAnteriores";
 
@@ -51,9 +52,12 @@ export default async function HistorialPage() {
         </div>
       ) : (
         <ul className="flex flex-col gap-2">
-          {historial.map((h) => (
+          {historial.map((h, indice, arr) => (
             <li key={h.ejercicioId}>
-              <details className="group rounded-lg bg-surface p-4">
+              <details
+                className="group rounded-lg bg-surface p-4"
+                style={estiloGradienteTarjeta(indice, arr.length, RGB_CELESTE)}
+              >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
                   <span className="font-bold text-ink">{h.nombre}</span>
                   <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-high px-3 py-1 text-xs font-bold text-celeste-light">

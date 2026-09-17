@@ -24,12 +24,11 @@
  * cada uno) y un brillo que se estira con el ancho de la tarjeta queda tan
  * difuso que dos posiciones vecinas se ven iguales. Con un radio fijo el
  * brillo mismo no cambia de tamaño, así que la posición se nota.
- */
-/**
+ *
  * `colorRgb` en formato "R G B" (espacios, sin comas — sintaxis moderna de
- * `rgb()`), para poder pisar la marca en algún rincón puntual: hoy sólo lo usa
- * `PlanSoloLectura` cuando se muestra dentro de Historial (`celeste`), que
- * tiene su propia paleta (ver `--color-celeste` en globals.css).
+ * `rgb()`), para poder pisar la marca en algún rincón puntual: hoy lo usa
+ * todo lo que vive dentro de Historial (ver `RGB_CELESTE` abajo), que tiene
+ * su propia paleta (`--color-celeste` en globals.css).
  */
 export function estiloGradienteTarjeta(
   indice: number,
@@ -39,6 +38,9 @@ export function estiloGradienteTarjeta(
   const x = total > 1 ? Math.round((indice / (total - 1)) * 100) : 50;
   return { backgroundImage: `radial-gradient(circle 150px at ${x}% 50%, rgb(${colorRgb} / 30%), transparent)` };
 }
+
+/** Equivalente en rgb de `--color-celeste` (globals.css), para pasarle `colorRgb` a `estiloGradienteTarjeta` desde cualquier bloque de Historial. */
+export const RGB_CELESTE = "58 124 165";
 
 /**
  * Mismo lenguaje visual que `estiloGradienteTarjeta` (glow radial de marca en

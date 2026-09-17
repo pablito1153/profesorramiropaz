@@ -6,7 +6,7 @@ import { claseTamanioNombre } from "@/lib/texto";
 import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
 import { IconoBloque } from "@/components/IconoBloque";
 import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
-import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
+import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 
 /**
  * Vista de solo lectura del plan de un día que no es hoy (ayer o mañana,
@@ -44,7 +44,7 @@ export function PlanSoloLectura({
             key={bloque.id}
             name="bloques-dia"
             className="group overflow-hidden rounded-lg bg-surface p-3"
-            style={estiloGradienteTarjeta(indice, bloques.length, celeste ? "58 124 165" : undefined)}
+            style={estiloGradienteTarjeta(indice, bloques.length, celeste ? RGB_CELESTE : undefined)}
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
               <span className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 import type { CalendarioActividadData, DiaCalendario, EstadoDiaCalendario } from "@/lib/rutinas";
+import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 
 const MESES_LARGOS = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -71,7 +72,10 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
     .join(" - ");
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
+    <section
+      className="flex flex-col gap-4 rounded-lg bg-surface p-5"
+      style={estiloGradienteTarjeta(0, 1, RGB_CELESTE)}
+    >
       <div>
         <h2 className="text-lg font-bold text-ink">Actividad de los últimos 3 meses</h2>
         <p className="text-xs font-bold uppercase tracking-wide text-celeste-light">{periodo}</p>

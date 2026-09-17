@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Archive, CheckCircle2, ChevronDown, MessageSquare } from "lucide-react";
 import type { PeriodoArchivadoAlumno } from "@/lib/rutinas";
 import { fechaCorta } from "@/lib/fecha";
+import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 import { PlanSoloLectura } from "../PlanSoloLectura";
 
 /**
@@ -24,9 +25,12 @@ export function PeriodosAnteriores({ periodos }: { periodos: PeriodoArchivadoAlu
       </h2>
 
       <ul className="flex flex-col gap-2">
-        {periodos.map((periodo) => (
+        {periodos.map((periodo, indice, arr) => (
           <li key={periodo.id}>
-            <details className="group rounded-lg bg-surface p-4">
+            <details
+              className="group rounded-lg bg-surface p-4"
+              style={estiloGradienteTarjeta(indice, arr.length, RGB_CELESTE)}
+            >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
                 <span className="flex flex-col gap-0.5">
                   <span className="font-bold text-ink">Período {periodo.numero}</span>
