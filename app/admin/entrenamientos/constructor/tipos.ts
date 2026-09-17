@@ -10,6 +10,8 @@ export type Ejercicio = {
   categoria: string | null;
   favorito: boolean;
   media: MediaEjercicio[];
+  /** Lo que el profe repite siempre para este ejercicio; se copia a `observaciones` al agregarlo a un día (ver `nuevoDesdeCatalogo` en `EditorBloques`). */
+  comentarioDefault: string | null;
 };
 
 /**

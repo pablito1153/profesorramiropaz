@@ -261,7 +261,9 @@ export function EditorBloques({
       nombre: ejercicio.nombre,
       series: SERIES_POR_DEFECTO,
       repeticiones: REPETICIONES_POR_DEFECTO,
-      observaciones: null,
+      // Copia, no referencia: el profe la sigue editando desde acá (nota de
+      // `TarjetaEjercicio`) sin que eso toque el default del catálogo.
+      observaciones: ejercicio.comentarioDefault ?? null,
       porLado: POR_LADO_POR_DEFECTO,
       tipoMedida: TIPO_MEDIDA_POR_DEFECTO,
       unidadTiempo: UNIDAD_TIEMPO_POR_DEFECTO,

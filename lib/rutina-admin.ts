@@ -40,6 +40,8 @@ export type Ejercicio = {
   categoria: string | null;
   favorito: boolean;
   media: MediaEjercicio[];
+  /** Lo que el profe repite siempre para este ejercicio; se copia a `observaciones` al agregarlo a un día (ver `nuevoDesdeCatalogo`). */
+  comentarioDefault: string | null;
 };
 
 /**
@@ -374,9 +376,24 @@ function mapearMedia(filas: MediaRow[] | null): MediaEjercicio[] {
  * por cada ejercicio.
  */
 async function adjuntarMedia(
-  base: { id: string; nombre: string; categoria: string | null; favorito: boolean }[],
+  base: {
+    id: string;
+    nombre: string;
+    categoria: string | null;
+    favorito: boolean;
+    comentario_default: string | null;
+  }[],
 ): Promise<Ejercicio[]> {
-  if (!supabaseAdmin || base.length === 0) return base.map((e) => ({ ...e, media: [] }));
+  const sinMedia = (e: (typeof base)[number]): Ejercicio => ({
+    id: e.id,
+    nombre: e.nombre,
+    categoria: e.categoria,
+    favorito: e.favorito,
+    comentarioDefault: e.comentario_default,
+    media: [],
+  });
+
+  if (!supabaseAdmin || base.length === 0) return base.map(sinMedia);
 
   const data = avisar("adjuntarMedia", await supabaseAdmin
     .from("ejercicio_media")
@@ -394,7 +411,7 @@ async function adjuntarMedia(
     porEjercicio.set(m.ejercicio_id, lista);
   }
 
-  return base.map((e) => ({ ...e, media: mapearMedia(porEjercicio.get(e.id) ?? null) }));
+  return base.map((e) => ({ ...sinMedia(e), media: mapearMedia(porEjercicio.get(e.id) ?? null) }));
 }
 
 export const DIAS_AVISO_VENCIMIENTO = 7;
@@ -530,6 +547,7 @@ type EjercicioRowConMedia = {
   categoria: string | null;
   favorito: boolean;
   created_at?: string;
+  comentario_default: string | null;
   ejercicio_media: MediaRow[] | null;
 };
 
@@ -537,7 +555,7 @@ export async function listarEjercicios(): Promise<EjercicioCatalogo[]> {
   if (!supabaseAdmin) return [];
   const data = avisar("listarEjercicios", await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, favorito, created_at, ejercicio_media(id, tipo, valor, orden)")
+    .select("id, nombre, categoria, favorito, created_at, comentario_default, ejercicio_media(id, tipo, valor, orden)")
     .order("categoria", { nullsFirst: false })
     .order("nombre"));
   return ((data ?? []) as EjercicioRowConMedia[]).map((r) => ({
@@ -546,6 +564,7 @@ export async function listarEjercicios(): Promise<EjercicioCatalogo[]> {
     categoria: r.categoria,
     favorito: r.favorito,
     creadoEn: r.created_at ?? "",
+    comentarioDefault: r.comentario_default,
     media: mapearMedia(r.ejercicio_media),
   }));
 }
@@ -561,7 +580,7 @@ export async function obtenerEjercicioPorId(id: string): Promise<EjercicioCatalo
   if (!supabaseAdmin) return null;
   const data = avisar("obtenerEjercicioPorId", await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, favorito, created_at, ejercicio_media(id, tipo, valor, orden)")
+    .select("id, nombre, categoria, favorito, created_at, comentario_default, ejercicio_media(id, tipo, valor, orden)")
     .eq("id", id)
     .maybeSingle());
   if (!data) return null;
@@ -572,6 +591,7 @@ export async function obtenerEjercicioPorId(id: string): Promise<EjercicioCatalo
     categoria: r.categoria,
     favorito: r.favorito,
     creadoEn: r.created_at ?? "",
+    comentarioDefault: r.comentario_default,
     media: mapearMedia(r.ejercicio_media),
   };
 }
@@ -590,7 +610,7 @@ export async function listarEjerciciosMasUtilizados(limite = LIMITE_SUGERENCIAS)
   if (!supabaseAdmin) return [];
   const data = avisar("listarEjerciciosMasUtilizados", await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, favorito, ejercicio_media(id, tipo, valor, orden)")
+    .select("id, nombre, categoria, favorito, comentario_default, ejercicio_media(id, tipo, valor, orden)")
     .gt("veces_usado", 0)
     .order("veces_usado", { ascending: false })
     .limit(limite));
@@ -599,6 +619,7 @@ export async function listarEjerciciosMasUtilizados(limite = LIMITE_SUGERENCIAS)
     nombre: r.nombre,
     categoria: r.categoria,
     favorito: r.favorito,
+    comentarioDefault: r.comentario_default,
     media: mapearMedia(r.ejercicio_media),
   }));
 }

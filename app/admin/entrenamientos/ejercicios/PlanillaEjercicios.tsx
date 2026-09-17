@@ -13,6 +13,7 @@ import { PanelCategorias } from "./PanelCategorias";
 import {
   alternarFavoritoAction,
   crearEjercicioAction,
+  editarComentarioDefaultAction,
   editarEjercicioAction,
   eliminarEjercicioAction,
   listarCategoriasAction,
@@ -119,6 +120,16 @@ export function PlanillaEjercicios({
       else setError(res && !res.ok ? res.error : "No se pudo guardar el video.");
     },
     [recargarEjercicios],
+  );
+
+  const guardarComentarioDefault = useCallback(
+    (id: string, comentario: string) => {
+      void aplicarOptimista(id, { comentarioDefault: comentario || null }, async () => {
+        const res = await editarComentarioDefaultAction(id, comentario);
+        return { ok: Boolean(res?.ok), error: res && !res.ok ? res.error : undefined };
+      });
+    },
+    [aplicarOptimista],
   );
 
   const alternarFavorito = useCallback(
@@ -263,6 +274,7 @@ export function PlanillaEjercicios({
                   </th>
                   <th className={`${encabezado} w-52`}>Categoría</th>
                   <th className={encabezado}>Nombre</th>
+                  <th className={encabezado}>Comentario por defecto</th>
                   <th className={`${encabezado} w-80`}>Video</th>
                   <th className={`${encabezado} w-10`} aria-label="Acciones" />
                 </tr>
@@ -275,6 +287,7 @@ export function PlanillaEjercicios({
                     categorias={categorias}
                     onGuardarDatos={guardarDatos}
                     onGuardarVideo={guardarVideo}
+                    onGuardarComentarioDefault={guardarComentarioDefault}
                     onAlternarFavorito={alternarFavorito}
                     onEliminar={eliminar}
                     onVerVideo={verVideo}
@@ -312,6 +325,8 @@ export function PlanillaEjercicios({
                       className="w-full bg-transparent px-2 py-2 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-inset focus:ring-blue-light"
                     />
                   </td>
+                  {/* Sin comentario por defecto al crear: se carga después desde la fila, una vez que el ejercicio ya existe. */}
+                  <td className="border-r border-surface-high" />
                   <td className="border-r border-surface-high">
                     <input
                       type="text"
@@ -338,7 +353,7 @@ export function PlanillaEjercicios({
 
                 {visibles.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-3 py-8 text-center text-sm text-muted">
+                    <td colSpan={6} className="px-3 py-8 text-center text-sm text-muted">
                       Ningún ejercicio coincide con el filtro.
                     </td>
                   </tr>

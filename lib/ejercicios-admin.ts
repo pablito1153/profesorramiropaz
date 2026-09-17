@@ -12,6 +12,13 @@ export type EjercicioConMedia = {
   /** ISO de `created_at`. No se muestra: sólo ordena la planilla. */
   creadoEn: string;
   media: MediaEjercicio[];
+  /**
+   * Lo que el profe repite siempre para este ejercicio. Se copia a
+   * `rutina_ejercicios.observaciones` al agregarlo a un día nuevo (ver
+   * `nuevoDesdeCatalogo` en el constructor) — es una copia, no una
+   * referencia: cambiarlo acá no toca lo ya asignado, y viceversa.
+   */
+  comentarioDefault: string | null;
 };
 
 const BUCKET = "ejercicio-media";
@@ -41,6 +48,7 @@ type FilaEjercicio = {
   nombre: string;
   favorito: boolean;
   created_at: string;
+  comentario_default: string | null;
   categorias: { id: string; nombre: string } | { id: string; nombre: string }[] | null;
   ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string; orden: number }[] | null;
 };
@@ -55,6 +63,7 @@ export function mapearFilaEjercicio(fila: FilaEjercicio): EjercicioConMedia {
     categoria: categoria?.nombre ?? null,
     favorito: fila.favorito,
     creadoEn: fila.created_at,
+    comentarioDefault: fila.comentario_default,
     media: (fila.ejercicio_media ?? [])
       .map((m) => ({ id: m.id, tipo: m.tipo, url: m.tipo === "imagen" ? urlPublica(m.valor) : m.valor, orden: m.orden }))
       .sort((a, b) => a.orden - b.orden),
@@ -66,7 +75,9 @@ export async function listarEjerciciosConMedia(): Promise<EjercicioConMedia[]> {
 
   const { data } = await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, favorito, created_at, categorias(id, nombre), ejercicio_media(id, tipo, valor, orden)")
+    .select(
+      "id, nombre, favorito, created_at, comentario_default, categorias(id, nombre), ejercicio_media(id, tipo, valor, orden)",
+    )
     // Más nuevos primero, que es el orden con el que abre la planilla.
     .order("created_at", { ascending: false });
 
@@ -128,6 +139,19 @@ export async function reemplazarVideoYoutube(
   await supabaseAdmin.from("ejercicio_media").delete().eq("ejercicio_id", ejercicioId).eq("tipo", "youtube");
 
   return insertarMedia(ejercicioId, "youtube", videoId);
+}
+
+/** `null` y no cadena vacía: así "sin comentario" es indistinguible de "todavía no se cargó ninguno". */
+export async function editarComentarioDefault(
+  id: string,
+  comentario: string | null,
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const { error } = await supabaseAdmin.from("ejercicios").update({ comentario_default: comentario }).eq("id", id);
+  if (error) return { error: "No se pudo guardar el comentario." };
+
+  return { ok: true };
 }
 
 export async function alternarFavorito(id: string, favorito: boolean): Promise<{ ok: true } | { error: string }> {

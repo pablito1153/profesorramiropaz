@@ -238,6 +238,7 @@ describe("conMediaDelCatalogo", () => {
       nombre: "Sentadilla",
       categoria: "Piernas",
       favorito: false,
+      comentarioDefault: null,
       media: [{ id: "m-1", tipo: "youtube" as const, url: "abc123" }],
     },
   ];

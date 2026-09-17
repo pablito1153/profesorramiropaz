@@ -13,6 +13,7 @@ function fila(extra: Record<string, unknown> = {}) {
     nombre: "Sentadilla",
     favorito: false,
     created_at: "2026-08-03T12:00:00.000Z",
+    comentario_default: null,
     categorias: null,
     ejercicio_media: null,
     ...extra,
@@ -58,6 +59,11 @@ describe("mapearFilaEjercicio", () => {
 
   it("trae la fecha de alta, que es la que ordena la planilla", () => {
     expect(mapearFilaEjercicio(fila()).creadoEn).toBe("2026-08-03T12:00:00.000Z");
+  });
+
+  it("trae el comentario por defecto", () => {
+    expect(mapearFilaEjercicio(fila({ comentario_default: "Bajar lento" })).comentarioDefault).toBe("Bajar lento");
+    expect(mapearFilaEjercicio(fila()).comentarioDefault).toBeNull();
   });
 });
 
