@@ -3,17 +3,44 @@
 /** Iniciales lunes a domingo, en ese orden — misma convención en toda la Agenda. */
 export const INICIALES_DIAS = ["L", "M", "M", "J", "V", "S", "D"];
 
+/** Arriba de esto la fila de puntitos no entra en una celda de ~42px, así que degrada a un punto solo. */
+const MAX_PUNTOS = 5;
+
+/**
+ * Celdas fantasma mientras se trae un mes que todavía no está en memoria.
+ * Antes la grilla quedaba en pantalla con los datos del mes anterior (o
+ * vacía) y el único aviso era un spinner chiquito al lado del título: se veía
+ * como si el mes nuevo no tuviera nada cargado hasta que llegaba la
+ * respuesta.
+ */
+export function EsqueletoDias({ celdas }: { celdas: number }) {
+  return (
+    <div aria-hidden="true" className="grid grid-cols-7 gap-1">
+      {Array.from({ length: celdas }, (_, i) => (
+        <span key={i} className="aspect-square w-full animate-pulse rounded-md bg-surface-high/60" />
+      ))}
+    </div>
+  );
+}
+
 /**
  * Una celda de día, compartida por `CalendarioMes` (grilla de 5-6 semanas) y
  * `CalendarioSemana` (una sola fila de 7): mismo criterio visual de
  * seleccionado/hoy/con-comida/atenuado en los dos lugares, para que alternar
  * entre vistas no se sienta como una UI distinta.
+ *
+ * El día no dice sólo "tiene algo cargado" sino CUÁNTO: un puntito por
+ * categoría del día, lleno si ya tiene comida elegida. Así se lee de un
+ * vistazo qué días quedaron a medias, que es la pregunta real de una agenda
+ * de comidas — un único punto hacía ver igual a un día con sólo una colación
+ * que a uno completo.
  */
 export function DiaCalendario({
   fecha,
   esHoy,
   seleccionado,
-  tieneComida,
+  categoriasCubiertas,
+  totalCategorias,
   atenuado = false,
   deshabilitado = false,
   onSeleccionar,
@@ -21,13 +48,18 @@ export function DiaCalendario({
   fecha: string;
   esHoy: boolean;
   seleccionado: boolean;
-  tieneComida: boolean;
+  /** Cuántas categorías (desayuno, almuerzo…) ya tienen al menos una comida ese día. */
+  categoriasCubiertas: number;
+  totalCategorias: number;
   /** Días de relleno de meses lindantes en la vista mensual: se ven pero no se pueden tocar. */
   atenuado?: boolean;
   deshabilitado?: boolean;
   onSeleccionar: (fecha: string) => void;
 }) {
   const diaNumero = Number(fecha.slice(-2));
+  const tieneComida = categoriasCubiertas > 0 && !atenuado;
+  const completo = tieneComida && categoriasCubiertas >= totalCategorias;
+  const puntos = totalCategorias > 0 && totalCategorias <= MAX_PUNTOS ? totalCategorias : 1;
 
   return (
     <button
@@ -36,6 +68,11 @@ export function DiaCalendario({
       onClick={() => onSeleccionar(fecha)}
       aria-current={esHoy ? "date" : undefined}
       aria-pressed={seleccionado}
+      aria-label={
+        tieneComida
+          ? `${diaNumero}: ${categoriasCubiertas} de ${totalCategorias} comidas cargadas`
+          : `${diaNumero}: sin comidas cargadas`
+      }
       className={`relative flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light ${
         atenuado
           ? "text-muted/30"
@@ -49,11 +86,31 @@ export function DiaCalendario({
       }`}
     >
       {diaNumero}
-      {tieneComida && !atenuado && (
-        <span
-          aria-hidden="true"
-          className={`absolute bottom-1 h-1 w-1 rounded-full ${seleccionado ? "bg-ink" : "bg-verde-light"}`}
-        />
+
+      {/* Sólo en días con algo cargado: dibujar la fila entera vacía en cada
+          día del mes llenaría el calendario de ruido sin decir nada nuevo. */}
+      {tieneComida && (
+        <span aria-hidden="true" className="absolute bottom-1 flex items-center gap-[2px]">
+          {Array.from({ length: puntos }, (_, i) => {
+            const lleno = puntos === 1 ? true : i < categoriasCubiertas;
+            return (
+              <span
+                key={i}
+                className={`h-1 w-1 rounded-full ${
+                  lleno
+                    ? seleccionado
+                      ? "bg-ink"
+                      : completo
+                        ? "bg-verde-light"
+                        : "bg-verde-light/70"
+                    : seleccionado
+                      ? "bg-ink/30"
+                      : "bg-muted/40"
+                }`}
+              />
+            );
+          })}
+        </span>
       )}
     </button>
   );

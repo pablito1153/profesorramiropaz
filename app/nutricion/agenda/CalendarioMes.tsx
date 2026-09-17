@@ -1,23 +1,28 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
-import { construirGrillaMes, MESES } from "@/lib/fecha";
-import { DiaCalendario, INICIALES_DIAS } from "./DiaCalendario";
+import { useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { claveMes, construirGrillaMes, MESES } from "@/lib/fecha";
+import { DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
+import { useSwipeHorizontal } from "./useSwipeHorizontal";
 
 /**
  * Calendario mensual reutilizado tanto por la Agenda (vista "Mes") como por
  * el selector de destino de "Copiar comidas": grilla de 7 columnas hecha a
- * mano (sin librería, ver lib/fecha.ts), hoy resaltado, punto en los días
- * con comidas cargadas. Los días de meses lindantes (relleno de semana) se
- * muestran atenuados y no son clickeables — mantiene la navegación simple:
- * para ver ese día hay que cambiar de mes con las flechas.
+ * mano (sin librería, ver lib/fecha.ts), hoy resaltado, y un puntito por
+ * categoría cargada en cada día (ver `DiaCalendario`). Los días de meses
+ * lindantes (relleno de semana) se muestran atenuados y no son clickeables —
+ * mantiene la navegación simple: para ver ese día hay que cambiar de mes con
+ * las flechas o deslizando.
  */
 export function CalendarioMes({
   anio,
   mes,
   hoy,
   fechaSeleccionada,
-  diasConComida,
+  coberturaPorDia,
+  totalCategorias,
   onSeleccionar,
   onCambiarMes,
   cargando = false,
@@ -27,7 +32,9 @@ export function CalendarioMes({
   mes: number;
   hoy: string;
   fechaSeleccionada: string | null;
-  diasConComida: Set<string>;
+  /** Fecha → cuántas categorías ya tienen comida ese día. Sin entrada = día vacío. */
+  coberturaPorDia: Map<string, number>;
+  totalCategorias: number;
   onSeleccionar: (fecha: string) => void;
   onCambiarMes: (delta: -1 | 1) => void;
   cargando?: boolean;
@@ -35,9 +42,26 @@ export function CalendarioMes({
   fechaDeshabilitada?: string;
 }) {
   const celdas = construirGrillaMes(anio, mes);
+  const clave = claveMes(anio, mes);
+  const prefiereMenosMovimiento = useReducedMotion();
+  const swipe = useSwipeHorizontal(onCambiarMes);
+
+  // De qué lado entra la grilla nueva. Se deduce comparando la clave del mes
+  // con la anterior ("2026-09" < "2026-10") en vez de recibir el `delta`: así
+  // también sale bien cuando el mes cambia de un salto (el botón "Hoy"), no
+  // sólo con las flechas. Ajustado durante el render, mismo patrón que
+  // `origenPrevio` en CopiarDia.
+  const [clavePrevia, setClavePrevia] = useState(clave);
+  const [direccion, setDireccion] = useState(1);
+  if (clave !== clavePrevia) {
+    setDireccion(clave > clavePrevia ? 1 : -1);
+    setClavePrevia(clave);
+  }
+
+  const desplazamiento = prefiereMenosMovimiento ? 0 : 24;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" {...swipe}>
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -47,9 +71,8 @@ export function CalendarioMes({
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <p className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-ink">
+        <p className="text-sm font-extrabold uppercase tracking-wide text-ink">
           {MESES[mes - 1]} {anio}
-          {cargando && <Loader2 className="h-3.5 w-3.5 animate-spin text-verde-light" />}
         </p>
         <button
           type="button"
@@ -68,20 +91,37 @@ export function CalendarioMes({
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
-        {celdas.map((celda) => (
-          <DiaCalendario
-            key={celda.fecha}
-            fecha={celda.fecha}
-            esHoy={celda.fecha === hoy}
-            seleccionado={celda.fecha === fechaSeleccionada}
-            tieneComida={celda.delMesActual && diasConComida.has(celda.fecha)}
-            atenuado={!celda.delMesActual}
-            deshabilitado={celda.fecha === fechaDeshabilitada}
-            onSeleccionar={onSeleccionar}
-          />
-        ))}
-      </div>
+      {cargando ? (
+        <EsqueletoDias celdas={celdas.length} />
+      ) : (
+        // `mode="wait"`: el mes que sale termina de irse antes de que entre el
+        // que viene, si no los dos se superponen en la misma grilla y se lee
+        // como un parpadeo de números encimados.
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={clave}
+            initial={{ opacity: 0, x: direccion * desplazamiento }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: direccion * -desplazamiento }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="grid grid-cols-7 gap-1"
+          >
+            {celdas.map((celda) => (
+              <DiaCalendario
+                key={celda.fecha}
+                fecha={celda.fecha}
+                esHoy={celda.fecha === hoy}
+                seleccionado={celda.fecha === fechaSeleccionada}
+                categoriasCubiertas={celda.delMesActual ? coberturaPorDia.get(celda.fecha) ?? 0 : 0}
+                totalCategorias={totalCategorias}
+                atenuado={!celda.delMesActual}
+                deshabilitado={celda.fecha === fechaDeshabilitada}
+                onSeleccionar={onSeleccionar}
+              />
+            ))}
+          </motion.div>
+        </AnimatePresence>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { AlertCircle, Copy, ImageOff, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertCircle, CalendarDays, Copy, ImageOff, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { CategoriaNutricion, RecetaNutricion } from "@/lib/nutricion";
 import { claveMes, diaLargo, diasDeLaSemana, fechaCorta, fechaISO } from "@/lib/fecha";
 import { vibrar } from "@/lib/haptics";
@@ -70,9 +70,18 @@ export function AgendaNutricion({
 
   const { confirm, dialog: dialogoConfirmar } = useConfirm();
 
+  /** Posición de cada categoría (desayuno → cena) para ordenar las comidas de un día. */
+  const ordenCategoria = useMemo(
+    () => new Map(categorias.map((c, indice) => [c.id, indice])),
+    [categorias],
+  );
+
   // Mapa global (todos los meses cargados hasta ahora, no sólo el visible):
   // así una semana que cruza dos meses, o alternar de vista, siempre lee de
-  // acá sin tener que fusionar nada aparte.
+  // acá sin tener que fusionar nada aparte. Cada día queda ordenado por
+  // categoría y no por orden de carga: la miniatura de la vista semanal
+  // muestra la primera comida del día, y "primera" tiene que querer decir
+  // siempre lo mismo (el desayuno, no lo último que se tocó).
   const comidasPorDia = useMemo(() => {
     const mapa = new Map<string, ComidaAgenda[]>();
     for (const lista of cache.values()) {
@@ -82,10 +91,23 @@ export function AgendaNutricion({
         mapa.set(comida.fecha, arr);
       }
     }
+    for (const lista of mapa.values()) {
+      lista.sort(
+        (a, b) =>
+          (ordenCategoria.get(a.categoriaId) ?? Infinity) - (ordenCategoria.get(b.categoriaId) ?? Infinity),
+      );
+    }
     return mapa;
-  }, [cache]);
+  }, [cache, ordenCategoria]);
 
-  const diasConComida = useMemo(() => new Set(comidasPorDia.keys()), [comidasPorDia]);
+  /** Fecha → cuántas categorías distintas ya tienen comida. Es lo que el calendario dibuja como puntitos. */
+  const coberturaPorDia = useMemo(() => {
+    const mapa = new Map<string, number>();
+    for (const [fecha, lista] of comidasPorDia) {
+      mapa.set(fecha, new Set(lista.map((c) => c.categoriaId)).size);
+    }
+    return mapa;
+  }, [comidasPorDia]);
 
   const comidasPorCategoria = useMemo(() => {
     const mapa = new Map<string, ComidaAgenda[]>();
@@ -131,6 +153,12 @@ export function AgendaNutricion({
     setFechaSeleccionada(null);
     setErrorAccion(null);
     void asegurarMesesCargados(clavesNecesarias(vistaDestino, nuevaFecha));
+  }
+
+  /** Vuelve al día de hoy de un salto, sin tener que caminar mes por mes con las flechas. */
+  function volverAHoy() {
+    moverFoco(hoy);
+    setFechaSeleccionada(hoy);
   }
 
   function cambiarMes(delta: -1 | 1) {
@@ -253,10 +281,21 @@ export function AgendaNutricion({
     setFechaOrigenCopia(null);
   }
 
-  function obtenerDiasConComidaDeMes(a: number, m: number): Set<string> {
+  function obtenerCoberturaDelMes(a: number, m: number): Map<string, number> {
     const lista = cache.get(claveMes(a, m));
-    return lista ? new Set(lista.map((c) => c.fecha)) : new Set();
+    if (!lista) return new Map();
+    const porFecha = new Map<string, Set<string>>();
+    for (const comida of lista) {
+      const set = porFecha.get(comida.fecha) ?? new Set<string>();
+      set.add(comida.categoriaId);
+      porFecha.set(comida.fecha, set);
+    }
+    return new Map([...porFecha].map(([fecha, cats]) => [fecha, cats.size]));
   }
+
+  // Hoy no está a la vista: recién ahí tiene sentido ofrecer volver.
+  const hoyFueraDeVista =
+    vista === "semana" ? !diasDeLaSemana(fechaFoco).includes(hoy) : fechaFoco.slice(0, 7) !== hoy.slice(0, 7);
 
   return (
     <div className="flex flex-col gap-5">
@@ -267,7 +306,7 @@ export function AgendaNutricion({
         </div>
       )}
 
-      <div className="flex justify-center">
+      <div className="flex items-center justify-center gap-2">
         <div role="tablist" aria-label="Vista de la agenda" className="inline-flex gap-1 rounded-lg bg-surface p-1">
           {(["semana", "mes"] as const).map((opcion) => (
             <button
@@ -284,6 +323,16 @@ export function AgendaNutricion({
             </button>
           ))}
         </div>
+        {hoyFueraDeVista && (
+          <button
+            type="button"
+            onClick={volverAHoy}
+            className="flex items-center gap-1.5 rounded-lg border border-surface-high px-3 py-2 text-sm font-bold text-verde-light outline-none transition-colors hover:border-verde-light hover:text-ink focus-visible:ring-2 focus-visible:ring-verde-light"
+          >
+            <CalendarDays className="h-4 w-4" />
+            Hoy
+          </button>
+        )}
       </div>
 
       <div className="rounded-lg bg-surface p-4">
@@ -292,7 +341,9 @@ export function AgendaNutricion({
             fechaFoco={fechaFoco}
             hoy={hoy}
             fechaSeleccionada={fechaSeleccionada}
-            diasConComida={diasConComida}
+            comidasPorDia={comidasPorDia}
+            coberturaPorDia={coberturaPorDia}
+            totalCategorias={categorias.length}
             onSeleccionar={setFechaSeleccionada}
             onCambiarSemana={cambiarSemana}
             cargando={cargandoMes}
@@ -303,7 +354,8 @@ export function AgendaNutricion({
             mes={Number(fechaFoco.slice(5, 7))}
             hoy={hoy}
             fechaSeleccionada={fechaSeleccionada}
-            diasConComida={diasConComida}
+            coberturaPorDia={coberturaPorDia}
+            totalCategorias={categorias.length}
             onSeleccionar={setFechaSeleccionada}
             onCambiarMes={cambiarMes}
             cargando={cargandoMes}
@@ -393,7 +445,8 @@ export function AgendaNutricion({
         abierto={fechaOrigenCopia !== null}
         fechaOrigen={fechaOrigenCopia}
         hoy={hoy}
-        obtenerDiasConComida={obtenerDiasConComidaDeMes}
+        obtenerCoberturaDelMes={obtenerCoberturaDelMes}
+        totalCategorias={categorias.length}
         onElegirDestino={elegirDestinoCopia}
         onCerrar={() => setFechaOrigenCopia(null)}
         copiando={copiando}

@@ -1,8 +1,13 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { useState } from "react";
+import Image from "next/image";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ChevronLeft, ChevronRight, Utensils } from "lucide-react";
 import { diasDeLaSemana, fechaCorta } from "@/lib/fecha";
-import { DiaCalendario, INICIALES_DIAS } from "./DiaCalendario";
+import type { ComidaAgenda } from "@/lib/nutricion-agenda";
+import { DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
+import { useSwipeHorizontal } from "./useSwipeHorizontal";
 
 /**
  * Semana actual como fila única de 7 días — vista por defecto de la Agenda:
@@ -10,12 +15,18 @@ import { DiaCalendario, INICIALES_DIAS } from "./DiaCalendario";
  * de un mes entero. El toggle de la pantalla permite pasar a `CalendarioMes`
  * para navegar más lejos. Mismas celdas (`DiaCalendario`) que la vista
  * mensual, así alternar entre las dos no cambia el lenguaje visual.
+ *
+ * A diferencia del mes, acá sobra alto para una miniatura por día: de un
+ * vistazo se ve QUÉ hay planificado en la semana y no sólo cuánto, que es
+ * para lo que se entra a esta vista.
  */
 export function CalendarioSemana({
   fechaFoco,
   hoy,
   fechaSeleccionada,
-  diasConComida,
+  comidasPorDia,
+  coberturaPorDia,
+  totalCategorias,
   onSeleccionar,
   onCambiarSemana,
   cargando = false,
@@ -24,15 +35,31 @@ export function CalendarioSemana({
   fechaFoco: string;
   hoy: string;
   fechaSeleccionada: string | null;
-  diasConComida: Set<string>;
+  /** Comidas de cada día, ya ordenadas por categoría (desayuno primero). */
+  comidasPorDia: Map<string, ComidaAgenda[]>;
+  coberturaPorDia: Map<string, number>;
+  totalCategorias: number;
   onSeleccionar: (fecha: string) => void;
   onCambiarSemana: (delta: -1 | 1) => void;
   cargando?: boolean;
 }) {
   const dias = diasDeLaSemana(fechaFoco);
+  const prefiereMenosMovimiento = useReducedMotion();
+  const swipe = useSwipeHorizontal(onCambiarSemana);
+
+  // Misma deducción de dirección que en `CalendarioMes`: el lunes de la
+  // semana alcanza como clave ordenable.
+  const [clavePrevia, setClavePrevia] = useState(dias[0]);
+  const [direccion, setDireccion] = useState(1);
+  if (dias[0] !== clavePrevia) {
+    setDireccion(dias[0] > clavePrevia ? 1 : -1);
+    setClavePrevia(dias[0]);
+  }
+
+  const desplazamiento = prefiereMenosMovimiento ? 0 : 24;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" {...swipe}>
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -42,9 +69,8 @@ export function CalendarioSemana({
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <p className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-ink">
+        <p className="text-sm font-extrabold uppercase tracking-wide text-ink">
           {fechaCorta(dias[0])} – {fechaCorta(dias[6])}
-          {cargando && <Loader2 className="h-3.5 w-3.5 animate-spin text-verde-light" />}
         </p>
         <button
           type="button"
@@ -56,22 +82,75 @@ export function CalendarioSemana({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5">
-        {dias.map((fecha, indice) => (
-          <div key={fecha} className="flex flex-col items-center gap-1">
-            <span className="text-[0.6875rem] font-bold uppercase tracking-wide text-muted">
-              {INICIALES_DIAS[indice]}
-            </span>
-            <DiaCalendario
-              fecha={fecha}
-              esHoy={fecha === hoy}
-              seleccionado={fecha === fechaSeleccionada}
-              tieneComida={diasConComida.has(fecha)}
-              onSeleccionar={onSeleccionar}
-            />
-          </div>
-        ))}
-      </div>
+      {cargando ? (
+        <EsqueletoDias celdas={7} />
+      ) : (
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={dias[0]}
+            initial={{ opacity: 0, x: direccion * desplazamiento }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: direccion * -desplazamiento }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="grid grid-cols-7 gap-1.5"
+          >
+            {dias.map((fecha, indice) => (
+              <div key={fecha} className="flex flex-col items-center gap-1">
+                <span className="text-[0.6875rem] font-bold uppercase tracking-wide text-muted">
+                  {INICIALES_DIAS[indice]}
+                </span>
+                <DiaCalendario
+                  fecha={fecha}
+                  esHoy={fecha === hoy}
+                  seleccionado={fecha === fechaSeleccionada}
+                  categoriasCubiertas={coberturaPorDia.get(fecha) ?? 0}
+                  totalCategorias={totalCategorias}
+                  onSeleccionar={onSeleccionar}
+                />
+                <MiniaturaDelDia comidas={comidasPorDia.get(fecha) ?? []} />
+              </div>
+            ))}
+          </motion.div>
+        </AnimatePresence>
+      )}
     </div>
+  );
+}
+
+/**
+ * La primera comida del día como foto chiquita, con un contador si hay más.
+ * Una sola y no la lista entera: la columna mide ~42px en un teléfono, así
+ * que apilar varias estiraría la fila a lo alto sin que ninguna llegue a
+ * leerse. Los días vacíos dejan un recuadro punteado en vez de nada, para
+ * que las 7 columnas mantengan la misma altura y la fila no quede dentada.
+ */
+function MiniaturaDelDia({ comidas }: { comidas: ComidaAgenda[] }) {
+  const primera = comidas[0];
+  const restantes = comidas.length - 1;
+
+  if (!primera?.receta) {
+    return (
+      <span
+        aria-hidden="true"
+        className="aspect-square w-full rounded-[5px] border border-dashed border-surface-high"
+      />
+    );
+  }
+
+  return (
+    <span aria-hidden="true" className="relative block aspect-square w-full overflow-hidden rounded-[5px] bg-surface-high">
+      {primera.receta.imagenUrl ? (
+        <Image src={primera.receta.imagenUrl} alt="" fill sizes="48px" className="object-cover" />
+      ) : (
+        <span className="absolute inset-0 flex items-center justify-center">
+          <Utensils className="h-3 w-3 text-muted/60" />
+        </span>
+      )}
+      {restantes > 0 && (
+        <span className="absolute inset-x-0 bottom-0 bg-night/75 text-center text-[0.5rem] font-bold leading-[10px] text-ink">
+          +{restantes}
+        </span>
+      )}
+    </span>
   );
 }

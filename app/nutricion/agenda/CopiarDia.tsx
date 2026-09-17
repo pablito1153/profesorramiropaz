@@ -9,7 +9,7 @@ import { CalendarioMes } from "./CalendarioMes";
 /**
  * Bottom sheet para elegir el día destino de "Copiar comidas". No dispara
  * ninguna consulta propia: los puntos de días-con-comida sólo se muestran
- * para meses que el padre ya tiene en memoria (`obtenerDiasConComida`
+ * para meses que el padre ya tiene en memoria (`obtenerCoberturaDelMes`
  * devuelve vacío si no), así navegar acá nunca agrega carga extra. La copia
  * en sí nunca borra ni pisa nada (ver `copiarDiaAgendaAction`), así que no
  * hace falta confirmar antes de elegir: alcanza con la aclaración de abajo.
@@ -18,7 +18,8 @@ export function CopiarDia({
   abierto,
   fechaOrigen,
   hoy,
-  obtenerDiasConComida,
+  obtenerCoberturaDelMes,
+  totalCategorias,
   onElegirDestino,
   onCerrar,
   copiando,
@@ -26,7 +27,8 @@ export function CopiarDia({
   abierto: boolean;
   fechaOrigen: string | null;
   hoy: string;
-  obtenerDiasConComida: (anio: number, mes: number) => Set<string>;
+  obtenerCoberturaDelMes: (anio: number, mes: number) => Map<string, number>;
+  totalCategorias: number;
   onElegirDestino: (fechaDestino: string) => void;
   onCerrar: () => void;
   copiando: boolean;
@@ -86,7 +88,8 @@ export function CopiarDia({
             hoy={hoy}
             fechaSeleccionada={null}
             fechaDeshabilitada={fechaOrigen}
-            diasConComida={obtenerDiasConComida(anio, mes)}
+            coberturaPorDia={obtenerCoberturaDelMes(anio, mes)}
+            totalCategorias={totalCategorias}
             onSeleccionar={onElegirDestino}
             onCambiarMes={cambiarMes}
           />
