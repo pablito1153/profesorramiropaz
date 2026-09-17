@@ -8,7 +8,7 @@ import { SuccessToast } from "@/components/SuccessToast";
 import { enviarSugerenciaAction } from "./actions";
 
 const CAMPO =
-  "hover-field w-full rounded-md bg-surface px-3 py-2.5 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light";
+  "hover-field-verde w-full rounded-md bg-surface px-3 py-2.5 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-verde-light";
 
 /**
  * Botón discreto al fondo de una lista de recetas ("¿No encontrás lo que
@@ -49,7 +49,7 @@ export function SugerirReceta() {
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        className="mx-auto flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-muted transition-colors hover:text-blue-light"
+        className="mx-auto flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-muted transition-colors hover:text-verde-light"
       >
         <Lightbulb className="h-3.5 w-3.5" />
         ¿No encontrás tu receta? Sugerila
@@ -58,7 +58,7 @@ export function SugerirReceta() {
       <HojaInferior abierto={abierto} etiqueta="Sugerir una receta" onCerrar={() => setAbierto(false)}>
         <form onSubmit={enviar} className="flex flex-col gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Nutrición</p>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Nutrición</p>
             <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
               Sugerir una receta
             </h2>
@@ -107,7 +107,7 @@ export function SugerirReceta() {
           <button
             type="submit"
             disabled={enviando}
-            className="glow-blue mt-1 flex min-h-12 items-center justify-center gap-2 rounded-full bg-blue text-sm font-bold text-ink transition-transform hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-60"
+            className="glow-verde mt-1 flex min-h-12 items-center justify-center gap-2 rounded-full bg-verde text-sm font-bold text-ink transition-transform hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-60"
           >
             {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {enviando ? "Enviando…" : "Enviarle la sugerencia al profe"}
@@ -186,7 +186,7 @@ function ListaSimple({
       <button
         type="button"
         onClick={() => onChange([...items, ""])}
-        className="mt-0.5 flex w-fit items-center gap-1.5 text-xs font-bold text-blue-light transition-colors hover:text-ink"
+        className="mt-0.5 flex w-fit items-center gap-1.5 text-xs font-bold text-verde-light transition-colors hover:text-ink"
       >
         <Plus className="h-3.5 w-3.5" />
         {agregar}

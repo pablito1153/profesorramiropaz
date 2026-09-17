@@ -276,8 +276,8 @@ export function AgendaNutricion({
               role="tab"
               aria-selected={vista === opcion}
               onClick={() => cambiarVista(opcion)}
-              className={`rounded-md px-6 py-2 text-sm font-bold capitalize outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-light ${
-                vista === opcion ? "bg-blue text-ink" : "text-muted hover:text-ink"
+              className={`rounded-md px-6 py-2 text-sm font-bold capitalize outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
+                vista === opcion ? "bg-verde text-ink" : "text-muted hover:text-ink"
               }`}
             >
               {opcion}
@@ -328,7 +328,7 @@ export function AgendaNutricion({
               <button
                 type="button"
                 onClick={() => setFechaOrigenCopia(fechaSeleccionada)}
-                className="flex shrink-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
+                className="flex shrink-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-verde-light transition-colors hover:text-ink"
               >
                 <Copy className="h-3.5 w-3.5" />
                 Copiar comidas
@@ -356,7 +356,7 @@ export function AgendaNutricion({
                       <button
                         type="button"
                         onClick={() => abrirSelector(categoria)}
-                        className="flex w-fit items-center gap-1.5 text-xs font-bold text-blue-light transition-colors hover:text-ink"
+                        className="flex w-fit items-center gap-1.5 text-xs font-bold text-verde-light transition-colors hover:text-ink"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         Agregar otra
@@ -366,7 +366,7 @@ export function AgendaNutricion({
                     <button
                       type="button"
                       onClick={() => abrirSelector(categoria)}
-                      className="flex items-center gap-2 rounded-lg border border-dashed border-surface-high px-3 py-3 text-sm font-bold text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+                      className="flex items-center gap-2 rounded-lg border border-dashed border-surface-high px-3 py-3 text-sm font-bold text-muted transition-colors hover:border-verde-light hover:text-verde-light"
                     >
                       <Plus className="h-4 w-4" />
                       Elegir {categoria.nombre.toLowerCase()}
@@ -462,7 +462,7 @@ function ComidaCard({
           type="button"
           onClick={onCambiar}
           aria-label="Cambiar receta"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-blue-light"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-verde-light"
         >
           <RefreshCw className="h-4 w-4" />
         </button>

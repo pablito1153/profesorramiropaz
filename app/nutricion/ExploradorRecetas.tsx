@@ -43,12 +43,12 @@ export function ExploradorRecetas({
             onChange={(event) => setBusqueda(event.target.value)}
             placeholder="Buscar por nombre o etiqueta…"
             aria-label="Buscar recetas"
-            className="hover-field w-full rounded-lg bg-surface py-3 pl-11 pr-4 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light"
+            className="hover-field-verde w-full rounded-lg bg-surface py-3 pl-11 pr-4 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-verde-light"
           />
         </div>
       )}
 
-      <div className="scroll-blue -mx-4 flex gap-2 overflow-x-auto px-4 pb-2" role="group" aria-label="Categorías">
+      <div className="scroll-verde -mx-4 flex gap-2 overflow-x-auto px-4 pb-2" role="group" aria-label="Categorías">
         <Chip activo={categoria === TODAS} onClick={() => setCategoria(TODAS)}>Todas</Chip>
         {categorias.map((item) => (
           <Chip key={item.id} activo={categoria === item.id} onClick={() => setCategoria(item.id)}>
@@ -70,7 +70,7 @@ export function ExploradorRecetas({
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2 rounded-lg bg-surface p-8 text-center">
-          <Utensils className="h-6 w-6 text-blue-light" />
+          <Utensils className="h-6 w-6 text-verde-light" />
           <p className="font-bold text-ink">No hay recetas para mostrar</p>
           <p className="text-sm text-muted">
             {busqueda.trim() ? "Probá con otra búsqueda o categoría." : "Todavía no se publicaron opciones en esta categoría."}
@@ -89,10 +89,10 @@ function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => v
       type="button"
       onClick={onClick}
       aria-pressed={activo}
-      className={`shrink-0 rounded-full border px-4 py-2 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-light ${
+      className={`shrink-0 rounded-full border px-4 py-2 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
         activo
-          ? "border-blue bg-blue text-ink"
-          : "border-surface-high bg-surface text-body hover:border-blue-light hover:text-ink"
+          ? "border-verde bg-verde text-ink"
+          : "border-surface-high bg-surface text-body hover:border-verde-light hover:text-ink"
       }`}
     >
       {children}

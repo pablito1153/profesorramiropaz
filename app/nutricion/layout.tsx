@@ -23,6 +23,7 @@ export default async function NutricionLayout({ children }: { children: React.Re
         alumno={{ nombre: alumno.nombre, email: alumno.email }}
         mensajePeriodo={alumno.mensajePeriodo}
         mensajeSinVer={false}
+        verde
       />
       <div className="flex min-w-0 flex-1 flex-col">
         {children}

@@ -12,6 +12,12 @@
   --color-muted: #8e96a2;
   --color-blue: #c91725;
   --color-blue-light: #ed646e;
+  /* Paleta exclusiva de Nutrición (lado alumno): mismo rol que blue/blue-light
+     en el resto del sitio, pero verde en vez de rojo — pedido explícito de
+     recolorear únicamente esa sección. No tocar fuera de app/nutricion,
+     components/nutricion y el tema verde de NavEntrenamientos. */
+  --color-verde: #3f6b4c;
+  --color-verde-light: #9ddcad;
   --color-danger: #ff5c5c;
 
   --radius-sm: 6px;
@@ -89,9 +95,31 @@ h3 {
     border-radius: 999px;
   }
 
+  /* Variante verde de scroll-blue, exclusiva de Nutrición */
+  .scroll-verde {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-verde-light) var(--color-surface-high);
+  }
+  .scroll-verde::-webkit-scrollbar {
+    height: 6px;
+  }
+  .scroll-verde::-webkit-scrollbar-track {
+    background: var(--color-surface-high);
+    border-radius: 999px;
+  }
+  .scroll-verde::-webkit-scrollbar-thumb {
+    background: var(--color-verde-light);
+    border-radius: 999px;
+  }
+
   /* Elevation vive en color, no en sombra gris (ver DESIGN.md) */
   .glow-blue {
     box-shadow: 0 8px 24px -8px rgb(201 23 37 / 45%);
+  }
+
+  /* Mismo principio que glow-blue, pero para los CTA de Nutrición (verde) */
+  .glow-verde {
+    box-shadow: 0 8px 24px -8px rgb(63 107 76 / 45%);
   }
 
   /* Mismo principio que glow-blue, para la acción destructiva del ConfirmDialog */
@@ -187,6 +215,16 @@ h3 {
       opacity 160ms ease-out;
   }
 
+  /* Dock del nav en Nutrición: mismo look, resplandor ambiente verde en vez
+     de rojo. Se suma como clase extra junto a mobile-glass-dock (no la
+     reemplaza), así que solo pisa el box-shadow. */
+  .mobile-glass-dock-verde {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 17%),
+      0 18px 42px -16px rgb(0 0 0 / 92%),
+      0 10px 30px -22px rgb(63 107 76 / 72%);
+  }
+
   .mobile-glass-dock[data-footer-visible="true"] {
     transform: translateY(calc(100% + 1.5rem + env(safe-area-inset-bottom)));
     opacity: 0;
@@ -230,6 +268,34 @@ h3 {
     /* Inactivo: solo se ilumina el ícono, sin dibujar una caja atrás. */
     .mobile-nav-glass-wrap[data-active="false"] .glass-button:hover {
       color: var(--color-ink);
+    }
+  }
+
+  /*
+   * Tema verde del dock/nav, exclusivo de Nutrición: se suma como clase extra
+   * junto a mobile-nav-glass-wrap (no la reemplaza) para pisar solo el color
+   * de la pastilla activa, igual patrón que mobile-glass-dock-verde.
+   */
+  .mobile-nav-glass-wrap-verde[data-active="true"] .glass-button {
+    background:
+      radial-gradient(90% 80% at 50% -8%, rgb(255 255 255 / 34%), transparent 60%),
+      linear-gradient(145deg, rgb(157 220 173 / 70%), rgb(63 107 76 / 82%) 54%, rgb(18 36 24 / 76%));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 26%),
+      inset 0 -8px 16px rgb(10 22 14 / 16%);
+  }
+
+  .mobile-nav-glass-wrap-verde[data-active="true"] .glass-button-shadow {
+    background: rgb(63 107 76 / 68%);
+  }
+
+  .mobile-nav-glass-wrap-verde[data-active="true"] svg {
+    filter: drop-shadow(0 2px 5px rgb(6 16 10 / 42%));
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .mobile-nav-glass-wrap-verde[data-active="true"] .glass-button {
+      background: var(--color-verde);
     }
   }
 
@@ -283,6 +349,12 @@ h3 {
 
   .rain-bg.rain-bg-canvas-active {
     background-image: none;
+  }
+
+  /* Mismo fallback estático que rain-bg, pero verde: se suma en Nutrición
+     (touch / prefers-reduced-motion, donde DotBackground no monta el canvas). */
+  .rain-bg-verde {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1' fill='rgb(63 107 76 / 16%25)'/%3E%3C/svg%3E");
   }
 
   .rain-bg-hover {
@@ -372,6 +444,18 @@ h3 {
     /* :not(:focus) para no pisar el box-shadow del anillo de foco (ring-blue-light) */
     .hover-field:hover:not(:focus) {
       box-shadow: inset 0 0 0 1.5px rgb(237 100 110 / 45%);
+    }
+  }
+
+  /* Variante verde de hover-field, exclusiva de Nutrición */
+  .hover-field-verde {
+    box-shadow: inset 0 0 0 1.5px transparent;
+    transition: box-shadow 0.2s ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .hover-field-verde:hover:not(:focus) {
+      box-shadow: inset 0 0 0 1.5px rgb(157 220 173 / 45%);
     }
   }
 

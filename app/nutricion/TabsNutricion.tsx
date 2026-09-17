@@ -26,8 +26,8 @@ export function TabsNutricion({ activo }: { activo: "contenido" | "agenda" }) {
             href={tab.href}
             role="tab"
             aria-selected={seleccionado}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-md py-2.5 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-light ${
-              seleccionado ? "bg-blue text-ink" : "text-muted hover:text-ink"
+            className={`flex flex-1 items-center justify-center gap-2 rounded-md py-2.5 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
+              seleccionado ? "bg-verde text-ink" : "text-muted hover:text-ink"
             }`}
           >
             <tab.icono className="h-4 w-4" />

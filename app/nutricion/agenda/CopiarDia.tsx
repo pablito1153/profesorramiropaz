@@ -66,7 +66,7 @@ export function CopiarDia({
     <HojaInferior abierto={abierto} etiqueta="Copiar comidas a otro día" onCerrar={onCerrar}>
       <div className="flex flex-col gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Copiar comidas</p>
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Copiar comidas</p>
           <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">Elegí el día</h2>
           <p className="mt-1 text-sm text-body">
             Se copian las comidas de {fechaCorta(fechaOrigen)}. No se borra ni se reemplaza nada: si el día elegido
@@ -76,7 +76,7 @@ export function CopiarDia({
 
         {copiando ? (
           <div className="flex items-center justify-center gap-2 py-10 text-muted">
-            <Loader2 className="h-5 w-5 animate-spin text-blue-light" />
+            <Loader2 className="h-5 w-5 animate-spin text-verde-light" />
             Copiando…
           </div>
         ) : (

@@ -26,14 +26,21 @@ type ModalAbierto = "mensaje" | "password" | null;
 /** La ruta del dashboard: el único lugar donde el mensaje del profe se abre solo. */
 const RUTA_DASHBOARD = "/entrenamientos";
 
-const ITEM_CLASE = (activo: boolean) =>
-  `flex items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-bold transition-colors ${
-    activo ? "bg-blue-light/20 text-blue-light" : "text-body hover:bg-surface-high hover:text-blue-light"
-  }`;
+/** `verde` es exclusivo del montaje en Nutrición (ver `verde` en `NavEntrenamientos`): mismo trato visual, paleta verde en vez de roja. */
+const ITEM_CLASE = (activo: boolean, verde: boolean) =>
+  verde
+    ? `flex items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-bold transition-colors ${
+        activo ? "bg-verde-light/20 text-verde-light" : "text-body hover:bg-surface-high hover:text-verde-light"
+      }`
+    : `flex items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-bold transition-colors ${
+        activo ? "bg-blue-light/20 text-blue-light" : "text-body hover:bg-surface-high hover:text-blue-light"
+      }`;
 
 /** Tarjeta interna de los modales que traen su propio contenido (no `CambiarPassword`, que ya trae la suya). */
-const TARJETA_MODAL =
-  "flex flex-col gap-4 rounded-lg border border-blue-light/30 bg-surface-high p-6 shadow-[0_0_40px_-14px_rgb(237_100_110_/_0.5)]";
+const TARJETA_MODAL = (verde: boolean) =>
+  verde
+    ? "flex flex-col gap-4 rounded-lg border border-verde-light/30 bg-surface-high p-6 shadow-[0_0_40px_-14px_rgb(157_220_173_/_0.5)]"
+    : "flex flex-col gap-4 rounded-lg border border-blue-light/30 bg-surface-high p-6 shadow-[0_0_40px_-14px_rgb(237_100_110_/_0.5)]";
 
 /**
  * Nav del área del alumno: sidebar fija en desktop (`lg:flex`, siempre
@@ -54,10 +61,13 @@ export function NavEntrenamientos({
   alumno,
   mensajePeriodo,
   mensajeSinVer,
+  verde = false,
 }: {
   alumno: { nombre: string; email: string };
   mensajePeriodo: string | null;
   mensajeSinVer: boolean;
+  /** Tema verde exclusivo del montaje en `/nutricion` — ver `app/nutricion/layout.tsx`. */
+  verde?: boolean;
 }) {
   const pathname = usePathname();
   const [mobileAbierto, setMobileAbierto] = useState(false);
@@ -116,7 +126,9 @@ export function NavEntrenamientos({
         type="button"
         onClick={() => setMobileAbierto(true)}
         aria-label="Abrir menú"
-        className="fixed right-4 top-4 z-40 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors hover:text-blue-light lg:hidden"
+        className={`fixed right-4 top-4 z-40 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors lg:hidden ${
+          verde ? "hover:text-verde-light" : "hover:text-blue-light"
+        }`}
       >
         <Menu className="h-5 w-5" />
       </button>
@@ -129,11 +141,12 @@ export function NavEntrenamientos({
           mostrarNavPrincipal
           onAbrirModal={abrirModal}
           onNavegar={() => {}}
+          verde={verde}
         />
       </nav>
 
       {/* Sin Entrenamiento/Historial/Nutrición: en mobile ya están en el dock inferior (NavegacionInferior), este drawer es solo para lo que no vive ahí. */}
-      <DrawerMobile abierto={mobileAbierto} onCerrar={() => setMobileAbierto(false)}>
+      <DrawerMobile abierto={mobileAbierto} onCerrar={() => setMobileAbierto(false)} verde={verde}>
         <ContenidoNav
           pathname={pathname}
           alumno={alumno}
@@ -141,12 +154,14 @@ export function NavEntrenamientos({
           mostrarNavPrincipal={false}
           onAbrirModal={abrirModal}
           onNavegar={() => setMobileAbierto(false)}
+          verde={verde}
         />
       </DrawerMobile>
 
-      <NavegacionInferior pathname={pathname} />
+      <NavegacionInferior pathname={pathname} verde={verde} />
 
       <ModalMensajeDelProfe
+        verde={verde}
         abierto={modal === "mensaje"}
         mensaje={mensajePeriodo ?? ""}
         onCerrar={cerrarMensaje}
@@ -173,6 +188,7 @@ function ContenidoNav({
   mostrarNavPrincipal,
   onAbrirModal,
   onNavegar,
+  verde,
 }: {
   pathname: string;
   alumno: { nombre: string; email: string };
@@ -180,6 +196,7 @@ function ContenidoNav({
   mostrarNavPrincipal: boolean;
   onAbrirModal: (cual: ModalAbierto) => void;
   onNavegar: () => void;
+  verde: boolean;
 }) {
   return (
     <>
@@ -189,8 +206,11 @@ function ContenidoNav({
         </span>
       </div>
 
-      {/* Misma intensidad de rojo que el gradiente de los bloques de entrenamiento — ver lib/gradiente-tarjeta.ts (rgb(201 23 37 / 30%)). */}
-      <div aria-hidden="true" className="mx-6 h-0.5 bg-gradient-to-r from-transparent via-blue/30 to-transparent" />
+      {/* Misma intensidad que el gradiente de los bloques de entrenamiento — ver lib/gradiente-tarjeta.ts (rgb(201 23 37 / 30%)). En Nutrición, verde en vez de rojo. */}
+      <div
+        aria-hidden="true"
+        className={`mx-6 h-0.5 bg-gradient-to-r from-transparent to-transparent ${verde ? "via-verde/30" : "via-blue/30"}`}
+      />
 
       <div className="mt-4 flex flex-col gap-1 px-3">
         <ItemsNav
@@ -199,6 +219,7 @@ function ContenidoNav({
           mostrarNavPrincipal={mostrarNavPrincipal}
           onAbrirModal={onAbrirModal}
           onNavegar={onNavegar}
+          verde={verde}
         />
       </div>
 
@@ -207,7 +228,7 @@ function ContenidoNav({
           <span className="truncate text-sm font-bold text-ink">{alumno.nombre}</span>
           <span className="truncate text-xs text-muted">{alumno.email}</span>
         </div>
-        <BotonSalir />
+        <BotonSalir verde={verde} />
       </div>
     </>
   );
@@ -219,6 +240,7 @@ function ItemsNav({
   mostrarNavPrincipal,
   onAbrirModal,
   onNavegar,
+  verde,
 }: {
   pathname: string;
   hayMensaje: boolean;
@@ -226,6 +248,7 @@ function ItemsNav({
   mostrarNavPrincipal: boolean;
   onAbrirModal: (cual: ModalAbierto) => void;
   onNavegar: () => void;
+  verde: boolean;
 }) {
   return (
     <>
@@ -234,7 +257,7 @@ function ItemsNav({
           apertura automática, está disponible en todas las páginas del alumno:
           es la forma de releer la nota después de haber cerrado el modal. */}
       {hayMensaje && (
-        <button type="button" onClick={() => onAbrirModal("mensaje")} className={ITEM_CLASE(false)}>
+        <button type="button" onClick={() => onAbrirModal("mensaje")} className={ITEM_CLASE(false, verde)}>
           <MessageSquare className="h-4 w-4 shrink-0" />
           Mensaje del profe
         </button>
@@ -244,7 +267,7 @@ function ItemsNav({
           <Link
             href="/entrenamientos"
             onClick={onNavegar}
-            className={ITEM_CLASE(pathname === "/entrenamientos")}
+            className={ITEM_CLASE(pathname === "/entrenamientos", verde)}
           >
             <Dumbbell className="h-4 w-4 shrink-0" />
             Entrenamiento
@@ -252,7 +275,7 @@ function ItemsNav({
           <Link
             href="/entrenamientos/historial"
             onClick={onNavegar}
-            className={ITEM_CLASE(pathname === "/entrenamientos/historial")}
+            className={ITEM_CLASE(pathname === "/entrenamientos/historial", verde)}
           >
             <History className="h-4 w-4 shrink-0" />
             Historial
@@ -260,7 +283,7 @@ function ItemsNav({
           <Link
             href="/nutricion"
             onClick={onNavegar}
-            className={ITEM_CLASE(pathname.startsWith("/nutricion"))}
+            className={ITEM_CLASE(pathname.startsWith("/nutricion"), verde)}
           >
             <Salad className="h-4 w-4 shrink-0" />
             Nutrición
@@ -270,12 +293,12 @@ function ItemsNav({
       <Link
         href="/entrenamientos/cuestionario"
         onClick={onNavegar}
-        className={ITEM_CLASE(pathname === "/entrenamientos/cuestionario")}
+        className={ITEM_CLASE(pathname === "/entrenamientos/cuestionario", verde)}
       >
         <ClipboardList className="h-4 w-4 shrink-0" />
         Mis datos
       </Link>
-      <button type="button" onClick={() => onAbrirModal("password")} className={ITEM_CLASE(false)}>
+      <button type="button" onClick={() => onAbrirModal("password")} className={ITEM_CLASE(false, verde)}>
         <KeyRound className="h-4 w-4 shrink-0" />
         Cambiar contraseña
       </button>
@@ -283,7 +306,7 @@ function ItemsNav({
   );
 }
 
-function NavegacionInferior({ pathname }: { pathname: string }) {
+function NavegacionInferior({ pathname, verde }: { pathname: string; verde: boolean }) {
   const [footerCerca, setFooterCerca] = useState(false);
 
   useEffect(() => {
@@ -327,7 +350,9 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
     <nav
       aria-label="Secciones principales del alumno"
       data-footer-visible={footerCerca ? "true" : "false"}
-      className="mobile-glass-dock fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit items-center gap-1 p-1 lg:hidden"
+      className={`mobile-glass-dock fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit items-center gap-1 p-1 lg:hidden ${
+        verde ? "mobile-glass-dock-verde" : ""
+      }`}
     >
       {items.map((item) => {
         const variante = glassButtonVariants({ size: "sm" });
@@ -335,16 +360,18 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
           <div
             key={item.href}
             data-active={item.activo ? "true" : "false"}
-            className="glass-button-wrap mobile-nav-glass-wrap rounded-[1rem]"
+            className={`glass-button-wrap mobile-nav-glass-wrap rounded-[1rem] ${
+              verde ? "mobile-nav-glass-wrap-verde" : ""
+            }`}
           >
             {/* 63×48px: base h-11/w-11 (44px) +10% de alto, y +20% de ancho sobre el +20% ya pedido antes (44 × 1.2 × 1.2 ≈ 63). */}
             <Link
               href={item.href}
               aria-current={item.activo ? "page" : undefined}
               aria-label={item.etiqueta}
-              className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[63px] items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
-                item.activo ? "text-ink" : "text-muted"
-              }`}
+              className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[63px] items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 ${
+                verde ? "focus-visible:ring-verde-light" : "focus-visible:ring-blue-light"
+              } ${item.activo ? "text-ink" : "text-muted"}`}
             >
               <span className="glass-button-text flex items-center justify-center">
                 <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
@@ -361,10 +388,10 @@ function NavegacionInferior({ pathname }: { pathname: string }) {
 /** "Cerrar sesión": aparte de `ItemsNav` porque en el sidebar de desktop va
  * pegado al bloque de nombre/email, no mezclado en la lista de secciones
  * (mismo criterio que `NavegacionAdmin`). */
-function BotonSalir() {
+function BotonSalir({ verde }: { verde: boolean }) {
   return (
     <form action={logout}>
-      <button type="submit" className={`w-full ${ITEM_CLASE(false)}`}>
+      <button type="submit" className={`w-full ${ITEM_CLASE(false, verde)}`}>
         <LogOut className="h-4 w-4 shrink-0" />
         Cerrar sesión
       </button>
@@ -375,10 +402,12 @@ function BotonSalir() {
 function DrawerMobile({
   abierto,
   onCerrar,
+  verde,
   children,
 }: {
   abierto: boolean;
   onCerrar: () => void;
+  verde: boolean;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -416,7 +445,9 @@ function DrawerMobile({
               type="button"
               onClick={onCerrar}
               aria-label="Cerrar menú"
-              className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:text-blue-light"
+              className={`absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors ${
+                verde ? "hover:text-verde-light" : "hover:text-blue-light"
+              }`}
             >
               <X className="h-4 w-4" />
             </button>
@@ -439,12 +470,14 @@ function ModalNav({
   abierto,
   etiqueta,
   onCerrar,
+  verde = false,
   children,
 }: {
   abierto: boolean;
   /** `aria-label` del diálogo, para quien lo escuche con lector de pantalla. */
   etiqueta: string;
   onCerrar: () => void;
+  verde?: boolean;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -474,7 +507,9 @@ function ModalNav({
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar"
-            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors hover:text-blue-light"
+            className={`absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors ${
+              verde ? "hover:text-verde-light" : "hover:text-blue-light"
+            }`}
           >
             <X className="h-5 w-5" />
           </button>
@@ -504,16 +539,18 @@ function ModalMensajeDelProfe({
   abierto,
   mensaje,
   onCerrar,
+  verde,
 }: {
   abierto: boolean;
   mensaje: string;
   onCerrar: () => void;
+  verde: boolean;
 }) {
   return (
-    <ModalNav abierto={abierto} etiqueta="Mensaje del profe" onCerrar={onCerrar}>
-      <div className={TARJETA_MODAL}>
+    <ModalNav abierto={abierto} etiqueta="Mensaje del profe" onCerrar={onCerrar} verde={verde}>
+      <div className={TARJETA_MODAL(verde)}>
         <p className="flex items-center gap-2 font-bold text-ink">
-          <MessageSquare className="h-5 w-5 text-blue-light" />
+          <MessageSquare className={`h-5 w-5 ${verde ? "text-verde-light" : "text-blue-light"}`} />
           Mensaje del profe
         </p>
 
@@ -522,7 +559,9 @@ function ModalMensajeDelProfe({
         <button
           type="button"
           onClick={onCerrar}
-          className="glow-blue rounded-full bg-blue py-3 font-bold text-ink transition-transform hover:-translate-y-0.5"
+          className={`rounded-full py-3 font-bold text-ink transition-transform hover:-translate-y-0.5 ${
+            verde ? "glow-verde bg-verde" : "glow-blue bg-blue"
+          }`}
         >
           Entendido
         </button>

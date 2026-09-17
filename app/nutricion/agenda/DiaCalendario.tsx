@@ -36,13 +36,13 @@ export function DiaCalendario({
       onClick={() => onSeleccionar(fecha)}
       aria-current={esHoy ? "date" : undefined}
       aria-pressed={seleccionado}
-      className={`relative flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
+      className={`relative flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light ${
         atenuado
           ? "text-muted/30"
           : seleccionado
-            ? "glow-blue bg-blue text-ink"
+            ? "glow-verde bg-verde text-ink"
             : esHoy
-              ? "text-blue-light ring-1 ring-inset ring-blue-light"
+              ? "text-verde-light ring-1 ring-inset ring-verde-light"
               : deshabilitado
                 ? "text-muted/40"
                 : "text-body hover:bg-surface-high hover:text-ink"
@@ -52,7 +52,7 @@ export function DiaCalendario({
       {tieneComida && !atenuado && (
         <span
           aria-hidden="true"
-          className={`absolute bottom-1 h-1 w-1 rounded-full ${seleccionado ? "bg-ink" : "bg-blue-light"}`}
+          className={`absolute bottom-1 h-1 w-1 rounded-full ${seleccionado ? "bg-ink" : "bg-verde-light"}`}
         />
       )}
     </button>

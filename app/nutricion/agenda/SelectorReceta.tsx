@@ -77,7 +77,7 @@ export function SelectorReceta({
     <HojaInferior abierto={abierto} etiqueta={`Elegir ${categoria.nombre.toLowerCase()}`} onCerrar={cerrar}>
       <div className="flex flex-col gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">
             {recetaActualId ? "Cambiar comida" : "Elegir comida"}
           </p>
           <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
@@ -95,12 +95,12 @@ export function SelectorReceta({
                 onChange={(e) => setBusqueda(e.target.value)}
                 placeholder="Buscar por nombre o etiqueta…"
                 aria-label="Buscar recetas"
-                className="hover-field w-full rounded-lg bg-surface py-2.5 pl-10 pr-3 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light"
+                className="hover-field-verde w-full rounded-lg bg-surface py-2.5 pl-10 pr-3 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-verde-light"
               />
             </div>
 
             {etiquetasDisponibles.length > 0 && (
-              <div className="scroll-blue -mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Filtrar por etiqueta">
+              <div className="scroll-verde -mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Filtrar por etiqueta">
                 <Chip activo={etiquetaFiltro === TODAS} onClick={() => setEtiquetaFiltro(TODAS)}>
                   Todas
                 </Chip>
@@ -127,13 +127,13 @@ export function SelectorReceta({
 
         {compatibles.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-lg bg-surface p-8 text-center">
-            <Utensils className="h-6 w-6 text-blue-light" />
+            <Utensils className="h-6 w-6 text-verde-light" />
             <p className="font-bold text-ink">Todavía no hay recetas para {categoria.nombre.toLowerCase()}</p>
             <p className="text-sm text-muted">Probá con otra comida por ahora.</p>
           </div>
         ) : visibles.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-lg bg-surface p-8 text-center">
-            <Search className="h-6 w-6 text-blue-light" />
+            <Search className="h-6 w-6 text-verde-light" />
             <p className="font-bold text-ink">No encontramos ninguna receta</p>
             <p className="text-sm text-muted">Probá con otro nombre, o con otra etiqueta.</p>
           </div>
@@ -148,8 +148,8 @@ export function SelectorReceta({
                   disabled={guardando}
                   onClick={() => onSeleccionar(receta.id)}
                   aria-pressed={esActual}
-                  className={`flex items-center gap-3 rounded-lg border p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-light disabled:opacity-60 ${
-                    esActual ? "border-blue-light bg-blue-light/10" : "border-surface bg-surface hover:border-blue-light"
+                  className={`flex items-center gap-3 rounded-lg border p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light disabled:opacity-60 ${
+                    esActual ? "border-verde-light bg-verde-light/10" : "border-surface bg-surface hover:border-verde-light"
                   }`}
                 >
                   <ImagenReceta
@@ -162,7 +162,7 @@ export function SelectorReceta({
                     <span className="flex items-center gap-1.5">
                       <span className="truncate text-sm font-extrabold text-ink">{receta.nombre}</span>
                       {esActual && (
-                        <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-blue-light/15 px-1.5 py-0.5 text-[0.6875rem] font-bold text-blue-light">
+                        <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-verde-light/15 px-1.5 py-0.5 text-[0.6875rem] font-bold text-verde-light">
                           <Check className="h-3 w-3" />
                           Actual
                         </span>
@@ -181,7 +181,7 @@ export function SelectorReceta({
                       </span>
                     )}
                   </span>
-                  {guardando && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-light" />}
+                  {guardando && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-verde-light" />}
                 </button>
               );
             })}
@@ -198,10 +198,10 @@ function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => v
       type="button"
       onClick={onClick}
       aria-pressed={activo}
-      className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-light ${
+      className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
         activo
-          ? "border-blue bg-blue text-ink"
-          : "border-surface bg-surface text-body hover:border-blue-light hover:text-ink"
+          ? "border-verde bg-verde text-ink"
+          : "border-surface bg-surface text-body hover:border-verde-light hover:text-ink"
       }`}
     >
       {children}

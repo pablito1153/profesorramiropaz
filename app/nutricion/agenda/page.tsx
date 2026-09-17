@@ -39,7 +39,7 @@ export default async function AgendaNutricionPage() {
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 py-8 sm:py-12 lg:max-w-2xl">
       <header className="flex flex-col gap-2 pr-12 lg:pr-0">
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Organizá tu semana</p>
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Organizá tu semana</p>
         <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
           Agenda
         </h1>

@@ -38,19 +38,19 @@ export function CalendarioSemana({
           type="button"
           onClick={() => onCambiarSemana(-1)}
           aria-label="Semana anterior"
-          className="flex h-9 w-9 items-center justify-center rounded-full text-body transition-colors hover:bg-surface-high hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-body transition-colors hover:bg-surface-high hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
         <p className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-ink">
           {fechaCorta(dias[0])} – {fechaCorta(dias[6])}
-          {cargando && <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-light" />}
+          {cargando && <Loader2 className="h-3.5 w-3.5 animate-spin text-verde-light" />}
         </p>
         <button
           type="button"
           onClick={() => onCambiarSemana(1)}
           aria-label="Semana siguiente"
-          className="flex h-9 w-9 items-center justify-center rounded-full text-body transition-colors hover:bg-surface-high hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-body transition-colors hover:bg-surface-high hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
         >
           <ChevronRight className="h-5 w-5" />
         </button>

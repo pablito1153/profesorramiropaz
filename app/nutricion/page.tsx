@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { listarCatalogosNutricion, listarRecetasPublicadas } from "@/lib/nutricion";
+import { obtenerUltimaMedicionImc } from "@/lib/nutricion-imc";
 import { DisclaimerNutricion } from "@/components/nutricion/DisclaimerNutricion";
+import { DisclaimerImc } from "@/components/nutricion/DisclaimerImc";
+import { ModuloImc } from "@/components/nutricion/ModuloImc";
 import { BibliotecaNutricion } from "./BibliotecaNutricion";
 import { TabsNutricion } from "./TabsNutricion";
 
@@ -9,15 +12,16 @@ export default async function NutricionPage() {
   const alumno = await getAlumnoActual();
   if (!alumno || !alumno.activo) redirect("/entrenamientos");
 
-  const [catalogos, recetas] = await Promise.all([
+  const [catalogos, recetas, medicionImc] = await Promise.all([
     listarCatalogosNutricion(),
     listarRecetasPublicadas(),
+    obtenerUltimaMedicionImc(),
   ]);
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-8 px-4 py-8 sm:py-12 lg:max-w-2xl">
       <header className="flex flex-col gap-2 pr-12 lg:pr-0">
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Ideas para tu día</p>
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Ideas para tu día</p>
         <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
           Nutrición
         </h1>
@@ -27,6 +31,9 @@ export default async function NutricionPage() {
       </header>
 
       <TabsNutricion activo="contenido" />
+
+      <ModuloImc medicionInicial={medicionImc} />
+      <DisclaimerImc />
 
       <BibliotecaNutricion objetivos={catalogos.objetivos} recetas={recetas} />
       <DisclaimerNutricion />

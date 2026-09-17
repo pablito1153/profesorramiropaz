@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 
 const GRID = 22;
 const PHASE = GRID / 2; // los puntos del CSS quedan centrados en cada celda
@@ -38,6 +39,13 @@ const TRAIL_EPS = 0.02;
  */
 export function DotBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pathname = usePathname();
+  const enNutricion = pathname.startsWith("/nutricion");
+  // Ref (no estado): el color lo lee `draw` en cada frame del rAF, que vive
+  // en un efecto montado una sola vez — sin esto, cambiar de sección no
+  // podría avisarle al loop ya corriendo sin reiniciar todo el canvas.
+  const enNutricionRef = useRef(enNutricion);
+  const requestDrawRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -73,6 +81,7 @@ export function DotBackground() {
       running = true;
       raf = requestAnimationFrame(draw);
     }
+    requestDrawRef.current = requestDraw;
 
     function resize() {
       cssW = window.innerWidth;
@@ -174,7 +183,9 @@ export function DotBackground() {
 
           ctx!.beginPath();
           ctx!.arc(px, py, radius, 0, Math.PI * 2);
-          ctx!.fillStyle = `rgba(201, 23, 37, ${alpha})`;
+          ctx!.fillStyle = enNutricionRef.current
+            ? `rgba(63, 107, 76, ${alpha})`
+            : `rgba(201, 23, 37, ${alpha})`;
           ctx!.fill();
         }
       }
@@ -199,8 +210,16 @@ export function DotBackground() {
     };
   }, []);
 
+  // Si el mouse está quieto al navegar, el rAF ya se apagó (`running` en
+  // false) y el último frame pintado se queda con el color de la sección
+  // anterior hasta el próximo movimiento. Fuerza un redibujado acá.
+  useEffect(() => {
+    enNutricionRef.current = enNutricion;
+    requestDrawRef.current();
+  }, [enNutricion]);
+
   return (
-    <div className="rain-bg" aria-hidden="true">
+    <div className={`rain-bg ${enNutricion ? "rain-bg-verde" : ""}`} aria-hidden="true">
       <canvas ref={canvasRef} className="rain-bg-hover" />
     </div>
   );

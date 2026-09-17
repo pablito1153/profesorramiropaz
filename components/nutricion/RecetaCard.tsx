@@ -7,7 +7,7 @@ export function RecetaCard({ receta }: { receta: RecetaNutricion }) {
   return (
     <Link
       href={`/nutricion/recetas/${receta.slug}`}
-      className="group flex min-h-28 items-center gap-3 rounded-lg border border-surface-high bg-surface p-3 outline-none transition-colors hover:border-blue-light focus-visible:ring-2 focus-visible:ring-blue-light sm:gap-4"
+      className="group flex min-h-28 items-center gap-3 rounded-lg border border-surface-high bg-surface p-3 outline-none transition-colors hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light sm:gap-4"
     >
       <ImagenReceta
         src={receta.imagenUrl}
@@ -28,7 +28,7 @@ export function RecetaCard({ receta }: { receta: RecetaNutricion }) {
           ))}
         </span>
       </span>
-      <ChevronRight className="h-5 w-5 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-blue-light" />
+      <ChevronRight className="h-5 w-5 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-verde-light" />
     </Link>
   );
 }

@@ -67,7 +67,7 @@ export function BibliotecaNutricion({
           onChange={(event) => setBusqueda(event.target.value)}
           placeholder="Buscar una receta…"
           aria-label="Buscar recetas"
-          className="hover-field w-full rounded-lg bg-surface py-4 pl-12 pr-4 text-base text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light"
+          className="hover-field-verde w-full rounded-lg bg-surface py-4 pl-12 pr-4 text-base text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-verde-light"
         />
       </div>
 
@@ -94,7 +94,7 @@ export function BibliotecaNutricion({
         <>
           <section className="flex flex-col gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Elegí tu enfoque</p>
+              <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Elegí tu enfoque</p>
               <h2 className="mt-1 text-lg font-extrabold text-ink">¿Qué objetivo querés acompañar?</h2>
             </div>
 
@@ -107,7 +107,7 @@ export function BibliotecaNutricion({
                     <Link
                       key={objetivo.id}
                       href={`/nutricion/objetivos/${objetivo.slug}`}
-                      className="group relative flex min-h-40 overflow-hidden rounded-lg border border-surface-high bg-surface p-4 outline-none transition-all hover:-translate-y-0.5 hover:border-blue-light focus-visible:ring-2 focus-visible:ring-blue-light"
+                      className="group relative flex min-h-40 overflow-hidden rounded-lg border border-surface-high bg-surface p-4 outline-none transition-all hover:-translate-y-0.5 hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light"
                     >
                       {imagen && (
                         <Image
@@ -124,12 +124,12 @@ export function BibliotecaNutricion({
                       <span
                         className={`absolute inset-0 ${
                           indice % 2 === 0
-                            ? "bg-[radial-gradient(circle_at_10%_90%,rgb(201_23_37_/_38%),transparent_62%)]"
-                            : "bg-[radial-gradient(circle_at_10%_90%,rgb(237_100_110_/_30%),transparent_62%)]"
+                            ? "bg-[radial-gradient(circle_at_10%_90%,rgb(63_107_76_/_38%),transparent_62%)]"
+                            : "bg-[radial-gradient(circle_at_10%_90%,rgb(157_220_173_/_30%),transparent_62%)]"
                         }`}
                       />
                       <span className="relative flex w-full flex-col justify-between gap-6">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-md bg-blue text-ink shadow-[0_8px_24px_-8px_rgb(201_23_37_/_45%)]">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-md bg-verde text-ink shadow-[0_8px_24px_-8px_rgb(63_107_76_/_45%)]">
                           <Icono className="h-5 w-5" />
                         </span>
                         <span className="flex items-end justify-between gap-2">
@@ -143,7 +143,7 @@ export function BibliotecaNutricion({
                               </span>
                             )}
                           </span>
-                          <ArrowRight className="h-4 w-4 shrink-0 text-blue-light transition-transform group-hover:translate-x-0.5" />
+                          <ArrowRight className="h-4 w-4 shrink-0 text-verde-light transition-transform group-hover:translate-x-0.5" />
                         </span>
                       </span>
                     </Link>
@@ -157,13 +157,13 @@ export function BibliotecaNutricion({
 
           <Link
             href="/nutricion/todas"
-            className="group flex items-center justify-between gap-4 rounded-lg border border-surface-high px-5 py-4 outline-none transition-colors hover:border-blue-light focus-visible:ring-2 focus-visible:ring-blue-light"
+            className="group flex items-center justify-between gap-4 rounded-lg border border-surface-high px-5 py-4 outline-none transition-colors hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light"
           >
             <span>
               <span className="block font-extrabold text-ink">Ver todas las recetas</span>
               <span className="text-sm text-muted">Explorá la biblioteca completa sin elegir un objetivo.</span>
             </span>
-            <ArrowRight className="h-5 w-5 shrink-0 text-blue-light transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight className="h-5 w-5 shrink-0 text-verde-light transition-transform group-hover:translate-x-0.5" />
           </Link>
         </>
       )}
@@ -174,7 +174,7 @@ export function BibliotecaNutricion({
 function EstadoVacio({ titulo, texto }: { titulo: string; texto: string }) {
   return (
     <div className="flex flex-col items-center gap-2 rounded-lg bg-surface p-8 text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-md bg-surface-high text-blue-light">
+      <span className="flex h-11 w-11 items-center justify-center rounded-md bg-surface-high text-verde-light">
         <Utensils className="h-5 w-5" />
       </span>
       <p className="font-bold text-ink">{titulo}</p>

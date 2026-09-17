@@ -142,6 +142,16 @@ export function fechaCorta(fecha: string): string {
   return new Date(anio, mes - 1, dia).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" });
 }
 
+/** "DD/MM/YYYY" para mostrar, mismo cuidado con el huso que `fechaCorta`. Usada por el historial de IMC. */
+export function fechaCortaConAnio(fecha: string): string {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  return new Date(anio, mes - 1, dia).toLocaleDateString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
 /** El año en curso según el huso de Argentina. Lo usa el copyright del footer, para no tener que tocarlo cada 1 de enero. */
 export function anioActual(): number {
   return hoyArgentina().getFullYear();

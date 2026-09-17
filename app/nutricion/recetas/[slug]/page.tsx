@@ -18,7 +18,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-7 px-4 py-8 sm:py-12 lg:max-w-3xl">
       <Link
         href="/nutricion"
-        className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+        className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-verde-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Volver a Nutrición
@@ -28,7 +28,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
         {/* Nombre primero, arriba de todo: el resto de la página se organiza debajo, imagen + ingredientes lado a lado y recién después la preparación. */}
         <header className="flex flex-col gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Receta</p>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Receta</p>
             <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
               {receta.nombre}
             </h1>
@@ -36,7 +36,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
           <p className="text-body sm:text-lg">{receta.descripcion}</p>
           <div className="flex flex-wrap gap-2">
             {receta.etiquetas.map((etiqueta) => (
-              <span key={etiqueta.id} className="rounded-full bg-blue-light/15 px-3 py-1.5 text-xs font-bold text-blue-light">
+              <span key={etiqueta.id} className="rounded-full bg-verde-light/15 px-3 py-1.5 text-xs font-bold text-verde-light">
                 {etiqueta.nombre}
               </span>
             ))}
@@ -54,13 +54,13 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
           />
           <section className="min-w-0 flex-1">
             <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink sm:text-xl">
-              <ListChecks className="h-5 w-5 shrink-0 text-blue-light sm:h-6 sm:w-6" />
+              <ListChecks className="h-5 w-5 shrink-0 text-verde-light sm:h-6 sm:w-6" />
               Ingredientes
             </h2>
             <ul className="mt-4 flex flex-col gap-3.5">
               {receta.ingredientes.map((ingrediente) => (
                 <li key={ingrediente.id} className="flex items-start gap-2.5 text-base text-body sm:text-lg">
-                  <span aria-hidden="true" className="mt-[0.65rem] h-1.5 w-1.5 shrink-0 rounded-full bg-blue-light" />
+                  <span aria-hidden="true" className="mt-[0.65rem] h-1.5 w-1.5 shrink-0 rounded-full bg-verde-light" />
                   {ingrediente.nombre}
                 </li>
               ))}
@@ -73,7 +73,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
           <ol className="mt-4 flex flex-col gap-4">
             {receta.pasos.map((paso) => (
               <li key={paso.id} className="flex items-start gap-3 text-sm text-body">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue text-xs font-extrabold text-ink">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-verde text-xs font-extrabold text-ink">
                   {paso.orden}
                 </span>
                 <span className="pt-1">{paso.descripcion}</span>
@@ -87,7 +87,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
             href={receta.videoUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-blue-light/40 px-5 text-sm font-bold text-blue-light transition-colors hover:border-blue-light hover:bg-blue-light/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-verde-light/40 px-5 text-sm font-bold text-verde-light transition-colors hover:border-verde-light hover:bg-verde-light/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
           >
             <Play className="h-4 w-4" />
             Ver video tutorial
@@ -112,7 +112,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
                 <Link
                   key={objetivo.id}
                   href={`/nutricion/objetivos/${objetivo.slug}`}
-                  className="rounded-full border border-blue-light/40 px-3 py-1.5 text-xs font-bold text-blue-light transition-colors hover:border-blue-light hover:bg-blue-light/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+                  className="rounded-full border border-verde-light/40 px-3 py-1.5 text-xs font-bold text-verde-light transition-colors hover:border-verde-light hover:bg-verde-light/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
                 >
                   {objetivo.nombre}
                 </Link>
