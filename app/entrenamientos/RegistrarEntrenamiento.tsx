@@ -72,6 +72,7 @@ export function RegistrarEntrenamiento({
             repeticiones: objetivo === null || porTiempo ? "" : String(objetivo),
             minutos: duracion && porTiempo ? String(duracion.minutos) : "",
             segundos: duracion && porTiempo ? String(duracion.segundos) : "",
+            completa: "",
           };
         }
       }

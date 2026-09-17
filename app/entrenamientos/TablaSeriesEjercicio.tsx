@@ -62,9 +62,20 @@ export function TablaSeriesEjercicio({
 
         return (
           <div key={numeroSerie} className="contents">
-            <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-md bg-blue text-sm font-bold text-ink">
+            {/* Marca puramente visual: el alumno la toca para llevar la cuenta
+                de qué series ya hizo. No condiciona el guardado ni viaja al
+                servidor (ver `ValorSerie.completa`). */}
+            <button
+              type="button"
+              onClick={() => onCambiarValor(clave, "completa", valor.completa ? "" : "1")}
+              aria-pressed={Boolean(valor.completa)}
+              aria-label={`Marcar serie ${numeroSerie} de ${ejercicio.nombre} como ${valor.completa ? "no completa" : "completa"}`}
+              className={`mx-auto flex h-7 w-7 items-center justify-center rounded-md text-sm font-bold text-ink transition-colors ${
+                valor.completa ? "bg-emerald-600" : "bg-blue hover:bg-blue-light"
+              }`}
+            >
               {numeroSerie}
-            </span>
+            </button>
             <CampoCargaSerie
               ejercicio={ejercicio}
               valor={valor}
@@ -79,7 +90,12 @@ export function TablaSeriesEjercicio({
             <input
               type="number"
               inputMode="decimal"
-              step="0.5"
+              // `any`, no un paso fijo: con step="0.5" el navegador bloqueaba
+              // el envío del formulario (constraint validation nativa) para
+              // cualquier peso que no fuera múltiplo de 0.5 — por ejemplo
+              // 62,3kg. Los kilos siguen siendo decimales igual (`Number()`
+              // en el server ya los soportaba, ver `actions.ts`).
+              step="any"
               min="0"
               name={`peso-${ejercicio.id}-${numeroSerie}`}
               value={valor.peso}
