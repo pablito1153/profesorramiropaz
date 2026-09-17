@@ -14,6 +14,7 @@ import {
   type Cronometro,
 } from "@/lib/cronometro";
 import { vibrar } from "@/lib/haptics";
+import { sonarAlarma } from "@/lib/alarma";
 
 const MS_ENTRE_TICKS = 200;
 const RADIO = 52;
@@ -65,9 +66,10 @@ function useMantenerPantallaEncendida(activo: boolean) {
  *
  * Arranca corriendo solo: el alumno ya tocó el reloj, pedirle un segundo tap en
  * "empezar" sería tiempo suyo perdido con el ejercicio ya empezado. Cuando la
- * cuenta llega a cero avisa (vibración y verde, sin sonido: el alumno puede
- * estar con música o en un gimnasio lleno) y deja la duración cargada en la
- * serie. Si frena antes no pisa nada por su cuenta: ofrece cargar lo que hizo.
+ * cuenta llega a cero avisa (vibración, alarma sonora y verde — así no hace
+ * falta estar mirando el reloj para darse cuenta) y deja la duración cargada
+ * en la serie. Si frena antes no pisa nada por su cuenta: ofrece cargar lo que
+ * hizo.
  *
  * Sin objetivo —un ejercicio por tiempo al fallo— no hay a dónde ir hacia
  * abajo, así que cuenta para arriba desde cero hasta que el alumno frene.
@@ -131,6 +133,7 @@ export function ModalCronometro({
   useEffect(() => {
     if (!terminado || objetivoSegundos === null) return;
     vibrar([40, 60, 40]);
+    sonarAlarma();
     onCargarRef.current(objetivoSegundos);
   }, [objetivoSegundos, terminado]);
 
