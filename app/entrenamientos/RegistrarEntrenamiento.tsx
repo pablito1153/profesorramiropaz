@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, ChevronDown, Dumbbell, History, Loader2, X } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
+import { borrarBorradorSesion, guardarBorradorSesion, leerBorradorSesion } from "@/lib/borrador-sesion";
 import { aSegundos, formatearObjetivo, partirTiempo, repeticionesDeLaSerie } from "@/lib/repeticiones";
 import { type ValorSerie } from "./CampoCargaSerie";
 import { TablaSeriesEjercicio } from "./TablaSeriesEjercicio";
@@ -94,6 +95,30 @@ export function RegistrarEntrenamiento({
 
   const [comentarioSesion, setComentarioSesion] = useState("");
 
+  // Se lee después del primer render, no antes: el server no tiene
+  // localStorage, así que aplicar el borrador antes del primer paint
+  // desincroniza la hidratación (mismo motivo que `useAnchoRedimensionable`).
+  // Sin `vistaPrevia`: ahí el profe está mirando, no cargando una sesión de
+  // verdad, y ese formulario ni siquiera tiene `action` para guardarla.
+  const borradorAplicado = useRef(false);
+  useEffect(() => {
+    if (vistaPrevia || borradorAplicado.current) return;
+    borradorAplicado.current = true;
+    const borrador = leerBorradorSesion(diaId);
+    if (!borrador) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza con un sistema externo (localStorage) tras la hidratación
+    setValores((prev) => ({ ...prev, ...borrador.valores }));
+    setDetalleEjercicio((prev) => ({ ...prev, ...borrador.detalleEjercicio }));
+    if (borrador.comentarioSesion) setComentarioSesion(borrador.comentarioSesion);
+  }, [diaId, vistaPrevia]);
+
+  // Cada tecleo queda guardado: si el alumno cierra el navegador o cambia de
+  // pestaña a mitad de carga, al volver sigue todo tal cual lo dejó.
+  useEffect(() => {
+    if (vistaPrevia) return;
+    guardarBorradorSesion(diaId, { valores, detalleEjercicio, comentarioSesion });
+  }, [diaId, vistaPrevia, valores, detalleEjercicio, comentarioSesion]);
+
   function actualizarValor(clave: string, campo: keyof ValorSerie, valor: string) {
     setValores((prev) => ({
       ...prev,
@@ -130,8 +155,12 @@ export function RegistrarEntrenamiento({
   }
 
   useEffect(() => {
-    if (state?.ok === true) vibrar(15);
-  }, [state]);
+    if (state?.ok !== true) return;
+    vibrar(15);
+    // Se guardó de verdad: el borrador de este día ya cumplió su función. Si
+    // se lo entrena de nuevo la semana que viene, arranca limpio.
+    borrarBorradorSesion(diaId);
+  }, [state, diaId]);
 
   const prefersReducedMotion = useReducedMotion();
 
