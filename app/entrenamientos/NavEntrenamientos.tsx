@@ -122,17 +122,6 @@ export function NavEntrenamientos({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setMobileAbierto(true)}
-        aria-label="Abrir menú"
-        className={`fixed right-4 top-4 z-40 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors lg:hidden ${
-          verde ? "hover:text-verde-light" : "hover:text-blue-light"
-        }`}
-      >
-        <Menu className="h-5 w-5" />
-      </button>
-
       <nav className="hidden shrink-0 flex-col border-r border-surface-high bg-surface/60 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:overflow-y-auto">
         <ContenidoNav
           pathname={pathname}
@@ -158,7 +147,12 @@ export function NavEntrenamientos({
         />
       </DrawerMobile>
 
-      <NavegacionInferior pathname={pathname} verde={verde} />
+      <NavegacionInferior
+        pathname={pathname}
+        verde={verde}
+        menuAbierto={mobileAbierto}
+        onAbrirMenu={() => setMobileAbierto(true)}
+      />
 
       <ModalMensajeDelProfe
         verde={verde}
@@ -306,27 +300,45 @@ function ItemsNav({
   );
 }
 
-function NavegacionInferior({ pathname, verde }: { pathname: string; verde: boolean }) {
+function NavegacionInferior({
+  pathname,
+  verde,
+  menuAbierto,
+  onAbrirMenu,
+}: {
+  pathname: string;
+  verde: boolean;
+  menuAbierto: boolean;
+  onAbrirMenu: () => void;
+}) {
   const items = [
     {
       href: "/nutricion",
       etiqueta: "Nutrición",
       icono: Salad,
       activo: pathname.startsWith("/nutricion"),
+      // Sólo Historial se identifica con su propio color en cualquier
+      // contexto (ver `.mobile-nav-glass-wrap-celeste` en globals.css); acá
+      // no hay tercer prop de tema, es un ítem puntual.
+      celeste: false,
     },
     {
       href: "/entrenamientos",
       etiqueta: "Entrenamiento",
       icono: Dumbbell,
       activo: pathname === "/entrenamientos",
+      celeste: false,
     },
     {
       href: "/entrenamientos/historial",
       etiqueta: "Historial",
       icono: User,
       activo: pathname === "/entrenamientos/historial",
+      celeste: true,
     },
   ];
+
+  const variante = glassButtonVariants({ size: "sm" });
 
   return (
     // `sticky` (no `fixed`) + `order-last`: como flex item del mismo
@@ -344,33 +356,57 @@ function NavegacionInferior({ pathname, verde }: { pathname: string; verde: bool
         verde ? "mobile-glass-dock-verde" : ""
       }`}
     >
-      {items.map((item) => {
-        const variante = glassButtonVariants({ size: "sm" });
-        return (
-          <div
-            key={item.href}
-            data-active={item.activo ? "true" : "false"}
-            className={`glass-button-wrap mobile-nav-glass-wrap rounded-[1rem] ${
-              verde ? "mobile-nav-glass-wrap-verde" : ""
-            }`}
+      {items.map((item) => (
+        <div
+          key={item.href}
+          data-active={item.activo ? "true" : "false"}
+          className={`glass-button-wrap mobile-nav-glass-wrap rounded-[1rem] ${
+            item.celeste ? "mobile-nav-glass-wrap-celeste" : verde ? "mobile-nav-glass-wrap-verde" : ""
+          }`}
+        >
+          {/* 63×48px: base h-11/w-11 (44px) +10% de alto, y +20% de ancho sobre el +20% ya pedido antes (44 × 1.2 × 1.2 ≈ 63). */}
+          <Link
+            href={item.href}
+            aria-current={item.activo ? "page" : undefined}
+            aria-label={item.etiqueta}
+            className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[63px] items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 ${
+              verde ? "focus-visible:ring-verde-light" : "focus-visible:ring-blue-light"
+            } ${item.activo ? "text-ink" : "text-muted"}`}
           >
-            {/* 63×48px: base h-11/w-11 (44px) +10% de alto, y +20% de ancho sobre el +20% ya pedido antes (44 × 1.2 × 1.2 ≈ 63). */}
-            <Link
-              href={item.href}
-              aria-current={item.activo ? "page" : undefined}
-              aria-label={item.etiqueta}
-              className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[63px] items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 ${
-                verde ? "focus-visible:ring-verde-light" : "focus-visible:ring-blue-light"
-              } ${item.activo ? "text-ink" : "text-muted"}`}
-            >
-              <span className="glass-button-text flex items-center justify-center">
-                <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
-              </span>
-            </Link>
-            <span aria-hidden="true" className="glass-button-shadow rounded-[1rem]" />
-          </div>
-        );
-      })}
+            <span className="glass-button-text flex items-center justify-center">
+              <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
+            </span>
+          </Link>
+          <span aria-hidden="true" className="glass-button-shadow rounded-[1rem]" />
+        </div>
+      ))}
+
+      {/* Cuarto botón: antes era un hamburguesa fijo arriba a la derecha,
+          suelto del dock. Ahora vive acá adentro, mismo tamaño y look que
+          los otros tres — no es un destino (no tiene ruta propia ni
+          `aria-current`), así que "activo" se calca del drawer abierto en
+          vez de la URL. */}
+      <div
+        data-active={menuAbierto ? "true" : "false"}
+        className={`glass-button-wrap mobile-nav-glass-wrap rounded-[1rem] ${
+          verde ? "mobile-nav-glass-wrap-verde" : ""
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onAbrirMenu}
+          aria-label="Abrir menú"
+          aria-expanded={menuAbierto}
+          className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[63px] items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 ${
+            verde ? "focus-visible:ring-verde-light" : "focus-visible:ring-blue-light"
+          } ${menuAbierto ? "text-ink" : "text-muted"}`}
+        >
+          <span className="glass-button-text flex items-center justify-center">
+            <Menu className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
+          </span>
+        </button>
+        <span aria-hidden="true" className="glass-button-shadow rounded-[1rem]" />
+      </div>
     </nav>
   );
 }
