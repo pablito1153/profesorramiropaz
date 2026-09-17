@@ -22,17 +22,45 @@ type DefinicionCategoria = {
   categoria: CategoriaImc;
   etiqueta: string;
   color: string;
+  /** Qué significa este resultado en particular — se muestra debajo del badge, en `ResultadoImc`. */
+  explicacion: string;
 };
 
 // Colores propios de esta barra (no son tokens del tema): la escala
 // azul/verde/amarillo/naranja-rojo es un lenguaje visual médico estándar,
 // distinto del rol que ya cumplen --color-blue/--color-verde en el resto
-// de la app. "saludable" coincide con el verde de Nutrición a propósito.
+// de la app. "saludable" coincide con el verde de Nutrición a propósito. Más
+// saturados que un pastel clásico a propósito: en la tarjeta oscura una
+// paleta muy lavada quedaba apagada.
 const CATEGORIAS: DefinicionCategoria[] = [
-  { hasta: LIMITE_BAJO_PESO, categoria: "bajo_peso", etiqueta: "Bajo peso", color: "#6fa8dc" },
-  { hasta: LIMITE_SALUDABLE, categoria: "saludable", etiqueta: "Rango saludable", color: "#9ddcad" },
-  { hasta: LIMITE_SOBREPESO, categoria: "sobrepeso", etiqueta: "Sobrepeso", color: "#e8c468" },
-  { hasta: Infinity, categoria: "obesidad", etiqueta: "Obesidad", color: "#e0704a" },
+  {
+    hasta: LIMITE_BAJO_PESO,
+    categoria: "bajo_peso",
+    etiqueta: "Bajo peso",
+    color: "#4a90d9",
+    explicacion: "Tu peso está por debajo del rango esperado para tu altura.",
+  },
+  {
+    hasta: LIMITE_SALUDABLE,
+    categoria: "saludable",
+    etiqueta: "Rango saludable",
+    color: "#4ad980",
+    explicacion: "Tu peso está dentro del rango esperado para tu altura.",
+  },
+  {
+    hasta: LIMITE_SOBREPESO,
+    categoria: "sobrepeso",
+    etiqueta: "Sobrepeso",
+    color: "#f5b942",
+    explicacion: "Puede indicar exceso de tejido adiposo, aunque también puede deberse a mayor masa muscular.",
+  },
+  {
+    hasta: Infinity,
+    categoria: "obesidad",
+    etiqueta: "Obesidad",
+    color: "#e8492a",
+    explicacion: "Bien por encima del rango esperado — conviene una evaluación profesional para entender la causa.",
+  },
 ];
 
 /** Dominio visual de la barra: IMC fuera de este rango se clampea, así un valor extremo no rompe el layout. */
@@ -67,6 +95,7 @@ export type ClasificacionImc = {
   categoria: CategoriaImc;
   etiqueta: string;
   color: string;
+  explicacion: string;
   posicionBarra: number;
 };
 
@@ -78,9 +107,22 @@ export function clasificarImc(imc: number): ClasificacionImc {
     categoria: nivel.categoria,
     etiqueta: nivel.etiqueta,
     color: nivel.color,
+    explicacion: nivel.explicacion,
     posicionBarra: posicionEnBarra(imc),
   };
 }
+
+/**
+ * Qué objetivo de Nutrición conviene mirar según el resultado del IMC. Son
+ * slugs, no ids: los 4 objetivos son datos de semilla fijos (ver
+ * `BibliotecaNutricion`), no algo que el admin pueda renombrar o borrar.
+ */
+export const OBJETIVO_SUGERIDO_POR_CATEGORIA: Record<CategoriaImc, string> = {
+  bajo_peso: "ganar-masa-muscular",
+  saludable: "mantenimiento",
+  sobrepeso: "bajar-de-peso",
+  obesidad: "bajar-de-peso",
+};
 
 /** "26,0" / "87,0" — coma decimal, para mostrar IMC y peso/altura. */
 export function formatearDecimal(valor: number, decimales = 1): string {

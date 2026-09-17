@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { RecetaNutricion } from "@/lib/nutricion";
+import { GRADIENTE_TARJETA_RECETA } from "@/lib/gradiente-tarjeta";
 import { ImagenReceta } from "./ImagenReceta";
 
 export function RecetaCard({ receta }: { receta: RecetaNutricion }) {
   return (
     <Link
       href={`/nutricion/recetas/${receta.slug}`}
+      style={GRADIENTE_TARJETA_RECETA}
       className="group flex min-h-28 items-center gap-3 rounded-lg border border-surface-high bg-surface p-3 outline-none transition-colors hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light sm:gap-4"
     >
       <ImagenReceta

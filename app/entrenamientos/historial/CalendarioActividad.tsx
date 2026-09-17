@@ -74,7 +74,7 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
     <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
       <div>
         <h2 className="text-lg font-bold text-ink">Actividad de los últimos 3 meses</h2>
-        <p className="text-xs font-bold uppercase tracking-wide text-blue-light">{periodo}</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-celeste-light">{periodo}</p>
       </div>
 
       {/*

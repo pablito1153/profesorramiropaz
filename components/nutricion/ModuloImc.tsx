@@ -2,25 +2,37 @@
 
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Scale } from "lucide-react";
+import { ArrowRight, Info, Scale } from "lucide-react";
+import Link from "next/link";
 import { SuccessToast } from "@/components/SuccessToast";
 import { BarraImc } from "@/components/nutricion/BarraImc";
 import { FormularioMedicionImc } from "@/components/nutricion/FormularioMedicionImc";
 import { HistorialImc } from "@/components/nutricion/HistorialImc";
-import { calcularImc, clasificarImc, formatearDecimal } from "@/lib/imc";
+import { ModalInfoImc } from "@/components/nutricion/ModalInfoImc";
+import { calcularImc, clasificarImc, formatearDecimal, OBJETIVO_SUGERIDO_POR_CATEGORIA } from "@/lib/imc";
 import { fechaCortaConAnio } from "@/lib/fecha";
 import type { MedicionImc } from "@/lib/nutricion-imc";
+import type { ObjetivoNutricion } from "@/lib/nutricion";
 
 /**
  * Card de seguimiento de IMC de la pestaña "Contenido" de Nutrición.
  * `medicionInicial` llega del Server Component de la página (última
  * medición del alumno, o null si todavía no cargó ninguna); a partir de ahí
  * la card se actualiza sola con lo que devuelve el formulario, sin refresh.
+ * `objetivos` es el catálogo completo (los mismos 4 de siempre) — sirve para
+ * armar el link "Te recomendamos" según la categoría del resultado.
  */
-export function ModuloImc({ medicionInicial }: { medicionInicial: MedicionImc | null }) {
+export function ModuloImc({
+  medicionInicial,
+  objetivos,
+}: {
+  medicionInicial: MedicionImc | null;
+  objetivos: ObjetivoNutricion[];
+}) {
   const [medicion, setMedicion] = useState(medicionInicial);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [historialAbierto, setHistorialAbierto] = useState(false);
+  const [infoAbierto, setInfoAbierto] = useState(false);
   const [toast, setToast] = useState(false);
 
   function alGuardar(nueva: MedicionImc) {
@@ -30,14 +42,25 @@ export function ModuloImc({ medicionInicial }: { medicionInicial: MedicionImc | 
 
   return (
     <section className="flex flex-col gap-4 rounded-lg border border-surface-high bg-surface p-5">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Seguimiento</p>
-        <h2 className="mt-1 text-lg font-extrabold text-ink">Índice de masa corporal (IMC)</h2>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Seguimiento</p>
+          <h2 className="mt-1 text-lg font-extrabold text-ink">Índice de masa corporal (IMC)</h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => setInfoAbierto(true)}
+          aria-label="Sobre el IMC"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high text-muted transition-colors hover:text-verde-light"
+        >
+          <Info className="h-4 w-4" />
+        </button>
       </div>
 
       {medicion ? (
         <ResultadoImc
           medicion={medicion}
+          objetivos={objetivos}
           onActualizar={() => setFormularioAbierto(true)}
           onVerHistorial={() => setHistorialAbierto(true)}
         />
@@ -66,6 +89,7 @@ export function ModuloImc({ medicionInicial }: { medicionInicial: MedicionImc | 
         onGuardado={alGuardar}
       />
       <HistorialImc abierto={historialAbierto} onCerrar={() => setHistorialAbierto(false)} />
+      <ModalInfoImc abierto={infoAbierto} onCerrar={() => setInfoAbierto(false)} />
 
       <AnimatePresence>
         {toast && (
@@ -82,14 +106,19 @@ export function ModuloImc({ medicionInicial }: { medicionInicial: MedicionImc | 
 
 function ResultadoImc({
   medicion,
+  objetivos,
   onActualizar,
   onVerHistorial,
 }: {
   medicion: MedicionImc;
+  objetivos: ObjetivoNutricion[];
   onActualizar: () => void;
   onVerHistorial: () => void;
 }) {
   const clasificacion = clasificarImc(calcularImc(medicion.pesoKg, medicion.alturaCm));
+  const objetivoSugerido = objetivos.find(
+    (o) => o.slug === OBJETIVO_SUGERIDO_POR_CATEGORIA[clasificacion.categoria],
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -103,7 +132,22 @@ function ResultadoImc({
         </span>
       </div>
 
+      <p className="text-sm text-body">{clasificacion.explicacion}</p>
+
       <BarraImc imc={clasificacion.imc} posicionBarra={clasificacion.posicionBarra} />
+
+      {objetivoSugerido && (
+        <Link
+          href={`/nutricion/objetivos/${objetivoSugerido.slug}`}
+          className="group flex items-center justify-between gap-3 rounded-lg border border-verde-light/30 bg-surface-high px-4 py-3 outline-none transition-colors hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light"
+        >
+          <span className="text-sm">
+            <span className="block text-xs font-bold uppercase tracking-wide text-verde-light">Podés explorar</span>
+            <span className="font-bold text-ink">Recetas para {objetivoSugerido.nombre.toLowerCase()}</span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-verde-light transition-transform group-hover:translate-x-0.5" />
+        </Link>
+      )}
 
       <p className="text-sm text-muted">
         Última medición: {fechaCortaConAnio(medicion.fecha)} · {formatearDecimal(medicion.pesoKg)} kg ·{" "}

@@ -25,7 +25,29 @@
  * difuso que dos posiciones vecinas se ven iguales. Con un radio fijo el
  * brillo mismo no cambia de tamaño, así que la posición se nota.
  */
-export function estiloGradienteTarjeta(indice: number, total: number): { backgroundImage: string } {
+/**
+ * `colorRgb` en formato "R G B" (espacios, sin comas — sintaxis moderna de
+ * `rgb()`), para poder pisar la marca en algún rincón puntual: hoy sólo lo usa
+ * `PlanSoloLectura` cuando se muestra dentro de Historial (`celeste`), que
+ * tiene su propia paleta (ver `--color-celeste` en globals.css).
+ */
+export function estiloGradienteTarjeta(
+  indice: number,
+  total: number,
+  colorRgb = "201 23 37",
+): { backgroundImage: string } {
   const x = total > 1 ? Math.round((indice / (total - 1)) * 100) : 50;
-  return { backgroundImage: `radial-gradient(circle 150px at ${x}% 50%, rgb(201 23 37 / 30%), transparent)` };
+  return { backgroundImage: `radial-gradient(circle 150px at ${x}% 50%, rgb(${colorRgb} / 30%), transparent)` };
 }
+
+/**
+ * Mismo lenguaje visual que `estiloGradienteTarjeta` (glow radial de marca en
+ * una esquina), para las tarjetas de receta de Nutrición: acá no hay un
+ * "avance" que marcar como en los bloques de una rutina, así que el brillo
+ * queda fijo en el borde derecho en vez de variar con la posición en la
+ * lista. Verde (`--color-verde` en rgb) y no crimson: paleta propia de
+ * Nutrición, no la de Entrenamientos.
+ */
+export const GRADIENTE_TARJETA_RECETA: { backgroundImage: string } = {
+  backgroundImage: "radial-gradient(circle 150px at 100% 50%, rgb(63 107 76 / 30%), transparent)",
+};

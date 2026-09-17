@@ -3,7 +3,6 @@ import { getAlumnoActual } from "@/lib/alumnos";
 import { listarCatalogosNutricion, listarRecetasPublicadas } from "@/lib/nutricion";
 import { obtenerUltimaMedicionImc } from "@/lib/nutricion-imc";
 import { DisclaimerNutricion } from "@/components/nutricion/DisclaimerNutricion";
-import { DisclaimerImc } from "@/components/nutricion/DisclaimerImc";
 import { ModuloImc } from "@/components/nutricion/ModuloImc";
 import { BibliotecaNutricion } from "./BibliotecaNutricion";
 import { TabsNutricion } from "./TabsNutricion";
@@ -25,15 +24,12 @@ export default async function NutricionPage() {
         <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
           Nutrición
         </h1>
-        <p className="max-w-xl text-body">
-          Recetas prácticas para inspirarte y organizar tus comidas según el objetivo que quieras acompañar.
-        </p>
+        <p className="max-w-xl text-body">Índice de masa corporal y recetas para tus días.</p>
       </header>
 
       <TabsNutricion activo="contenido" />
 
-      <ModuloImc medicionInicial={medicionImc} />
-      <DisclaimerImc />
+      <ModuloImc medicionInicial={medicionImc} objetivos={catalogos.objetivos} />
 
       <BibliotecaNutricion objetivos={catalogos.objetivos} recetas={recetas} />
       <DisclaimerNutricion />

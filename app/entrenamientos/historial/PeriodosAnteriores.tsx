@@ -19,7 +19,7 @@ export function PeriodosAnteriores({ periodos }: { periodos: PeriodoArchivadoAlu
   return (
     <section className="flex flex-col gap-3">
       <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-muted">
-        <Archive className="h-4 w-4 text-blue-light" />
+        <Archive className="h-4 w-4 text-celeste-light" />
         Períodos anteriores
       </h2>
 
@@ -42,7 +42,7 @@ export function PeriodosAnteriores({ periodos }: { periodos: PeriodoArchivadoAlu
               <div className="mt-3 flex flex-col gap-4 border-t border-surface-high pt-3">
                 {periodo.mensaje && (
                   <p className="flex items-start gap-2 rounded-md bg-surface-high p-3 text-sm italic text-body">
-                    <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-light" />
+                    <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-celeste-light" />
                     {periodo.mensaje}
                   </p>
                 )}
@@ -52,7 +52,7 @@ export function PeriodosAnteriores({ periodos }: { periodos: PeriodoArchivadoAlu
                 ) : (
                   periodo.semanas.map((semana) => (
                     <div key={semana.numeroSemana} className="flex flex-col gap-2">
-                      <p className="text-xs font-bold uppercase tracking-wide text-blue-light">
+                      <p className="text-xs font-bold uppercase tracking-wide text-celeste-light">
                         Semana {semana.numeroSemana}
                       </p>
                       {semana.dias.map((dia) => (
@@ -95,7 +95,7 @@ function DiaArchivado({ dia }: { dia: PeriodoArchivadoAlumno["semanas"][number][
         </span>
       </button>
 
-      {abierto && dia.sesion && <PlanSoloLectura plan={dia.bloques} sesion={dia.sesion} />}
+      {abierto && dia.sesion && <PlanSoloLectura plan={dia.bloques} sesion={dia.sesion} celeste />}
     </div>
   );
 }

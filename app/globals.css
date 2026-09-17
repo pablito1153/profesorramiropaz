@@ -18,6 +18,13 @@
      components/nutricion y el tema verde de NavEntrenamientos. */
   --color-verde: #3f6b4c;
   --color-verde-light: #9ddcad;
+  /* Paleta exclusiva de Historial (dentro de Entrenamientos): mismo rol que
+     blue/blue-light, pero celeste — pedido explícito de recolorear solo el
+     contenido propio de esa página (no la barra de navegación, que sigue
+     roja). No tocar fuera de app/entrenamientos/historial y el `celeste` de
+     PlanSoloLectura. */
+  --color-celeste: #3a7ca5;
+  --color-celeste-light: #8ecae6;
   --color-danger: #ff5c5c;
 
   --radius-sm: 6px;

@@ -13,7 +13,7 @@ export function BarraImc({ imc, posicionBarra }: { imc: number; posicionBarra: n
       aria-label={`IMC ${formatearDecimal(imc)} dentro de la escala de bajo peso a obesidad`}
       className="flex flex-col gap-2"
     >
-      <div className="relative h-3 w-full">
+      <div className="relative h-4 w-full">
         <div className="flex h-full w-full overflow-hidden rounded-full">
           {SEGMENTOS_BARRA_IMC.map((segmento) => (
             <span
@@ -25,7 +25,7 @@ export function BarraImc({ imc, posicionBarra }: { imc: number; posicionBarra: n
         </div>
         <span
           aria-hidden="true"
-          className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink bg-night"
+          className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink bg-night"
           style={{ left: `${posicionBarra}%`, boxShadow: "0 0 0 3px rgb(6 13 25 / 60%)" }}
         />
       </div>

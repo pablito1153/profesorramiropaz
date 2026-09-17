@@ -21,10 +21,15 @@ import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 export function PlanSoloLectura({
   plan,
   sesion,
+  celeste = false,
 }: {
   plan: BloquePlanificado[];
   sesion: SesionRegistrada;
+  /** Vive dentro de Historial (ver `PeriodosAnteriores`), que tiene su propia paleta — ver `--color-celeste` en globals.css. */
+  celeste?: boolean;
 }) {
+  const acento = celeste ? "text-celeste-light" : "text-blue-light";
+
   return (
     <div className="flex flex-col gap-4">
       <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
@@ -39,11 +44,11 @@ export function PlanSoloLectura({
             key={bloque.id}
             name="bloques-dia"
             className="group overflow-hidden rounded-lg bg-surface p-3"
-            style={estiloGradienteTarjeta(indice, bloques.length)}
+            style={estiloGradienteTarjeta(indice, bloques.length, celeste ? "58 124 165" : undefined)}
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
               <span className="flex items-center gap-2">
-                <IconoBloque nombre={bloque.nombre} className="h-8 w-8 shrink-0 text-blue-light group-open:hidden" />
+                <IconoBloque nombre={bloque.nombre} className={`h-8 w-8 shrink-0 ${acento} group-open:hidden`} />
                 <h3 className="text-xs font-bold uppercase tracking-wide text-body">{bloque.nombre}</h3>
               </span>
               <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
@@ -57,7 +62,7 @@ export function PlanSoloLectura({
                   return (
                     <div key={ej.id} className="flex flex-col gap-2 rounded-md bg-surface-high p-4">
                       <div className="flex items-center gap-2 px-1 font-bold text-ink">
-                        <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
+                        <Dumbbell className={`h-4 w-4 shrink-0 ${acento}`} />
                         <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
                         <span className="ml-auto text-xs font-normal normal-case text-muted">
                           {formatearRepeticiones(ej.series, ej.repeticiones, {
@@ -77,7 +82,7 @@ export function PlanSoloLectura({
                                 className="flex flex-col items-center gap-1 rounded-md bg-surface p-2.5"
                               >
                                 <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                                  <CheckCircle2 className="h-3 w-3 shrink-0 text-blue-light" />
+                                  <CheckCircle2 className={`h-3 w-3 shrink-0 ${acento}`} />
                                   Serie {s.numeroSerie}
                                 </span>
                                 {previa.sinPeso ? (
@@ -107,9 +112,11 @@ export function PlanSoloLectura({
                 return (
                   <div
                     key={corrida[0].id}
-                    className="flex flex-col gap-2 rounded-md border border-blue-light/40 bg-blue-light/5 p-2"
+                    className={`flex flex-col gap-2 rounded-md border p-2 ${
+                      celeste ? "border-celeste-light/40 bg-celeste-light/5" : "border-blue-light/40 bg-blue-light/5"
+                    }`}
                   >
-                    <span className="flex items-center gap-1.5 px-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">
+                    <span className={`flex items-center gap-1.5 px-1 text-[0.65rem] font-bold uppercase tracking-wide ${acento}`}>
                       <Repeat className="h-3 w-3" />
                       {nombreDeGrupo(corrida.length)} · alternados
                     </span>

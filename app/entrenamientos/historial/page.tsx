@@ -29,13 +29,13 @@ export default async function HistorialPage() {
       <header className="flex flex-col gap-2">
         <Link
           href="/entrenamientos"
-          className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-blue-light"
+          className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-celeste-light"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Volver
         </Link>
         <h1 className="flex items-center gap-2 font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
-          <History className="h-8 w-8 text-blue-light" />
+          <History className="h-8 w-8 text-celeste-light" />
           Historial
         </h1>
         <p className="text-body">Peso y repeticiones que registraste en cada ejercicio, sesión por sesión.</p>
@@ -56,7 +56,7 @@ export default async function HistorialPage() {
               <details className="group rounded-lg bg-surface p-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
                   <span className="font-bold text-ink">{h.nombre}</span>
-                  <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-high px-3 py-1 text-xs font-bold text-blue-light">
+                  <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-high px-3 py-1 text-xs font-bold text-celeste-light">
                     <Trophy className="h-3.5 w-3.5" />
                     {h.mejorPeso} kg máx
                   </span>
@@ -67,7 +67,7 @@ export default async function HistorialPage() {
                     <div key={s.fecha} className="flex flex-col gap-1.5">
                       <p className="text-xs font-bold uppercase tracking-wide text-muted">
                         {fechaLegible(s.fecha)}
-                        {s.alFallo && <span className="text-blue-light"> · al fallo</span>}
+                        {s.alFallo && <span className="text-celeste-light"> · al fallo</span>}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {s.series.map((serie) => (
