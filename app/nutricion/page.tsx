@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { listarCatalogosNutricion, listarRecetasPublicadas } from "@/lib/nutricion";
 import { obtenerUltimaMedicionImc } from "@/lib/nutricion-imc";
+import { listarTipsPublicados } from "@/lib/nutricion-tips";
 import { DisclaimerNutricion } from "@/components/nutricion/DisclaimerNutricion";
 import { ModuloImc } from "@/components/nutricion/ModuloImc";
+import { TipsNutricion } from "@/components/nutricion/TipsNutricion";
 import { BibliotecaNutricion } from "./BibliotecaNutricion";
 import { TabsNutricion } from "./TabsNutricion";
 
@@ -11,10 +13,11 @@ export default async function NutricionPage() {
   const alumno = await getAlumnoActual();
   if (!alumno || !alumno.activo) redirect("/entrenamientos");
 
-  const [catalogos, recetas, medicionImc] = await Promise.all([
+  const [catalogos, recetas, medicionImc, tips] = await Promise.all([
     listarCatalogosNutricion(),
     listarRecetasPublicadas(),
     obtenerUltimaMedicionImc(),
+    listarTipsPublicados(),
   ]);
 
   return (
@@ -30,6 +33,8 @@ export default async function NutricionPage() {
       <TabsNutricion activo="contenido" />
 
       <ModuloImc medicionInicial={medicionImc} objetivos={catalogos.objetivos} />
+
+      <TipsNutricion tips={tips} />
 
       <BibliotecaNutricion objetivos={catalogos.objetivos} recetas={recetas} />
       <DisclaimerNutricion />
