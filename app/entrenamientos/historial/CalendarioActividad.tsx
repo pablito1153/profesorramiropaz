@@ -106,14 +106,15 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
 
       {/*
         Cada semana es una columna y los días de esa semana se apilan
-        verticalmente adentro, estilo "gráfico de contribuciones". Tamaño
-        fijo (no aspect-square + w-full): antes esa combinación repartía el
-        ancho completo de la tarjeta entre las ~13 columnas de los 3 meses
-        juntos, dando cuadraditos chicos de forma natural; al mostrar un
-        mes solo (~5 columnas) esa misma cuenta los infla al tamaño de la
-        tarjeta entera.
+        verticalmente adentro, estilo "gráfico de contribuciones".
+        Cuadraditos de tamaño fijo (no aspect-square + w-full, que los
+        infla al tamaño de la tarjeta cuando hay pocas columnas — un mes
+        tiene ~5, muchas menos que los 3 meses juntos de antes) y
+        justify-between en la fila para que las columnas repartan el
+        espacio de la tarjeta entre sí en vez de amontonarse a la
+        izquierda dejando un hueco vacío al lado.
       */}
-      <div className="flex gap-1">
+      <div className="flex justify-between">
         {semanas.map((semana, i) => (
           <div key={i} className="flex flex-col gap-1">
             {semana.map((dia, j) =>
@@ -121,12 +122,12 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
                 <span
                   key={dia.fecha}
                   title={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
-                  className={`h-8 w-8 rounded-sm ${CLASE_POR_ESTADO[dia.estado]} ${
+                  className={`h-9 w-9 rounded-sm ${CLASE_POR_ESTADO[dia.estado]} ${
                     dia.fecha === hoyISO ? "ring-1 ring-inset ring-ink" : ""
                   }`}
                 />
               ) : (
-                <span key={j} className="h-8 w-8" />
+                <span key={j} className="h-9 w-9" />
               ),
             )}
           </div>
