@@ -8,7 +8,6 @@ import {
   BicepsFlexed,
   Dumbbell,
   Heart,
-  RefreshCw,
   Search,
   Utensils,
 } from "lucide-react";
@@ -20,22 +19,19 @@ import { RecetaCard } from "@/components/nutricion/RecetaCard";
 const ICONOS: Record<string, LucideIcon> = {
   "bajar-de-peso": Dumbbell,
   "ganar-masa-muscular": BicepsFlexed,
-  definicion: RefreshCw,
   mantenimiento: Heart,
 };
 
 const DESCRIPCIONES: Record<string, string> = {
   "bajar-de-peso": "Comidas livianas, saciantes y nutritivas.",
   "ganar-masa-muscular": "Más proteína, más energía, mejores resultados.",
-  definicion: "Mantené tu masa muscular y reducí la grasa.",
   mantenimiento: "Salud, energía y buenos hábitos a largo plazo.",
 };
 
-/** Fotos de fondo de cada tarjeta de objetivo — public/objetivos/, comprimidas a WebP. Fijas por slug, no vienen de la base: los 4 objetivos son datos de semilla, no algo que el admin cree/edite. */
+/** Fotos de fondo de cada tarjeta de objetivo — public/objetivos/, comprimidas a WebP. Fijas por slug, no vienen de la base: los 3 objetivos son datos de semilla, no algo que el admin cree/edite. */
 const IMAGENES: Record<string, string> = {
   "bajar-de-peso": "/objetivos/bajar-de-peso.webp",
   "ganar-masa-muscular": "/objetivos/ganar-masa-muscular.webp",
-  definicion: "/objetivos/definicion.webp",
   mantenimiento: "/objetivos/mantenimiento.webp",
 };
 
