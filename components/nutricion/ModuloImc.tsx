@@ -2,14 +2,20 @@
 
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { ArrowRight, Info, Scale } from "lucide-react";
+import { ArrowRight, GlassWater, Info, Scale } from "lucide-react";
 import Link from "next/link";
 import { SuccessToast } from "@/components/SuccessToast";
 import { BarraImc } from "@/components/nutricion/BarraImc";
 import { FormularioMedicionImc } from "@/components/nutricion/FormularioMedicionImc";
 import { HistorialImc } from "@/components/nutricion/HistorialImc";
 import { ModalInfoImc } from "@/components/nutricion/ModalInfoImc";
-import { calcularImc, clasificarImc, formatearDecimal, OBJETIVO_SUGERIDO_POR_CATEGORIA } from "@/lib/imc";
+import {
+  calcularImc,
+  clasificarImc,
+  formatearDecimal,
+  mlAguaRecomendados,
+  OBJETIVO_SUGERIDO_POR_CATEGORIA,
+} from "@/lib/imc";
 import { fechaCortaConAnio } from "@/lib/fecha";
 import type { MedicionImc } from "@/lib/nutricion-imc";
 import type { ObjetivoNutricion } from "@/lib/nutricion";
@@ -136,16 +142,29 @@ function ResultadoImc({
 
       <BarraImc imc={clasificacion.imc} posicionBarra={clasificacion.posicionBarra} />
 
+      <div className="flex items-center gap-3 rounded-lg bg-surface-high px-4 py-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-verde-light">
+          <GlassWater className="h-5 w-5" />
+        </span>
+        <p className="text-sm text-body">
+          Se recomienda tomar{" "}
+          <span className="font-bold text-ink">
+            {formatearDecimal(mlAguaRecomendados(medicion.pesoKg) / 1000)} litros de agua
+          </span>{" "}
+          por día
+        </p>
+      </div>
+
       {objetivoSugerido && (
         <Link
           href={`/nutricion/objetivos/${objetivoSugerido.slug}`}
-          className="group flex items-center justify-between gap-3 rounded-lg border border-verde-light/30 bg-surface-high px-4 py-3 outline-none transition-colors hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light"
+          className="group flex items-center justify-between gap-3 rounded-lg border border-celeste-light/30 bg-surface-high px-4 py-3 outline-none transition-colors hover:border-celeste-light focus-visible:ring-2 focus-visible:ring-celeste-light"
         >
           <span className="text-sm">
-            <span className="block text-xs font-bold uppercase tracking-wide text-verde-light">Podés explorar</span>
+            <span className="block text-xs font-bold uppercase tracking-wide text-celeste-light">Podés explorar</span>
             <span className="font-bold text-ink">Recetas para {objetivoSugerido.nombre.toLowerCase()}</span>
           </span>
-          <ArrowRight className="h-4 w-4 shrink-0 text-verde-light transition-transform group-hover:translate-x-0.5" />
+          <ArrowRight className="h-4 w-4 shrink-0 text-celeste-light transition-transform group-hover:translate-x-0.5" />
         </Link>
       )}
 

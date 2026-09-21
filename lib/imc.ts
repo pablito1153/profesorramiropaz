@@ -128,3 +128,8 @@ export const OBJETIVO_SUGERIDO_POR_CATEGORIA: Record<CategoriaImc, string> = {
 export function formatearDecimal(valor: number, decimales = 1): string {
   return valor.toFixed(decimales).replace(".", ",");
 }
+
+/** Agua diaria recomendada (ml): 35 ml por kg de peso corporal, según el profe. */
+export function mlAguaRecomendados(pesoKg: number): number {
+  return pesoKg * 35;
+}
