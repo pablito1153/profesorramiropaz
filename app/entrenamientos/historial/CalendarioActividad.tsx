@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { CalendarioActividadData, DiaCalendario, EstadoDiaCalendario } from "@/lib/rutinas";
 import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 
@@ -17,9 +20,14 @@ function fechaLegible(fecha: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
+// El fill de "descanso" lleva un anillo claro además del color: el glow
+// celeste de fondo (ver estiloGradienteTarjeta) aclara distintas zonas de la
+// tarjeta de forma pareja, y un cuadradito bg-surface-high sin borde se
+// perdía contra esas zonas más claras — el anillo lo mantiene legible sea
+// cual sea el brillo detrás.
 const CLASE_POR_ESTADO: Record<EstadoDiaCalendario, string> = {
   completado: "bg-emerald-500",
-  descanso: "bg-surface-high",
+  descanso: "bg-surface-high ring-1 ring-inset ring-ink/15",
 };
 
 const ETIQUETA_POR_ESTADO: Record<EstadoDiaCalendario, string> = {
@@ -40,20 +48,18 @@ function semanasDelMes(dias: DiaCalendario[], anio: number, mes: number) {
 }
 
 /**
- * Heatmap tipo "gráfico de contribuciones" de los últimos 3 meses
- * calendario completos (contando el actual, hasta su último día aunque
- * todavía no haya llegado), agrupado por mes real puertas adentro (para
- * que las semanas de cada mes queden alineadas entre sí), pero mostrado
- * como un período único arriba ("Mayo - Junio - Julio") en vez de una
- * etiqueta por columna. Hoy se marca con un anillo aparte, no con un color de
+ * Heatmap tipo "gráfico de contribuciones" de un mes calendario a la vez
+ * (semanas como columnas, días de la semana apilados dentro de cada
+ * columna). El alumno arranca viendo el mes actual y puede volver hasta 2
+ * meses atrás con el selector de arriba — los 3 meses ya vienen cargados en
+ * `dias` desde el server, así que cambiar de mes es instantáneo, sin pedir
+ * datos de nuevo. Hoy se marca con un anillo aparte, no con un color de
  * estado, porque el día puede terminar siendo "completado" más tarde.
- * Verde y rojo son los únicos lugares de la app con esos colores (el
- * resto usa el rojo de marca como acento "positivo") porque acá la
- * convención universal pesa más que la marca.
+ * Verde y rojo son los únicos lugares de la app con esos colores (el resto
+ * usa el rojo de marca como acento "positivo") porque acá la convención
+ * universal pesa más que la marca.
  */
 export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
-  if (dias.length === 0) return null;
-
   const porMes = new Map<string, DiaCalendario[]>();
   for (const dia of dias) {
     const fecha = parsearFecha(dia.fecha);
@@ -62,60 +68,65 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
   }
 
   const claves = [...porMes.keys()];
-  const bloques = claves.map((clave) => {
-    const [anio, mes] = clave.split("-").map(Number);
-    return semanasDelMes(porMes.get(clave)!, anio, mes);
-  });
+  const [indiceMes, setIndiceMes] = useState(claves.length - 1);
 
-  const periodo = claves
-    .map((clave) => MESES_LARGOS[Number(clave.split("-")[1])])
-    .join(" - ");
+  if (claves.length === 0) return null;
+
+  const indiceSeguro = Math.min(indiceMes, claves.length - 1);
+  const claveSeleccionada = claves[indiceSeguro];
+  const [anio, mes] = claveSeleccionada.split("-").map(Number);
+  const semanas = semanasDelMes(porMes.get(claveSeleccionada)!, anio, mes);
 
   return (
     <section
       className="flex flex-col gap-4 rounded-lg bg-surface p-5"
       style={estiloGradienteTarjeta(0, 1, RGB_CELESTE)}
     >
-      <div>
-        <h2 className="text-lg font-bold text-ink">Actividad de los últimos 3 meses</h2>
-        <p className="text-xs font-bold uppercase tracking-wide text-celeste-light">{periodo}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-ink">Actividad</h2>
+        <div className="flex gap-1.5" role="group" aria-label="Elegir mes">
+          {claves.map((clave, i) => {
+            const nombreMes = MESES_LARGOS[Number(clave.split("-")[1])];
+            return (
+              <button
+                key={clave}
+                type="button"
+                onClick={() => setIndiceMes(i)}
+                aria-pressed={i === indiceSeguro}
+                className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                  i === indiceSeguro ? "bg-celeste text-ink" : "bg-surface-high text-muted hover:text-ink"
+                }`}
+              >
+                {nombreMes.slice(0, 3)}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/*
-        Cada bloque de mes crece proporcional a su cantidad de semanas
-        (flexGrow = semanas.length), y cada semana adentro es flex-1: así
-        todas las columnas de semana del calendario terminan con el mismo
-        ancho entre sí (sea cual sea su mes), y el conjunto ocupa el 100%
-        del ancho disponible en vez de quedar con tamaño fijo pegado a la
-        izquierda en pantallas anchas. Los cuadraditos usan aspect-square
-        para mantenerse cuadrados sea cual sea el ancho que les toque.
+        Cada semana es una columna (flex-1 para repartir el ancho parejo
+        entre sí) y los días de esa semana se apilan verticalmente adentro,
+        estilo "gráfico de contribuciones". Los cuadraditos usan
+        aspect-square para mantenerse cuadrados sea cual sea el ancho que
+        les toque.
       */}
-      <div className="flex w-full gap-4">
-        {bloques.map((semanas, indiceMes) => (
-          <div
-            key={claves[indiceMes]}
-            className="flex flex-1 flex-col gap-1"
-            style={{ flexGrow: semanas.length }}
-          >
-            <div className="flex gap-1">
-              {semanas.map((semana, i) => (
-                <div key={i} className="flex flex-1 flex-col gap-1">
-                  {semana.map((dia, j) =>
-                    dia ? (
-                      <span
-                        key={dia.fecha}
-                        title={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
-                        className={`aspect-square w-full rounded-sm ${CLASE_POR_ESTADO[dia.estado]} ${
-                          dia.fecha === hoyISO ? "ring-1 ring-inset ring-ink" : ""
-                        }`}
-                      />
-                    ) : (
-                      <span key={j} className="aspect-square w-full" />
-                    ),
-                  )}
-                </div>
-              ))}
-            </div>
+      <div className="flex gap-1">
+        {semanas.map((semana, i) => (
+          <div key={i} className="flex flex-1 flex-col gap-1">
+            {semana.map((dia, j) =>
+              dia ? (
+                <span
+                  key={dia.fecha}
+                  title={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
+                  className={`aspect-square w-full rounded-sm ${CLASE_POR_ESTADO[dia.estado]} ${
+                    dia.fecha === hoyISO ? "ring-1 ring-inset ring-ink" : ""
+                  }`}
+                />
+              ) : (
+                <span key={j} className="aspect-square w-full" />
+              ),
+            )}
           </div>
         ))}
       </div>
@@ -126,7 +137,7 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
           Entrenaste
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm bg-surface-high" />
+          <span className="h-3 w-3 rounded-sm bg-surface-high ring-1 ring-inset ring-ink/15" />
           Descanso
         </span>
         <span className="flex items-center gap-1.5">
