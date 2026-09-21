@@ -1,0 +1,288 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { AlertCircle, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { HojaInferior } from "@/components/HojaInferior";
+import { agruparTipsPorCategoria } from "@/lib/tips";
+import type { EstadoTip, TipNutricion } from "@/lib/nutricion-tips";
+import { cambiarEstadoTipAction, eliminarTipAction, guardarTipAction } from "./actions";
+
+const CAMPO =
+  "hover-field w-full rounded-md bg-surface-high px-3 py-2.5 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light";
+
+type FormularioTip = {
+  id: string | null;
+  categoria: string;
+  titulo: string;
+  contenido: string;
+  orden: string;
+  estado: EstadoTip;
+};
+
+const VACIO: FormularioTip = { id: null, categoria: "", titulo: "", contenido: "", orden: "0", estado: "borrador" };
+
+export function PanelTips({ tipsIniciales }: { tipsIniciales: TipNutricion[] }) {
+  const [tips, setTips] = useState(tipsIniciales);
+  const [formulario, setFormulario] = useState<FormularioTip | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [procesando, empezarTransicion] = useTransition();
+
+  const grupos = agruparTipsPorCategoria(tips);
+
+  function abrirNuevo() {
+    setError(null);
+    setFormulario(VACIO);
+  }
+
+  function abrirEdicion(tip: TipNutricion) {
+    setError(null);
+    setFormulario({
+      id: tip.id,
+      categoria: tip.categoria,
+      titulo: tip.titulo,
+      contenido: tip.contenido,
+      orden: String(tip.orden),
+      estado: tip.estado,
+    });
+  }
+
+  function guardar(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!formulario) return;
+    setError(null);
+
+    const datos = new FormData();
+    if (formulario.id) datos.set("id", formulario.id);
+    datos.set("categoria", formulario.categoria);
+    datos.set("titulo", formulario.titulo);
+    datos.set("contenido", formulario.contenido);
+    datos.set("orden", formulario.orden);
+    datos.set("estado", formulario.estado);
+
+    empezarTransicion(async () => {
+      const resultado = await guardarTipAction(datos);
+      if (!resultado.ok) {
+        setError(resultado.error);
+        return;
+      }
+
+      const guardado: TipNutricion = {
+        id: resultado.id ?? formulario.id ?? "",
+        categoria: formulario.categoria.trim(),
+        titulo: formulario.titulo.trim(),
+        contenido: formulario.contenido.trim(),
+        orden: Number(formulario.orden) || 0,
+        estado: formulario.estado,
+        creadoEn: new Date().toISOString(),
+        actualizadoEn: new Date().toISOString(),
+      };
+
+      setTips((actuales) => {
+        const existe = actuales.some((t) => t.id === guardado.id);
+        const siguientes = existe
+          ? actuales.map((t) => (t.id === guardado.id ? { ...t, ...guardado, creadoEn: t.creadoEn } : t))
+          : [...actuales, guardado];
+        return siguientes.sort((a, b) => a.orden - b.orden);
+      });
+      setFormulario(null);
+    });
+  }
+
+  function alternarEstado(tip: TipNutricion) {
+    const siguiente: EstadoTip = tip.estado === "publicada" ? "borrador" : "publicada";
+    empezarTransicion(async () => {
+      const resultado = await cambiarEstadoTipAction(tip.id, siguiente);
+      if (!resultado.ok) {
+        setError(resultado.error);
+        return;
+      }
+      setTips((actuales) => actuales.map((t) => (t.id === tip.id ? { ...t, estado: siguiente } : t)));
+    });
+  }
+
+  function eliminar(tip: TipNutricion) {
+    empezarTransicion(async () => {
+      const resultado = await eliminarTipAction(tip.id);
+      if (!resultado.ok) {
+        setError(resultado.error);
+        return;
+      }
+      setTips((actuales) => actuales.filter((t) => t.id !== tip.id));
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <button
+        type="button"
+        onClick={abrirNuevo}
+        className="glow-blue flex min-h-11 w-fit items-center gap-2 rounded-full bg-blue px-5 text-sm font-bold text-ink transition-transform hover:-translate-y-0.5"
+      >
+        <Plus className="h-4 w-4" />
+        Nuevo tip
+      </button>
+
+      {error && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            {error}
+          </span>
+          <button type="button" onClick={() => setError(null)} aria-label="Cerrar aviso" className="p-1">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {grupos.length === 0 ? (
+        <p className="rounded-lg border border-surface-high p-10 text-center text-sm text-muted">
+          Todavía no cargaste ningún tip.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-6">
+          {grupos.map((grupo) => (
+            <div key={grupo.categoria} className="flex flex-col gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wide text-blue-light">{grupo.categoria}</h2>
+              <div className="flex flex-col gap-2">
+                {grupo.tips.map((tip) => (
+                  <article
+                    key={tip.id}
+                    className="flex items-start justify-between gap-3 rounded-lg border border-surface-high bg-surface p-4"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="font-extrabold text-ink">{tip.titulo}</p>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide ${
+                            tip.estado === "publicada" ? "bg-emerald-500/15 text-emerald-500" : "bg-surface-high text-muted"
+                          }`}
+                        >
+                          {tip.estado === "publicada" ? "Publicada" : "Borrador"}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm text-body">{tip.contenido}</p>
+                    </div>
+                    <div className="flex shrink-0 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => alternarEstado(tip)}
+                        disabled={procesando}
+                        aria-label={tip.estado === "publicada" ? "Despublicar" : "Publicar"}
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-surface-high text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:pointer-events-none disabled:opacity-60"
+                      >
+                        {procesando ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <span className="text-xs font-bold" aria-hidden="true">
+                            {tip.estado === "publicada" ? "↓" : "↑"}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => abrirEdicion(tip)}
+                        aria-label="Editar"
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-surface-high text-muted transition-colors hover:border-blue-light hover:text-blue-light"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => eliminar(tip)}
+                        aria-label="Eliminar"
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-surface-high text-muted transition-colors hover:border-danger hover:text-danger"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <HojaInferior abierto={formulario !== null} etiqueta={formulario?.id ? "Editar tip" : "Nuevo tip"} onCerrar={() => setFormulario(null)}>
+        {formulario && (
+          <form onSubmit={guardar} className="flex flex-col gap-4">
+            <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
+              {formulario.id ? "Editar tip" : "Nuevo tip"}
+            </h2>
+
+            <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+              Categoría
+              <input
+                value={formulario.categoria}
+                onChange={(e) => setFormulario({ ...formulario, categoria: e.target.value })}
+                placeholder="Ej. Hidratación"
+                required
+                className={`${CAMPO} normal-case tracking-normal`}
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+              Título
+              <input
+                value={formulario.titulo}
+                onChange={(e) => setFormulario({ ...formulario, titulo: e.target.value })}
+                placeholder="Ej. ¿Cuánta agua tomar?"
+                required
+                className={`${CAMPO} normal-case tracking-normal`}
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+              Contenido
+              <textarea
+                value={formulario.contenido}
+                onChange={(e) => setFormulario({ ...formulario, contenido: e.target.value })}
+                rows={4}
+                required
+                className={`${CAMPO} resize-y normal-case tracking-normal`}
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+              Orden
+              <input
+                type="number"
+                min="0"
+                value={formulario.orden}
+                onChange={(e) => setFormulario({ ...formulario, orden: e.target.value })}
+                className={`${CAMPO} normal-case tracking-normal`}
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-3">
+              {(["borrador", "publicada"] as EstadoTip[]).map((valor) => (
+                <button
+                  key={valor}
+                  type="button"
+                  aria-pressed={formulario.estado === valor}
+                  onClick={() => setFormulario({ ...formulario, estado: valor })}
+                  className={`min-h-12 rounded-md border px-4 text-sm font-bold capitalize transition-colors ${
+                    formulario.estado === valor
+                      ? "border-blue-light bg-blue-light/15 text-blue-light"
+                      : "border-surface-high bg-surface-high text-body hover:border-blue-light"
+                  }`}
+                >
+                  {valor}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              disabled={procesando}
+              className="glow-blue mt-1 flex min-h-12 items-center justify-center gap-2 rounded-full bg-blue text-sm font-bold text-ink transition-transform hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-60"
+            >
+              {procesando ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {procesando ? "Guardando…" : "Guardar tip"}
+            </button>
+          </form>
+        )}
+      </HojaInferior>
+    </div>
+  );
+}

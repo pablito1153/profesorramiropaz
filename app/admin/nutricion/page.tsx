@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Lightbulb, LogOut, Plus } from "lucide-react";
+import { Lightbulb, LogOut, Plus, Sparkles } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
 import { listarCatalogosNutricion, listarRecetasAdmin } from "@/lib/nutricion";
 import { contarSugerenciasPendientes } from "@/lib/nutricion-sugerencias";
@@ -42,6 +42,10 @@ export default async function AdminNutricionPage() {
                   {sugerenciasPendientes}
                 </span>
               )}
+            </Link>
+            <Link href="/admin/nutricion/tips" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-surface-high px-5 text-sm font-bold text-body transition-colors hover:border-blue-light hover:text-blue-light sm:w-fit">
+              <Sparkles className="h-4 w-4" />
+              Tips
             </Link>
             <Link href="/admin/nutricion/nueva" className="glow-blue flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-blue px-5 text-sm font-bold text-ink transition-transform hover:-translate-y-0.5 sm:w-fit">
               <Plus className="h-4 w-4" />Nueva receta
