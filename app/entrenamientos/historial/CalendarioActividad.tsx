@@ -9,6 +9,8 @@ const MESES_LARGOS = [
   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
 ];
 
+const DIAS_SEMANA = ["D", "L", "M", "X", "J", "V", "S"];
+
 function parsearFecha(fecha: string): Date {
   const [anio, mes, dia] = fecha.split("-").map(Number);
   return new Date(anio, mes - 1, dia);
@@ -35,22 +37,21 @@ const ETIQUETA_POR_ESTADO: Record<EstadoDiaCalendario, string> = {
   descanso: "Descanso",
 };
 
-/** Semanas (domingo a sábado) de un mes calendario, con huecos en blanco antes del día 1 y después del último día para que las filas de día de la semana queden alineadas entre meses. */
-function semanasDelMes(dias: DiaCalendario[], anio: number, mes: number) {
+/** Celdas de un mes calendario, con semanas completas de domingo a sábado. */
+function celdasDelMes(dias: DiaCalendario[], anio: number, mes: number) {
   const primerDia = new Date(anio, mes, 1).getDay();
   const celdas: (DiaCalendario | null)[] = Array(primerDia).fill(null);
   celdas.push(...dias);
 
-  const semanas: (DiaCalendario | null)[][] = [];
-  for (let i = 0; i < celdas.length; i += 7) semanas.push(celdas.slice(i, i + 7));
+  const huecosFinales = (7 - (celdas.length % 7)) % 7;
+  celdas.push(...Array(huecosFinales).fill(null));
 
-  return semanas;
+  return celdas;
 }
 
 /**
- * Heatmap tipo "gráfico de contribuciones" de un mes calendario a la vez
- * (semanas como columnas, días de la semana apilados dentro de cada
- * columna). El alumno arranca viendo el mes actual y puede volver hasta 2
+ * Calendario de actividad de un mes a la vez. El alumno arranca viendo el
+ * mes actual y puede volver hasta 2
  * meses atrás con el selector de arriba — los 3 meses ya vienen cargados en
  * `dias` desde el server, así que cambiar de mes es instantáneo, sin pedir
  * datos de nuevo. Hoy se marca con un anillo aparte, no con un color de
@@ -75,7 +76,7 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
   const indiceSeguro = Math.min(indiceMes, claves.length - 1);
   const claveSeleccionada = claves[indiceSeguro];
   const [anio, mes] = claveSeleccionada.split("-").map(Number);
-  const semanas = semanasDelMes(porMes.get(claveSeleccionada)!, anio, mes);
+  const celdas = celdasDelMes(porMes.get(claveSeleccionada)!, anio, mes);
 
   return (
     <section
@@ -104,34 +105,34 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
         </div>
       </div>
 
-      {/*
-        Cada semana es una columna y los días de esa semana se apilan
-        verticalmente adentro, estilo "gráfico de contribuciones".
-        Cuadraditos de tamaño fijo (no aspect-square + w-full, que los
-        infla al tamaño de la tarjeta cuando hay pocas columnas — un mes
-        tiene ~5, muchas menos que los 3 meses juntos de antes) y
-        justify-between en la fila para que las columnas repartan el
-        espacio de la tarjeta entre sí en vez de amontonarse a la
-        izquierda dejando un hueco vacío al lado.
-      */}
-      <div className="flex justify-between">
-        {semanas.map((semana, i) => (
-          <div key={i} className="flex flex-col gap-1">
-            {semana.map((dia, j) =>
-              dia ? (
-                <span
-                  key={dia.fecha}
-                  title={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
-                  className={`h-9 w-9 rounded-sm ${CLASE_POR_ESTADO[dia.estado]} ${
-                    dia.fecha === hoyISO ? "ring-1 ring-inset ring-ink" : ""
-                  }`}
-                />
-              ) : (
-                <span key={j} className="h-9 w-9" />
-              ),
-            )}
-          </div>
-        ))}
+      <div>
+        <div className="mb-1.5 grid grid-cols-7 gap-1.5 sm:gap-2" aria-hidden="true">
+          {DIAS_SEMANA.map((dia) => (
+            <span key={dia} className="text-center text-[0.6875rem] font-bold text-muted">
+              {dia}
+            </span>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2" role="grid" aria-label={`Actividad de ${MESES_LARGOS[mes]} de ${anio}`}>
+          {celdas.map((dia, i) =>
+            dia ? (
+              <span
+                key={dia.fecha}
+                role="gridcell"
+                aria-label={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
+                title={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
+                className={`flex h-11 items-center justify-center rounded-md text-xs font-bold text-ink sm:h-12 ${CLASE_POR_ESTADO[dia.estado]} ${
+                  dia.fecha === hoyISO ? "ring-2 ring-inset ring-ink" : ""
+                }`}
+              >
+                {parsearFecha(dia.fecha).getDate()}
+              </span>
+            ) : (
+              <span key={`hueco-${i}`} className="h-11 sm:h-12" aria-hidden="true" />
+            ),
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">

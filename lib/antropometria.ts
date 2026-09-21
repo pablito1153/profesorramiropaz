@@ -9,6 +9,10 @@ export type ResultadoAntropometria = {
   enviadoEn: string | null;
 };
 
+export type ResultadoAntropometriaConsultable = ResultadoAntropometria & {
+  url: string | null;
+};
+
 const BUCKET = "antropometria-resultados";
 
 export async function listarResultadosAntropometria(alumnoId: string): Promise<ResultadoAntropometria[]> {
@@ -26,6 +30,35 @@ export async function listarResultadosAntropometria(alumnoId: string): Promise<R
     creadoEn: r.creado_en,
     enviadoEn: r.enviado_en,
   }));
+}
+
+/** Último resultado que el profesor cargó para un alumno, con acceso temporal al PDF privado. */
+export async function obtenerUltimoResultadoAntropometria(
+  alumnoId: string,
+): Promise<ResultadoAntropometriaConsultable | null> {
+  if (!supabaseAdmin) return null;
+
+  const { data: resultado } = await supabaseAdmin
+    .from("antropometria_resultados")
+    .select("id, nombre_archivo, creado_en, enviado_en, storage_path")
+    .eq("alumno_id", alumnoId)
+    .order("creado_en", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!resultado) return null;
+
+  const { data: enlace } = await supabaseAdmin.storage
+    .from(BUCKET)
+    .createSignedUrl(resultado.storage_path, 60 * 60);
+
+  return {
+    id: resultado.id,
+    nombreArchivo: resultado.nombre_archivo,
+    creadoEn: resultado.creado_en,
+    enviadoEn: resultado.enviado_en,
+    url: enlace?.signedUrl ?? null,
+  };
 }
 
 export async function subirResultadoAntropometria(

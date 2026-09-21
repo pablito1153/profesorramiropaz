@@ -274,6 +274,7 @@ export async function subirResultadoAntropometriaAction(formData: FormData): Pro
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  revalidatePath("/entrenamientos/historial");
   return { ok: true };
 }
 
@@ -284,6 +285,7 @@ export async function eliminarResultadoAntropometriaAction(id: string, alumnoId:
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  revalidatePath("/entrenamientos/historial");
   return { ok: true };
 }
 
