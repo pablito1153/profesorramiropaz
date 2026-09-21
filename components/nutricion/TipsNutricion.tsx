@@ -15,7 +15,7 @@ export function TipsNutricion({ tips }: { tips: TipNutricion[] }) {
   const grupos = agruparTipsPorCategoria(tips);
 
   return (
-    <details open className="group rounded-lg border border-surface-high bg-surface p-5">
+    <details className="group rounded-lg border border-surface-high bg-surface p-5">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 marker:hidden">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Consejos</p>
