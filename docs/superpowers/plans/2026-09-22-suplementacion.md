@@ -520,7 +520,7 @@ git commit -m "Agregar la tarjeta de Suplementacion a la grilla"
 **Files:**
 - Modify: `app/admin/nutricion/tips/actions.ts`
 - Modify: `app/admin/nutricion/tips/page.tsx`
-- Modify: `app/admin/nutricion/tips/PanelTips.tsx`
+- Modify: `app/admin/nutricion/tips/PanelTips.tsx` (incluye corregir el `seccion: "contenido"` que la Task 2 dejó hardcodeado en el optimistic-update)
 
 **Interfaces:**
 - Consumes: `SECCIONES_TIP`, `SeccionTip` y `esSeccionTip` de `lib/tips.ts`; `listarTipsAdmin(seccion)` de la Task 2.
@@ -617,6 +617,14 @@ export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutric
 ```ts
     datos.set("seccion", seccion);
 ```
+
+3b. **Corregir el literal que dejó la Task 2.** En el optimistic-update que arma un `TipNutricion` a mano tras guardar (alrededor de `app/admin/nutricion/tips/PanelTips.tsx:71`), la Task 2 tuvo que poner `seccion: "contenido"` hardcodeado para que compilara, porque hasta ahora el panel solo mostraba esa sección. Ahora que el componente recibe la prop, reemplazarlo por:
+
+```ts
+        seccion,
+```
+
+Sin este cambio, un tip creado desde la pestaña Suplementación aparecería como de Contenido en el estado local hasta recargar la página.
 
 4. El `return` del componente arranca con `<div className="flex flex-col gap-5">`. Agregar el selector adentro, como primer hijo, antes de lo que ya había:
 
