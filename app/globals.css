@@ -402,6 +402,11 @@ h3 {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1' fill='rgb(63 107 76 / 16%25)'/%3E%3C/svg%3E");
   }
 
+  /* Variante celeste de Historial, incluido el fallback sin animación. */
+  .rain-bg-celeste {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1' fill='rgb(58 124 165 / 16%25)'/%3E%3C/svg%3E");
+  }
+
   .rain-bg-hover {
     position: absolute;
     inset: 0;
