@@ -8,6 +8,7 @@ import {
   BicepsFlexed,
   Dumbbell,
   Heart,
+  Info,
   Search,
   Utensils,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ObjetivoNutricion, RecetaNutricion } from "@/lib/nutricion";
 import { normalizarTexto } from "@/lib/texto";
 import { RecetaCard } from "@/components/nutricion/RecetaCard";
+import { ModalDisclaimerNutricion } from "@/components/nutricion/ModalDisclaimerNutricion";
 
 const ICONOS: Record<string, LucideIcon> = {
   "bajar-de-peso": Dumbbell,
@@ -43,6 +45,7 @@ export function BibliotecaNutricion({
   recetas: RecetaNutricion[];
 }) {
   const [busqueda, setBusqueda] = useState("");
+  const [infoAbierto, setInfoAbierto] = useState(false);
   const resultados = useMemo(() => {
     const termino = normalizarTexto(busqueda.trim());
     if (!termino) return [];
@@ -89,9 +92,19 @@ export function BibliotecaNutricion({
       ) : (
         <>
           <section className="flex flex-col gap-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Elegí tu enfoque</p>
-              <h2 className="mt-1 text-lg font-extrabold text-ink">¿Qué objetivo querés acompañar?</h2>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Elegí tu enfoque</p>
+                <h2 className="mt-1 text-lg font-extrabold text-ink">¿Qué objetivo querés acompañar?</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInfoAbierto(true)}
+                aria-label="Información sobre las recetas y recomendaciones"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-muted transition-[color,transform] hover:text-verde-light active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
+              >
+                <Info className="h-4 w-4" />
+              </button>
             </div>
 
             {objetivos.length > 0 ? (
@@ -163,6 +176,8 @@ export function BibliotecaNutricion({
           </Link>
         </>
       )}
+
+      <ModalDisclaimerNutricion abierto={infoAbierto} onCerrar={() => setInfoAbierto(false)} />
     </div>
   );
 }

@@ -12,8 +12,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
+import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
 import { IconoBloque } from "./IconoBloque";
 
 type ContextoAcordeon = {
@@ -111,12 +111,11 @@ export function BloqueDesplegable({
   const contexto = useContext(Contexto);
   const contenidoId = useId();
   const encabezadoId = useId();
-  const reducirMovimiento = useReducedMotion();
-  const contenidoRef = useRef<HTMLDivElement>(null);
 
   if (!contexto) throw new Error("BloqueDesplegable debe usarse dentro de AcordeonBloques");
 
   const abierto = contexto.bloqueAbierto === id;
+  const contenidoRef = useAnimacionDespliegue(abierto);
   const guardarEncabezado = useCallback(
     (elemento: HTMLElement | null) => contexto.registrarEncabezado(id, elemento),
     [contexto, id],
@@ -128,27 +127,6 @@ export function BloqueDesplegable({
     },
     [contexto, id],
   );
-
-  useLayoutEffect(() => {
-    const contenido = contenidoRef.current;
-    if (!abierto || !contenido || reducirMovimiento) return;
-
-    const alturaFinal = contenido.getBoundingClientRect().height;
-    const animacion = contenido.animate(
-      [
-        { height: "0px", opacity: 0, transform: "translateY(-10px)" },
-        { height: `${alturaFinal}px`, opacity: 1, transform: "translateY(0)" },
-      ],
-      {
-        duration: 360,
-        easing: "cubic-bezier(0.23, 1, 0.32, 1)",
-        fill: "both",
-      },
-    );
-
-    void animacion.finished.then(() => animacion.cancel()).catch(() => {});
-    return () => animacion.cancel();
-  }, [abierto, reducirMovimiento]);
 
   return (
     <section className="overflow-hidden rounded-lg bg-surface p-3" style={style}>
