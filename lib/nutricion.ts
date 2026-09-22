@@ -93,9 +93,29 @@ export async function urlFirmada(
   return data.signedUrl;
 }
 
+/** Firma rutas únicas en una sola llamada a Storage y conserva los fallos como null. */
+export async function urlsFirmadas(
+  supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
+  paths: (string | null)[],
+): Promise<Map<string, string | null>> {
+  const unicos = [...new Set(paths.filter((path): path is string => Boolean(path)))];
+  if (unicos.length === 0) return new Map();
+
+  const { data, error } = await supabase.storage.from(BUCKET_NUTRICION).createSignedUrls(unicos, 60 * 60);
+  if (error) {
+    console.error("[nutricion] firmar imágenes:", error.message);
+    return new Map(unicos.map((path) => [path, null]));
+  }
+
+  return new Map(
+    unicos.map((path, indice) => [path, data[indice]?.error ? null : (data[indice]?.signedUrl ?? null)]),
+  );
+}
+
 async function mapearReceta(
   supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
   fila: FilaReceta,
+  imagenes?: Map<string, string | null>,
 ): Promise<RecetaNutricion> {
   const objetivos = (fila.nutricion_receta_objetivos ?? [])
     .map((vinculo) => primero(vinculo.objetivo))
@@ -116,7 +136,11 @@ async function mapearReceta(
     nombre: fila.nombre,
     descripcion: fila.descripcion,
     imagenPath: fila.imagen_path,
-    imagenUrl: await urlFirmada(supabase, fila.imagen_path),
+    imagenUrl: fila.imagen_path
+      ? imagenes?.has(fila.imagen_path)
+        ? (imagenes.get(fila.imagen_path) ?? null)
+        : await urlFirmada(supabase, fila.imagen_path)
+      : null,
     videoUrl: fila.video_url,
     estado: fila.estado,
     creadoEn: fila.created_at,
@@ -173,8 +197,10 @@ export async function listarRecetasPublicadas(objetivoId?: string): Promise<Rece
 
   const { data, error } = await query;
   if (error) errorConsulta("las recetas", error);
+  const filas = (data ?? []) as unknown as FilaReceta[];
+  const imagenes = await urlsFirmadas(supabase, filas.map((fila) => fila.imagen_path));
   return Promise.all(
-    (data ?? []).map((fila) => mapearReceta(supabase, fila as unknown as FilaReceta)),
+    filas.map((fila) => mapearReceta(supabase, fila, imagenes)),
   );
 }
 
@@ -187,8 +213,10 @@ export async function listarRecetasAdmin(): Promise<RecetaNutricion[]> {
     .select(SELECT_RECETA)
     .order("updated_at", { ascending: false });
   if (error) errorConsulta("las recetas del administrador", error);
+  const filas = (data ?? []) as unknown as FilaReceta[];
+  const imagenes = await urlsFirmadas(supabase, filas.map((fila) => fila.imagen_path));
   return Promise.all(
-    (data ?? []).map((fila) => mapearReceta(supabase, fila as unknown as FilaReceta)),
+    filas.map((fila) => mapearReceta(supabase, fila, imagenes)),
   );
 }
 

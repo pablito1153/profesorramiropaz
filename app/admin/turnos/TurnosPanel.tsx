@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -116,10 +116,10 @@ function HistorialItem({ turno }: { turno: Turno }) {
   );
 }
 
-export function TurnosPanel() {
+export function TurnosPanel({ turnosIniciales }: { turnosIniciales: Turno[] }) {
   const { confirm, dialog } = useConfirm();
-  const [turnos, setTurnos] = useState<Turno[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const [turnos, setTurnos] = useState<Turno[]>(turnosIniciales);
+  const [cargando, setCargando] = useState(false);
 
   // Calendario de días de atención
   const [mesActual, setMesActual] = useState(() => {
@@ -156,10 +156,6 @@ export function TurnosPanel() {
       setCargando(false);
     }
   }
-
-  useEffect(() => {
-    cargar();
-  }, []);
 
   const reservados = useMemo(() => turnos.filter((t) => t.estado === "reservado"), [turnos]);
   const disponibles = useMemo(() => turnos.filter((t) => t.estado === "disponible").length, [turnos]);

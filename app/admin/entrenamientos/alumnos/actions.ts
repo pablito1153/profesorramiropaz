@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { esPdfValido } from "@/lib/archivo";
 import { getAdminActual } from "@/lib/admin-auth";
 import { crearAlumno } from "@/lib/alumnos";
 import { enviarCredencialesAlumno } from "@/lib/resend";
@@ -265,12 +266,11 @@ export async function subirResultadoAntropometriaAction(formData: FormData): Pro
 
   const alumnoId = String(formData.get("alumnoId") ?? "");
   const archivo = formData.get("archivo");
-  const esPdf = archivo instanceof File && (archivo.type === "application/pdf" || archivo.name.toLowerCase().endsWith(".pdf"));
-  if (!alumnoId || !esPdf) {
+  if (!alumnoId || !(archivo instanceof File) || !(await esPdfValido(archivo))) {
     return { ok: false, error: "Elegí un archivo PDF válido." };
   }
 
-  const resultado = await subirResultadoAntropometria(alumnoId, archivo as File, (archivo as File).name);
+  const resultado = await subirResultadoAntropometria(alumnoId, archivo, archivo.name);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);

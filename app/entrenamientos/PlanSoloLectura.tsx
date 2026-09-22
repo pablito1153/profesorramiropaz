@@ -25,7 +25,7 @@ export function PlanSoloLectura({
 }: {
   plan: BloquePlanificado[];
   sesion: SesionRegistrada;
-  /** Vive dentro de Historial (ver `PeriodosAnteriores`), que tiene su propia paleta — ver `--color-celeste` en globals.css. */
+  /** Permite adaptar la paleta cuando se muestra fuera del plan actual. */
   celeste?: boolean;
 }) {
   const acento = celeste ? "text-celeste-light" : "text-blue-light";

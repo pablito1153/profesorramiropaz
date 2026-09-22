@@ -21,7 +21,7 @@ export default function OgImage() {
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`data:image/png;base64,${mark}`} width={460} height={394} />
+        <img src={`data:image/png;base64,${mark}`} width={460} height={394} alt="" />
       </div>
     ),
     size,

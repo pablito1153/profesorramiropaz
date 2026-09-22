@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
+import { esPdfValido } from "@/lib/archivo";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
   crearTurnosParaDias,
@@ -87,12 +88,11 @@ export async function subirResultadoAntropometriaClienteAction(formData: FormDat
 
   const clienteId = String(formData.get("clienteId") ?? "");
   const archivo = formData.get("archivo");
-  const esPdf = archivo instanceof File && (archivo.type === "application/pdf" || archivo.name.toLowerCase().endsWith(".pdf"));
-  if (!clienteId || !esPdf) {
+  if (!clienteId || !(archivo instanceof File) || !(await esPdfValido(archivo))) {
     return { ok: false, error: "Elegí un archivo PDF válido." };
   }
 
-  const resultado = await subirResultadoAntropometriaCliente(clienteId, archivo as File, (archivo as File).name);
+  const resultado = await subirResultadoAntropometriaCliente(clienteId, archivo, archivo.name);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/turnos");

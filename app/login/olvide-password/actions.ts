@@ -1,6 +1,5 @@
 "use server";
 
-import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { permitirPorIp, UNA_HORA } from "@/lib/rate-limit";
 
@@ -28,12 +27,17 @@ export async function pedirRecuperacion(
     return { ok: false, error: "El login todavía no está configurado. Escribile a Rami." };
   }
 
-  const origin = (await headers()).get("origin");
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "http://localhost:3000")
+  ).replace(/\/$/, "");
 
   // Respuesta siempre genérica: no confirmamos ni negamos si el mail
   // corresponde a una cuenta (evita filtrar qué mails son alumnos).
   await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${origin}/entrenamientos/actualizar-password`,
+    redirectTo: `${siteUrl}/entrenamientos/actualizar-password`,
   });
 
   return { ok: true };

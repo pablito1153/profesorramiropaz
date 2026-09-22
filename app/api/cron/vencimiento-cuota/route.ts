@@ -26,17 +26,31 @@ export async function GET(request: Request) {
   }
 
   const objetivo = fechaEnNDias(DIAS_AVISO_VENCIMIENTO);
-  const { data: alumnos } = await supabaseAdmin
+  const { data: alumnos, error } = await supabaseAdmin
     .from("alumnos")
     .select("nombre, email, periodo_fin")
     .eq("activo", true)
     .eq("periodo_fin", objetivo);
-
-  let enviados = 0;
-  for (const a of alumnos ?? []) {
-    await enviarAvisoVencimiento({ nombre: a.nombre, email: a.email, periodoFin: a.periodo_fin }).catch(() => {});
-    enviados++;
+  if (error) {
+    console.error("[cron vencimiento-cuota] consulta:", error.message);
+    return NextResponse.json({ error: "No se pudieron cargar los alumnos." }, { status: 500 });
   }
 
-  return NextResponse.json({ enviados });
+  let enviados = 0;
+  let fallidos = 0;
+  for (let indice = 0; indice < (alumnos ?? []).length; indice += 5) {
+    const resultados = await Promise.allSettled(
+      (alumnos ?? []).slice(indice, indice + 5).map((alumno) =>
+        enviarAvisoVencimiento({
+          nombre: alumno.nombre,
+          email: alumno.email,
+          periodoFin: alumno.periodo_fin,
+        }),
+      ),
+    );
+    enviados += resultados.filter((resultado) => resultado.status === "fulfilled").length;
+    fallidos += resultados.filter((resultado) => resultado.status === "rejected").length;
+  }
+
+  return NextResponse.json({ enviados, fallidos });
 }

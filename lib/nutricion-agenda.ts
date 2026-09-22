@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "./supabase/server";
-import { urlFirmada, primero, type EtiquetaNutricion, type UnoOMuchos } from "./nutricion";
+import { urlFirmada, urlsFirmadas, primero, type EtiquetaNutricion, type UnoOMuchos } from "./nutricion";
 
 /**
  * Versión liviana de una receta para mostrar dentro de la agenda (calendario
@@ -59,6 +59,7 @@ type FilaComidaAgenda = {
 export async function mapearFilaComidaAgenda(
   supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
   filaCruda: unknown,
+  imagenes?: Map<string, string | null>,
 ): Promise<ComidaAgenda> {
   const fila = filaCruda as FilaComidaAgenda;
   const filaReceta = primero(fila.receta);
@@ -67,7 +68,11 @@ export async function mapearFilaComidaAgenda(
         id: filaReceta.id,
         slug: filaReceta.slug,
         nombre: filaReceta.nombre,
-        imagenUrl: await urlFirmada(supabase, filaReceta.imagen_path),
+        imagenUrl: filaReceta.imagen_path
+          ? imagenes?.has(filaReceta.imagen_path)
+            ? (imagenes.get(filaReceta.imagen_path) ?? null)
+            : await urlFirmada(supabase, filaReceta.imagen_path)
+          : null,
         etiquetas: (filaReceta.nutricion_receta_etiquetas ?? [])
           .map((vinculo) => primero(vinculo.etiqueta))
           .filter((valor): valor is EtiquetaNutricion => Boolean(valor))
@@ -107,5 +112,10 @@ export async function listarAgendaRango(desde: string, hasta: string): Promise<C
     throw new Error("No se pudo cargar la agenda.");
   }
 
-  return Promise.all((data ?? []).map((fila) => mapearFilaComidaAgenda(supabase, fila)));
+  const filas = (data ?? []) as unknown as FilaComidaAgenda[];
+  const imagenes = await urlsFirmadas(
+    supabase,
+    filas.map((fila) => primero(fila.receta)?.imagen_path ?? null),
+  );
+  return Promise.all(filas.map((fila) => mapearFilaComidaAgenda(supabase, fila, imagenes)));
 }

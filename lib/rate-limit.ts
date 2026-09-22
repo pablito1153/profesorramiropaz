@@ -32,15 +32,12 @@ function faltaLaMigracion(codigo: string | undefined): boolean {
  * Sin Supabase configurado (modo demo) deja pasar todo: no hay nada real que
  * proteger y bloquear rompería el modo demo.
  *
- * Con la base configurada, un error del RPC corta (fail-closed): un rate
- * limit que se cae abierto no sirve justo cuando más se lo necesita. La única
- * excepción es que la función todavía no exista — si el código se deployara
- * antes de correr la migración, fallar cerrado dejaría a Rami afuera de su
- * propio panel (el login de admin también pasa por acá). En ese caso deja
- * pasar y grita en los logs, que es un problema de setup y no un abuso.
+ * Con la base configurada, cualquier error corta en producción (fail-closed):
+ * un rate limit que se cae abierto no protege cuando más se lo necesita. En
+ * desarrollo se tolera que la migración falte para no bloquear el modo local.
  */
 export async function permitir(clave: string, max: number, ventanaSeg: number): Promise<boolean> {
-  if (!supabaseAdmin) return true;
+  if (!supabaseAdmin) return process.env.NODE_ENV !== "production";
 
   const { data, error } = await supabaseAdmin.rpc("consumir_rate_limit", {
     p_clave: clave,
@@ -51,10 +48,10 @@ export async function permitir(clave: string, max: number, ventanaSeg: number): 
   if (error) {
     if (faltaLaMigracion(error.code)) {
       console.error(
-        "[rate-limit] Falta la función consumir_rate_limit en Supabase: el rate limiting está DESACTIVADO. " +
-          "Corré la migración de SUPABASE_SETUP.md (sección 2).",
+        "[rate-limit] Falta consumir_rate_limit en Supabase. Aplicá las migraciones; " +
+          "en producción las operaciones protegidas quedan bloqueadas.",
       );
-      return true;
+      return process.env.NODE_ENV !== "production";
     }
     return false;
   }
