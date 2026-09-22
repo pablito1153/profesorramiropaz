@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { AlertCircle, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { HojaInferior } from "@/components/HojaInferior";
 import { agruparTipsPorCategoria } from "@/lib/tips";
+import type { SeccionTip } from "@/lib/tips";
 import type { EstadoTip, TipNutricion } from "@/lib/nutricion-tips";
 import { cambiarEstadoTipAction, eliminarTipAction, guardarTipAction } from "./actions";
 
@@ -21,7 +23,7 @@ type FormularioTip = {
 
 const VACIO: FormularioTip = { id: null, categoria: "", titulo: "", contenido: "", orden: "0", estado: "borrador" };
 
-export function PanelTips({ tipsIniciales }: { tipsIniciales: TipNutricion[] }) {
+export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutricion[]; seccion: SeccionTip }) {
   const [tips, setTips] = useState(tipsIniciales);
   const [formulario, setFormulario] = useState<FormularioTip | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +60,7 @@ export function PanelTips({ tipsIniciales }: { tipsIniciales: TipNutricion[] }) 
     datos.set("contenido", formulario.contenido);
     datos.set("orden", formulario.orden);
     datos.set("estado", formulario.estado);
+    datos.set("seccion", seccion);
 
     empezarTransicion(async () => {
       const resultado = await guardarTipAction(datos);
@@ -68,7 +71,7 @@ export function PanelTips({ tipsIniciales }: { tipsIniciales: TipNutricion[] }) 
 
       const guardado: TipNutricion = {
         id: resultado.id ?? formulario.id ?? "",
-        seccion: "contenido",
+        seccion,
         categoria: formulario.categoria.trim(),
         titulo: formulario.titulo.trim(),
         contenido: formulario.contenido.trim(),
@@ -114,6 +117,26 @@ export function PanelTips({ tipsIniciales }: { tipsIniciales: TipNutricion[] }) 
 
   return (
     <div className="flex flex-col gap-5">
+      <div className="flex gap-2">
+        {([
+          { valor: "contenido", etiqueta: "Contenido" },
+          { valor: "suplementacion", etiqueta: "Suplementación" },
+        ] as const).map((opcion) => (
+          <Link
+            key={opcion.valor}
+            href={`/admin/nutricion/tips?seccion=${opcion.valor}`}
+            aria-current={seccion === opcion.valor ? "page" : undefined}
+            className={`rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wide transition-colors ${
+              seccion === opcion.valor
+                ? "bg-blue text-ink"
+                : "border border-surface-high text-muted hover:border-blue-light hover:text-blue-light"
+            }`}
+          >
+            {opcion.etiqueta}
+          </Link>
+        ))}
+      </div>
+
       <button
         type="button"
         onClick={abrirNuevo}

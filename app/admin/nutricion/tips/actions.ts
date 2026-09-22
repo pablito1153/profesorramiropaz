@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import type { EstadoTip } from "@/lib/nutricion-tips";
 import { createClient } from "@/lib/supabase/server";
+import { esSeccionTip } from "@/lib/tips";
 
 export type ResultadoTip = { ok: true; id?: string } | { ok: false; error: string };
 
@@ -13,6 +14,7 @@ const ESTADOS: EstadoTip[] = ["borrador", "publicada"];
 function revalidarTips() {
   revalidatePath("/admin/nutricion/tips");
   revalidatePath("/nutricion");
+  revalidatePath("/nutricion/suplementacion");
 }
 
 export async function guardarTipAction(formData: FormData): Promise<ResultadoTip> {
@@ -30,6 +32,8 @@ export async function guardarTipAction(formData: FormData): Promise<ResultadoTip
   const contenido = String(formData.get("contenido") ?? "").trim();
   const estado = String(formData.get("estado") ?? "borrador") as EstadoTip;
   const orden = Number(formData.get("orden") ?? 0);
+  const seccion = formData.get("seccion");
+  if (!esSeccionTip(seccion)) return { ok: false, error: "La sección no es válida." };
 
   if (categoria.length < 2) return { ok: false, error: "La categoría debe tener al menos 2 caracteres." };
   if (titulo.length < 3) return { ok: false, error: "El título debe tener al menos 3 caracteres." };
@@ -37,7 +41,7 @@ export async function guardarTipAction(formData: FormData): Promise<ResultadoTip
   if (!ESTADOS.includes(estado)) return { ok: false, error: "El estado no es válido." };
   if (!Number.isFinite(orden) || orden < 0) return { ok: false, error: "El orden no es válido." };
 
-  const datos = { categoria, titulo, contenido, estado, orden };
+  const datos = { seccion, categoria, titulo, contenido, estado, orden };
 
   if (esNuevo) {
     const { data, error } = await supabase.from("nutricion_tips").insert(datos).select("id").single();
