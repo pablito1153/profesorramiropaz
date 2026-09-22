@@ -9,7 +9,7 @@ import {
   Dumbbell,
   Heart,
   Info,
-  PillBottle,
+  Plus,
   Search,
   Utensils,
 } from "lucide-react";
@@ -23,7 +23,7 @@ const ICONOS: Record<string, LucideIcon> = {
   "bajar-de-peso": Dumbbell,
   "ganar-masa-muscular": BicepsFlexed,
   mantenimiento: Heart,
-  suplementacion: PillBottle,
+  suplementacion: Plus,
 };
 
 const DESCRIPCIONES: Record<string, string> = {
