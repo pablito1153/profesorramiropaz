@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, CalendarDays, Clock, Loader2, User } from "lucide-react";
 import { isDemo } from "@/lib/supabase";
 import { vibrar } from "@/lib/haptics";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { fechaLegible, getTurnosDisponibles, partesFecha, type Turno } from "@/lib/turnos";
 import { dniValido, emailValido, nombreValido, telefonoValido } from "@/lib/validacion-turno";
 import { reservarTurnoAction } from "./actions";
@@ -181,7 +182,7 @@ export function TurnosPageClient({
                 ? { opacity: 0 }
                 : { opacity: 0, scale: 0.96 }
             }
-            transition={{ duration: 0.25 }}
+            transition={{ duration: MOTION_DURATION.panel }}
             className="flex flex-col gap-8"
           >
             {/* Encabezado */}
@@ -397,7 +398,7 @@ export function TurnosPageClient({
                     whileTap={{ scale: puedeConfirmar ? 0.97 : 1 }}
                     onClick={confirmar}
                     disabled={!puedeConfirmar}
-                    className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted disabled:shadow-none enabled:glow-blue enabled:hover:-translate-y-0.5"
+                    className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-[transform,background-color,color,box-shadow,opacity] duration-200 disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted disabled:shadow-none enabled:glow-blue enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 enabled:active:scale-[0.98]"
                   >
                     {enviando ? (
                       <>
@@ -472,7 +473,7 @@ function VistaExito({
           animate={{ pathLength: 1 }}
           transition={{
             duration: prefersReducedMotion ? 0 : 0.5,
-            ease: "easeOut",
+            ease: EASE_OUT,
           }}
         />
         <motion.path
@@ -487,7 +488,7 @@ function VistaExito({
           transition={{
             delay: prefersReducedMotion ? 0 : 0.4,
             duration: prefersReducedMotion ? 0 : 0.35,
-            ease: "easeOut",
+            ease: EASE_OUT,
           }}
         />
       </motion.svg>

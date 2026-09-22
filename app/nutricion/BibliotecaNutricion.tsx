@@ -103,7 +103,7 @@ export function BibliotecaNutricion({
                     <Link
                       key={objetivo.id}
                       href={`/nutricion/objetivos/${objetivo.slug}`}
-                      className="group relative flex min-h-40 overflow-hidden rounded-lg border border-surface-high bg-surface p-4 outline-none transition-all hover:-translate-y-0.5 hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light"
+                      className="group relative flex min-h-40 overflow-hidden rounded-lg border border-surface-high bg-surface p-4 outline-none transition-[transform,border-color] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-verde-light"
                     >
                       {imagen && (
                         <Image

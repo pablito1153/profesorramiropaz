@@ -14,6 +14,7 @@ import { claseTamanioNombre } from "@/lib/texto";
 import { fechaCorta } from "@/lib/fecha";
 import { agruparEnCorridas } from "@/lib/agrupamiento";
 import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { IconoBloque } from "@/components/IconoBloque";
 import { SuccessToast } from "@/components/SuccessToast";
 import { CarruselDemo } from "@/components/CarruselDemo";
@@ -344,7 +345,7 @@ export function RegistrarEntrenamiento({
       <button
         type="submit"
         disabled={pending}
-        className="flex items-center justify-center gap-2 rounded-full bg-emerald-600 py-3 font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:opacity-70 enabled:glow-emerald enabled:hover:-translate-y-0.5"
+        className="flex items-center justify-center gap-2 rounded-full bg-emerald-600 py-3 font-extrabold text-ink transition-[transform,box-shadow,opacity] duration-200 disabled:cursor-not-allowed disabled:opacity-70 enabled:glow-emerald enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 enabled:active:scale-[0.98]"
       >
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dumbbell className="h-4 w-4" />}
         Terminar entrenamiento
@@ -380,7 +381,7 @@ export function RegistrarEntrenamiento({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: MOTION_DURATION.overlay }}
           role="dialog"
           aria-modal="true"
           onClick={() => setMediaAmpliada(null)}
@@ -399,7 +400,7 @@ export function RegistrarEntrenamiento({
             initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
             className="max-h-full max-w-full"
           >

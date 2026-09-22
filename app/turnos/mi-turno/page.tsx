@@ -287,7 +287,7 @@ export default function MiTurnoPage() {
               whileTap={{ scale: dniOk ? 0.97 : 1 }}
               onClick={pedirCodigo}
               disabled={!dniOk || buscando}
-              className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
+              className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-[transform,background-color,color,box-shadow,opacity] duration-200 disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 enabled:active:scale-[0.98]"
             >
               {buscando ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -340,7 +340,7 @@ export default function MiTurnoPage() {
               whileTap={{ scale: codigoOk ? 0.97 : 1 }}
               onClick={verificar}
               disabled={!codigoOk || verificando}
-              className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
+              className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-[transform,background-color,color,box-shadow,opacity] duration-200 disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 enabled:active:scale-[0.98]"
             >
               {verificando && <Loader2 className="h-5 w-5 animate-spin" />}
               Ver mi turno
@@ -521,7 +521,7 @@ export default function MiTurnoPage() {
                     whileTap={{ scale: 0.97 }}
                     onClick={confirmarReprogramacion}
                     disabled={confirmando}
-                    className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
+                    className="flex items-center justify-center gap-2 rounded-full bg-blue py-4 text-lg font-extrabold text-ink transition-[transform,background-color,color,box-shadow,opacity] duration-200 disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 enabled:active:scale-[0.98]"
                   >
                     {confirmando && (
                       <Loader2 className="h-5 w-5 animate-spin" />

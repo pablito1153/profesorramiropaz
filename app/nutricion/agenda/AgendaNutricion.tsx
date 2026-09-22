@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, CalendarDays, Copy, ImageOff, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { CategoriaNutricion, RecetaNutricion } from "@/lib/nutricion";
 import { claveMes, diaLargo, diasDeLaSemana, fechaCorta, fechaISO } from "@/lib/fecha";
@@ -15,6 +15,7 @@ import { CalendarioMes } from "./CalendarioMes";
 import { CalendarioSemana } from "./CalendarioSemana";
 import { SelectorReceta } from "./SelectorReceta";
 import { CopiarDia } from "./CopiarDia";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 type Vista = "semana" | "mes";
 type SheetSelector = { fecha: string; categoria: CategoriaNutricion; comidaExistente?: ComidaAgenda };
@@ -48,6 +49,8 @@ export function AgendaNutricion({
   hoy: string;
 }) {
   const [vista, setVista] = useState<Vista>("semana");
+  const [direccionVista, setDireccionVista] = useState(1);
+  const [direccionDetalle, setDireccionDetalle] = useState(1);
   const [fechaFoco, setFechaFoco] = useState(hoy);
   const [cache, setCache] = useState<Map<string, ComidaAgenda[]>>(
     () => new Map(comidasInicialesPorMes.map(({ clave, comidas }) => [clave, comidas])),
@@ -67,6 +70,7 @@ export function AgendaNutricion({
   const [copiando, setCopiando] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const prefiereMenosMovimiento = useReducedMotion();
 
   const { confirm, dialog: dialogoConfirmar } = useConfirm();
 
@@ -183,8 +187,15 @@ export function AgendaNutricion({
 
   function cambiarVista(nueva: Vista) {
     if (nueva === vista) return;
+    setDireccionVista(nueva === "mes" ? 1 : -1);
     setVista(nueva);
     void asegurarMesesCargados(clavesNecesarias(nueva, fechaFoco));
+  }
+
+  function seleccionarFecha(fecha: string) {
+    if (fecha === fechaSeleccionada) return;
+    setDireccionDetalle(!fechaSeleccionada || fecha > fechaSeleccionada ? 1 : -1);
+    setFechaSeleccionada(fecha);
   }
 
   function abrirSelector(categoria: CategoriaNutricion, comidaExistente?: ComidaAgenda) {
@@ -335,32 +346,48 @@ export function AgendaNutricion({
         )}
       </div>
 
-      <div className="rounded-lg bg-surface p-4">
-        {vista === "semana" ? (
-          <CalendarioSemana
-            fechaFoco={fechaFoco}
-            hoy={hoy}
-            fechaSeleccionada={fechaSeleccionada}
-            comidasPorDia={comidasPorDia}
-            coberturaPorDia={coberturaPorDia}
-            totalCategorias={categorias.length}
-            onSeleccionar={setFechaSeleccionada}
-            onCambiarSemana={cambiarSemana}
-            cargando={cargandoMes}
-          />
-        ) : (
-          <CalendarioMes
-            anio={Number(fechaFoco.slice(0, 4))}
-            mes={Number(fechaFoco.slice(5, 7))}
-            hoy={hoy}
-            fechaSeleccionada={fechaSeleccionada}
-            coberturaPorDia={coberturaPorDia}
-            totalCategorias={categorias.length}
-            onSeleccionar={setFechaSeleccionada}
-            onCambiarMes={cambiarMes}
-            cargando={cargandoMes}
-          />
-        )}
+      <div className="overflow-hidden rounded-lg bg-surface p-4">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={vista}
+            initial={{
+              opacity: 0,
+              transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionVista * 16}px, 0, 0)`,
+            }}
+            animate={{ opacity: 1, transform: "translate3d(0px, 0, 0)" }}
+            exit={{
+              opacity: 0,
+              transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionVista * -12}px, 0, 0)`,
+            }}
+            transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
+          >
+            {vista === "semana" ? (
+              <CalendarioSemana
+                fechaFoco={fechaFoco}
+                hoy={hoy}
+                fechaSeleccionada={fechaSeleccionada}
+                comidasPorDia={comidasPorDia}
+                coberturaPorDia={coberturaPorDia}
+                totalCategorias={categorias.length}
+                onSeleccionar={seleccionarFecha}
+                onCambiarSemana={cambiarSemana}
+                cargando={cargandoMes}
+              />
+            ) : (
+              <CalendarioMes
+                anio={Number(fechaFoco.slice(0, 4))}
+                mes={Number(fechaFoco.slice(5, 7))}
+                hoy={hoy}
+                fechaSeleccionada={fechaSeleccionada}
+                coberturaPorDia={coberturaPorDia}
+                totalCategorias={categorias.length}
+                onSeleccionar={seleccionarFecha}
+                onCambiarMes={cambiarMes}
+                cargando={cargandoMes}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       {errorAccion && (
@@ -370,8 +397,22 @@ export function AgendaNutricion({
         </div>
       )}
 
-      {fechaSeleccionada && (
-        <section className="flex flex-col gap-4 rounded-lg bg-surface p-4">
+      <AnimatePresence mode="wait" initial={false}>
+        {fechaSeleccionada && (
+        <motion.section
+          key={fechaSeleccionada}
+          initial={{
+            opacity: 0,
+            transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionDetalle * 12}px, 0, 0)`,
+          }}
+          animate={{ opacity: 1, transform: "translate3d(0px, 0, 0)" }}
+          exit={{
+            opacity: 0,
+            transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionDetalle * -8}px, 0, 0)`,
+          }}
+          transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
+          className="flex flex-col gap-4 rounded-lg bg-surface p-4"
+        >
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display text-xl uppercase leading-none tracking-tight text-ink">
               {diaLargo(fechaSeleccionada)}
@@ -428,8 +469,9 @@ export function AgendaNutricion({
               );
             })}
           </div>
-        </section>
-      )}
+        </motion.section>
+        )}
+      </AnimatePresence>
 
       <SelectorReceta
         abierto={sheetSelector !== null}

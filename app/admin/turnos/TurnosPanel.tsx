@@ -455,7 +455,7 @@ export function TurnosPanel({ turnosIniciales }: { turnosIniciales: Turno[] }) {
             whileTap={{ scale: 0.98 }}
             onClick={generarBloque}
             disabled={generando || diasSeleccionados.size === 0}
-            className="flex items-center justify-center gap-2 rounded-full bg-blue py-3 font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
+            className="flex items-center justify-center gap-2 rounded-full bg-blue py-3 font-extrabold text-ink transition-[transform,background-color,color,box-shadow,opacity] duration-200 disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 enabled:active:scale-[0.98]"
           >
             {generando ? <Loader2 className="h-5 w-5 animate-spin" /> : <CalendarPlus className="h-5 w-5" />}
             {diasSeleccionados.size > 0
@@ -565,7 +565,7 @@ export function TurnosPanel({ turnosIniciales }: { turnosIniciales: Turno[] }) {
             whileTap={{ scale: 0.98 }}
             onClick={() => buscarHistorial()}
             disabled={cargandoHistorial || !historialDesde || !historialHasta}
-            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-blue py-2.5 text-sm font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue"
+            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-blue py-2.5 text-sm font-extrabold text-ink transition-[transform,background-color,color,box-shadow,opacity] duration-200 disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:active:scale-[0.98]"
           >
             {cargandoHistorial ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             Buscar

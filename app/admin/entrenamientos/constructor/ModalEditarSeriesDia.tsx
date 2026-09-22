@@ -15,6 +15,7 @@ import {
 import { InputNumeroSerie } from "./InputNumeroSerie";
 import { InputTiempoSerie } from "./InputTiempoSerie";
 import type { BloqueBorrador, EjercicioBorrador } from "./tipos";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 /**
  * Edita series/repeticiones/tiempo/lado de TODOS los ejercicios del día de
@@ -65,7 +66,7 @@ export function ModalEditarSeriesDia({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: MOTION_DURATION.overlay }}
           role="dialog"
           aria-modal="true"
           aria-label="Editar repeticiones y tiempos del día"
@@ -76,7 +77,7 @@ export function ModalEditarSeriesDia({
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[85vh] w-[min(95vw,68rem)] flex-col gap-4 rounded-lg bg-surface-high p-5"
           >
@@ -369,7 +370,7 @@ function ModalNota({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: MOTION_DURATION.overlay }}
           role="dialog"
           aria-modal="true"
           aria-label={`Nota de ${ejercicio.nombre}`}
@@ -385,7 +386,7 @@ function ModalNota({
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
             className="flex w-[min(92vw,26rem)] flex-col gap-4 rounded-lg bg-surface-high p-5 shadow-2xl shadow-night/60"
           >

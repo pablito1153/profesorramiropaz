@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { HelpCircle, X } from "lucide-react";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 /** Botón flotante de ayuda: explica en pasos cómo usar la página actual. */
 export function HelpButton({ titulo, pasos }: { titulo: string; pasos: string[] }) {
   const [abierto, setAbierto] = useState(false);
+  const prefiereMenosMovimiento = useReducedMotion();
 
   useEffect(() => {
     if (!abierto) return;
@@ -34,15 +36,25 @@ export function HelpButton({ titulo, pasos }: { titulo: string; pasos: string[] 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: MOTION_DURATION.base }}
             className="fixed inset-0 z-50 flex items-end justify-center bg-night/80 p-4 sm:items-center"
             onClick={() => setAbierto(false)}
           >
             <motion.div
-              initial={{ opacity: 0, y: 24, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 16, scale: 0.97 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
+              initial={{
+                opacity: 0,
+                transform: prefiereMenosMovimiento
+                  ? "translate3d(0, 0, 0) scale(1)"
+                  : "translate3d(0, 24px, 0) scale(0.97)",
+              }}
+              animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+              exit={{
+                opacity: 0,
+                transform: prefiereMenosMovimiento
+                  ? "translate3d(0, 0, 0) scale(1)"
+                  : "translate3d(0, 16px, 0) scale(0.97)",
+              }}
+              transition={{ duration: MOTION_DURATION.panel, ease: EASE_OUT }}
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-sm rounded-lg bg-surface p-6"
             >

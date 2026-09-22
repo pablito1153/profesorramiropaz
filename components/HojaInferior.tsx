@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
+import { EASE_DRAWER, MOTION_DURATION } from "@/lib/motion";
 
 /**
  * Bottom sheet compartido — mismo backdrop + Escape-para-cerrar que
@@ -23,6 +24,8 @@ export function HojaInferior({
   onCerrar: () => void;
   children: React.ReactNode;
 }) {
+  const prefiereMenosMovimiento = useReducedMotion();
+
   useEffect(() => {
     if (!abierto) return;
     function alTeclear(e: KeyboardEvent) {
@@ -39,7 +42,7 @@ export function HojaInferior({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: MOTION_DURATION.overlay }}
           role="dialog"
           aria-modal="true"
           aria-label={etiqueta}
@@ -47,10 +50,16 @@ export function HojaInferior({
           className="fixed inset-0 z-[70] flex items-end justify-center bg-night/90 sm:items-center sm:p-4"
         >
           <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
+            initial={{
+              opacity: 0,
+              transform: prefiereMenosMovimiento ? "translate3d(0, 0, 0)" : "translate3d(0, 100%, 0)",
+            }}
+            animate={{ opacity: 1, transform: "translate3d(0, 0, 0)" }}
+            exit={{
+              opacity: 0,
+              transform: prefiereMenosMovimiento ? "translate3d(0, 0, 0)" : "translate3d(0, 100%, 0)",
+            }}
+            transition={{ duration: MOTION_DURATION.panel, ease: EASE_DRAWER }}
             onClick={(e) => e.stopPropagation()}
             className="relative flex max-h-[85vh] w-full flex-col rounded-t-2xl bg-surface-high sm:max-h-[80vh] sm:w-[min(92vw,28rem)] sm:rounded-2xl"
           >

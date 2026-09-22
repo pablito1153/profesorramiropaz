@@ -26,6 +26,7 @@ import {
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import { colorDeBloque, esNombreLibre, OPCIONES_BLOQUE, OTRO } from "@/lib/bloque-nombres";
+import { EASE_IN_OUT, EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { ManijaRedimensionar } from "@/components/admin/ManijaRedimensionar";
 import { useAnchoRedimensionable } from "@/components/admin/useAnchoRedimensionable";
 import { BotonGuardarBloqueComoPlantilla } from "./BotonesGuardarPlantilla";
@@ -147,7 +148,7 @@ export function EditorBloques({
 
   const puedeAgregarBloque = maxBloques === undefined || bloques.length < maxBloques;
 
-  const { arrastre, alPresionar } = useArrastre((a, destino) => {
+  const { arrastre, fantasmaRef, alPresionar } = useArrastre((a, destino) => {
     if (!destino || destino.tipo === "cancelar") return; // vuelve todo como estaba
     // Sin cupo no hay zona de "nuevo bloque" dibujada, así que este destino no
     // debería llegar nunca; el corte está igual para que el tope no dependa de
@@ -464,6 +465,7 @@ export function EditorBloques({
 
       <TarjetaFlotante
         arrastre={arrastre}
+        fantasmaRef={fantasmaRef}
         categoria={arrastre ? categorias.get(arrastre.ejercicio.ejercicioId) : null}
       />
       <ModalDemoEjercicio demo={demo} onCerrar={() => setDemo(null)} />
@@ -653,7 +655,7 @@ function BloqueRutina({
             return (
               <div key={ejercicio.clave} className="contents">
                 {hueco === i && arrastre && <Hueco arrastre={arrastre} />}
-                <motion.div layout transition={{ duration: 0.18, ease: "easeOut" }} data-zona="slot" data-indice={i}>
+                <motion.div layout transition={{ duration: MOTION_DURATION.layout, ease: EASE_OUT }} data-zona="slot" data-indice={i}>
                   <TarjetaEjercicio
                     ejercicio={ejercicio}
                     categoria={categorias.get(ejercicio.ejercicioId)}
@@ -772,9 +774,11 @@ function ZonaFinDelDia({ arrastre, activa }: { arrastre: Arrastre | null; activa
 /** La misma tarjeta de la lista, siguiendo al cursor: elevada y con un temblor sutil. */
 function TarjetaFlotante({
   arrastre,
+  fantasmaRef,
   categoria,
 }: {
   arrastre: Arrastre | null;
+  fantasmaRef: React.RefObject<HTMLDivElement | null>;
   categoria?: string | null;
 }) {
   // En el servidor no hay `document`. No hay riesgo de desajuste de
@@ -786,23 +790,31 @@ function TarjetaFlotante({
     <AnimatePresence>
       {arrastre && (
         <motion.div
-          initial={{ scale: 1 }}
-          animate={{ scale: 1.03, rotate: [-1.4, 1.4, -1.4] }}
-          exit={{ opacity: 0, scale: 0.98 }}
-          transition={{
-            rotate: { duration: 0.4, repeat: Infinity, ease: "easeInOut" },
-            scale: { duration: 0.12 },
-          }}
+          ref={fantasmaRef}
+          initial={{ opacity: 0.85 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: MOTION_DURATION.press }}
           style={{
             position: "fixed",
-            top: arrastre.y - arrastre.offsetY,
-            left: arrastre.x - arrastre.offsetX,
+            top: 0,
+            left: 0,
             width: arrastre.ancho,
+            transform: `translate3d(${arrastre.x - arrastre.offsetX}px, ${arrastre.y - arrastre.offsetY}px, 0)`,
             pointerEvents: "none",
             zIndex: 60,
           }}
         >
-          <TarjetaEjercicio ejercicio={arrastre.ejercicio} categoria={categoria} flotante />
+          <motion.div
+            initial={{ scale: 1 }}
+            animate={{ scale: 1.03, rotate: [-1.4, 1.4, -1.4] }}
+            transition={{
+              rotate: { duration: 0.4, repeat: Infinity, ease: EASE_IN_OUT },
+              scale: { duration: MOTION_DURATION.press },
+            }}
+          >
+            <TarjetaEjercicio ejercicio={arrastre.ejercicio} categoria={categoria} flotante />
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>,

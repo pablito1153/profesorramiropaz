@@ -99,7 +99,7 @@ export function SliderEsfuerzo({
       onPointerMove={alMover}
       onPointerUp={alSoltar}
       onPointerCancel={alSoltar}
-      className="relative h-6 w-full touch-none select-none"
+      className="relative h-6 w-full touch-none select-none [container-type:inline-size]"
     >
       {/* Una sola barra blanca pareja: sin tramo "recorrido" de otro color. La
           posición la marca únicamente la bolita. El azul es un valor suelto y
@@ -116,9 +116,12 @@ export function SliderEsfuerzo({
         aria-valuetext={`${valor}, ${DESCRIPCION_RPE[valor]}`}
         aria-label="Esfuerzo percibido"
         onKeyDown={alTeclear}
-        style={{ left: `${posicion}%` }}
-        className={`absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#096efe] outline-none focus-visible:ring-2 focus-visible:ring-[#096efe] focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
-          arrastrando ? "" : "transition-[left] duration-150"
+        // `cqw` mide el ancho del track (el contenedor de consulta de arriba),
+        // así toda la posición vive en `transform` sin crear una caja ancha
+        // invisible ni recalcular layout mediante `left`.
+        style={{ transform: `translate3d(calc(${posicion}cqw - 50%), -50%, 0)` }}
+        className={`absolute left-0 top-1/2 h-5 w-5 rounded-full bg-[#096efe] outline-none focus-visible:ring-2 focus-visible:ring-[#096efe] focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+          arrastrando ? "" : "transition-transform duration-150"
         }`}
       />
     </div>

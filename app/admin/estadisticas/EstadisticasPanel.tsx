@@ -160,13 +160,16 @@ function BarraMensual({
         {titulo}
       </h2>
       <div className="flex items-end justify-between gap-2 sm:gap-3">
-        {puntos.map((p) => (
+        {puntos.map((p, indice) => (
           <div key={p.mes} className="flex flex-1 flex-col items-center gap-1.5">
             <span className="text-xs font-bold text-body">{p.cantidad}</span>
             <div className="flex h-24 w-full items-end">
               <div
-                className="w-full rounded-t-md bg-blue transition-all"
-                style={{ height: `${Math.max((p.cantidad / max) * 100, p.cantidad > 0 ? 6 : 2)}%` }}
+                className="chart-bar-enter w-full rounded-t-md bg-blue"
+                style={{
+                  height: `${Math.max((p.cantidad / max) * 100, p.cantidad > 0 ? 6 : 2)}%`,
+                  animationDelay: `${indice * 45}ms`,
+                }}
               />
             </div>
             <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">{p.mes}</span>

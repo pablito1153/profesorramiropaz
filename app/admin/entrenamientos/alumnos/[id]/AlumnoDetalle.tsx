@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   Archive,
@@ -18,6 +19,7 @@ import {
   UserX,
 } from "lucide-react";
 import { useConfirm } from "@/components/useConfirm";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { ConstructorRutina } from "@/app/admin/entrenamientos/constructor/ConstructorRutina";
 import type { Ejercicio, EjercicioCatalogo } from "@/app/admin/entrenamientos/constructor/tipos";
 import type { AlumnoResumen, DiaAdmin, EstadoPeriodo } from "@/lib/rutina-admin";
@@ -140,6 +142,7 @@ export function AlumnoDetalle({
     });
   }
   const [fichaAbierta, setFichaAbierta] = useState(false);
+  const prefiereMenosMovimiento = useReducedMotion();
   // Arranca en modo "control" (solo lectura, para ver el rendimiento del
   // alumno) y no en edición: evita tocar la rutina sin querer solo por
   // entrar a revisar cómo le fue. El profe entra a editar a propósito.
@@ -227,8 +230,23 @@ export function AlumnoDetalle({
         </div>
       </header>
 
-      {fichaAbierta && (
-        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+      <AnimatePresence initial={false}>
+        {fichaAbierta && (
+        <motion.div
+          initial={
+            prefiereMenosMovimiento
+              ? { opacity: 0 }
+              : { opacity: 0, height: 0, transform: "translate3d(0, -10px, 0)" }
+          }
+          animate={{ opacity: 1, height: "auto", transform: "translate3d(0, 0px, 0)" }}
+          exit={
+            prefiereMenosMovimiento
+              ? { opacity: 0 }
+              : { opacity: 0, height: 0, transform: "translate3d(0, -8px, 0)" }
+          }
+          transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
+          className="grid overflow-hidden gap-4 lg:grid-cols-2 lg:items-start"
+        >
           <InfoPersonal
             // La ficha guarda las fechas del período en estado propio: al
             // arrancar uno nuevo hay que remontarla, si no sigue mostrando las
@@ -266,8 +284,9 @@ export function AlumnoDetalle({
               onCambio={() => listarResultadosAntropometriaAction(id).then(setResultadosAntropometria)}
             />
           </section>
-        </div>
-      )}
+        </motion.div>
+        )}
+      </AnimatePresence>
 
       {periodoArchivadoVisto && (
         <div className="flex items-center gap-3 rounded-lg border border-blue-light/40 bg-blue-light/5 p-4">

@@ -1,7 +1,7 @@
 import { cva } from "class-variance-authority";
 
 const glassButtonVariants = cva(
-  "relative isolate all-unset cursor-pointer rounded-full transition-all",
+  "relative isolate all-unset cursor-pointer rounded-full",
   {
     variants: {
       size: {

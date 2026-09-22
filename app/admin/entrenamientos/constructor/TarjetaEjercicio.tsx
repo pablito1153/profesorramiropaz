@@ -30,6 +30,7 @@ import {
 import { InputNumeroSerie } from "./InputNumeroSerie";
 import { InputTiempoSerie } from "./InputTiempoSerie";
 import type { EjercicioBorrador } from "./tipos";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 /**
  * Tarjeta de un ejercicio ya puesto en la rutina. Arrastra la tarjeta entera
@@ -310,7 +311,7 @@ function ModalRepeticiones({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: MOTION_DURATION.overlay }}
           role="dialog"
           aria-modal="true"
           aria-label={`Series y repeticiones de ${nombreEjercicio}`}
@@ -321,7 +322,7 @@ function ModalRepeticiones({
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
             className="flex w-[min(90vw,20rem)] flex-col gap-4 rounded-lg bg-surface-high p-5"
           >

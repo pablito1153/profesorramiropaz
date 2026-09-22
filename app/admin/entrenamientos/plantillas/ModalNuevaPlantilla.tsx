@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Calendar, CopyPlus, Layers, Search, Sparkles, X } from "lucide-react";
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import type { TipoPlantilla } from "./EditorPlantilla";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 const RUTA_EDITOR = "/admin/entrenamientos/plantillas/editor";
 /** A partir de acá la lista de plantillas de origen se vuelve incómoda sin buscador. */
@@ -56,8 +57,10 @@ export function ModalNuevaPlantilla({
 }) {
   const router = useRouter();
   const [paso, setPaso] = useState<Paso>("tipo");
+  const [direccionPaso, setDireccionPaso] = useState(1);
   const [tipo, setTipo] = useState<TipoPlantilla>("dia");
   const [busqueda, setBusqueda] = useState("");
+  const prefiereMenosMovimiento = useReducedMotion();
 
   useEffect(() => {
     if (!abierto) return;
@@ -80,7 +83,13 @@ export function ModalNuevaPlantilla({
 
   function elegirTipo(elegido: TipoPlantilla) {
     setTipo(elegido);
+    setDireccionPaso(1);
     setPaso("origen");
+  }
+
+  function volverPaso() {
+    setDireccionPaso(-1);
+    setPaso(paso === "elegir" ? "origen" : "tipo");
   }
 
   function irAlEditor(params: string) {
@@ -102,7 +111,7 @@ export function ModalNuevaPlantilla({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: MOTION_DURATION.overlay }}
           role="dialog"
           aria-modal="true"
           aria-label="Crear nueva plantilla"
@@ -113,7 +122,7 @@ export function ModalNuevaPlantilla({
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[85vh] w-[min(95vw,34rem)] flex-col gap-4 rounded-lg bg-surface-high p-5"
           >
@@ -122,7 +131,7 @@ export function ModalNuevaPlantilla({
                 {paso !== "tipo" && (
                   <button
                     type="button"
-                    onClick={() => setPaso(paso === "elegir" ? "origen" : "tipo")}
+                    onClick={volverPaso}
                     aria-label="Volver al paso anterior"
                     className="shrink-0 text-muted transition-colors hover:text-blue-light"
                   >
@@ -145,6 +154,21 @@ export function ModalNuevaPlantilla({
               </button>
             </div>
 
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={paso}
+                initial={{
+                  opacity: 0,
+                  transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionPaso * 18}px, 0, 0)`,
+                }}
+                animate={{ opacity: 1, transform: "translate3d(0px, 0, 0)" }}
+                exit={{
+                  opacity: 0,
+                  transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionPaso * -12}px, 0, 0)`,
+                }}
+                transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
+                className="flex min-h-0 flex-col gap-2"
+              >
             {paso === "tipo" && (
               <div className="flex flex-col gap-2">
                 <Tarjeta
@@ -179,7 +203,10 @@ export function ModalNuevaPlantilla({
                       : "Abre una copia editable. La original queda intacta."
                   }
                   disabled={opciones.length === 0}
-                  onClick={() => setPaso("elegir")}
+                  onClick={() => {
+                    setDireccionPaso(1);
+                    setPaso("elegir");
+                  }}
                 />
               </div>
             )}
@@ -220,6 +247,8 @@ export function ModalNuevaPlantilla({
                 </div>
               </>
             )}
+              </motion.div>
+            </AnimatePresence>
           </motion.div>
         </motion.div>
       )}

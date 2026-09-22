@@ -2,9 +2,11 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, CopyPlus, Loader2, Pencil, SquarePen, Trash2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { useConfirm } from "@/components/useConfirm";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 /**
  * Una plantilla en la lista: nombre, resumen, vista previa desplegable y las
@@ -44,6 +46,7 @@ export function FilaPlantilla({
   const [borrador, setBorrador] = useState(nombre);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const prefiereMenosMovimiento = useReducedMotion();
 
   function guardarNombre() {
     const limpio = borrador.trim();
@@ -168,7 +171,19 @@ export function FilaPlantilla({
 
       {error && <p className="text-xs text-danger">{error}</p>}
 
-      {expandida && <div className="flex flex-col gap-2 border-t border-surface-high pt-3">{children}</div>}
+      <AnimatePresence initial={false}>
+        {expandida && (
+          <motion.div
+            initial={prefiereMenosMovimiento ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={prefiereMenosMovimiento ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-col gap-2 border-t border-surface-high pt-3">{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

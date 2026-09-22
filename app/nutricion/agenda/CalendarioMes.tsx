@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { claveMes, construirGrillaMes, MESES } from "@/lib/fecha";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
 import { useSwipeHorizontal } from "./useSwipeHorizontal";
 
@@ -44,7 +45,7 @@ export function CalendarioMes({
   const celdas = construirGrillaMes(anio, mes);
   const clave = claveMes(anio, mes);
   const prefiereMenosMovimiento = useReducedMotion();
-  const swipe = useSwipeHorizontal(onCambiarMes);
+  const swipe = useSwipeHorizontal(onCambiarMes, !prefiereMenosMovimiento);
 
   // De qué lado entra la grilla nueva. Se deduce comparando la clave del mes
   // con la anterior ("2026-09" < "2026-10") en vez de recibir el `delta`: así
@@ -61,7 +62,7 @@ export function CalendarioMes({
   const desplazamiento = prefiereMenosMovimiento ? 0 : 24;
 
   return (
-    <div className="flex flex-col gap-3" {...swipe}>
+    <div className="flex touch-pan-y flex-col gap-3 will-change-transform" {...swipe}>
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -100,10 +101,10 @@ export function CalendarioMes({
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={clave}
-            initial={{ opacity: 0, x: direccion * desplazamiento }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: direccion * -desplazamiento }}
-            transition={{ duration: 0.16, ease: "easeOut" }}
+            initial={{ opacity: 0, transform: `translate3d(${direccion * desplazamiento}px, 0, 0)` }}
+            animate={{ opacity: 1, transform: "translate3d(0px, 0, 0)" }}
+            exit={{ opacity: 0, transform: `translate3d(${direccion * -desplazamiento}px, 0, 0)` }}
+            transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
             className="grid grid-cols-7 gap-1"
           >
             {celdas.map((celda) => (

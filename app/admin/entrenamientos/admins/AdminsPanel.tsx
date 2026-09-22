@@ -103,7 +103,7 @@ export function AdminsPanel({ currentAdminId }: { currentAdminId: string }) {
           <button
             type="submit"
             disabled={creando}
-            className="flex items-center justify-center gap-2 rounded-full bg-blue py-3.5 font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:opacity-70 enabled:glow-blue enabled:hover:-translate-y-0.5"
+            className="flex items-center justify-center gap-2 rounded-full bg-blue py-3.5 font-extrabold text-ink transition-[transform,box-shadow,opacity] duration-200 disabled:cursor-not-allowed disabled:opacity-70 enabled:glow-blue enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 enabled:active:scale-[0.98]"
           >
             {creando ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShieldPlus className="h-5 w-5" />}
             Crear acceso

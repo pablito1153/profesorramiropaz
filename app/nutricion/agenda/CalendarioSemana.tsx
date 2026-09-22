@@ -5,6 +5,7 @@ import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Utensils } from "lucide-react";
 import { diasDeLaSemana, fechaCorta } from "@/lib/fecha";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
 import { DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
 import { useSwipeHorizontal } from "./useSwipeHorizontal";
@@ -45,7 +46,7 @@ export function CalendarioSemana({
 }) {
   const dias = diasDeLaSemana(fechaFoco);
   const prefiereMenosMovimiento = useReducedMotion();
-  const swipe = useSwipeHorizontal(onCambiarSemana);
+  const swipe = useSwipeHorizontal(onCambiarSemana, !prefiereMenosMovimiento);
 
   // Misma deducción de dirección que en `CalendarioMes`: el lunes de la
   // semana alcanza como clave ordenable.
@@ -59,7 +60,7 @@ export function CalendarioSemana({
   const desplazamiento = prefiereMenosMovimiento ? 0 : 24;
 
   return (
-    <div className="flex flex-col gap-3" {...swipe}>
+    <div className="flex touch-pan-y flex-col gap-3 will-change-transform" {...swipe}>
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -88,10 +89,10 @@ export function CalendarioSemana({
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={dias[0]}
-            initial={{ opacity: 0, x: direccion * desplazamiento }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: direccion * -desplazamiento }}
-            transition={{ duration: 0.16, ease: "easeOut" }}
+            initial={{ opacity: 0, transform: `translate3d(${direccion * desplazamiento}px, 0, 0)` }}
+            animate={{ opacity: 1, transform: "translate3d(0px, 0, 0)" }}
+            exit={{ opacity: 0, transform: `translate3d(${direccion * -desplazamiento}px, 0, 0)` }}
+            transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
             className="grid grid-cols-7 gap-1.5"
           >
             {dias.map((fecha, indice) => (

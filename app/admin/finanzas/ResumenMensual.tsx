@@ -48,8 +48,11 @@ function BarraTendencia({
             <span className="text-[0.65rem] font-bold text-body sm:text-xs">{formatearValor(p.valor)}</span>
             <div className="flex h-24 w-full items-end">
               <div
-                className="w-full rounded-t-md bg-blue transition-all"
-                style={{ height: `${Math.max((p.valor / max) * 100, p.valor > 0 ? 6 : 2)}%` }}
+                className="chart-bar-enter w-full rounded-t-md bg-blue"
+                style={{
+                  height: `${Math.max((p.valor / max) * 100, p.valor > 0 ? 6 : 2)}%`,
+                  animationDelay: `${i * 45}ms`,
+                }}
               />
             </div>
             <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">{p.mes}</span>
@@ -81,11 +84,11 @@ function DesgloseDelMes({ resumen }: { resumen: ResumenFinanciero }) {
       ) : (
         <>
           <div className="flex h-4 w-full overflow-hidden rounded-full bg-surface-high">
-            {conceptos.map((c) => (
+            {conceptos.map((c, indice) => (
               <div
                 key={c.etiqueta}
-                className={`h-full ${c.clase}`}
-                style={{ width: `${(c.valor / total) * 100}%` }}
+                className={`chart-progress-enter h-full ${c.clase}`}
+                style={{ width: `${(c.valor / total) * 100}%`, animationDelay: `${indice * 55}ms` }}
               />
             ))}
           </div>
@@ -119,7 +122,7 @@ function ProgresoPagos({ resumen }: { resumen: ResumenFinanciero }) {
         </span>
       </div>
       <div className="h-3 w-full overflow-hidden rounded-full bg-surface-high">
-        <div className="h-full rounded-full bg-blue transition-all" style={{ width: `${porcentaje}%` }} />
+        <div className="chart-progress-enter h-full rounded-full bg-blue" style={{ width: `${porcentaje}%` }} />
       </div>
       <p className="text-xs text-muted">
         {resumen.pendientes === 0

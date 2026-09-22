@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { CalendarioActividadData, DiaCalendario, EstadoDiaCalendario } from "@/lib/rutinas";
 import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 const MESES_LARGOS = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -69,7 +71,11 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
   }
 
   const claves = [...porMes.keys()];
-  const [indiceMes, setIndiceMes] = useState(claves.length - 1);
+  const [{ indice: indiceMes, direccion }, setNavegacion] = useState({
+    indice: claves.length - 1,
+    direccion: 1,
+  });
+  const prefiereMenosMovimiento = useReducedMotion();
 
   if (claves.length === 0) return null;
 
@@ -77,6 +83,12 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
   const claveSeleccionada = claves[indiceSeguro];
   const [anio, mes] = claveSeleccionada.split("-").map(Number);
   const celdas = celdasDelMes(porMes.get(claveSeleccionada)!, anio, mes);
+  const desplazamiento = prefiereMenosMovimiento ? 0 : 20;
+
+  function elegirMes(indice: number) {
+    if (indice === indiceSeguro) return;
+    setNavegacion({ indice, direccion: indice > indiceSeguro ? 1 : -1 });
+  }
 
   return (
     <section
@@ -92,7 +104,7 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
               <button
                 key={clave}
                 type="button"
-                onClick={() => setIndiceMes(i)}
+                onClick={() => elegirMes(i)}
                 aria-pressed={i === indiceSeguro}
                 className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
                   i === indiceSeguro ? "bg-celeste text-ink" : "bg-surface-high text-muted hover:text-ink"
@@ -114,25 +126,36 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
           ))}
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5 sm:gap-2" role="grid" aria-label={`Actividad de ${MESES_LARGOS[mes]} de ${anio}`}>
-          {celdas.map((dia, i) =>
-            dia ? (
-              <span
-                key={dia.fecha}
-                role="gridcell"
-                aria-label={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
-                title={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
-                className={`flex h-11 items-center justify-center rounded-md text-xs font-bold text-ink sm:h-12 ${CLASE_POR_ESTADO[dia.estado]} ${
-                  dia.fecha === hoyISO ? "ring-2 ring-inset ring-ink" : ""
-                }`}
-              >
-                {parsearFecha(dia.fecha).getDate()}
-              </span>
-            ) : (
-              <span key={`hueco-${i}`} className="h-11 sm:h-12" aria-hidden="true" />
-            ),
-          )}
-        </div>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={claveSeleccionada}
+            initial={{ opacity: 0, transform: `translate3d(${direccion * desplazamiento}px, 0, 0)` }}
+            animate={{ opacity: 1, transform: "translate3d(0px, 0, 0)" }}
+            exit={{ opacity: 0, transform: `translate3d(${direccion * -desplazamiento}px, 0, 0)` }}
+            transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
+            className="grid grid-cols-7 gap-1.5 sm:gap-2"
+            role="grid"
+            aria-label={`Actividad de ${MESES_LARGOS[mes]} de ${anio}`}
+          >
+            {celdas.map((dia, i) =>
+              dia ? (
+                <span
+                  key={dia.fecha}
+                  role="gridcell"
+                  aria-label={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
+                  title={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
+                  className={`flex h-11 items-center justify-center rounded-md text-xs font-bold text-ink sm:h-12 ${CLASE_POR_ESTADO[dia.estado]} ${
+                    dia.fecha === hoyISO ? "ring-2 ring-inset ring-ink" : ""
+                  }`}
+                >
+                  {parsearFecha(dia.fecha).getDate()}
+                </span>
+              ) : (
+                <span key={`hueco-${i}`} className="h-11 sm:h-12" aria-hidden="true" />
+              ),
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">

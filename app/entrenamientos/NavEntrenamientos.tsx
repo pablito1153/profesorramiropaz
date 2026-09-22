@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ClipboardList,
   Dumbbell,
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { glassButtonVariants } from "@/components/ui/glass-button";
+import { EASE_DRAWER, EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { marcarMensajeVistoAction } from "./actions";
 import { CambiarPassword } from "./CambiarPassword";
 
@@ -448,6 +449,8 @@ function DrawerMobile({
   verde: boolean;
   children: React.ReactNode;
 }) {
+  const prefiereMenosMovimiento = useReducedMotion();
+
   useEffect(() => {
     if (!abierto) return;
     function alTeclear(e: KeyboardEvent) {
@@ -464,7 +467,7 @@ function DrawerMobile({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: MOTION_DURATION.overlay }}
           role="dialog"
           aria-modal="true"
           aria-label="Menú"
@@ -472,10 +475,16 @@ function DrawerMobile({
           className="fixed inset-0 z-[70] bg-night/90 lg:hidden"
         >
           <motion.nav
-            initial={{ x: "-100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "-100%" }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            initial={{
+              opacity: 0,
+              transform: prefiereMenosMovimiento ? "translate3d(0, 0, 0)" : "translate3d(-100%, 0, 0)",
+            }}
+            animate={{ opacity: 1, transform: "translate3d(0, 0, 0)" }}
+            exit={{
+              opacity: 0,
+              transform: prefiereMenosMovimiento ? "translate3d(0, 0, 0)" : "translate3d(-100%, 0, 0)",
+            }}
+            transition={{ duration: MOTION_DURATION.base, ease: EASE_DRAWER }}
             onClick={(e) => e.stopPropagation()}
             className="relative flex h-full w-64 flex-col bg-surface-high"
           >
@@ -518,6 +527,8 @@ function ModalNav({
   verde?: boolean;
   children: React.ReactNode;
 }) {
+  const prefiereMenosMovimiento = useReducedMotion();
+
   useEffect(() => {
     if (!abierto) return;
     function alTeclear(e: KeyboardEvent) {
@@ -534,7 +545,7 @@ function ModalNav({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: MOTION_DURATION.overlay }}
           role="dialog"
           aria-modal="true"
           aria-label={etiqueta}
@@ -553,10 +564,10 @@ function ModalNav({
           </button>
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            initial={{ opacity: 0, transform: prefiereMenosMovimiento ? "scale(1)" : "scale(0.97)" }}
+            animate={{ opacity: 1, transform: "scale(1)" }}
+            exit={{ opacity: 0, transform: prefiereMenosMovimiento ? "scale(1)" : "scale(0.97)" }}
+            transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
             className="w-[min(90vw,26rem)]"
           >
