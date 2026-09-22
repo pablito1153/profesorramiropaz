@@ -32,6 +32,9 @@ type DefinicionCategoria = {
 // de la app. "saludable" coincide con el verde de Nutrición a propósito. Más
 // saturados que un pastel clásico a propósito: en la tarjeta oscura una
 // paleta muy lavada quedaba apagada.
+// El "sobrepeso" (#f5b942) además está copiado como `--color-ambar-light` en
+// app/globals.css, que lo usa de acento en el CTA "Podés explorar" de la card
+// de IMC. Si cambia acá, cambiarlo allá.
 const CATEGORIAS: DefinicionCategoria[] = [
   {
     hasta: LIMITE_BAJO_PESO,

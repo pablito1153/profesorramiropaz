@@ -22,9 +22,16 @@
      blue/blue-light, pero celeste — pedido explícito de recolorear solo el
      contenido propio de esa página (no la barra de navegación, que sigue
      roja). No tocar fuera de app/entrenamientos/historial y el `celeste` de
-     PlanSoloLectura. */
+     PlanSoloLectura, más los títulos de Tips y el vaso de agua del IMC en
+     Nutrición (ahí el celeste es por significado (es agua), no por tema). */
   --color-celeste: #3a7ca5;
   --color-celeste-light: #8ecae6;
+  /* Ámbar de acento, hoy exclusivo del CTA "Podés explorar" de la card de IMC.
+     Es el mismo valor que el tramo "sobrepeso" de la barra de IMC
+     (`CATEGORIAS` en lib/imc.ts): se eligió a pedido para que el link resalte
+     sobre el verde de Nutrición. Si cambia allá, cambiarlo acá. No hay un
+     `--color-ambar` base porque nunca se usa como relleno con texto encima. */
+  --color-ambar-light: #f5b942;
   --color-danger: #ff5c5c;
 
   --radius-sm: 6px;
