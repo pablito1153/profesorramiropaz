@@ -68,6 +68,7 @@ export function PanelTips({ tipsIniciales }: { tipsIniciales: TipNutricion[] }) 
 
       const guardado: TipNutricion = {
         id: resultado.id ?? formulario.id ?? "",
+        seccion: "contenido",
         categoria: formulario.categoria.trim(),
         titulo: formulario.titulo.trim(),
         contenido: formulario.contenido.trim(),

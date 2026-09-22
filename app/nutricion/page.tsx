@@ -16,7 +16,7 @@ export default async function NutricionPage() {
     listarCatalogosNutricion(),
     listarRecetasPublicadas(),
     obtenerUltimaMedicionImc(),
-    listarTipsPublicados(),
+    listarTipsPublicados("contenido"),
   ]);
 
   return (

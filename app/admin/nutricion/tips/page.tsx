@@ -9,7 +9,7 @@ export default async function AdminTipsPage() {
   const admin = await getAdminActual();
   if (!admin) redirect("/admin/login");
 
-  const tips = await listarTipsAdmin();
+  const tips = await listarTipsAdmin("contenido");
 
   return (
     <main className="w-full flex-1 px-4 py-8 sm:py-12 lg:px-6">

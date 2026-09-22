@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparTipsPorCategoria } from "./tips";
+import { agruparTipsPorCategoria, esSeccionTip } from "./tips";
 
 describe("agruparTipsPorCategoria", () => {
   it("agrupa manteniendo el orden de aparición de cada categoría", () => {
@@ -18,5 +18,24 @@ describe("agruparTipsPorCategoria", () => {
 
   it("devuelve una lista vacía si no hay tips", () => {
     expect(agruparTipsPorCategoria([])).toEqual([]);
+  });
+});
+
+describe("esSeccionTip", () => {
+  it("acepta las dos secciones reales", () => {
+    expect(esSeccionTip("contenido")).toBe(true);
+    expect(esSeccionTip("suplementacion")).toBe(true);
+  });
+
+  it("rechaza el nombre escrito como lo ve el usuario", () => {
+    expect(esSeccionTip("Suplementación")).toBe(false);
+    expect(esSeccionTip("Contenido")).toBe(false);
+  });
+
+  it("rechaza lo que no es una sección", () => {
+    expect(esSeccionTip("")).toBe(false);
+    expect(esSeccionTip(undefined)).toBe(false);
+    expect(esSeccionTip(null)).toBe(false);
+    expect(esSeccionTip(5)).toBe(false);
   });
 });
