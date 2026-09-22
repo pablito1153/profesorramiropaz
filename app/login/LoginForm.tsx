@@ -1,16 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useLayoutEffect, useState } from "react";
 import { AlertCircle, LogIn, Loader2 } from "lucide-react";
 import { PasswordInput } from "@/components/PasswordInput";
 import { login, type LoginState } from "./actions";
 
 export function LoginForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, undefined);
+  const [envioIniciado, setEnvioIniciado] = useState(false);
+
+  useLayoutEffect(() => {
+    return () => setEnvioIniciado(false);
+  }, []);
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form
+      action={action}
+      className="flex flex-col gap-4"
+      onSubmit={() => setEnvioIniciado(true)}
+      onChange={() => setEnvioIniciado(false)}
+    >
       <input type="hidden" name="next" value={next ?? ""} />
 
       <label className="flex flex-col gap-1.5">
@@ -42,7 +52,7 @@ export function LoginForm({ next }: { next?: string }) {
         ¿Olvidaste tu contraseña?
       </Link>
 
-      {state?.error && (
+      {envioIniciado && state?.error && (
         <div className="flex items-center gap-3 rounded-lg bg-surface p-4 text-sm text-danger">
           <AlertCircle className="h-5 w-5 shrink-0" />
           {state.error}
