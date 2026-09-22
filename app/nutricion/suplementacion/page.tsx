@@ -42,12 +42,10 @@ export default async function SuplementacionPage() {
 
       <ListaTipsSuplementacion tips={tips} />
 
-      {recetas.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-extrabold text-ink">Recetas con suplementos</h2>
-          <ExploradorRecetas recetas={recetas} categorias={catalogos.categorias} />
-        </section>
-      )}
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-extrabold text-ink">Recetas con suplementos</h2>
+        <ExploradorRecetas recetas={recetas} categorias={catalogos.categorias} />
+      </section>
 
       <DisclaimerNutricion />
     </main>

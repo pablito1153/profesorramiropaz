@@ -33,7 +33,7 @@ const DESCRIPCIONES: Record<string, string> = {
   suplementacion: "Qué es cada suplemento y recetas para aprovecharlos.",
 };
 
-/** Fotos de fondo de cada tarjeta de objetivo — public/objetivos/, comprimidas a WebP. Fijas por slug, no vienen de la base: los 3 objetivos son datos de semilla, no algo que el admin cree/edite. */
+/** Fotos de fondo de cada tarjeta de objetivo — public/objetivos/, comprimidas a WebP. Fijas por slug, no vienen de la base: los 4 objetivos son datos de semilla, no algo que el admin cree/edite. */
 const IMAGENES: Record<string, string> = {
   "bajar-de-peso": "/objetivos/bajar-de-peso.webp",
   "ganar-masa-muscular": "/objetivos/ganar-masa-muscular.webp",

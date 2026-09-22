@@ -11,18 +11,19 @@ import { TipDesplegable } from "@/components/nutricion/TipDesplegable";
  * es lo que mantiene escaneable una lista larga de suplementos.
  */
 export function ListaTipsSuplementacion({ tips }: { tips: TipNutricion[] }) {
-  const grupos = agruparTipsPorCategoria(tips);
-
   if (tips.length === 0) return null;
+
+  const grupos = agruparTipsPorCategoria(tips);
 
   return (
     <section className="flex flex-col gap-5">
+      <h2 className="text-lg font-extrabold text-ink">Recomendaciones</h2>
       {grupos.map((grupo) => (
         <div key={grupo.categoria} className="flex flex-col gap-2">
-          <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-celeste-light">
+          <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-celeste-light">
             <Lightbulb className="h-3.5 w-3.5" />
             {grupo.categoria}
-          </h2>
+          </h3>
           <div className="flex flex-col gap-2">
             {grupo.tips.map((tip) => (
               <TipDesplegable key={tip.id} titulo={tip.titulo} contenido={tip.contenido} />
