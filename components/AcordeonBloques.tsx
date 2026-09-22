@@ -12,9 +12,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
-import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { IconoBloque } from "./IconoBloque";
 
 type ContextoAcordeon = {
@@ -111,7 +110,9 @@ export function BloqueDesplegable({
 }) {
   const contexto = useContext(Contexto);
   const contenidoId = useId();
+  const encabezadoId = useId();
   const reducirMovimiento = useReducedMotion();
+  const contenidoRef = useRef<HTMLDivElement>(null);
 
   if (!contexto) throw new Error("BloqueDesplegable debe usarse dentro de AcordeonBloques");
 
@@ -121,40 +122,78 @@ export function BloqueDesplegable({
     [contexto, id],
   );
 
+  const alternar = useCallback(
+    (elemento: HTMLElement) => {
+      contexto.alternarBloque(id, elemento.getBoundingClientRect().top);
+    },
+    [contexto, id],
+  );
+
+  useLayoutEffect(() => {
+    const contenido = contenidoRef.current;
+    if (!abierto || !contenido || reducirMovimiento) return;
+
+    const alturaFinal = contenido.getBoundingClientRect().height;
+    const animacion = contenido.animate(
+      [
+        { height: "0px", opacity: 0, transform: "translateY(-10px)" },
+        { height: `${alturaFinal}px`, opacity: 1, transform: "translateY(0)" },
+      ],
+      {
+        duration: 360,
+        easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+        fill: "both",
+      },
+    );
+
+    void animacion.finished.then(() => animacion.cancel()).catch(() => {});
+    return () => animacion.cancel();
+  }, [abierto, reducirMovimiento]);
+
   return (
-    <details open={abierto} className="group overflow-hidden rounded-lg bg-surface p-3" style={style}>
-      <summary
+    <section className="overflow-hidden rounded-lg bg-surface p-3" style={style}>
+      <div
         ref={guardarEncabezado}
+        id={encabezadoId}
+        role="button"
+        tabIndex={0}
         aria-controls={contenidoId}
         aria-expanded={abierto}
         onClick={(evento) => {
-          evento.preventDefault();
-          contexto.alternarBloque(id, evento.currentTarget.getBoundingClientRect().top);
+          alternar(evento.currentTarget);
         }}
-        className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1"
+        onKeyDown={(evento) => {
+          if (evento.key !== "Enter" && evento.key !== " ") return;
+          evento.preventDefault();
+          alternar(evento.currentTarget);
+        }}
+        className="flex cursor-pointer items-center justify-between gap-2 rounded-sm px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
       >
         <span className="flex items-center gap-2">
-          <IconoBloque nombre={nombre} className={`h-8 w-8 shrink-0 ${acento} group-open:hidden`} />
+          <IconoBloque
+            nombre={nombre}
+            className={`h-8 w-8 shrink-0 transition-[transform,opacity] duration-200 ${acento} ${
+              abierto ? "scale-90 opacity-70" : ""
+            }`}
+          />
           <h3 className="text-xs font-bold uppercase tracking-wide text-body">{nombre}</h3>
         </span>
-        <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" />
-      </summary>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${abierto ? "rotate-180" : ""}`}
+        />
+      </div>
 
       {abierto && (
-        <motion.div
+        <div
+          ref={contenidoRef}
           id={contenidoId}
-          initial={reducirMovimiento ? { opacity: 0 } : { height: 0, opacity: 0, y: -4 }}
-          animate={reducirMovimiento ? { opacity: 1 } : { height: "auto", opacity: 1, y: 0 }}
-          transition={
-            reducirMovimiento
-              ? { duration: MOTION_DURATION.fast }
-              : { duration: MOTION_DURATION.panel, ease: EASE_OUT }
-          }
+          role="region"
+          aria-labelledby={encabezadoId}
           className="overflow-hidden"
         >
           <div className="flex flex-col gap-3 pt-3">{children}</div>
-        </motion.div>
+        </div>
       )}
-    </details>
+    </section>
   );
 }
