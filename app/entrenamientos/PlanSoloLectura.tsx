@@ -1,10 +1,10 @@
 "use client";
 
-import { ChevronDown, CheckCircle2, Dumbbell, Eye, Repeat } from "lucide-react";
+import { CheckCircle2, Dumbbell, Eye, Repeat } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { claseTamanioNombre } from "@/lib/texto";
 import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
-import { IconoBloque } from "@/components/IconoBloque";
+import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
 import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
 import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 
@@ -37,24 +37,17 @@ export function PlanSoloLectura({
         Completado, solo lectura
       </p>
 
-      {plan
-        .filter((bloque) => bloque.ejercicios.length > 0)
-        .map((bloque, indice, bloques) => (
-          <details
-            key={bloque.id}
-            name="bloques-dia"
-            className="group overflow-hidden rounded-lg bg-surface p-3"
-            style={estiloGradienteTarjeta(indice, bloques.length, celeste ? RGB_CELESTE : undefined)}
-          >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
-              <span className="flex items-center gap-2">
-                <IconoBloque nombre={bloque.nombre} className={`h-8 w-8 shrink-0 ${acento} group-open:hidden`} />
-                <h3 className="text-xs font-bold uppercase tracking-wide text-body">{bloque.nombre}</h3>
-              </span>
-              <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
-            </summary>
-
-            <div className="flex flex-col gap-3 pt-3">
+      <AcordeonBloques>
+        {plan
+          .filter((bloque) => bloque.ejercicios.length > 0)
+          .map((bloque, indice, bloques) => (
+            <BloqueDesplegable
+              key={bloque.id}
+              id={bloque.id}
+              nombre={bloque.nombre}
+              acento={acento}
+              style={estiloGradienteTarjeta(indice, bloques.length, celeste ? RGB_CELESTE : undefined)}
+            >
               {agruparEnCorridas(bloque.ejercicios).map((corrida) => {
                 const tarjetas = corrida.map((ej) => {
                   const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
@@ -124,9 +117,9 @@ export function PlanSoloLectura({
                   </div>
                 );
               })}
-            </div>
-          </details>
-        ))}
+            </BloqueDesplegable>
+          ))}
+      </AcordeonBloques>
     </div>
   );
 }

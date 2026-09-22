@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useActionState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, ChevronDown, Dumbbell, History, Loader2, X } from "lucide-react";
+import { AlertCircle, Dumbbell, History, Loader2, X } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
 import { borrarBorradorSesion, guardarBorradorSesion, leerBorradorSesion } from "@/lib/borrador-sesion";
@@ -15,7 +15,7 @@ import { fechaCorta } from "@/lib/fecha";
 import { agruparEnCorridas } from "@/lib/agrupamiento";
 import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
-import { IconoBloque } from "@/components/IconoBloque";
+import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
 import { SuccessToast } from "@/components/SuccessToast";
 import { CarruselDemo } from "@/components/CarruselDemo";
 import { BloqueRpe } from "@/components/BloqueRpe";
@@ -191,24 +191,16 @@ export function RegistrarEntrenamiento({
     <>
       <input type="hidden" name="diaId" value={diaId} />
 
-      {plan
-        .filter((bloque) => bloque.ejercicios.length > 0)
-        .map((bloque, indice, bloques) => (
-          <details
-            key={bloque.id}
-            name="bloques-dia"
-            className="group overflow-hidden rounded-lg bg-surface p-3"
-            style={estiloGradienteTarjeta(indice, bloques.length)}
-          >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
-              <span className="flex items-center gap-2">
-                <IconoBloque nombre={bloque.nombre} className="h-8 w-8 shrink-0 text-blue-light group-open:hidden" />
-                <h3 className="text-xs font-bold uppercase tracking-wide text-body">{bloque.nombre}</h3>
-              </span>
-              <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
-            </summary>
-
-            <div className="flex flex-col gap-3 pt-3">
+      <AcordeonBloques>
+        {plan
+          .filter((bloque) => bloque.ejercicios.length > 0)
+          .map((bloque, indice, bloques) => (
+            <BloqueDesplegable
+              key={bloque.id}
+              id={bloque.id}
+              nombre={bloque.nombre}
+              style={estiloGradienteTarjeta(indice, bloques.length)}
+            >
               {agruparEnCorridas(bloque.ejercicios).map((corrida) => {
                 if (corrida.length > 1) {
                   return (
@@ -316,9 +308,9 @@ export function RegistrarEntrenamiento({
                   </fieldset>
                 );
               })}
-            </div>
-          </details>
-        ))}
+            </BloqueDesplegable>
+          ))}
+      </AcordeonBloques>
 
       <div className="flex flex-col gap-2 rounded-lg border border-surface-high bg-transparent p-4">
         <label htmlFor="comentarioSesion" className="text-xs font-bold uppercase tracking-wide text-muted">
