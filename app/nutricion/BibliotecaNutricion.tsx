@@ -9,6 +9,7 @@ import {
   Dumbbell,
   Heart,
   Info,
+  PillBottle,
   Search,
   Utensils,
 } from "lucide-react";
@@ -22,12 +23,14 @@ const ICONOS: Record<string, LucideIcon> = {
   "bajar-de-peso": Dumbbell,
   "ganar-masa-muscular": BicepsFlexed,
   mantenimiento: Heart,
+  suplementacion: PillBottle,
 };
 
 const DESCRIPCIONES: Record<string, string> = {
   "bajar-de-peso": "Comidas livianas, saciantes y nutritivas.",
   "ganar-masa-muscular": "Más proteína, más energía, mejores resultados.",
   mantenimiento: "Salud, energía y buenos hábitos a largo plazo.",
+  suplementacion: "Qué es cada suplemento y recetas para aprovecharlos.",
 };
 
 /** Fotos de fondo de cada tarjeta de objetivo — public/objetivos/, comprimidas a WebP. Fijas por slug, no vienen de la base: los 3 objetivos son datos de semilla, no algo que el admin cree/edite. */
@@ -35,6 +38,7 @@ const IMAGENES: Record<string, string> = {
   "bajar-de-peso": "/objetivos/bajar-de-peso.webp",
   "ganar-masa-muscular": "/objetivos/ganar-masa-muscular.webp",
   mantenimiento: "/objetivos/mantenimiento.webp",
+  suplementacion: "/objetivos/suplementacion.webp",
 };
 
 export function BibliotecaNutricion({
@@ -95,7 +99,7 @@ export function BibliotecaNutricion({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Elegí tu enfoque</p>
-                <h2 className="mt-1 text-lg font-extrabold text-ink">¿Qué objetivo querés acompañar?</h2>
+                <h2 className="mt-1 text-lg font-extrabold text-ink">¿Por dónde querés empezar?</h2>
               </div>
               <button
                 type="button"
@@ -115,7 +119,7 @@ export function BibliotecaNutricion({
                   return (
                     <Link
                       key={objetivo.id}
-                      href={`/nutricion/objetivos/${objetivo.slug}`}
+                      href={objetivo.slug === "suplementacion" ? "/nutricion/suplementacion" : `/nutricion/objetivos/${objetivo.slug}`}
                       className="group relative flex min-h-40 overflow-hidden rounded-lg border border-surface-high bg-surface p-4 outline-none transition-[transform,border-color] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-verde-light"
                     >
                       {imagen && (

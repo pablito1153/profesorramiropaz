@@ -11,6 +11,11 @@ export default async function ObjetivoNutricionPage({ params }: PageProps<"/nutr
   if (!alumno || !alumno.activo) redirect("/entrenamientos");
 
   const { slug } = await params;
+
+  // La página propia de Suplementación muestra tips además de recetas, así que
+  // es la única puerta: los chips de objetivo del detalle de receta linkean acá.
+  if (slug === "suplementacion") redirect("/nutricion/suplementacion");
+
   const catalogos = await listarCatalogosNutricion();
   const objetivo = catalogos.objetivos.find((item) => item.slug === slug);
   if (!objetivo) notFound();
