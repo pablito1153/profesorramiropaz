@@ -4,16 +4,20 @@ import { ArrowLeft, History } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { obtenerUltimoResultadoAntropometria } from "@/lib/antropometria";
 import { getCalendarioActividad } from "@/lib/rutinas";
+import { listarFotosProgreso } from "@/lib/fotos-progreso-server";
+import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { CalendarioActividad } from "./CalendarioActividad";
 import { UltimaAntropometria } from "./UltimaAntropometria";
+import { FotosProgreso } from "./FotosProgreso";
 
 export default async function HistorialPage() {
   const alumno = await getAlumnoActual();
   if (!alumno || !alumno.activo) redirect("/entrenamientos");
 
-  const [calendario, ultimaAntropometria] = await Promise.all([
+  const [calendario, ultimaAntropometria, fotosProgreso] = await Promise.all([
     getCalendarioActividad(alumno.id),
     obtenerUltimoResultadoAntropometria(alumno.id),
+    listarFotosProgreso(alumno.id),
   ]);
 
   return (
@@ -30,11 +34,12 @@ export default async function HistorialPage() {
           <History className="h-8 w-8 text-celeste-light" />
           Historial
         </h1>
-        <p className="text-body">Revisá tu actividad y consultá tu última antropometría.</p>
+        <p className="text-body">Revisá tu actividad, tu última antropometría y tus fotos de progreso.</p>
       </header>
 
       <CalendarioActividad hoyISO={calendario.hoyISO} dias={calendario.dias} />
       <UltimaAntropometria resultado={ultimaAntropometria} />
+      <FotosProgreso fotosIniciales={fotosProgreso} hoy={fechaISO(hoyArgentina())} />
     </main>
   );
 }

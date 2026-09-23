@@ -17,6 +17,7 @@ import { listarPlantillas } from "@/lib/plantillas-admin";
 import { listarPlantillasDia } from "@/lib/plantillas-dia-admin";
 import { getPerfilAlumnoAdmin } from "@/lib/perfil-alumno";
 import { listarResultadosAntropometria } from "@/lib/antropometria";
+import { listarFotosProgreso } from "@/lib/fotos-progreso-server";
 import { AlumnoDetalle } from "./AlumnoDetalle";
 
 export default async function AdminAlumnoDetallePage({ params }: { params: Promise<{ id: string }> }) {
@@ -45,6 +46,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     dias,
     semanas,
     periodosArchivados,
+    fotosProgreso,
   ] = await Promise.all([
     listarEjercicios(),
     listarEjerciciosRecientes(),
@@ -60,6 +62,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     listarDiasAlumno(id),
     listarSemanasAlumno(id),
     listarPeriodosArchivados(id),
+    listarFotosProgreso(id),
   ]);
 
   return (
@@ -77,6 +80,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
         historial={historial}
         perfil={perfil}
         resultadosAntropometriaInicial={resultadosAntropometria}
+        fotosProgreso={fotosProgreso}
         dias={dias}
         semanas={semanas}
         periodosArchivados={periodosArchivados}

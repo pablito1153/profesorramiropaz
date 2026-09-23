@@ -38,6 +38,8 @@ import type { ResultadoAntropometria } from "@/lib/antropometria";
 import { fechaCorta, fechaFinDesdeSemanas } from "@/lib/fecha";
 import type { PeriodoArchivado } from "@/lib/periodos";
 import { AntropometriaResultados } from "@/components/admin/AntropometriaResultados";
+import { FotosProgresoAdmin } from "@/components/progreso/FotosProgresoAdmin";
+import type { FotoProgreso } from "@/lib/fotos-progreso";
 import {
   actualizarAlumnoAction,
   actualizarPeriodoAction,
@@ -73,6 +75,7 @@ export function AlumnoDetalle({
   historial,
   perfil,
   resultadosAntropometriaInicial,
+  fotosProgreso,
   dias: diasIniciales,
   semanas: semanasIniciales,
   periodosArchivados,
@@ -89,6 +92,7 @@ export function AlumnoDetalle({
   historial: HistorialEjercicio[];
   perfil: PerfilAlumnoData | null;
   resultadosAntropometriaInicial: ResultadoAntropometria[];
+  fotosProgreso: FotoProgreso[];
   dias: DiaAdmin[];
   semanas: number[];
   periodosArchivados: PeriodoArchivado[];
@@ -284,6 +288,7 @@ export function AlumnoDetalle({
               onCambio={() => listarResultadosAntropometriaAction(id).then(setResultadosAntropometria)}
             />
           </section>
+          <FotosProgresoAdmin fotos={fotosProgreso} />
         </motion.div>
         )}
       </AnimatePresence>
