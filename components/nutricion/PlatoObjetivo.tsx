@@ -103,7 +103,7 @@ export function PlatoObjetivo({ porciones }: { porciones: PorcionPlato[] }) {
         </ul>
       </div>
 
-      <p className="text-center text-xs text-muted lg:text-left">Es una referencia general: tu profe la puede ajustar a vos.</p>
+      <p className="text-center text-xs text-muted lg:text-left">Es una referencia general.</p>
     </section>
   );
 }
