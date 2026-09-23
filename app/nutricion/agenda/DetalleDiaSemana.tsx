@@ -129,7 +129,7 @@ function FilaComida({
       type="button"
       onClick={onClick}
       aria-label={planificada ? undefined : `Agregar ${categoria.nombre.toLowerCase()}`}
-      className={`flex items-center gap-2.5 rounded-xl border p-2 text-left ${planificada ? "fondo-fila-planificada border-verde/30" : "fondo-fila-vacia border-surface-high"} outline-none transition-colors hover:border-verde/60 focus-visible:ring-2 focus-visible:ring-verde-light`}
+      className={`relative flex items-center gap-2.5 rounded-xl border p-2 text-left ${planificada ? "fondo-fila-planificada border-verde/30" : "fondo-fila-vacia border-surface-high"} outline-none transition-colors hover:border-verde/60 focus-visible:ring-2 focus-visible:ring-verde-light`}
     >
       <span className="flex w-14 shrink-0 flex-col items-center gap-1.5 text-center">
         {mostrarCategoria && (
@@ -140,17 +140,17 @@ function FilaComida({
         )}
       </span>
       {children}
-      <span className="flex shrink-0 flex-col items-center justify-between gap-3 self-stretch py-0.5">
-        {planificada ? (
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-verde-light text-night">
-            <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
-            <span className="sr-only">Planificada</span>
-          </span>
-        ) : (
-          <span className="h-5 w-5" aria-hidden="true" />
-        )}
+      {/* La flecha va centrada en vertical; el tilde de "planificada" vive en
+          la esquina, así no la empuja. */}
+      <span className="flex w-5 shrink-0 items-center justify-center self-stretch">
         <ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />
       </span>
+      {planificada && (
+        <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-verde-light text-night">
+          <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+          <span className="sr-only">Planificada</span>
+        </span>
+      )}
     </button>
   );
 }

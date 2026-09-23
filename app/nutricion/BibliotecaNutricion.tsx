@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ArrowDown,
   ArrowRight,
   BicepsFlexed,
-  Dumbbell,
   Heart,
   Info,
   Plus,
@@ -20,7 +20,7 @@ import { RecetaCard } from "@/components/nutricion/RecetaCard";
 import { ModalDisclaimerNutricion } from "@/components/nutricion/ModalDisclaimerNutricion";
 
 const ICONOS: Record<string, LucideIcon> = {
-  "bajar-de-peso": Dumbbell,
+  "bajar-de-peso": ArrowDown,
   "ganar-masa-muscular": BicepsFlexed,
   mantenimiento: Heart,
   suplementacion: Plus,
