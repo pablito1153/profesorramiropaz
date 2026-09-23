@@ -96,17 +96,18 @@ export function FotosProgreso({ fotosIniciales, hoy }: { fotosIniciales: FotoPro
   return (
     <section className="flex flex-col gap-5 rounded-lg bg-surface p-5" style={estiloGradienteTarjeta(1, 1, RGB_CELESTE)}>
       <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <Camera className="h-5 w-5 text-celeste-light" />
-          <h2 className="text-lg font-bold text-ink">Fotos de progreso</h2>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Camera className="h-5 w-5 text-celeste-light" />
+            <h2 className="text-lg font-bold text-ink">Fotos de progreso</h2>
+          </div>
+          <GuiaFotos />
         </div>
         <p className="flex items-start gap-2 text-xs text-muted">
           <Lock className="mt-px h-3.5 w-3.5 shrink-0" />
           Tus fotos las ven solo vos y tu profe. Las podés borrar cuando quieras.
         </p>
       </div>
-
-      <GuiaFotos />
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { POSES, type Pose } from "@/lib/fotos-progreso";
 import { SiluetaPose } from "@/components/progreso/SiluetaPose";
+import { HojaInferior } from "@/components/HojaInferior";
 
 const INSTRUCCION: Record<Pose, string> = {
   frente: "Parate derecho mirando a la cámara, con los brazos relajados al costado.",
@@ -21,26 +21,31 @@ const CONSEJOS = [
 
 /**
  * Cómo sacarse las fotos para que sirvan para comparar: lo que las hace
- * comparables es que salgan siempre igual, no la cantidad. Arranca plegada
- * para no empujar hacia abajo la carga de fotos.
+ * comparables es que salgan siempre igual, no la cantidad. Es un botón "?"
+ * en la esquina de la tarjeta de fotos que abre la guía en una hoja, así no
+ * ocupa lugar entre la carga y las tomas.
  */
 export function GuiaFotos() {
   const [abierta, setAbierta] = useState(false);
 
   return (
-    <div className="rounded-lg bg-surface-high">
+    <>
       <button
         type="button"
-        onClick={() => setAbierta((v) => !v)}
-        aria-expanded={abierta}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-bold text-ink outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
+        onClick={() => setAbierta(true)}
+        aria-label="Cómo sacarte las fotos"
+        title="Cómo sacarte las fotos"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high text-sm font-extrabold text-celeste-light outline-none transition-colors hover:bg-celeste hover:text-ink focus-visible:ring-2 focus-visible:ring-celeste-light"
       >
-        Cómo sacarte las fotos
-        <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform ${abierta ? "rotate-180" : ""}`} />
+        ?
       </button>
 
-      {abierta && (
-        <div className="flex flex-col gap-4 px-4 pb-4">
+      <HojaInferior abierto={abierta} etiqueta="Cómo sacarte las fotos" onCerrar={() => setAbierta(false)}>
+        <div className="flex flex-col gap-4">
+          <div className="pr-10">
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-celeste-light">Fotos de progreso</p>
+            <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">Cómo sacarte las fotos</h2>
+          </div>
           <ol className="grid grid-cols-3 gap-2">
             {POSES.map(({ pose, etiqueta }, indice) => (
               <li key={pose} className="flex flex-col items-center gap-2 rounded-lg bg-surface p-2 text-center">
@@ -61,7 +66,7 @@ export function GuiaFotos() {
             ))}
           </ul>
         </div>
-      )}
-    </div>
+      </HojaInferior>
+    </>
   );
 }

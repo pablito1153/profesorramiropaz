@@ -49,10 +49,10 @@ no se espera que todos lo usen.
 ## UI
 
 - **Historial (alumno)**, sección "Fotos de progreso" con tema celeste:
-  - Guía plegable "Cómo sacarte las fotos": 3 pasos con silueta + consejos
+  - Botón "?" arriba a la derecha que abre la guía "Cómo sacarte las fotos" en una hoja: 3 pasos con silueta + consejos
     (misma luz y lugar, celular a la altura de la cintura a ~2 m o que te la
     saque otra persona, ropa ajustada parecida, misma hora, cada 2 a 4
-    semanas). Plegada por defecto.
+    semanas).
   - Nueva toma: fecha + una tarjeta por pose con la silueta y "Subir foto"
     (cámara o galería). Si esa pose ya tiene foto ese día, confirma antes de
     reemplazar. Aviso de privacidad visible antes de subir: "Tus fotos las
