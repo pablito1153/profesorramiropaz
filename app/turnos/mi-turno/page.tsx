@@ -237,7 +237,7 @@ export default function MiTurnoPage() {
         ]}
       />
 
-      <header className="mb-8 flex flex-col gap-2">
+      <header className="mb-8 flex flex-col gap-2 items-center text-center lg:items-start lg:text-left">
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
           Profesor Ramiro Paz
         </p>

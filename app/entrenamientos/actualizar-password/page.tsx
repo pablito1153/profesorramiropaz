@@ -4,7 +4,7 @@ import { RecuperarSesion } from "./RecuperarSesion";
 export default function ActualizarPasswordPage() {
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-6 px-4 py-8 sm:py-12 lg:max-w-3xl lg:flex-row lg:items-center lg:gap-16">
-      <header className="flex flex-col gap-2 lg:flex-1">
+      <header className="flex flex-col gap-2 items-center text-center lg:items-start lg:text-left lg:flex-1">
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
           Profesor Ramiro Paz
         </p>

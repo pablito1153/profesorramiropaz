@@ -186,7 +186,7 @@ export function TurnosPageClient({
             className="flex flex-col gap-8"
           >
             {/* Encabezado */}
-            <header className="flex flex-col gap-2">
+            <header className="flex flex-col gap-2 items-center text-center lg:items-start lg:text-left">
               <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
                 Profesor Ramiro Paz
               </p>

@@ -18,7 +18,7 @@ export default async function HistorialPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 py-8 sm:py-12 lg:max-w-2xl">
-      <header className="flex flex-col gap-2">
+      <header className="flex flex-col gap-2 items-center text-center lg:items-start lg:text-left">
         <Link
           href="/entrenamientos"
           className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-celeste-light"
@@ -26,7 +26,7 @@ export default async function HistorialPage() {
           <ArrowLeft className="h-3.5 w-3.5" />
           Volver
         </Link>
-        <h1 className="flex items-center gap-2 font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
+        <h1 className="flex items-center justify-center gap-2 font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl lg:justify-start">
           <History className="h-8 w-8 text-celeste-light" />
           Historial
         </h1>

@@ -27,7 +27,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
 
       <article className="flex flex-col gap-7">
         {/* Nombre primero, arriba de todo: el resto de la página se organiza debajo, imagen + ingredientes lado a lado y recién después la preparación. */}
-        <header className="flex flex-col gap-3">
+        <header className="flex flex-col gap-3 items-center text-center lg:items-start lg:text-left">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Receta</p>
             <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
@@ -35,7 +35,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
             </h1>
           </div>
           <p className="text-body sm:text-lg">{receta.descripcion}</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap justify-center gap-2 lg:justify-start">
             {receta.etiquetas.map((etiqueta) => (
               <span key={etiqueta.id} className="rounded-full bg-verde-light/15 px-3 py-1.5 text-xs font-bold text-verde-light">
                 {etiqueta.nombre}

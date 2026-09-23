@@ -17,7 +17,7 @@ export default async function TodasLasRecetasPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-7 px-4 py-8 sm:py-12 lg:max-w-2xl">
-      <header className="flex flex-col gap-3 pr-12 lg:pr-0">
+      <header className="flex flex-col gap-3 items-center text-center lg:items-start lg:text-left">
         <Link
           href="/nutricion"
           className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-verde-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light"

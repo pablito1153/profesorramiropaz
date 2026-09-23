@@ -20,13 +20,15 @@ export function PaginaLegal({
 }) {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:py-14">
-      <p className="text-xs font-bold uppercase tracking-wide text-blue-light">Profesor Ramiro Paz</p>
-      <h1 className="mt-1 font-display text-4xl uppercase leading-none tracking-tight text-ink sm:text-5xl">
-        {titulo}
-      </h1>
-      <p className="mt-3 text-xs text-muted">
-        App de Entrenamientos y Antropometrías · Última actualización: {actualizado}
-      </p>
+      <header className="text-center lg:text-left">
+        <p className="text-xs font-bold uppercase tracking-wide text-blue-light">Profesor Ramiro Paz</p>
+        <h1 className="mt-1 font-display text-4xl uppercase leading-none tracking-tight text-ink sm:text-5xl">
+          {titulo}
+        </h1>
+        <p className="mt-3 text-xs text-muted">
+          App de Entrenamientos y Antropometrías · Última actualización: {actualizado}
+        </p>
+      </header>
 
       <div className="mt-6 h-px w-full bg-surface-high" />
 
