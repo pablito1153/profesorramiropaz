@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import { BUCKET_NUTRICION, type EstadoReceta } from "@/lib/nutricion";
 import { createClient } from "@/lib/supabase/server";
+import { leerIngredientesFormulario } from "@/lib/ingredientes";
 
 export type ResultadoReceta =
   | { ok: true; id?: string; aviso?: string }
@@ -64,7 +65,13 @@ export async function guardarRecetaAction(formData: FormData): Promise<Resultado
   const objetivoIds = leerLista(formData, "objetivos").filter((valor) => UUID.test(valor));
   const categoriaIds = leerLista(formData, "categorias").filter((valor) => UUID.test(valor));
   const etiquetaIds = leerLista(formData, "etiquetas").filter((valor) => UUID.test(valor));
-  const ingredientes = leerLista(formData, "ingredientes");
+  let ingredientesCrudos: unknown = [];
+  try {
+    ingredientesCrudos = JSON.parse(String(formData.get("ingredientes") ?? "[]"));
+  } catch {
+    ingredientesCrudos = [];
+  }
+  const lecturaIngredientes = leerIngredientesFormulario(ingredientesCrudos);
   const pasos = leerLista(formData, "pasos");
   const videoUrl = String(formData.get("videoUrl") ?? "").trim() || null;
 
@@ -78,6 +85,8 @@ export async function guardarRecetaAction(formData: FormData): Promise<Resultado
   }
   if (objetivoIds.length === 0) return { ok: false, error: "Elegí al menos un objetivo." };
   if (categoriaIds.length === 0) return { ok: false, error: "Elegí al menos una categoría." };
+  if (!lecturaIngredientes.ok) return { ok: false, error: lecturaIngredientes.error };
+  const ingredientes = lecturaIngredientes.ingredientes;
   if (ingredientes.length === 0) return { ok: false, error: "Agregá al menos un ingrediente." };
   if (pasos.length === 0) return { ok: false, error: "Agregá al menos un paso de preparación." };
 

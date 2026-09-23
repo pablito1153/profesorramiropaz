@@ -23,7 +23,13 @@ import type {
   RecetaNutricion,
 } from "@/lib/nutricion";
 import { comprimirImagen } from "@/lib/media-client";
+import { formatearNumero, UNIDADES, type UnidadIngrediente } from "@/lib/ingredientes";
 import { guardarRecetaAction } from "./actions";
+
+/** Una fila del editor de ingredientes. La cantidad queda como texto tal cual se tipea ("0,5"); se valida al guardar (ver `leerIngredientesFormulario`). */
+type FilaIngrediente = { nombre: string; cantidad: string; unidad: UnidadIngrediente | "" };
+
+const FILA_VACIA: FilaIngrediente = { nombre: "", cantidad: "", unidad: "" };
 
 const CAMPO = "hover-field w-full rounded-md bg-surface-high px-3 py-3 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light";
 
@@ -52,8 +58,16 @@ export function FormularioReceta({
   const [objetivos, setObjetivos] = useState(receta?.objetivos.map((item) => item.id) ?? []);
   const [categorias, setCategorias] = useState(receta?.categorias.map((item) => item.id) ?? []);
   const [etiquetas, setEtiquetas] = useState(receta?.etiquetas.map((item) => item.id) ?? []);
-  const [ingredientes, setIngredientes] = useState(
-    receta?.ingredientes.map((item) => item.nombre) ?? (prellenado?.ingredientes.length ? prellenado.ingredientes : [""]),
+  const [ingredientes, setIngredientes] = useState<FilaIngrediente[]>(
+    () =>
+      receta?.ingredientes.map((item) => ({
+        nombre: item.nombre,
+        cantidad: item.cantidad === null ? "" : formatearNumero(item.cantidad),
+        unidad: item.unidad ?? "",
+      })) ??
+      (prellenado?.ingredientes.length
+        ? prellenado.ingredientes.map((nombre) => ({ ...FILA_VACIA, nombre }))
+        : [FILA_VACIA]),
   );
   const [pasos, setPasos] = useState(
     receta?.pasos.map((item) => item.descripcion) ?? (prellenado?.pasos.length ? prellenado.pasos : [""]),
@@ -210,8 +224,11 @@ export function FormularioReceta({
       </Seccion>
 
       <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
-        <Seccion titulo="Ingredientes" descripcion="Usá una fila por ingrediente; el orden se conserva.">
-          <ListaOrdenable items={ingredientes} onChange={setIngredientes} placeholder="Ej. 1 banana madura" agregar="Agregar ingrediente" />
+        <Seccion
+          titulo="Ingredientes"
+          descripcion="Una fila por ingrediente, con la cantidad para 1 porción. La cantidad es opcional (ej. sal a gusto)."
+        >
+          <EditorIngredientes filas={ingredientes} onChange={setIngredientes} />
         </Seccion>
         <Seccion titulo="Preparación" descripcion="Dividí la preparación en pasos breves.">
           <ListaOrdenable items={pasos} onChange={setPasos} placeholder="Describí este paso" agregar="Agregar paso" multilinea />
@@ -281,6 +298,82 @@ function ListaOrdenable({ items, onChange, placeholder, agregar, multilinea = fa
       ))}
       <button type="button" onClick={() => onChange([...items, ""])} className="mt-1 flex min-h-10 w-fit items-center gap-2 rounded-full border border-surface-high px-4 text-sm font-bold text-body transition-colors hover:border-blue-light hover:text-blue-light">
         <Plus className="h-4 w-4" />{agregar}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Mismo manejo que `ListaOrdenable` (subir/bajar/eliminar), pero cada fila
+ * tiene cantidad + unidad + nombre. En mobile la fila parte en dos: cantidad
+ * y unidad arriba, nombre abajo, para que el nombre no quede de 60px.
+ */
+function EditorIngredientes({ filas, onChange }: { filas: FilaIngrediente[]; onChange: (filas: FilaIngrediente[]) => void }) {
+  function actualizar(indice: number, cambios: Partial<FilaIngrediente>) {
+    onChange(filas.map((fila, posicion) => (posicion === indice ? { ...fila, ...cambios } : fila)));
+  }
+  function mover(indice: number, direccion: -1 | 1) {
+    const destino = indice + direccion;
+    if (destino < 0 || destino >= filas.length) return;
+    const copia = [...filas];
+    [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
+    onChange(copia);
+  }
+  function eliminar(indice: number) {
+    onChange(filas.length === 1 ? [FILA_VACIA] : filas.filter((_, posicion) => posicion !== indice));
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {filas.map((fila, indice) => {
+        const aGusto = fila.unidad === "a_gusto";
+        return (
+          <div key={indice} className="flex items-start gap-2">
+            <span className="flex h-10 w-7 shrink-0 items-center justify-center text-xs font-bold text-muted">{indice + 1}</span>
+            <div className="grid min-w-0 flex-1 grid-cols-[5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[5rem_8rem_minmax(0,1fr)]">
+              <input
+                value={aGusto ? "" : fila.cantidad}
+                onChange={(event) => actualizar(indice, { cantidad: event.target.value })}
+                disabled={aGusto}
+                inputMode="decimal"
+                placeholder="Cant."
+                aria-label={`Cantidad del ingrediente ${indice + 1}`}
+                className={`${CAMPO} disabled:opacity-40`}
+              />
+              <select
+                value={fila.unidad}
+                onChange={(event) => {
+                  const unidad = event.target.value as FilaIngrediente["unidad"];
+                  actualizar(indice, unidad === "a_gusto" ? { unidad, cantidad: "" } : { unidad });
+                }}
+                aria-label={`Unidad del ingrediente ${indice + 1}`}
+                className={CAMPO}
+              >
+                <option value="">Sin unidad</option>
+                {UNIDADES.map((unidad) => (
+                  <option key={unidad.codigo} value={unidad.codigo}>
+                    {unidad.etiqueta}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={fila.nombre}
+                onChange={(event) => actualizar(indice, { nombre: event.target.value })}
+                placeholder="Ej. Banana madura"
+                aria-label={`Ingrediente ${indice + 1}`}
+                className={`${CAMPO} col-span-2 sm:col-span-1`}
+              />
+            </div>
+            <div className="flex shrink-0 gap-0.5">
+              <BotonLista etiqueta="Subir" disabled={indice === 0} onClick={() => mover(indice, -1)}><ArrowUp className="h-4 w-4" /></BotonLista>
+              <BotonLista etiqueta="Bajar" disabled={indice === filas.length - 1} onClick={() => mover(indice, 1)}><ArrowDown className="h-4 w-4" /></BotonLista>
+              <BotonLista etiqueta="Eliminar" onClick={() => eliminar(indice)} peligro><Trash2 className="h-4 w-4" /></BotonLista>
+            </div>
+          </div>
+        );
+      })}
+      <button type="button" onClick={() => onChange([...filas, FILA_VACIA])} className="mt-1 flex min-h-10 w-fit items-center gap-2 rounded-full border border-surface-high px-4 text-sm font-bold text-body transition-colors hover:border-blue-light hover:text-blue-light">
+        <Plus className="h-4 w-4" />Agregar ingrediente
       </button>
     </div>
   );

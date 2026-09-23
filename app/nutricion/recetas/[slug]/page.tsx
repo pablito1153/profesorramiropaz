@@ -5,6 +5,7 @@ import { getAlumnoActual } from "@/lib/alumnos";
 import { obtenerRecetaPublicada } from "@/lib/nutricion";
 import { DisclaimerNutricion } from "@/components/nutricion/DisclaimerNutricion";
 import { ImagenReceta } from "@/components/nutricion/ImagenReceta";
+import { textoCantidad, type IngredienteReceta } from "@/lib/ingredientes";
 
 export default async function DetalleRecetaPage({ params }: PageProps<"/nutricion/recetas/[slug]">) {
   const alumno = await getAlumnoActual();
@@ -57,11 +58,14 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
               <ListChecks className="h-5 w-5 shrink-0 text-verde-light sm:h-6 sm:w-6" />
               Ingredientes
             </h2>
+            {receta.ingredientes.some((item) => item.cantidad !== null) && (
+              <p className="mt-1 text-xs font-semibold text-muted">Para 1 porción</p>
+            )}
             <ul className="mt-4 flex flex-col gap-3.5">
               {receta.ingredientes.map((ingrediente) => (
                 <li key={ingrediente.id} className="flex items-start gap-2.5 text-base text-body sm:text-lg">
                   <span aria-hidden="true" className="mt-[0.65rem] h-1.5 w-1.5 shrink-0 rounded-full bg-verde-light" />
-                  {ingrediente.nombre}
+                  <TextoIngrediente ingrediente={ingrediente} />
                 </li>
               ))}
             </ul>
@@ -124,5 +128,23 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
 
       <DisclaimerNutricion />
     </main>
+  );
+}
+
+/** "**200 g** Pechuga de pollo" / "Sal **a gusto**" / "Tomate" (sin cantidad, como antes). Las cantidades son para 1 porción. */
+function TextoIngrediente({ ingrediente }: { ingrediente: IngredienteReceta }) {
+  const cantidad = textoCantidad(ingrediente.cantidad, ingrediente.unidad);
+  if (!cantidad) return <span>{ingrediente.nombre}</span>;
+  if (ingrediente.unidad === "a_gusto") {
+    return (
+      <span>
+        {ingrediente.nombre} <strong className="font-bold text-ink">a gusto</strong>
+      </span>
+    );
+  }
+  return (
+    <span>
+      <strong className="font-bold text-ink">{cantidad}</strong> {ingrediente.nombre}
+    </span>
   );
 }

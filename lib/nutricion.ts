@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "./supabase/server";
+import { esUnidad, type IngredienteReceta } from "./ingredientes";
 
 export const BUCKET_NUTRICION = "nutricion-recetas";
 
@@ -36,7 +37,7 @@ export type RecetaNutricion = {
   objetivos: ObjetivoNutricion[];
   categorias: CategoriaNutricion[];
   etiquetas: EtiquetaNutricion[];
-  ingredientes: { id: string; nombre: string; orden: number }[];
+  ingredientes: IngredienteReceta[];
   pasos: { id: string; descripcion: string; orden: number }[];
 };
 
@@ -48,7 +49,7 @@ export type CatalogosNutricion = {
 
 const SELECT_RECETA = `
   id, slug, nombre, descripcion, imagen_path, video_url, estado, created_at, updated_at,
-  nutricion_ingredientes(id, nombre, orden),
+  nutricion_ingredientes(id, nombre, orden, cantidad, unidad),
   nutricion_pasos(id, descripcion, orden),
   nutricion_receta_objetivos(objetivo:nutricion_objetivos(id, slug, nombre, descripcion, orden)),
   nutricion_receta_categorias(categoria:nutricion_categorias(id, slug, nombre, orden)),
@@ -68,7 +69,9 @@ type FilaReceta = {
   estado: EstadoReceta;
   created_at: string;
   updated_at: string;
-  nutricion_ingredientes: { id: string; nombre: string; orden: number }[] | null;
+  nutricion_ingredientes:
+    | { id: string; nombre: string; orden: number; cantidad: number | string | null; unidad: string | null }[]
+    | null;
   nutricion_pasos: { id: string; descripcion: string; orden: number }[] | null;
   nutricion_receta_objetivos: { objetivo: UnoOMuchos<ObjetivoNutricion> }[] | null;
   nutricion_receta_categorias: { categoria: UnoOMuchos<CategoriaNutricion> }[] | null;
@@ -148,7 +151,17 @@ async function mapearReceta(
     objetivos,
     categorias,
     etiquetas,
-    ingredientes: [...(fila.nutricion_ingredientes ?? [])].sort((a, b) => a.orden - b.orden),
+    // `numeric` puede llegar como string desde PostgREST; la unidad se valida
+    // igual que en el CHECK de la base por si llega algo que la UI no conoce.
+    ingredientes: [...(fila.nutricion_ingredientes ?? [])]
+      .sort((a, b) => a.orden - b.orden)
+      .map((item) => ({
+        id: item.id,
+        nombre: item.nombre,
+        orden: item.orden,
+        cantidad: item.cantidad === null ? null : Number(item.cantidad),
+        unidad: esUnidad(item.unidad) ? item.unidad : null,
+      })),
     pasos: [...(fila.nutricion_pasos ?? [])].sort((a, b) => a.orden - b.orden),
   };
 }
