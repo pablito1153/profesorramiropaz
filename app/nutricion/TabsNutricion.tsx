@@ -5,12 +5,12 @@ import { BookOpen, CalendarDays } from "lucide-react";
 
 const TABS = [
   { valor: "contenido" as const, href: "/nutricion", etiqueta: "Contenido", icono: BookOpen },
-  { valor: "agenda" as const, href: "/nutricion/agenda", etiqueta: "Agenda", icono: CalendarDays },
+  { valor: "agenda" as const, href: "/nutricion/agenda", etiqueta: "Mis comidas", icono: CalendarDays },
 ];
 
 /**
  * Navegación interna de Nutrición: Contenido (biblioteca de recetas) vs
- * Agenda. Vive en cada página (no en el layout) porque cada una ya arma su
+ * Mis comidas. Vive en cada página (no en el layout) porque cada una ya arma su
  * propio <header>, y el activo se pasa como prop en vez de leerlo de
  * usePathname porque cada página sabe de sobra cuál es sin necesitar el
  * router — evita un mismatch de hidratación entre server y cliente.

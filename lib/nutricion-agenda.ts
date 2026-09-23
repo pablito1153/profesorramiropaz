@@ -109,7 +109,7 @@ export async function listarAgendaRango(desde: string, hasta: string): Promise<C
     .order("created_at");
   if (error) {
     console.error("[nutricion-agenda] listar rango:", error.message);
-    throw new Error("No se pudo cargar la agenda.");
+    throw new Error("No se pudieron cargar tus comidas.");
   }
 
   const filas = (data ?? []) as unknown as FilaComidaAgenda[];

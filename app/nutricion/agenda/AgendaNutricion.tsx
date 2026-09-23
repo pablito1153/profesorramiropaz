@@ -1,24 +1,29 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, CalendarDays, Copy, ImageOff, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertCircle, CalendarDays, Search, ShoppingBasket } from "lucide-react";
 import type { CategoriaNutricion, RecetaNutricion } from "@/lib/nutricion";
-import { claveMes, diaLargo, diasDeLaSemana, fechaCorta, fechaISO } from "@/lib/fecha";
+import { claveMes, diasDeLaSemana, fechaCorta, fechaISO } from "@/lib/fecha";
 import { vibrar } from "@/lib/haptics";
 import { useConfirm } from "@/components/useConfirm";
 import { SuccessToast } from "@/components/SuccessToast";
-import { ImagenReceta } from "@/components/nutricion/ImagenReceta";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
 import { copiarDiaAgendaAction, eliminarComidaAgendaAction, guardarComidaAgendaAction, obtenerAgendaMesAction } from "./actions";
 import { CalendarioMes } from "./CalendarioMes";
 import { CalendarioSemana } from "./CalendarioSemana";
 import { SelectorReceta } from "./SelectorReceta";
 import { CopiarDia } from "./CopiarDia";
+import { AccionesComida } from "./AccionesComida";
+import { DetalleDiaSemana } from "./DetalleDiaSemana";
+import { LeyendaPuntos, ResumenDiaMes } from "./ResumenDiaMes";
+import { ListaIngredientes } from "./ListaIngredientes";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 type Vista = "semana" | "mes";
 type SheetSelector = { fecha: string; categoria: CategoriaNutricion; comidaExistente?: ComidaAgenda };
+type ComidaElegida = { categoria: CategoriaNutricion; comida: ComidaAgenda };
 type Toast = { titulo: string; descripcion: string };
 
 /** Meses ("YYYY-MM") que hace falta tener cargados para mostrar `vista` centrada en `foco`. */
@@ -65,11 +70,12 @@ export function AgendaNutricion({
 
   const [sheetSelector, setSheetSelector] = useState<SheetSelector | null>(null);
   const [guardandoSeleccion, setGuardandoSeleccion] = useState(false);
-  const [eliminandoId, setEliminandoId] = useState<string | null>(null);
+  const [accionesComida, setAccionesComida] = useState<ComidaElegida | null>(null);
   const [fechaOrigenCopia, setFechaOrigenCopia] = useState<string | null>(null);
   const [copiando, setCopiando] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [listaAbierta, setListaAbierta] = useState(false);
   const prefiereMenosMovimiento = useReducedMotion();
 
   const { confirm, dialog: dialogoConfirmar } = useConfirm();
@@ -198,6 +204,24 @@ export function AgendaNutricion({
     setFechaSeleccionada(fecha);
   }
 
+  /**
+   * Flecha del resumen de la vista Mes: pasa a la Semana de ese mismo día,
+   * donde está el detalle completo. No usa `moverFoco` porque ése limpia la
+   * selección, y acá la idea es justamente conservarla.
+   */
+  function verDetalleEnSemana() {
+    if (!fechaSeleccionada) return;
+    setDireccionVista(-1);
+    setVista("semana");
+    setFechaFoco(fechaSeleccionada);
+    void asegurarMesesCargados(clavesNecesarias("semana", fechaSeleccionada));
+  }
+
+  function abrirAcciones(categoria: CategoriaNutricion, comida: ComidaAgenda) {
+    setErrorAccion(null);
+    setAccionesComida({ categoria, comida });
+  }
+
   function abrirSelector(categoria: CategoriaNutricion, comidaExistente?: ComidaAgenda) {
     if (!fechaSeleccionada) return;
     setErrorAccion(null);
@@ -240,15 +264,13 @@ export function AgendaNutricion({
   async function quitarComida(comida: ComidaAgenda) {
     const ok = await confirm({
       title: "Quitar comida",
-      description: "Se va a sacar de tu agenda. Podés volver a cargarla cuando quieras.",
+      description: "Se va a quitar de Mis comidas. Podés volver a cargarla cuando quieras.",
       confirmLabel: "Quitar",
     });
     if (!ok) return;
 
-    setEliminandoId(comida.id);
     setErrorAccion(null);
     const res = await eliminarComidaAgendaAction(comida.id);
-    setEliminandoId(null);
     if (!res.ok) {
       setErrorAccion(res.error);
       return;
@@ -259,7 +281,7 @@ export function AgendaNutricion({
       copia.set(clave, (prev.get(clave) ?? []).filter((c) => c.id !== comida.id));
       return copia;
     });
-    setToast({ titulo: "Comida eliminada", descripcion: comida.receta?.nombre ?? "Se quitó de tu agenda." });
+    setToast({ titulo: "Comida eliminada", descripcion: comida.receta?.nombre ?? "Se quitó de Mis comidas." });
   }
 
   async function elegirDestinoCopia(fechaDestino: string) {
@@ -304,6 +326,13 @@ export function AgendaNutricion({
     return new Map([...porFecha].map(([fecha, cats]) => [fecha, cats.size]));
   }
 
+  // La lista de ingredientes se ofrece recién cuando hay algo que sumar en lo
+  // que se está mirando (la semana, o el mes entero en la vista Mes).
+  const hayComidasEnVista =
+    vista === "semana"
+      ? diasDeLaSemana(fechaFoco).some((fecha) => (comidasPorDia.get(fecha)?.length ?? 0) > 0)
+      : (cache.get(fechaFoco.slice(0, 7))?.length ?? 0) > 0;
+
   // Hoy no está a la vista: recién ahí tiene sentido ofrecer volver.
   const hoyFueraDeVista =
     vista === "semana" ? !diasDeLaSemana(fechaFoco).includes(hoy) : fechaFoco.slice(0, 7) !== hoy.slice(0, 7);
@@ -318,7 +347,7 @@ export function AgendaNutricion({
       )}
 
       <div className="flex items-center justify-center gap-2">
-        <div role="tablist" aria-label="Vista de la agenda" className="inline-flex gap-1 rounded-lg bg-surface p-1">
+        <div role="tablist" aria-label="Vista de Mis comidas" className="inline-flex gap-1 rounded-lg bg-surface p-1">
           {(["semana", "mes"] as const).map((opcion) => (
             <button
               key={opcion}
@@ -346,7 +375,7 @@ export function AgendaNutricion({
         )}
       </div>
 
-      <div className="overflow-hidden rounded-lg bg-surface p-4">
+      <div className="fondo-calendario-comidas overflow-hidden rounded-lg p-4">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={vista}
@@ -400,7 +429,7 @@ export function AgendaNutricion({
       <AnimatePresence mode="wait" initial={false}>
         {fechaSeleccionada && (
         <motion.section
-          key={fechaSeleccionada}
+          key={`${vista}-${fechaSeleccionada}`}
           initial={{
             opacity: 0,
             transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionDetalle * 12}px, 0, 0)`,
@@ -411,67 +440,88 @@ export function AgendaNutricion({
             transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionDetalle * -8}px, 0, 0)`,
           }}
           transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
-          className="flex flex-col gap-4 rounded-lg bg-surface p-4"
+          className="fondo-detalle-comidas rounded-lg p-4"
         >
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-xl uppercase leading-none tracking-tight text-ink">
-              {diaLargo(fechaSeleccionada)}
-            </h2>
-            {(comidasPorDia.get(fechaSeleccionada)?.length ?? 0) > 0 && (
-              <button
-                type="button"
-                onClick={() => setFechaOrigenCopia(fechaSeleccionada)}
-                className="flex shrink-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-verde-light transition-colors hover:text-ink"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                Copiar comidas
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-4">
-            {categorias.map((categoria) => {
-              const comidas = comidasPorCategoria.get(categoria.id) ?? [];
-              return (
-                <div key={categoria.id} className="flex flex-col gap-2">
-                  <p className="text-xs font-bold uppercase tracking-wide text-muted">{categoria.nombre}</p>
-                  {comidas.length > 0 ? (
-                    <div className="flex flex-col gap-2">
-                      {comidas.map((comida) => (
-                        <ComidaCard
-                          key={comida.id}
-                          comida={comida}
-                          eliminando={eliminandoId === comida.id}
-                          onCambiar={() => abrirSelector(categoria, comida)}
-                          onQuitar={() => quitarComida(comida)}
-                        />
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => abrirSelector(categoria)}
-                        className="flex w-fit items-center gap-1.5 text-xs font-bold text-verde-light transition-colors hover:text-ink"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        Agregar otra
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => abrirSelector(categoria)}
-                      className="flex items-center gap-2 rounded-lg border border-dashed border-surface-high px-3 py-3 text-sm font-bold text-muted transition-colors hover:border-verde-light hover:text-verde-light"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Elegir {categoria.nombre.toLowerCase()}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          {vista === "semana" ? (
+            <DetalleDiaSemana
+              fecha={fechaSeleccionada}
+              categorias={categorias}
+              comidasPorCategoria={comidasPorCategoria}
+              onAbrirComida={abrirAcciones}
+              onAgregar={(categoria) => abrirSelector(categoria)}
+              onCopiar={
+                (comidasPorDia.get(fechaSeleccionada)?.length ?? 0) > 0
+                  ? () => setFechaOrigenCopia(fechaSeleccionada)
+                  : undefined
+              }
+            />
+          ) : (
+            <ResumenDiaMes
+              fecha={fechaSeleccionada}
+              categorias={categorias}
+              comidasPorCategoria={comidasPorCategoria}
+              onAbrirComida={abrirAcciones}
+              onAgregar={(categoria) => abrirSelector(categoria)}
+              onVerDetalle={verDetalleEnSemana}
+            />
+          )}
         </motion.section>
         )}
       </AnimatePresence>
+
+      {vista === "mes" && <LeyendaPuntos />}
+
+      {hayComidasEnVista && (
+        <button
+          type="button"
+          onClick={() => setListaAbierta(true)}
+          className="flex items-center justify-center gap-2 rounded-xl border border-verde/60 bg-verde/10 py-3.5 text-sm font-bold text-verde-light outline-none transition-colors hover:bg-verde/20 focus-visible:ring-2 focus-visible:ring-verde-light"
+        >
+          <ShoppingBasket className="h-4 w-4" />
+          Ingredientes que vas a necesitar
+        </button>
+      )}
+
+      <Link
+        href="/nutricion/todas"
+        className="glow-verde flex items-center justify-center gap-2 rounded-xl bg-verde py-3.5 text-sm font-bold text-ink outline-none transition-colors hover:bg-verde/85 focus-visible:ring-2 focus-visible:ring-verde-light"
+      >
+        <Search className="h-4 w-4" />
+        Explorar recetas
+      </Link>
+
+      <ListaIngredientes
+        abierto={listaAbierta}
+        periodoInicial={vista}
+        fechaDia={fechaSeleccionada ?? fechaFoco}
+        fechaFoco={fechaFoco}
+        comidasPorDia={comidasPorDia}
+        recetas={recetas}
+        totalCategorias={categorias.length}
+        onCerrar={() => setListaAbierta(false)}
+      />
+
+      <AccionesComida
+        abierto={accionesComida !== null}
+        comida={accionesComida?.comida ?? null}
+        categoria={accionesComida?.categoria ?? null}
+        onCambiar={() => {
+          if (!accionesComida) return;
+          setAccionesComida(null);
+          abrirSelector(accionesComida.categoria, accionesComida.comida);
+        }}
+        onAgregarOtra={() => {
+          if (!accionesComida) return;
+          setAccionesComida(null);
+          abrirSelector(accionesComida.categoria);
+        }}
+        onQuitar={() => {
+          if (!accionesComida) return;
+          setAccionesComida(null);
+          void quitarComida(accionesComida.comida);
+        }}
+        onCerrar={() => setAccionesComida(null)}
+      />
 
       <SelectorReceta
         abierto={sheetSelector !== null}
@@ -501,76 +551,6 @@ export function AgendaNutricion({
       </AnimatePresence>
 
       {dialogoConfirmar}
-    </div>
-  );
-}
-
-function ComidaCard({
-  comida,
-  eliminando,
-  onCambiar,
-  onQuitar,
-}: {
-  comida: ComidaAgenda;
-  eliminando: boolean;
-  onCambiar: () => void;
-  onQuitar: () => void;
-}) {
-  if (!comida.receta) {
-    return (
-      <div className="flex items-center gap-3 rounded-lg bg-surface-high p-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-surface text-muted">
-          <ImageOff className="h-5 w-5" />
-        </span>
-        <span className="flex-1 text-sm text-muted">Receta ya no disponible</span>
-        <button
-          type="button"
-          onClick={onQuitar}
-          disabled={eliminando}
-          aria-label="Quitar comida"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-danger disabled:opacity-50"
-        >
-          {eliminando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-3 rounded-lg bg-surface-high p-3">
-      <ImagenReceta
-        src={comida.receta.imagenUrl}
-        alt={comida.receta.imagenUrl ? comida.receta.nombre : ""}
-        sizes="48px"
-        className="h-12 w-12 shrink-0 rounded-md"
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-sm font-extrabold text-ink">{comida.receta.nombre}</span>
-        {comida.receta.etiquetas.length > 0 && (
-          <span className="truncate text-xs text-muted">
-            {comida.receta.etiquetas.slice(0, 2).map((e) => e.nombre).join(" · ")}
-          </span>
-        )}
-      </div>
-      <div className="flex shrink-0 gap-1">
-        <button
-          type="button"
-          onClick={onCambiar}
-          aria-label="Cambiar receta"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-verde-light"
-        >
-          <RefreshCw className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onQuitar}
-          disabled={eliminando}
-          aria-label="Quitar comida"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-danger disabled:opacity-50"
-        >
-          {eliminando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-        </button>
-      </div>
     </div>
   );
 }

@@ -4,11 +4,24 @@ import { useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Utensils } from "lucide-react";
-import { diasDeLaSemana, fechaCorta } from "@/lib/fecha";
+import { diasDeLaSemana, MESES } from "@/lib/fecha";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
 import { DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
 import { useSwipeHorizontal } from "./useSwipeHorizontal";
+
+/**
+ * "21 – 27 septiembre", o "31 ago – 6 sep" si la semana pisa dos meses: el
+ * mes se nombra una sola vez cuando alcanza, que es el caso de casi todas.
+ */
+export function etiquetaSemana(desde: string, hasta: string): string {
+  const mesDesde = Number(desde.slice(5, 7));
+  const mesHasta = Number(hasta.slice(5, 7));
+  const diaDesde = Number(desde.slice(-2));
+  const diaHasta = Number(hasta.slice(-2));
+  if (mesDesde === mesHasta) return `${diaDesde} – ${diaHasta} ${MESES[mesDesde - 1]}`;
+  return `${diaDesde} ${MESES[mesDesde - 1].slice(0, 3)} – ${diaHasta} ${MESES[mesHasta - 1].slice(0, 3)}`;
+}
 
 /**
  * Semana actual como fila única de 7 días — vista por defecto de la Agenda:
@@ -70,8 +83,8 @@ export function CalendarioSemana({
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <p className="text-sm font-extrabold uppercase tracking-wide text-ink">
-          {fechaCorta(dias[0])} – {fechaCorta(dias[6])}
+        <p className="text-base font-extrabold uppercase tracking-wide text-ink">
+          {etiquetaSemana(dias[0], dias[6])}
         </p>
         <button
           type="button"
@@ -81,6 +94,13 @@ export function CalendarioSemana({
         >
           <ChevronRight className="h-5 w-5" />
         </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center text-[0.6875rem] font-bold uppercase tracking-wide text-muted">
+        {INICIALES_DIAS.map((inicial, indice) => (
+          // Índice como key: son 7 letras fijas que nunca se reordenan ni cambian, sin identidad propia más allá de la posición.
+          <span key={indice}>{inicial}</span>
+        ))}
       </div>
 
       {cargando ? (
@@ -93,13 +113,10 @@ export function CalendarioSemana({
             animate={{ opacity: 1, transform: "translate3d(0px, 0, 0)" }}
             exit={{ opacity: 0, transform: `translate3d(${direccion * -desplazamiento}px, 0, 0)` }}
             transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
-            className="grid grid-cols-7 gap-1.5"
+            className="grid grid-cols-7 gap-1"
           >
-            {dias.map((fecha, indice) => (
-              <div key={fecha} className="flex flex-col items-center gap-1">
-                <span className="text-[0.6875rem] font-bold uppercase tracking-wide text-muted">
-                  {INICIALES_DIAS[indice]}
-                </span>
+            {dias.map((fecha) => (
+              <div key={fecha} className="flex flex-col gap-1.5">
                 <DiaCalendario
                   fecha={fecha}
                   esHoy={fecha === hoy}
@@ -131,15 +148,12 @@ function MiniaturaDelDia({ comidas }: { comidas: ComidaAgenda[] }) {
 
   if (!primera?.receta) {
     return (
-      <span
-        aria-hidden="true"
-        className="aspect-square w-full rounded-[5px] border border-dashed border-surface-high"
-      />
+      <span aria-hidden="true" className="aspect-square w-full rounded-lg border border-dashed border-surface-high" />
     );
   }
 
   return (
-    <span aria-hidden="true" className="relative block aspect-square w-full overflow-hidden rounded-[5px] bg-surface-high">
+    <span aria-hidden="true" className="relative block aspect-square w-full overflow-hidden rounded-lg bg-surface-high">
       {primera.receta.imagenUrl ? (
         <Image src={primera.receta.imagenUrl} alt="" fill sizes="48px" className="object-cover" />
       ) : (

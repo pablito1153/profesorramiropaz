@@ -196,13 +196,17 @@ export function diasDelMes(mes: number, anio: number): number {
 }
 
 /**
- * "Miércoles 16" para el encabezado del detalle de día de la Agenda de
- * Nutrición. Mismo cuidado que `fechaCorta`: se parsea a mano para no
- * correrse un día por interpretar `fecha` como UTC.
+ * "Miércoles 16 de septiembre" para el encabezado del detalle de día de la
+ * Agenda de Nutrición. Mismo cuidado que `fechaCorta`: se parsea a mano para
+ * no correrse un día por interpretar `fecha` como UTC.
  */
 export function diaLargo(fecha: string): string {
   const [anio, mes, dia] = fecha.split("-").map(Number);
-  const texto = new Date(anio, mes - 1, dia).toLocaleDateString("es-AR", { weekday: "long", day: "numeric" });
+  const texto = new Date(anio, mes - 1, dia).toLocaleDateString("es-AR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).replace(",", "");
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 

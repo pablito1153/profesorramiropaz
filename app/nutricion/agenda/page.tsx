@@ -41,7 +41,7 @@ export default async function AgendaNutricionPage() {
       <header className="flex flex-col gap-2 pr-12 lg:pr-0">
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Organizá tu semana</p>
         <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
-          Agenda
+          Mis comidas
         </h1>
         <p className="max-w-xl text-body">
           Elegí qué receta querés comer en cada momento del día, usando las recetas de la biblioteca. Es una

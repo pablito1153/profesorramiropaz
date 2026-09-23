@@ -17,7 +17,7 @@ export function EsqueletoDias({ celdas }: { celdas: number }) {
   return (
     <div aria-hidden="true" className="grid grid-cols-7 gap-1">
       {Array.from({ length: celdas }, (_, i) => (
-        <span key={i} className="aspect-square w-full animate-pulse rounded-md bg-surface-high/60" />
+        <span key={i} className="h-14 w-full animate-pulse rounded-xl bg-surface-high/60" />
       ))}
     </div>
   );
@@ -30,10 +30,13 @@ export function EsqueletoDias({ celdas }: { celdas: number }) {
  * entre vistas no se sienta como una UI distinta.
  *
  * El día no dice sólo "tiene algo cargado" sino CUÁNTO: un puntito por
- * categoría del día, lleno si ya tiene comida elegida. Así se lee de un
- * vistazo qué días quedaron a medias, que es la pregunta real de una agenda
- * de comidas — un único punto hacía ver igual a un día con sólo una colación
- * que a uno completo.
+ * categoría del día, verde si ya tiene comida elegida y gris si no. Así se
+ * lee de un vistazo qué días quedaron a medias, que es la pregunta real de
+ * una agenda de comidas — un único punto hacía ver igual a un día con sólo
+ * una colación que a uno completo.
+ *
+ * El seleccionado es un contorno verde y no un relleno: con los puntitos
+ * adentro, un fondo verde lleno se comía el contraste de los grises.
  */
 export function DiaCalendario({
   fecha,
@@ -58,7 +61,6 @@ export function DiaCalendario({
 }) {
   const diaNumero = Number(fecha.slice(-2));
   const tieneComida = categoriasCubiertas > 0 && !atenuado;
-  const completo = tieneComida && categoriasCubiertas >= totalCategorias;
   const puntos = totalCategorias > 0 && totalCategorias <= MAX_PUNTOS ? totalCategorias : 1;
 
   return (
@@ -70,48 +72,38 @@ export function DiaCalendario({
       aria-pressed={seleccionado}
       aria-label={
         tieneComida
-          ? `${diaNumero}: ${categoriasCubiertas} de ${totalCategorias} comidas cargadas`
-          : `${diaNumero}: sin comidas cargadas`
+          ? `${diaNumero}: ${categoriasCubiertas} de ${totalCategorias} comidas planificadas`
+          : `${diaNumero}: sin comidas planificadas`
       }
-      className={`relative flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light ${
+      className={`flex h-14 w-full flex-col items-center justify-center gap-1.5 rounded-xl text-[0.9375rem] font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light ${
         atenuado
           ? "text-muted/30"
           : seleccionado
-            ? "glow-verde bg-verde text-ink"
+            ? "bg-verde/15 text-verde-light ring-1 ring-inset ring-verde-light"
             : esHoy
-              ? "text-verde-light ring-1 ring-inset ring-verde-light"
+              ? "text-verde-light hover:bg-surface-high"
               : deshabilitado
                 ? "text-muted/40"
-                : "text-body hover:bg-surface-high hover:text-ink"
+                : "text-ink hover:bg-surface-high"
       }`}
     >
       {diaNumero}
 
-      {/* Sólo en días con algo cargado: dibujar la fila entera vacía en cada
-          día del mes llenaría el calendario de ruido sin decir nada nuevo. */}
-      {tieneComida && (
-        <span aria-hidden="true" className="absolute bottom-1 flex items-center gap-[2px]">
-          {Array.from({ length: puntos }, (_, i) => {
+      {/* La fila ocupa su alto siempre (vacía en los días sin nada) para que
+          todos los números queden a la misma altura. Dibujar puntitos grises
+          en cada día vacío llenaría el calendario de ruido sin decir nada. */}
+      <span aria-hidden="true" className="flex h-1 items-center gap-[3px]">
+        {tieneComida &&
+          Array.from({ length: puntos }, (_, i) => {
             const lleno = puntos === 1 ? true : i < categoriasCubiertas;
             return (
               <span
                 key={i}
-                className={`h-1 w-1 rounded-full ${
-                  lleno
-                    ? seleccionado
-                      ? "bg-ink"
-                      : completo
-                        ? "bg-verde-light"
-                        : "bg-verde-light/70"
-                    : seleccionado
-                      ? "bg-ink/30"
-                      : "bg-muted/40"
-                }`}
+                className={`h-1 w-1 rounded-full ${lleno ? "bg-verde-light" : "bg-muted/40"}`}
               />
             );
           })}
-        </span>
-      )}
+      </span>
     </button>
   );
 }

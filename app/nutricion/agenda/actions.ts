@@ -27,7 +27,7 @@ export async function obtenerAgendaMesAction(anio: number, mes: number): Promise
     const { desde, hasta } = rangoMes(anio, mes);
     return { ok: true, comidas: await listarAgendaRango(desde, hasta) };
   } catch {
-    return { ok: false, error: "No pudimos cargar la agenda. Probá de nuevo." };
+    return { ok: false, error: "No pudimos cargar tus comidas. Probá de nuevo." };
   }
 }
 
@@ -78,7 +78,7 @@ export async function guardarComidaAgendaAction(
 
   if (error || !data) {
     if (error?.code === "23505") {
-      return { ok: false, error: "Esa receta ya está en la agenda para esta comida." };
+      return { ok: false, error: "Esa receta ya está cargada en esta comida." };
     }
     return { ok: false, error: "No se pudo guardar la comida." };
   }

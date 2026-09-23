@@ -12,8 +12,8 @@ import { useSwipeHorizontal } from "./useSwipeHorizontal";
  * Calendario mensual reutilizado tanto por la Agenda (vista "Mes") como por
  * el selector de destino de "Copiar comidas": grilla de 7 columnas hecha a
  * mano (sin librería, ver lib/fecha.ts), hoy resaltado, y un puntito por
- * categoría cargada en cada día (ver `DiaCalendario`). Los días de meses
- * lindantes (relleno de semana) se muestran atenuados y no son clickeables —
+ * categoría del día, verde si ya tiene comida (ver `DiaCalendario`). Los días
+ * de meses lindantes (relleno de semana) se muestran atenuados y no son clickeables —
  * mantiene la navegación simple: para ver ese día hay que cambiar de mes con
  * las flechas o deslizando.
  */
@@ -72,7 +72,7 @@ export function CalendarioMes({
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <p className="text-sm font-extrabold uppercase tracking-wide text-ink">
+        <p className="text-base font-extrabold uppercase tracking-wide text-ink">
           {MESES[mes - 1]} {anio}
         </p>
         <button
@@ -105,7 +105,7 @@ export function CalendarioMes({
             animate={{ opacity: 1, transform: "translate3d(0px, 0, 0)" }}
             exit={{ opacity: 0, transform: `translate3d(${direccion * -desplazamiento}px, 0, 0)` }}
             transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
-            className="grid grid-cols-7 gap-1"
+            className="grid grid-cols-7 gap-x-1 gap-y-1.5"
           >
             {celdas.map((celda) => (
               <DiaCalendario
