@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { listarCatalogosNutricion, listarRecetasPublicadas } from "@/lib/nutricion";
 import { DisclaimerNutricion } from "@/components/nutricion/DisclaimerNutricion";
+import { PlatoObjetivo } from "@/components/nutricion/PlatoObjetivo";
+import { platoDeObjetivo } from "@/lib/plato-objetivo";
 import { ExploradorRecetas } from "../../ExploradorRecetas";
 
 export default async function ObjetivoNutricionPage({ params }: PageProps<"/nutricion/objetivos/[slug]">) {
@@ -21,6 +23,7 @@ export default async function ObjetivoNutricionPage({ params }: PageProps<"/nutr
   if (!objetivo) notFound();
 
   const recetas = await listarRecetasPublicadas(objetivo.id);
+  const plato = platoDeObjetivo(objetivo.slug);
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-7 px-4 py-8 sm:py-12 lg:max-w-2xl">
@@ -41,6 +44,7 @@ export default async function ObjetivoNutricionPage({ params }: PageProps<"/nutr
         <p className="text-body">{objetivo.descripcion}</p>
       </header>
 
+      {plato && <PlatoObjetivo porciones={plato} />}
       <ExploradorRecetas recetas={recetas} categorias={catalogos.categorias} />
       <DisclaimerNutricion />
     </main>
