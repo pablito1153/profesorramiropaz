@@ -1,7 +1,7 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
 import { fechaFinDesdeSemanas } from "./fecha";
-import { upsertMensualidad, type EstadoPago } from "./finanzas";
+import { cerrarCuotaVigente, crearCuotaDePeriodo, type EstadoPago } from "./finanzas";
 
 /**
  * Un período de entrenamiento ya cerrado. El período VIGENTE no vive acá: son
@@ -72,8 +72,8 @@ export async function crearNuevoPeriodo(
   alumnoId: string,
   inicio: string,
   cantidadSemanas: number,
-  mensualidad: { adminId: string; monto: number | null; estadoPago: EstadoPago },
-): Promise<{ ok: true } | { error: string }> {
+  cuota: { actorAdminId: string; monto: number | null; estadoPago: EstadoPago },
+): Promise<{ ok: true; aviso?: string } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
   if (!inicio) return { error: "Elegí la fecha de inicio del período nuevo." };
   if (!Number.isInteger(cantidadSemanas) || cantidadSemanas <= 0) {
@@ -157,19 +157,28 @@ export async function crearNuevoPeriodo(
   const { error: errorNuevas } = await supabaseAdmin.from("entrenamiento_semanas").insert(semanas);
   if (errorNuevas) return { error: "El período se creó pero no se pudieron crear las semanas." };
 
-  // La mensualidad no bloquea la creación del período si falla: el período
-  // nuevo ya existe y es lo prioritario. El admin puede corregir el monto
-  // después desde "Estado de pagos".
+  // Finanzas. La cuota del período que se acaba de archivar deja de ser la
+  // vigente y queda como historial (pendiente o pagada: una deuda no se
+  // pierde por renovar). Después se crea la cuota del período nuevo, a nombre
+  // del dueño del alumno aunque esto lo ejecute otro admin.
   //
-  // Nota (edge case conocido, fuera de alcance): si se re-crea un período con
-  // el mismo `inicio` que uno ya archivado, este upsert pisa la mensualidad
-  // archivada (la clave es admin_id+alumno_id+periodo_inicio, sin distinguir
-  // "vigente" de "archivado"). Arreglarlo necesita un cambio de esquema.
-  const resultadoMensualidad = await upsertMensualidad(
-    { adminId: mensualidad.adminId, alumnoId, periodoInicio: inicio, monto: mensualidad.monto, estadoPago: mensualidad.estadoPago },
-  );
-  if ("error" in resultadoMensualidad) {
-    console.error("Finanzas: no se pudo sincronizar la mensualidad", resultadoMensualidad.error);
+  // Nada de esto bloquea el período, que ya existe y es lo prioritario: si
+  // falla, vuelve como aviso para que el admin lo corrija desde Finanzas.
+  const cierre = await cerrarCuotaVigente(alumnoId);
+  if ("error" in cierre) {
+    console.error("Finanzas: no se pudo cerrar la cuota anterior", cierre.error);
+    return { ok: true, aviso: "El período se creó, pero no se pudo registrar su cuota. Revisalo en Finanzas → Estado de pagos." };
+  }
+  const cuotaNueva = await crearCuotaDePeriodo({
+    actorAdminId: cuota.actorAdminId,
+    alumnoId,
+    periodoInicio: inicio,
+    monto: cuota.monto,
+    estadoPago: cuota.estadoPago,
+  });
+  if ("error" in cuotaNueva) {
+    console.error("Finanzas: no se pudo crear la cuota del período", cuotaNueva.error);
+    return { ok: true, aviso: `El período se creó, pero no su cuota: ${cuotaNueva.error}` };
   }
 
   return { ok: true };

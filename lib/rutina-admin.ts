@@ -33,6 +33,12 @@ export type AlumnoResumen = {
    * se mezclen con la gente que entrena de verdad.
    */
   esPrueba: boolean;
+  /**
+   * Admin responsable del alumno: sus cuotas son ingresos de ese admin, no
+   * del que ejecute la acción (ver lib/finanzas.ts). null solo en altas
+   * hechas antes de que existiera la columna.
+   */
+  responsableId: string | null;
 };
 export type Ejercicio = {
   id: string;
@@ -431,7 +437,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
   if (!supabaseAdmin) return [];
   const data = avisar("listarAlumnos", await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, owner_admin_id")
     .order("nombre"));
   return (data ?? []).map((a) => ({
     id: a.id,
@@ -445,6 +451,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
     cantidadSemanas: a.cantidad_semanas,
     mensajePeriodo: a.mensaje_periodo,
     esPrueba: a.es_prueba,
+    responsableId: a.owner_admin_id,
   }));
 }
 
@@ -480,7 +487,7 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
   if (!supabaseAdmin) return null;
   const data = avisar("obtenerAlumnoPorId", await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, owner_admin_id")
     .eq("id", id)
     .maybeSingle());
   if (!data) return null;
@@ -496,7 +503,19 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
     cantidadSemanas: data.cantidad_semanas,
     mensajePeriodo: data.mensaje_periodo,
     esPrueba: data.es_prueba,
+    responsableId: data.owner_admin_id,
   };
+}
+
+/** Cambia el admin responsable del alumno. Las cuotas ya creadas quedan con quien eran; las nuevas van al responsable nuevo. */
+export async function cambiarResponsableAlumno(
+  id: string,
+  responsableId: string,
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  const { error } = await supabaseAdmin.from("alumnos").update({ owner_admin_id: responsableId }).eq("id", id);
+  if (error) return { error: "No se pudo cambiar el responsable." };
+  return { ok: true };
 }
 
 export async function actualizarAlumno(

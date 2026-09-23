@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { getAdminActual } from "@/lib/admin-auth";
+import { getAdminActual, listarAdmins } from "@/lib/admin-auth";
 import { logout } from "@/app/admin/login/actions";
 import { AlumnosPanel } from "./AlumnosPanel";
 
 export default async function AdminAlumnosPage() {
   const admin = await getAdminActual();
   if (!admin) redirect("/admin/login");
+  const admins = await listarAdmins();
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-7xl">
@@ -33,7 +34,7 @@ export default async function AdminAlumnosPage() {
           </p>
         </header>
 
-        <AlumnosPanel />
+        <AlumnosPanel admins={admins} adminActualId={admin.id} />
       </div>
     </main>
   );

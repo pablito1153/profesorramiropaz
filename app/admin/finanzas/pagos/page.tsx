@@ -5,6 +5,8 @@ import { getAdminActual } from "@/lib/admin-auth";
 import { listarEstadoDePagos } from "@/lib/finanzas";
 import { parsearMes, MESES } from "@/lib/fecha";
 import { logout } from "@/app/admin/login/actions";
+import { NavegacionMes } from "../NavegacionMes";
+import { ErrorCarga } from "../ErrorCarga";
 import { PagosPanel } from "./PagosPanel";
 
 export default async function AdminFinanzasPagosPage({
@@ -18,7 +20,7 @@ export default async function AdminFinanzasPagosPage({
   const { mes: mesParam } = await searchParams;
   const { anio, mes } = parsearMes(mesParam);
 
-  const filas = await listarEstadoDePagos(admin.id, anio, mes);
+  const estado = await listarEstadoDePagos(admin.id, anio, mes);
 
   const claveMesUrl = `${anio}-${String(mes).padStart(2, "0")}`;
 
@@ -48,11 +50,13 @@ export default async function AdminFinanzasPagosPage({
             <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Finanzas</p>
             <h1 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">Estado de pagos</h1>
           </div>
-          <p className="text-body">
-            {MESES[mes - 1]} {anio}
-          </p>
         </header>
-        <PagosPanel filasIniciales={filas} />
+        <NavegacionMes ruta="/admin/finanzas/pagos" anio={anio} mes={mes} />
+        {estado.ok ? (
+          <PagosPanel estado={estado.data} nombreMes={MESES[mes - 1].toLowerCase()} />
+        ) : (
+          <ErrorCarga mensaje={estado.error} />
+        )}
       </div>
     </main>
   );

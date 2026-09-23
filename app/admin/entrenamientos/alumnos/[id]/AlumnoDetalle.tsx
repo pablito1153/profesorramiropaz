@@ -37,6 +37,9 @@ import type {
 import type { ResultadoAntropometria } from "@/lib/antropometria";
 import { fechaCorta, fechaFinDesdeSemanas } from "@/lib/fecha";
 import type { PeriodoArchivado } from "@/lib/periodos";
+import type { Admin } from "@/lib/admin-auth";
+import { esMontoAtipico } from "@/lib/finanzas-montos";
+import { formatearPesos } from "@/lib/formato";
 import { AntropometriaResultados } from "@/components/admin/AntropometriaResultados";
 import { FotosProgresoAdmin } from "@/components/progreso/FotosProgresoAdmin";
 import type { FotoProgreso } from "@/lib/fotos-progreso";
@@ -44,6 +47,7 @@ import {
   actualizarAlumnoAction,
   actualizarPeriodoAction,
   cambiarEstadoAlumnoAction,
+  cambiarResponsableAlumnoAction,
   crearNuevoPeriodoAction,
   eliminarAlumnoAction,
   eliminarResultadoAntropometriaAction,
@@ -79,6 +83,8 @@ export function AlumnoDetalle({
   dias: diasIniciales,
   semanas: semanasIniciales,
   periodosArchivados,
+  montoSugerido,
+  admins,
 }: {
   alumnoInicial: AlumnoResumen;
   catalogo: EjercicioCatalogo[];
@@ -96,11 +102,16 @@ export function AlumnoDetalle({
   dias: DiaAdmin[];
   semanas: number[];
   periodosArchivados: PeriodoArchivado[];
+  /** Última cuota con monto del alumno: se precarga al crear el período nuevo. */
+  montoSugerido: number | null;
+  admins: Admin[];
 }) {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
 
   const [alumno, setAlumno] = useState(alumnoInicial);
+  // Vive acá y no en la ficha: la ficha se remonta al crear un período nuevo.
+  const [avisoFinanzas, setAvisoFinanzas] = useState<string | null>(null);
   const [resultadosAntropometria, setResultadosAntropometria] = useState(resultadosAntropometriaInicial);
   const [dias, setDias] = useState(diasIniciales);
   const [semanas, setSemanas] = useState(semanasIniciales);
@@ -266,6 +277,10 @@ export function AlumnoDetalle({
             onCambio={() => obtenerAlumnoAction(id).then((a) => a && setAlumno(a))}
             onEliminado={() => router.push("/admin/entrenamientos/alumnos")}
             confirm={confirm}
+            montoSugerido={montoSugerido}
+            admins={admins}
+            aviso={avisoFinanzas}
+            onAviso={setAvisoFinanzas}
           />
           <Records historial={historial} />
           <PerfilAlumnoCard perfil={perfil} />
@@ -399,16 +414,22 @@ function AccionesDelPeriodo({
   onPeriodoNuevo,
   onVaciado,
   confirm,
+  montoSugerido,
+  onAviso,
 }: {
   alumno: AlumnoResumen;
   onPeriodoNuevo: () => void;
   onVaciado: () => void;
   confirm: ReturnType<typeof useConfirm>["confirm"];
+  /** Última cuota con monto del alumno; precarga la del período nuevo. */
+  montoSugerido: number | null;
+  /** El período se creó pero algo de Finanzas no: se muestra en la ficha. */
+  onAviso: (aviso: string) => void;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [inicio, setInicio] = useState("");
   const [cantidadSemanas, setCantidadSemanas] = useState("");
-  const [montoMensualidad, setMontoMensualidad] = useState("");
+  const [montoMensualidad, setMontoMensualidad] = useState(montoSugerido != null ? String(montoSugerido) : "");
   const [estadoPago, setEstadoPago] = useState<"pendiente" | "pagado">("pendiente");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -417,10 +438,23 @@ function AccionesDelPeriodo({
   const finCalculado =
     inicio && Number.isInteger(semanasNum) && semanasNum > 0 ? fechaFinDesdeSemanas(inicio, semanasNum) : null;
 
-  function crearPeriodo() {
+  async function crearPeriodo() {
     if (!inicio || !finCalculado) {
       setError("Elegí la fecha de inicio y una cantidad de semanas válida.");
       return;
+    }
+    const monto = montoMensualidad.trim() === "" ? null : Number(montoMensualidad);
+    if (estadoPago === "pagado" && !(monto !== null && Number.isInteger(monto) && monto > 0)) {
+      setError("Para marcar la cuota como pagada cargá un monto mayor a $0.");
+      return;
+    }
+    if (monto !== null && esMontoAtipico(monto, montoSugerido)) {
+      const seguir = await confirm({
+        title: "¿Monto correcto?",
+        description: `${formatearPesos(monto)} es muy distinto a la cuota anterior de este alumno (${formatearPesos(montoSugerido)}). ¿Lo guardamos igual?`,
+        confirmLabel: "Sí, guardar",
+      });
+      if (!seguir) return;
     }
     setError(null);
     const formData = new FormData();
@@ -436,8 +470,8 @@ function AccionesDelPeriodo({
         setAbierto(false);
         setInicio("");
         setCantidadSemanas("");
-        setMontoMensualidad("");
         setEstadoPago("pendiente");
+        if (res.aviso) onAviso(res.aviso);
         onPeriodoNuevo();
       } else {
         setError(res?.error ?? "No se pudo crear el período.");
@@ -501,7 +535,10 @@ function AccionesDelPeriodo({
           </p>
           <div className="flex gap-2">
             <label className="flex w-full flex-col gap-1">
-              <span className="text-xs text-muted">Monto de la mensualidad (opcional)</span>
+              <span className="text-xs text-muted">
+                Cuota del período (opcional)
+                {montoSugerido != null && ` · la última fue de ${formatearPesos(montoSugerido)}`}
+              </span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -571,6 +608,10 @@ function InfoPersonal({
   onPeriodoNuevo,
   onVaciado,
   confirm,
+  montoSugerido,
+  admins,
+  aviso,
+  onAviso,
 }: {
   alumno: AlumnoResumen;
   onCambio: () => void;
@@ -580,6 +621,11 @@ function InfoPersonal({
   /** Se borraron las rutinas del período: los días siguen, pero vacíos. */
   onVaciado: () => void;
   confirm: ReturnType<typeof useConfirm>["confirm"];
+  montoSugerido: number | null;
+  admins: Admin[];
+  /** Algo de Finanzas no se pudo guardar junto con el período. */
+  aviso: string | null;
+  onAviso: (aviso: string | null) => void;
 }) {
   const [editando, setEditando] = useState(false);
   const [nombre, setNombre] = useState(alumno.nombre);
@@ -640,10 +686,20 @@ function InfoPersonal({
       const res = await actualizarPeriodoAction(undefined, formData);
       if (res?.ok) {
         setGuardadoPeriodo(true);
+        onAviso(res.aviso ?? null);
         onCambio();
       } else {
         setError(res?.error ?? "No se pudo guardar el período.");
       }
+    });
+  }
+
+  function cambiarResponsable(responsableId: string) {
+    setError(null);
+    startTransition(async () => {
+      const res = await cambiarResponsableAlumnoAction(alumno.id, responsableId);
+      if (res?.ok) onCambio();
+      else setError(res?.error ?? "No se pudo cambiar el responsable.");
     });
   }
 
@@ -691,6 +747,13 @@ function InfoPersonal({
         <div className="flex items-center gap-3 rounded-lg bg-surface-high p-3 text-sm text-danger">
           <AlertCircle className="h-4 w-4 shrink-0" />
           {error}
+        </div>
+      )}
+
+      {aviso && (
+        <div className="flex items-center gap-3 rounded-lg bg-surface-high p-3 text-sm text-body">
+          <AlertCircle className="h-4 w-4 shrink-0 text-blue-light" />
+          {aviso}
         </div>
       )}
 
@@ -799,7 +862,31 @@ function InfoPersonal({
         onPeriodoNuevo={onPeriodoNuevo}
         onVaciado={onVaciado}
         confirm={confirm}
+        montoSugerido={montoSugerido}
+        onAviso={onAviso}
       />
+
+      {admins.length > 1 && (
+        <label className="flex flex-col gap-1 border-t border-surface-high pt-4">
+          <span className="text-xs font-bold uppercase tracking-wide text-muted">Responsable</span>
+          <select
+            value={alumno.responsableId ?? ""}
+            onChange={(e) => cambiarResponsable(e.target.value)}
+            disabled={pending}
+            className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:opacity-50 sm:w-1/2"
+          >
+            {alumno.responsableId === null && <option value="">Sin asignar</option>}
+            {admins.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.nombre}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-muted">
+            Las cuotas nuevas van a las finanzas de este admin. Las ya registradas no cambian.
+          </span>
+        </label>
+      )}
 
       <div className="flex flex-wrap gap-2 border-t border-surface-high pt-4">
         <button

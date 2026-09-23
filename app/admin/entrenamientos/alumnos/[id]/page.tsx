@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { getAdminActual } from "@/lib/admin-auth";
+import { getAdminActual, listarAdmins } from "@/lib/admin-auth";
+import { ultimoMontoAlumno } from "@/lib/finanzas";
 import {
   listarDiasAlumno,
   listarEjercicios,
@@ -47,6 +48,8 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     semanas,
     periodosArchivados,
     fotosProgreso,
+    ultimaCuota,
+    admins,
   ] = await Promise.all([
     listarEjercicios(),
     listarEjerciciosRecientes(),
@@ -63,6 +66,8 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     listarSemanasAlumno(id),
     listarPeriodosArchivados(id),
     listarFotosProgreso(id),
+    ultimoMontoAlumno(id),
+    listarAdmins(),
   ]);
 
   return (
@@ -84,6 +89,8 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
         dias={dias}
         semanas={semanas}
         periodosArchivados={periodosArchivados}
+        montoSugerido={ultimaCuota.ok ? ultimaCuota.data : null}
+        admins={admins}
       />
     </main>
   );
