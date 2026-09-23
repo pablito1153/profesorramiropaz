@@ -59,7 +59,7 @@ export function useConfirm() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: MOTION_DURATION.overlay }}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-night/80 p-4 sm:items-center"
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-night/80 p-4 sm:items-center"
           onClick={() => responder(false)}
         >
           <motion.div

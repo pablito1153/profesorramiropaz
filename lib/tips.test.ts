@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparTipsPorCategoria, esSeccionTip } from "./tips";
+import { agruparTipsPorCategoria, buscarTips, esSeccionTip } from "./tips";
 
 describe("agruparTipsPorCategoria", () => {
   it("agrupa manteniendo el orden de aparición de cada categoría", () => {
@@ -37,5 +37,27 @@ describe("esSeccionTip", () => {
     expect(esSeccionTip(undefined)).toBe(false);
     expect(esSeccionTip(null)).toBe(false);
     expect(esSeccionTip(5)).toBe(false);
+  });
+});
+
+describe("buscarTips", () => {
+  const tips = [
+    { categoria: "Hidratación", titulo: "Tomá agua antes de entrenar", contenido: "Medio litro una hora antes." },
+    { categoria: "Descanso", titulo: "Dormí bien", contenido: "Entre 7 y 8 horas por noche." },
+  ];
+
+  it("sin términos devuelve todos", () => {
+    expect(buscarTips(tips, "  ")).toEqual(tips);
+  });
+
+  it("busca en título, contenido y categoría, sin importar tildes ni mayúsculas", () => {
+    expect(buscarTips(tips, "HIDRATACION")).toEqual([tips[0]]);
+    expect(buscarTips(tips, "noche")).toEqual([tips[1]]);
+    expect(buscarTips(tips, "toma")).toEqual([tips[0]]);
+  });
+
+  it("con varias palabras exige todas, en cualquier orden", () => {
+    expect(buscarTips(tips, "litro agua")).toEqual([tips[0]]);
+    expect(buscarTips(tips, "agua noche")).toEqual([]);
   });
 });

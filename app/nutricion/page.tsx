@@ -26,7 +26,10 @@ export default async function NutricionPage() {
         <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
           Nutrición
         </h1>
-        <p className="max-w-xl text-body">Índice de masa corporal y recetas para tus días.</p>
+        {/* En un solo renglón también en celulares chicos: el tamaño baja con el ancho en vez de partir la frase. */}
+        <p className="whitespace-nowrap text-[clamp(0.8125rem,3.6vw,1rem)] text-body">
+          Índice de masa corporal y recetas para tus días.
+        </p>
       </header>
 
       <TabsNutricion activo="contenido" />

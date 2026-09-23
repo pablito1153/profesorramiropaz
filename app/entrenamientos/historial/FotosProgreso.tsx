@@ -3,12 +3,13 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence } from "framer-motion";
-import { AlertCircle, Camera, Loader2, Lock, Upload } from "lucide-react";
+import { AlertCircle, Camera, Images, Loader2, Lock, Upload } from "lucide-react";
 import { POSES, agruparTomas, fechaTomaLegible, type FotoProgreso, type Pose } from "@/lib/fotos-progreso";
 import { comprimirImagen } from "@/lib/media-client";
 import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 import { useConfirm } from "@/components/useConfirm";
 import { SuccessToast } from "@/components/SuccessToast";
+import { HojaInferior } from "@/components/HojaInferior";
 import { SiluetaPose } from "@/components/progreso/SiluetaPose";
 import { GaleriaTomas } from "@/components/progreso/GaleriaTomas";
 import { VisorFoto } from "@/components/progreso/VisorFoto";
@@ -29,6 +30,7 @@ export function FotosProgreso({ fotosIniciales, hoy }: { fotosIniciales: FotoPro
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ titulo: string; descripcion: string } | null>(null);
   const [ampliada, setAmpliada] = useState<FotoProgreso | null>(null);
+  const [galeriaAbierta, setGaleriaAbierta] = useState(false);
   const inputs = useRef<Partial<Record<Pose, HTMLInputElement | null>>>({});
   const { confirm, dialog } = useConfirm();
 
@@ -195,12 +197,49 @@ export function FotosProgreso({ fotosIniciales, hoy }: { fotosIniciales: FotoPro
         </div>
       )}
 
+      {/* Las tomas no se muestran de entrada: la sección queda con las siluetas
+          de guía y las fotos se abren en un modal, a pedido. */}
       {tomas.length > 0 && (
         <div className="flex flex-col gap-3">
-          <h3 className="text-sm font-bold uppercase tracking-wide text-body">Tus tomas</h3>
-          <GaleriaTomas tomas={tomas} onEliminar={eliminar} eliminandoId={eliminandoId} />
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-sm font-bold uppercase tracking-wide text-body">Tus tomas</h3>
+            <span className="text-xs text-muted">Última: {fechaTomaLegible(tomas[0].fecha)}</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {POSES.map(({ pose, etiqueta }) => (
+              <div
+                key={pose}
+                className="flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-lg border border-surface-high bg-surface-high/40 text-celeste-light/50"
+              >
+                <SiluetaPose pose={pose} className="h-3/5 w-full" />
+                <span className="text-[0.6875rem] font-bold text-muted">{etiqueta}</span>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setGaleriaAbierta(true)}
+            className="flex items-center justify-center gap-2 rounded-lg border border-celeste-light/40 px-4 py-3 text-sm font-bold text-celeste-light outline-none transition-colors hover:bg-celeste-light/10 focus-visible:ring-2 focus-visible:ring-celeste-light"
+          >
+            <Images className="h-4 w-4" />
+            Ver mis tomas ({tomas.length})
+          </button>
         </div>
       )}
+
+      <HojaInferior abierto={galeriaAbierta} etiqueta="Tus tomas" onCerrar={() => setGaleriaAbierta(false)}>
+        <div className="flex flex-col gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-celeste-light">Fotos de progreso</p>
+            <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">Tus tomas</h2>
+          </div>
+          {tomas.length > 0 ? (
+            <GaleriaTomas tomas={tomas} onEliminar={eliminar} eliminandoId={eliminandoId} />
+          ) : (
+            <p className="text-sm text-muted">Ya no quedan tomas guardadas.</p>
+          )}
+        </div>
+      </HojaInferior>
 
       <AnimatePresence>
         {toast && <SuccessToast titulo={toast.titulo} descripcion={toast.descripcion} onClose={() => setToast(null)} />}

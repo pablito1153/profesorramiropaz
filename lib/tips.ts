@@ -1,3 +1,5 @@
+import { normalizarTexto } from "./texto";
+
 /**
  * Las dos secciones de Nutrición que tienen tips propios. Vive acá y no en
  * lib/nutricion-tips.ts para poder importarlo desde componentes cliente: ese
@@ -37,4 +39,21 @@ export function agruparTipsPorCategoria<T extends { categoria: string }>(
   }
 
   return grupos;
+}
+
+/**
+ * Búsqueda por palabras clave: cada palabra tiene que aparecer en el título,
+ * el contenido o la categoría del tip (en cualquier orden), sin importar
+ * tildes ni mayúsculas. Sin palabras devuelve todos.
+ */
+export function buscarTips<T extends { categoria: string; titulo: string; contenido: string }>(
+  tips: T[],
+  busqueda: string,
+): T[] {
+  const palabras = normalizarTexto(busqueda).split(/\s+/).filter(Boolean);
+  if (palabras.length === 0) return tips;
+  return tips.filter((tip) => {
+    const texto = normalizarTexto(`${tip.titulo} ${tip.contenido} ${tip.categoria}`);
+    return palabras.every((palabra) => texto.includes(palabra));
+  });
 }

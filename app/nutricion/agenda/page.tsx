@@ -43,10 +43,6 @@ export default async function AgendaNutricionPage() {
         <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
           Mis comidas
         </h1>
-        <p className="max-w-xl text-body">
-          Elegí qué receta querés comer en cada momento del día, usando las recetas de la biblioteca. Es una
-          herramienta de organización personal, no reemplaza el plan de tu profe.
-        </p>
       </header>
 
       <TabsNutricion activo="agenda" />

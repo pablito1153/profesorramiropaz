@@ -95,6 +95,17 @@ export function BibliotecaNutricion({
         </section>
       ) : (
         <>
+          <Link
+            href="/nutricion/todas"
+            className="group flex items-center justify-between gap-4 rounded-lg border border-surface-high px-5 py-4 outline-none transition-colors hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light"
+          >
+            <span>
+              <span className="block font-extrabold text-ink">Ver todas las recetas</span>
+              <span className="text-sm text-muted">Explorá la biblioteca completa sin elegir un objetivo.</span>
+            </span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-verde-light transition-transform group-hover:translate-x-0.5" />
+          </Link>
+
           <section className="flex flex-col gap-3">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -167,17 +178,6 @@ export function BibliotecaNutricion({
               <EstadoVacio titulo="Todavía no hay objetivos disponibles" texto="Volvé a intentar más tarde." />
             )}
           </section>
-
-          <Link
-            href="/nutricion/todas"
-            className="group flex items-center justify-between gap-4 rounded-lg border border-surface-high px-5 py-4 outline-none transition-colors hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light"
-          >
-            <span>
-              <span className="block font-extrabold text-ink">Ver todas las recetas</span>
-              <span className="text-sm text-muted">Explorá la biblioteca completa sin elegir un objetivo.</span>
-            </span>
-            <ArrowRight className="h-5 w-5 shrink-0 text-verde-light transition-transform group-hover:translate-x-0.5" />
-          </Link>
         </>
       )}
 
