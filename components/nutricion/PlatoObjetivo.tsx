@@ -1,10 +1,4 @@
-import {
-  GRUPOS_PLATO,
-  porcionesConAngulos,
-  textoFraccion,
-  type GrupoPlato,
-  type PorcionPlato,
-} from "@/lib/plato-objetivo";
+import { GRUPOS_PLATO, porcionesConAngulos, type GrupoPlato, type PorcionPlato } from "@/lib/plato-objetivo";
 
 /** Colores de la app por grupo: verde para verduras y frutas, ámbar para carbohidratos, el rojo claro de la marca para proteínas. */
 const COLOR: Record<GrupoPlato, string> = {
@@ -30,7 +24,7 @@ function porcionPath(desde: number, hasta: number): string {
   return `M ${CENTRO} ${CENTRO} L ${x1} ${y1} A ${RADIO_COMIDA} ${RADIO_COMIDA} 0 ${arcoLargo} 1 ${x2} ${y2} Z`;
 }
 
-/** "Verduras y frutas" no entra en una línea dentro de un cuarto de plato: va en dos. */
+/** "Verduras y frutas" no entra en una línea dentro de una porción chica: va en dos. */
 function lineasEtiqueta(etiqueta: string): string[] {
   const palabras = etiqueta.split(" ");
   return palabras.length > 2 ? [palabras[0], palabras.slice(1).join(" ")] : [etiqueta];
@@ -38,14 +32,14 @@ function lineasEtiqueta(etiqueta: string): string[] {
 
 /**
  * Plato visto desde arriba, dividido en porciones de torta según el objetivo
- * (ver `lib/plato-objetivo.ts`). Se dibuja en SVG con los tokens de color de
- * la app; la leyenda de abajo repite la información para lectores de
- * pantalla y por si en pantallas chicas las etiquetas quedan apretadas.
+ * (ver `lib/plato-objetivo.ts`). Adentro del plato va sólo el nombre de cada
+ * grupo; el porcentaje exacto está en la leyenda de al lado, así el dibujo se
+ * lee como un plato y no como un gráfico.
  */
 export function PlatoObjetivo({ porciones }: { porciones: PorcionPlato[] }) {
   const conAngulos = porcionesConAngulos(porciones);
   const descripcion = porciones
-    .map((p) => `${GRUPOS_PLATO[p.grupo].etiqueta}: ${textoFraccion(p.fraccion)}`)
+    .map((p) => `${GRUPOS_PLATO[p.grupo].etiqueta}: ${p.porcentaje}%`)
     .join(", ");
 
   return (
@@ -76,15 +70,14 @@ export function PlatoObjetivo({ porciones }: { porciones: PorcionPlato[] }) {
             />
           ))}
           {conAngulos.map((porcion) => {
-            const [x, y] = punto(porcion.medio, RADIO_COMIDA * (porcion.fraccion >= 0.5 ? 0.48 : 0.56));
+            const [x, y] = punto(porcion.medio, RADIO_COMIDA * (porcion.porcentaje >= 50 ? 0.45 : 0.6));
             const lineas = lineasEtiqueta(GRUPOS_PLATO[porcion.grupo].etiqueta);
+            // Centrado vertical del bloque de líneas sobre el punto medio de la porción.
+            const primeraLinea = y - ((lineas.length - 1) * 11) / 2 + 3;
             return (
-              <text key={porcion.grupo} x={x} y={y - 4} textAnchor="middle" fill={COLOR[porcion.grupo]}>
-                <tspan x={x} fontSize={17} fontWeight={800}>
-                  {textoFraccion(porcion.fraccion)}
-                </tspan>
-                {lineas.map((linea) => (
-                  <tspan key={linea} x={x} dy={11} fontSize={8.5} fontWeight={700} fill="var(--color-ink)">
+              <text key={porcion.grupo} textAnchor="middle" fontSize={9} fontWeight={800} fill={COLOR[porcion.grupo]}>
+                {lineas.map((linea, indice) => (
+                  <tspan key={linea} x={x} y={primeraLinea + indice * 11}>
                     {linea}
                   </tspan>
                 ))}
@@ -103,7 +96,7 @@ export function PlatoObjetivo({ porciones }: { porciones: PorcionPlato[] }) {
               />
               <span className="flex-1 font-semibold text-ink">{GRUPOS_PLATO[porcion.grupo].etiqueta}</span>
               <span className="font-bold tabular-nums" style={{ color: COLOR[porcion.grupo] }}>
-                {textoFraccion(porcion.fraccion)}
+                {porcion.porcentaje}%
               </span>
             </li>
           ))}

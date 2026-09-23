@@ -44,8 +44,8 @@ export default async function ObjetivoNutricionPage({ params }: PageProps<"/nutr
         <p className="text-body">{objetivo.descripcion}</p>
       </header>
 
-      {plato && <PlatoObjetivo porciones={plato} />}
       <ExploradorRecetas recetas={recetas} categorias={catalogos.categorias} />
+      {plato && <PlatoObjetivo porciones={plato} />}
       <DisclaimerNutricion />
     </main>
   );

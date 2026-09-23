@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { PLATOS, platoDeObjetivo, porcionesConAngulos, textoFraccion } from "./plato-objetivo";
+import { PLATOS, platoDeObjetivo, porcionesConAngulos } from "./plato-objetivo";
 
 describe("PLATOS", () => {
-  it("cada plato reparte el plato entero", () => {
+  it("cada plato suma 100% con porcentajes enteros", () => {
     for (const [slug, porciones] of Object.entries(PLATOS)) {
-      const total = porciones.reduce((suma, p) => suma + p.fraccion, 0);
-      expect(total, slug).toBeCloseTo(1, 9);
+      expect(porciones.reduce((suma, p) => suma + p.porcentaje, 0), slug).toBe(100);
+      for (const p of porciones) expect(Number.isInteger(p.porcentaje), `${slug} ${p.grupo}`).toBe(true);
     }
   });
 
@@ -19,32 +19,22 @@ describe("PLATOS", () => {
 describe("porcionesConAngulos", () => {
   it("centra la primera porción arriba y cierra el círculo", () => {
     const porciones = porcionesConAngulos([
-      { grupo: "proteinas", fraccion: 0.5 },
-      { grupo: "verduras", fraccion: 0.25 },
-      { grupo: "carbohidratos", fraccion: 0.25 },
+      { grupo: "proteinas", porcentaje: 50 },
+      { grupo: "verduras", porcentaje: 25 },
+      { grupo: "carbohidratos", porcentaje: 25 },
     ]);
     expect(porciones[0]).toMatchObject({ desde: -90, hasta: 90, medio: 0 });
     expect(porciones[1]).toMatchObject({ desde: 90, hasta: 180 });
     expect(porciones[2]).toMatchObject({ desde: 180, hasta: 270, medio: 225 });
   });
 
-  it("con tercios también arranca centrado arriba", () => {
+  it("con porciones desparejas también arranca centrado arriba y cierra en 360°", () => {
     const porciones = porcionesConAngulos([
-      { grupo: "proteinas", fraccion: 1 / 3 },
-      { grupo: "carbohidratos", fraccion: 1 / 3 },
-      { grupo: "verduras", fraccion: 1 / 3 },
+      { grupo: "proteinas", porcentaje: 34 },
+      { grupo: "carbohidratos", porcentaje: 33 },
+      { grupo: "verduras", porcentaje: 33 },
     ]);
-    expect(porciones[0].desde).toBeCloseTo(-60);
     expect(porciones[0].medio).toBeCloseTo(0);
-    expect(porciones[2].hasta).toBeCloseTo(300);
-  });
-});
-
-describe("textoFraccion", () => {
-  it("usa fracciones comunes y cae en porcentaje si no hay una", () => {
-    expect(textoFraccion(0.5)).toBe("½");
-    expect(textoFraccion(0.25)).toBe("¼");
-    expect(textoFraccion(1 / 3)).toBe("⅓");
-    expect(textoFraccion(0.4)).toBe("40%");
+    expect(porciones[2].hasta - porciones[0].desde).toBeCloseTo(360);
   });
 });
