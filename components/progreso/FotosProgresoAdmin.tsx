@@ -1,15 +1,17 @@
 "use client";
 
-import { Camera } from "lucide-react";
+import { Camera, Lock } from "lucide-react";
 import { agruparTomas, type FotoProgreso } from "@/lib/fotos-progreso";
 import { ComparadorTomas } from "./ComparadorTomas";
 import { GaleriaTomas } from "./GaleriaTomas";
 
 /**
  * Fotos de progreso en la ficha del alumno (panel admin). Sólo lectura: las
- * sube y las borra el alumno desde su Historial.
+ * sube y las borra el alumno desde su Historial. Si el alumno eligió no
+ * compartirlas, el servidor ni siquiera las manda (ver
+ * `listarFotosProgresoParaProfe`) y acá sólo se avisa.
  */
-export function FotosProgresoAdmin({ fotos }: { fotos: FotoProgreso[] }) {
+export function FotosProgresoAdmin({ fotos, compartidas }: { fotos: FotoProgreso[]; compartidas: boolean }) {
   const tomas = agruparTomas(fotos);
 
   return (
@@ -19,7 +21,12 @@ export function FotosProgresoAdmin({ fotos }: { fotos: FotoProgreso[] }) {
         Fotos de progreso
       </h2>
 
-      {tomas.length === 0 ? (
+      {!compartidas ? (
+        <p className="flex items-start gap-2 text-sm text-muted">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+          El alumno eligió no compartir sus fotos de progreso. Las usa como registro personal.
+        </p>
+      ) : tomas.length === 0 ? (
         <p className="text-sm text-muted">Todavía no subió fotos de progreso.</p>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2 lg:items-start">

@@ -98,7 +98,7 @@ export function AlumnoDetalle({
   historial: HistorialEjercicio[];
   perfil: PerfilAlumnoData | null;
   resultadosAntropometriaInicial: ResultadoAntropometria[];
-  fotosProgreso: FotoProgreso[];
+  fotosProgreso: { compartidas: boolean; fotos: FotoProgreso[] };
   dias: DiaAdmin[];
   semanas: number[];
   periodosArchivados: PeriodoArchivado[];
@@ -303,7 +303,7 @@ export function AlumnoDetalle({
               onCambio={() => listarResultadosAntropometriaAction(id).then(setResultadosAntropometria)}
             />
           </section>
-          <FotosProgresoAdmin fotos={fotosProgreso} />
+          <FotosProgresoAdmin fotos={fotosProgreso.fotos} compartidas={fotosProgreso.compartidas} />
         </motion.div>
         )}
       </AnimatePresence>

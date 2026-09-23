@@ -19,24 +19,54 @@ import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
 
 /**
  * Ícono y color de cada categoría. Las categorías son texto libre que carga el
- * admin, así que se reconocen por palabra clave y lo desconocido cae en una
- * lamparita. Hidratación va en celeste por significado (es agua), igual que en
- * el resto de Nutrición; lo demás en el verde de la sección.
+ * admin, así que se reconocen por palabra clave; lo desconocido cae en una
+ * lamparita verde. Cada tema tiene su color para distinguirlos de un vistazo:
+ * `circulo` es el ícono de cada tip, `texto` el título del grupo y `chip` el
+ * filtro seleccionado. Clases completas y literales para que Tailwind las
+ * genere.
  */
-const ESTILOS_CATEGORIA: { claves: string[]; icono: LucideIcon; clase: string }[] = [
-  { claves: ["hidrat", "agua"], icono: Droplets, clase: "bg-celeste/25 text-celeste-light" },
-  { claves: ["descans", "sueno", "dorm"], icono: Moon, clase: "bg-verde/30 text-verde-light" },
-  { claves: ["antes"], icono: Sunrise, clase: "bg-verde/30 text-verde-light" },
-  { claves: ["durante"], icono: Activity, clase: "bg-verde/30 text-verde-light" },
-  { claves: ["energ", "sintoma"], icono: Zap, clase: "bg-verde/30 text-verde-light" },
+type EstiloCategoria = { icono: LucideIcon; circulo: string; texto: string; chip: string };
+
+const VERDE = { circulo: "bg-verde/30 text-verde-light", texto: "text-verde-light", chip: "bg-verde text-ink" };
+
+const ESTILOS_CATEGORIA: (EstiloCategoria & { claves: string[] })[] = [
+  {
+    claves: ["hidrat", "agua"],
+    icono: Droplets,
+    circulo: "bg-celeste/25 text-celeste-light",
+    texto: "text-celeste-light",
+    chip: "bg-celeste text-ink",
+  },
+  { claves: ["antes"], icono: Sunrise, ...VERDE },
+  {
+    claves: ["durante"],
+    icono: Activity,
+    circulo: "bg-blue/25 text-blue-light",
+    texto: "text-blue-light",
+    chip: "bg-blue text-ink",
+  },
+  {
+    claves: ["energ", "sintoma"],
+    icono: Zap,
+    circulo: "bg-ambar-light/15 text-ambar-light",
+    texto: "text-ambar-light",
+    chip: "bg-ambar-light text-night",
+  },
+  {
+    claves: ["descans", "sueno", "dorm"],
+    icono: Moon,
+    circulo: "bg-violet-500/20 text-violet-300",
+    texto: "text-violet-300",
+    chip: "bg-violet-500 text-ink",
+  },
 ];
 
-function estiloCategoria(categoria: string) {
+function estiloCategoria(categoria: string): EstiloCategoria {
   const normalizada = normalizarTexto(categoria);
   return (
     ESTILOS_CATEGORIA.find((e) => e.claves.some((clave) => normalizada.includes(clave))) ?? {
       icono: Lightbulb,
-      clase: "bg-verde/30 text-verde-light",
+      ...VERDE,
     }
   );
 }
@@ -47,7 +77,7 @@ function TarjetaTip({ tip, abiertoPorBusqueda }: { tip: TipNutricion; abiertoPor
   const abierto = abiertoManual || abiertoPorBusqueda;
   const contenidoId = useId();
   const contenidoRef = useAnimacionDespliegue(abierto);
-  const { icono: Icono, clase } = estiloCategoria(tip.categoria);
+  const { icono: Icono, circulo } = estiloCategoria(tip.categoria);
 
   return (
     <li className="rounded-lg bg-surface-high/70 transition-colors hover:bg-surface-high">
@@ -58,7 +88,7 @@ function TarjetaTip({ tip, abiertoPorBusqueda }: { tip: TipNutricion; abiertoPor
         onClick={() => setAbiertoManual((actual) => !actual)}
         className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
       >
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${clase}`}>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${circulo}`}>
           <Icono className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1 text-sm font-bold leading-snug text-ink">{tip.titulo}</span>
@@ -117,10 +147,6 @@ export function TipsNutricion({ tips }: { tips: TipNutricion[] }) {
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Consejos</span>
           <span className="mt-0.5 block text-lg font-extrabold leading-tight text-ink">Tips generales</span>
-          <span className="mt-0.5 block text-xs text-muted">
-            {tips.length} {tips.length === 1 ? "tip" : "tips"} · {categorias.length}{" "}
-            {categorias.length === 1 ? "tema" : "temas"}
-          </span>
         </span>
         <ChevronDown
           className={`h-5 w-5 shrink-0 text-muted transition-transform duration-200 ${abierto ? "rotate-180" : ""}`}
@@ -146,6 +172,7 @@ export function TipsNutricion({ tips }: { tips: TipNutricion[] }) {
               <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" role="group" aria-label="Filtrar por tema">
                 {[null, ...categorias].map((c) => {
                   const activa = categoria === c;
+                  const colorActivo = c === null ? VERDE.chip : estiloCategoria(c).chip;
                   return (
                     <button
                       key={c ?? "todos"}
@@ -153,7 +180,7 @@ export function TipsNutricion({ tips }: { tips: TipNutricion[] }) {
                       aria-pressed={activa}
                       onClick={() => setCategoria(c)}
                       className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
-                        activa ? "bg-verde text-ink" : "bg-surface-high text-muted hover:text-ink"
+                        activa ? colorActivo : "bg-surface-high text-muted hover:text-ink"
                       }`}
                     >
                       {c ?? "Todos"}
@@ -175,10 +202,10 @@ export function TipsNutricion({ tips }: { tips: TipNutricion[] }) {
             ) : (
               <div className="flex flex-col gap-5">
                 {grupos.map((grupo) => {
-                  const { icono: Icono } = estiloCategoria(grupo.categoria);
+                  const { icono: Icono, texto } = estiloCategoria(grupo.categoria);
                   return (
                     <div key={grupo.categoria} className="flex flex-col gap-2">
-                      <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-verde-light">
+                      <h3 className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wide ${texto}`}>
                         <Icono className="h-3.5 w-3.5" />
                         {grupo.categoria}
                       </h3>

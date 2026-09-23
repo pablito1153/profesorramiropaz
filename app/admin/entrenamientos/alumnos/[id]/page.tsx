@@ -18,7 +18,7 @@ import { listarPlantillas } from "@/lib/plantillas-admin";
 import { listarPlantillasDia } from "@/lib/plantillas-dia-admin";
 import { getPerfilAlumnoAdmin } from "@/lib/perfil-alumno";
 import { listarResultadosAntropometria } from "@/lib/antropometria";
-import { listarFotosProgreso } from "@/lib/fotos-progreso-server";
+import { listarFotosProgresoParaProfe } from "@/lib/fotos-progreso-server";
 import { AlumnoDetalle } from "./AlumnoDetalle";
 
 export default async function AdminAlumnoDetallePage({ params }: { params: Promise<{ id: string }> }) {
@@ -65,7 +65,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     listarDiasAlumno(id),
     listarSemanasAlumno(id),
     listarPeriodosArchivados(id),
-    listarFotosProgreso(id),
+    listarFotosProgresoParaProfe(id),
     ultimoMontoAlumno(id),
     listarAdmins(),
   ]);

@@ -102,3 +102,25 @@ export async function eliminarFotoProgresoAction(id: string): Promise<{ ok: true
   revalidatePath("/entrenamientos/historial");
   return { ok: true };
 }
+
+/** El alumno elige si su profe puede ver sus fotos de progreso. */
+export async function cambiarPrivacidadFotosAction(
+  compartidas: boolean,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const alumnoId = await alumnoHabilitado();
+  if (!alumnoId || !supabaseAdmin) return { ok: false, error: "Tu cuenta no puede cambiar esto en este momento." };
+  if (typeof compartidas !== "boolean") return { ok: false, error: "Valor inválido." };
+
+  const { error } = await supabaseAdmin
+    .from("alumnos")
+    .update({ fotos_progreso_compartidas: compartidas })
+    .eq("id", alumnoId);
+  if (error) {
+    console.error("[progreso] cambiar privacidad:", error.message);
+    return { ok: false, error: "No se pudo guardar. Probá de nuevo." };
+  }
+
+  revalidatePath("/entrenamientos/historial");
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  return { ok: true };
+}
