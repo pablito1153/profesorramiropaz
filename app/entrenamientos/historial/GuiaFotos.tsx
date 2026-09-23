@@ -21,11 +21,11 @@ const CONSEJOS = [
 
 /**
  * Cómo sacarse las fotos para que sirvan para comparar: lo que las hace
- * comparables es que salgan siempre igual, no la cantidad. Arranca abierta
- * mientras no haya ninguna toma y después queda plegada.
+ * comparables es que salgan siempre igual, no la cantidad. Arranca plegada
+ * para no empujar hacia abajo la carga de fotos.
  */
-export function GuiaFotos({ abiertaInicial }: { abiertaInicial: boolean }) {
-  const [abierta, setAbierta] = useState(abiertaInicial);
+export function GuiaFotos() {
+  const [abierta, setAbierta] = useState(false);
 
   return (
     <div className="rounded-lg bg-surface-high">

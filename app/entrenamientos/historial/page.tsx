@@ -34,12 +34,12 @@ export default async function HistorialPage() {
           <History className="h-8 w-8 text-celeste-light" />
           Historial
         </h1>
-        <p className="text-body">Revisá tu actividad, tu última antropometría y tus fotos de progreso.</p>
+        <p className="text-body">Revisá tu actividad, tus fotos de progreso y tu última antropometría.</p>
       </header>
 
       <CalendarioActividad hoyISO={calendario.hoyISO} dias={calendario.dias} />
-      <UltimaAntropometria resultado={ultimaAntropometria} />
       <FotosProgreso fotosIniciales={fotosProgreso} hoy={fechaISO(hoyArgentina())} />
+      <UltimaAntropometria resultado={ultimaAntropometria} />
     </main>
   );
 }

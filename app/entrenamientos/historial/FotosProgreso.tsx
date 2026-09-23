@@ -106,7 +106,7 @@ export function FotosProgreso({ fotosIniciales, hoy }: { fotosIniciales: FotoPro
         </p>
       </div>
 
-      <GuiaFotos abiertaInicial={fotos.length === 0} />
+      <GuiaFotos />
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

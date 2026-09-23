@@ -52,7 +52,7 @@ no se espera que todos lo usen.
   - Guía plegable "Cómo sacarte las fotos": 3 pasos con silueta + consejos
     (misma luz y lugar, celular a la altura de la cintura a ~2 m o que te la
     saque otra persona, ropa ajustada parecida, misma hora, cada 2 a 4
-    semanas). Abierta mientras no haya tomas.
+    semanas). Plegada por defecto.
   - Nueva toma: fecha + una tarjeta por pose con la silueta y "Subir foto"
     (cámara o galería). Si esa pose ya tiene foto ese día, confirma antes de
     reemplazar. Aviso de privacidad visible antes de subir: "Tus fotos las
