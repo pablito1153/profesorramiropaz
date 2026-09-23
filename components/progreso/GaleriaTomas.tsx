@@ -2,16 +2,15 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Loader2, Trash2 } from "lucide-react";
 import { POSES, fechaTomaLegible, type FotoProgreso, type TomaProgreso } from "@/lib/fotos-progreso";
-import { HojaInferior } from "@/components/HojaInferior";
 import { SiluetaPose } from "./SiluetaPose";
+import { VisorFoto } from "./VisorFoto";
 
 /**
  * Tomas de fotos de progreso, de la más reciente a la más vieja, con una
- * miniatura por pose. Tocar una la abre en grande. `onEliminar` sólo lo pasa
- * la pantalla del alumno: en la ficha del admin la galería es de sólo
- * lectura.
+ * miniatura por pose. Tocar una la abre a pantalla completa (`VisorFoto`).
+ * `onEliminar` sólo lo pasa la pantalla del alumno: en la ficha del admin la
+ * galería es de sólo lectura.
  *
  * Las imágenes van `unoptimized`: son URLs firmadas que vencen en una hora,
  * así que pasarlas por el optimizador sólo sumaría transformaciones (y
@@ -65,39 +64,19 @@ export function GaleriaTomas({
         ))}
       </ul>
 
-      <HojaInferior abierto={abierta !== null} etiqueta="Foto de progreso" onCerrar={() => setAbierta(null)}>
-        {abierta?.url && (
-          <div className="flex flex-col gap-4">
-            <div className="pr-10">
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-celeste-light">
-                {POSES.find((p) => p.pose === abierta.pose)?.etiqueta}
-              </p>
-              <p className="font-bold text-ink">{fechaTomaLegible(abierta.fecha)}</p>
-            </div>
-            <div className="relative mx-auto aspect-[3/4] w-full max-w-sm overflow-hidden rounded-lg bg-surface">
-              <Image src={abierta.url} alt="" fill unoptimized sizes="384px" className="object-contain" />
-            </div>
-            {onEliminar && (
-              <button
-                type="button"
-                onClick={() => {
-                  onEliminar(abierta);
-                  setAbierta(null);
-                }}
-                disabled={eliminandoId === abierta.id}
-                className="flex items-center justify-center gap-2 rounded-lg bg-surface px-4 py-3 text-sm font-bold text-danger transition-colors hover:bg-night disabled:opacity-50"
-              >
-                {eliminandoId === abierta.id ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Trash2 className="h-4 w-4" />
-                )}
-                Borrar esta foto
-              </button>
-            )}
-          </div>
-        )}
-      </HojaInferior>
+      <VisorFoto
+        foto={abierta}
+        onCerrar={() => setAbierta(null)}
+        eliminando={abierta ? eliminandoId === abierta.id : false}
+        onEliminar={
+          onEliminar
+            ? (foto) => {
+                setAbierta(null);
+                onEliminar(foto);
+              }
+            : undefined
+        }
+      />
     </>
   );
 }

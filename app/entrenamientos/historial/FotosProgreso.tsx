@@ -11,6 +11,7 @@ import { useConfirm } from "@/components/useConfirm";
 import { SuccessToast } from "@/components/SuccessToast";
 import { SiluetaPose } from "@/components/progreso/SiluetaPose";
 import { GaleriaTomas } from "@/components/progreso/GaleriaTomas";
+import { VisorFoto } from "@/components/progreso/VisorFoto";
 import { ComparadorTomas } from "@/components/progreso/ComparadorTomas";
 import { eliminarFotoProgresoAction, subirFotoProgresoAction } from "./actions";
 import { GuiaFotos } from "./GuiaFotos";
@@ -27,6 +28,7 @@ export function FotosProgreso({ fotosIniciales, hoy }: { fotosIniciales: FotoPro
   const [eliminandoId, setEliminandoId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ titulo: string; descripcion: string } | null>(null);
+  const [ampliada, setAmpliada] = useState<FotoProgreso | null>(null);
   const inputs = useRef<Partial<Record<Pose, HTMLInputElement | null>>>({});
   const { confirm, dialog } = useConfirm();
 
@@ -139,7 +141,14 @@ export function FotosProgreso({ fotosIniciales, hoy }: { fotosIniciales: FotoPro
               <div key={pose} className="flex flex-col gap-2">
                 <div className="relative flex aspect-[3/4] items-center justify-center overflow-hidden rounded-lg border border-dashed border-surface-high text-muted/40">
                   {actual?.url ? (
-                    <Image src={actual.url} alt="" fill unoptimized sizes="33vw" className="object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setAmpliada(actual)}
+                      aria-label={`Ver en grande la foto de ${etiqueta.toLowerCase()}`}
+                      className="absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light"
+                    >
+                      <Image src={actual.url} alt="" fill unoptimized sizes="33vw" className="object-cover" />
+                    </button>
                   ) : (
                     <SiluetaPose pose={pose} className="h-4/5 w-full" />
                   )}
@@ -196,6 +205,15 @@ export function FotosProgreso({ fotosIniciales, hoy }: { fotosIniciales: FotoPro
       <AnimatePresence>
         {toast && <SuccessToast titulo={toast.titulo} descripcion={toast.descripcion} onClose={() => setToast(null)} />}
       </AnimatePresence>
+      <VisorFoto
+        foto={ampliada}
+        onCerrar={() => setAmpliada(null)}
+        eliminando={ampliada ? eliminandoId === ampliada.id : false}
+        onEliminar={(foto) => {
+          setAmpliada(null);
+          void eliminar(foto);
+        }}
+      />
       {dialog}
     </section>
   );

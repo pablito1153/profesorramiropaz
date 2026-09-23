@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { POSES, fechaTomaCorta, type Pose, type TomaProgreso } from "@/lib/fotos-progreso";
+import { POSES, fechaTomaCorta, type FotoProgreso, type Pose, type TomaProgreso } from "@/lib/fotos-progreso";
 import { SiluetaPose } from "./SiluetaPose";
+import { VisorFoto } from "./VisorFoto";
 
 /**
  * Dos tomas lado a lado, en la misma pose. Arranca comparando la primera
@@ -15,6 +16,7 @@ export function ComparadorTomas({ tomas }: { tomas: TomaProgreso[] }) {
   const [fechaAntes, setFechaAntes] = useState(tomas.at(-1)?.fecha ?? "");
   const [fechaDespues, setFechaDespues] = useState(tomas[0]?.fecha ?? "");
   const [pose, setPose] = useState<Pose>("frente");
+  const [ampliada, setAmpliada] = useState<FotoProgreso | null>(null);
 
   if (tomas.length < 2) return null;
 
@@ -66,7 +68,14 @@ export function ComparadorTomas({ tomas }: { tomas: TomaProgreso[] }) {
               </select>
               <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-surface-high">
                 {foto?.url ? (
-                  <Image src={foto.url} alt="" fill unoptimized sizes="50vw" className="object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setAmpliada(foto)}
+                    aria-label={`Ver en grande la foto del ${fechaTomaCorta(toma.fecha)}`}
+                    className="absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light"
+                  >
+                    <Image src={foto.url} alt="" fill unoptimized sizes="50vw" className="object-cover" />
+                  </button>
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-2 p-3 text-center text-muted/40">
                     <SiluetaPose pose={pose} className="h-1/2 w-full" />
@@ -78,6 +87,7 @@ export function ComparadorTomas({ tomas }: { tomas: TomaProgreso[] }) {
           );
         })}
       </div>
+      <VisorFoto foto={ampliada} onCerrar={() => setAmpliada(null)} />
     </div>
   );
 }
