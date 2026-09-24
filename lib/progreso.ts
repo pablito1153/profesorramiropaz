@@ -143,7 +143,11 @@ export type MarcaEjercicio = {
 export function marcasPorEjercicio(historial: EjercicioDeHistorial[]): MarcaEjercicio[] {
   const marcas: MarcaEjercicio[] = [];
   for (const ejercicio of historial) {
-    const conPeso = ejercicio.sesiones
+    // Llegan de la más reciente a la más vieja y la fecha no tiene hora: se
+    // invierten antes de ordenar para que, con dos sesiones el mismo día, la
+    // última del arreglo siga siendo la más nueva (el sort es estable).
+    const conPeso = [...ejercicio.sesiones]
+      .reverse()
       .map((sesion) => ({ fecha: sesion.fecha, mejor: mejorPeso(sesion.series) }))
       .filter((s): s is { fecha: string; mejor: number } => s.mejor !== null)
       .sort((a, b) => a.fecha.localeCompare(b.fecha));

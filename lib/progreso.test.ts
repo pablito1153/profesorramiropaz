@@ -116,4 +116,18 @@ describe("marcasPorEjercicio", () => {
       },
     ]);
   });
+
+  it("con dos sesiones el mismo día, la última es la más nueva", () => {
+    const [marca] = marcasPorEjercicio([
+      {
+        ejercicioId: "sentadilla",
+        nombre: "Sentadilla",
+        sesiones: [
+          { fecha: "2026-09-24", series: [serie(1, 45)] },
+          { fecha: "2026-09-24", series: [serie(1, 40)] },
+        ],
+      },
+    ]);
+    expect(marca).toMatchObject({ mejorPeso: 45, ultimoPeso: 45, fechaMejor: "2026-09-24", veces: 2 });
+  });
 });

@@ -46,8 +46,11 @@ export function TablaSeriesEjercicio({
 
   const pesoAnteriorDe = (numeroSerie: number) => {
     const series = ultimoRegistro?.series ?? [];
+    const misma = series.find((s) => s.numeroSerie === numeroSerie);
+    // Si esa serie existió pero sin kilos, no se inventa uno: queda vacía como la última vez.
+    if (misma) return misma.peso;
     // Si hoy hay más series que la última vez, la de más va con el último peso que cargó.
-    return series.find((s) => s.numeroSerie === numeroSerie)?.peso ?? [...series].reverse().find((s) => s.peso !== null)?.peso ?? null;
+    return [...series].reverse().find((s) => s.peso !== null)?.peso ?? null;
   };
   const hayPesosAnteriores = !ejercicio.sinPeso && (ultimoRegistro?.series ?? []).some((s) => s.peso !== null && s.peso > 0);
 
