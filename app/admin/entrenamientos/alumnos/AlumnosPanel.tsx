@@ -10,6 +10,7 @@ import {
   listarUltimaActividadAction,
 } from "./actions";
 import { FormAltaAlumno } from "./FormAltaAlumno";
+import type { Admin } from "@/lib/admin-auth";
 import { FiltrosAlumnos } from "./FiltrosAlumnos";
 import { TablaAlumnos } from "./TablaAlumnos";
 import {
@@ -30,7 +31,7 @@ import {
  * una columna con el alta arriba, que es la vista que ya existía en mobile.
  * Ver el spec 2026-08-12-panel-alumnos-desktop-design.md.
  */
-export function AlumnosPanel() {
+export function AlumnosPanel({ admins, adminActualId }: { admins: Admin[]; adminActualId: string }) {
   const [alumnos, setAlumnos] = useState<Alumno[] | null>(null);
   const [ultimaActividad, setUltimaActividad] = useState<Record<string, string>>({});
   const [busqueda, setBusqueda] = useState("");
@@ -101,7 +102,7 @@ export function AlumnosPanel() {
       {/* El alta va primero en el DOM para que en mobile quede arriba, como
           estaba; en desktop la grilla la manda a la segunda columna. */}
       <div className="lg:sticky lg:top-8 lg:order-2">
-        <FormAltaAlumno onAlumnoCreado={recargar} />
+        <FormAltaAlumno onAlumnoCreado={recargar} admins={admins} adminActualId={adminActualId} />
       </div>
 
       <section className="flex flex-col gap-4 rounded-lg bg-surface p-5 lg:order-1">

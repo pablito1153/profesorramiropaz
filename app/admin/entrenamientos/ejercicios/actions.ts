@@ -7,6 +7,7 @@ import {
   agregarMediaYoutube,
   alternarFavorito,
   crearEjercicio,
+  editarComentarioDefault,
   editarEjercicio,
   eliminarEjercicio,
   eliminarMedia,
@@ -74,6 +75,17 @@ export async function editarEjercicioAction(
   if (!limpio) return { ok: false, error: "El nombre no puede estar vacío." };
 
   const resultado = await editarEjercicio(id, limpio, categoriaId || null);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath("/admin/entrenamientos/ejercicios");
+  revalidatePath("/admin/entrenamientos");
+  return { ok: true };
+}
+
+export async function editarComentarioDefaultAction(id: string, comentario: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+
+  const resultado = await editarComentarioDefault(id, comentario.trim() || null);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/ejercicios");

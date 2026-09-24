@@ -1,6 +1,15 @@
 import type { BloquePlanificado, MediaEjercicio } from "@/lib/rutinas";
 import { nombreParaBloqueNuevo as nombreParaBloqueNuevoFijo } from "@/lib/bloque-nombres";
-import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
+import { parsearRepeticiones, type TipoMedida, type UnidadTiempo } from "@/lib/repeticiones";
+import {
+  AMRAP_MINUTOS_POR_DEFECTO,
+  CONFIG_NORMAL,
+  EMOM_VUELTAS_POR_DEFECTO,
+  esCronometrada,
+  normalizarConfig,
+  type ConfigModalidad,
+  type Modalidad,
+} from "@/lib/bloques-cronometrados";
 import type { EjercicioPlantilla, Plantilla } from "@/lib/plantillas-admin";
 import type { EjercicioPlantillaDia, PlantillaDia } from "@/lib/plantillas-dia-admin";
 
@@ -10,6 +19,8 @@ export type Ejercicio = {
   categoria: string | null;
   favorito: boolean;
   media: MediaEjercicio[];
+  /** Lo que el profe repite siempre para este ejercicio; se copia a `observaciones` al agregarlo a un día (ver `nuevoDesdeCatalogo` en `EditorBloques`). */
+  comentarioDefault: string | null;
 };
 
 /**
@@ -50,8 +61,60 @@ export type BloqueBorrador = {
   id: string | null;
   clave: string;
   nombre: string;
+  /** "normal", "amrap" o "emom", con sus parámetros (ver lib/bloques-cronometrados.ts). */
+  modalidad: Modalidad;
+  duracionSegundos: number | null;
+  vueltas: number | null;
   ejercicios: EjercicioBorrador[];
 };
+
+/**
+ * Un ejercicio dentro de un bloque cronometrado es UNA serie con UN valor y
+ * sin "al fallo"; en AMRAP además no hay agrupados (en EMOM, agrupado quiere
+ * decir "mismo minuto"). Es la misma normalización que hace el RPC al
+ * guardar, aplicada antes para que el constructor y la vista previa muestren
+ * exactamente lo que se va a guardar.
+ */
+export function ejercicioParaModalidad<T extends EjercicioBorrador>(ejercicio: T, modalidad: Modalidad): T {
+  if (!esCronometrada(modalidad)) return ejercicio;
+  const primero = parsearRepeticiones(ejercicio.repeticiones)[0] ?? 0;
+  return {
+    ...ejercicio,
+    series: 1,
+    repeticiones: String(primero > 0 ? primero : REPETICIONES_POR_DEFECTO),
+    alFallo: false,
+    agrupadoConAnterior: modalidad === "amrap" ? false : ejercicio.agrupadoConAnterior,
+  };
+}
+
+/**
+ * Cambia la modalidad de un bloque. Al pasar a AMRAP/EMOM arranca con valores
+ * razonables (12 minutos, 4 vueltas) y adapta sus ejercicios. Volver a
+ * "normal" no les devuelve las series que tenían: el profe las ajusta como
+ * siempre.
+ */
+export function conModalidad(bloque: BloqueBorrador, modalidad: Modalidad): BloqueBorrador {
+  const config = normalizarConfig({
+    modalidad,
+    duracionSegundos: bloque.duracionSegundos ?? AMRAP_MINUTOS_POR_DEFECTO * 60,
+    vueltas: bloque.vueltas ?? EMOM_VUELTAS_POR_DEFECTO,
+  });
+  return {
+    ...bloque,
+    ...config,
+    ejercicios: bloque.ejercicios.map((e) => ejercicioParaModalidad(e, modalidad)),
+  };
+}
+
+/** Un bloque nuevo del borrador: siempre arranca normal, la modalidad se elige después. */
+export function nuevoBloque(nombre: string, ejercicios: EjercicioBorrador[] = []): BloqueBorrador {
+  return { id: null, clave: nuevaClave("bloque"), nombre, ...CONFIG_NORMAL, ejercicios };
+}
+
+/** La parte de modalidad de un bloque, lista para validar o mandar. */
+export function configDeBloque(bloque: Pick<BloqueBorrador, "modalidad" | "duracionSegundos" | "vueltas">): ConfigModalidad {
+  return normalizarConfig({ modalidad: bloque.modalidad, duracionSegundos: bloque.duracionSegundos, vueltas: bloque.vueltas });
+}
 
 export const SERIES_POR_DEFECTO = 4;
 export const REPETICIONES_POR_DEFECTO = "10";
@@ -77,6 +140,7 @@ export function bloquesDesdePlan(bloques: BloquePlanificado[]): BloqueBorrador[]
       id: b.id,
       clave: b.id,
       nombre: b.nombre,
+      ...configDeBloque(b),
       ejercicios: b.ejercicios
         .slice()
         .sort((a, c) => a.orden - c.orden)
@@ -131,6 +195,7 @@ export function bloquesDesdePlantilla(plantilla: Plantilla): BloqueBorrador[] {
       id: null,
       clave: nuevaClave("bloque"),
       nombre: plantilla.nombre,
+      ...configDeBloque(plantilla),
       ejercicios: plantilla.ejercicios.map(ejercicioDesdePlantilla),
     },
   ];
@@ -142,6 +207,7 @@ export function bloquesDesdePlantillaDia(plantilla: PlantillaDia): BloqueBorrado
     id: null,
     clave: nuevaClave("bloque"),
     nombre: b.nombre,
+    ...configDeBloque(b),
     ejercicios: b.ejercicios.map(ejercicioDesdePlantilla),
   }));
 }
@@ -180,7 +246,8 @@ export function bloquesParaVistaPrevia(bloques: BloqueBorrador[]): BloquePlanifi
     id: bloque.id ?? bloque.clave,
     nombre: bloque.nombre,
     orden: indiceBloque + 1,
-    ejercicios: bloque.ejercicios.map((e, indice) => ({
+    ...configDeBloque(bloque),
+    ejercicios: bloque.ejercicios.map((original) => ejercicioParaModalidad(original, bloque.modalidad)).map((e, indice) => ({
       id: e.id ?? e.clave,
       ejercicioId: e.ejercicioId,
       nombre: e.nombre,
@@ -208,7 +275,8 @@ export function serializarBorrador(bloques: BloqueBorrador[]) {
   return bloques.map((b) => ({
     id: b.id,
     nombre: b.nombre,
-    ejercicios: b.ejercicios.map((e) => ({
+    ...configDeBloque(b),
+    ejercicios: b.ejercicios.map((original) => ejercicioParaModalidad(original, b.modalidad)).map((e) => ({
       id: e.id,
       ejercicioId: e.ejercicioId,
       series: e.series,

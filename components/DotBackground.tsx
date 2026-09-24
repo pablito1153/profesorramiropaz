@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 
 const GRID = 22;
 const PHASE = GRID / 2; // los puntos del CSS quedan centrados en cada celda
@@ -17,6 +18,14 @@ const PEAK_EXTRA_ALPHA = 0.44;
 
 const TRAIL_HALF_LIFE_MS = 260; // cuánto tarda la estela en volver a la normalidad
 const TRAIL_EPS = 0.02;
+
+type TemaFondo = "rojo" | "verde" | "celeste";
+
+const COLOR_PUNTOS: Record<TemaFondo, string> = {
+  rojo: "201, 23, 37",
+  verde: "63, 107, 76",
+  celeste: "58, 124, 165",
+};
 
 /**
  * Fondo de puntos fijo. La grilla en sí vive en CSS (background-image),
@@ -38,6 +47,17 @@ const TRAIL_EPS = 0.02;
  */
 export function DotBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pathname = usePathname();
+  const tema: TemaFondo = pathname.startsWith("/nutricion")
+    ? "verde"
+    : pathname.startsWith("/entrenamientos/historial")
+      ? "celeste"
+      : "rojo";
+  // Ref (no estado): el color lo lee `draw` en cada frame del rAF, que vive
+  // en un efecto montado una sola vez — sin esto, cambiar de sección no
+  // podría avisarle al loop ya corriendo sin reiniciar todo el canvas.
+  const temaRef = useRef<TemaFondo>(tema);
+  const requestDrawRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -73,6 +93,7 @@ export function DotBackground() {
       running = true;
       raf = requestAnimationFrame(draw);
     }
+    requestDrawRef.current = requestDraw;
 
     function resize() {
       cssW = window.innerWidth;
@@ -174,7 +195,7 @@ export function DotBackground() {
 
           ctx!.beginPath();
           ctx!.arc(px, py, radius, 0, Math.PI * 2);
-          ctx!.fillStyle = `rgba(201, 23, 37, ${alpha})`;
+          ctx!.fillStyle = `rgba(${COLOR_PUNTOS[temaRef.current]}, ${alpha})`;
           ctx!.fill();
         }
       }
@@ -199,8 +220,19 @@ export function DotBackground() {
     };
   }, []);
 
+  // Si el mouse está quieto al navegar, el rAF ya se apagó (`running` en
+  // false) y el último frame pintado se queda con el color de la sección
+  // anterior hasta el próximo movimiento. Fuerza un redibujado acá.
+  useEffect(() => {
+    temaRef.current = tema;
+    requestDrawRef.current();
+  }, [tema]);
+
   return (
-    <div className="rain-bg" aria-hidden="true">
+    <div
+      className={`rain-bg ${tema === "verde" ? "rain-bg-verde" : tema === "celeste" ? "rain-bg-celeste" : ""}`}
+      aria-hidden="true"
+    >
       <canvas ref={canvasRef} className="rain-bg-hover" />
     </div>
   );

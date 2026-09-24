@@ -45,7 +45,7 @@ export function CarruselDemo({
             onAmpliar(m, e.currentTarget);
           }}
           aria-label={`Ver ${nombreEjercicio} a pantalla completa`}
-          className="hover-media relative aspect-video w-full shrink-0 snap-center overflow-hidden rounded-md bg-surface"
+          className="hover-media relative aspect-video w-full shrink-0 snap-center overflow-hidden rounded-lg bg-surface ring-1 ring-inset ring-ink/10"
         >
           {m.tipo === "imagen" ? (
             <Image
@@ -65,8 +65,10 @@ export function CarruselDemo({
                 sizes="(min-width: 640px) 480px, 100vw"
                 className="object-cover"
               />
-              <span className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-night/70 text-ink">
-                <Play className="h-4 w-4" fill="currentColor" />
+              {/* Degradé abajo para que el botón se lea sobre cualquier miniatura. */}
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-night/70 to-transparent" />
+              <span className="absolute bottom-2.5 right-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-blue text-ink shadow-[0_8px_24px_-8px_rgb(201_23_37_/_60%)] ring-2 ring-ink/20 backdrop-blur-sm">
+                <Play className="ml-0.5 h-4 w-4" fill="currentColor" />
               </span>
             </>
           )}

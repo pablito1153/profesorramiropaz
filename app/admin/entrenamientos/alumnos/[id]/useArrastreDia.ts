@@ -20,6 +20,10 @@ export type Fantasma = {
 
 type Destino = { semana: number; posicion: number };
 
+function mismoDestino(a: Destino | null, b: Destino | null): boolean {
+  return a === b || Boolean(a && b && a.semana === b.semana && a.posicion === b.posicion);
+}
+
 /**
  * Índice donde caería el día dentro de una semana. La grilla es de 5 columnas
  * y casi siempre una sola fila, pero se compara contra el borde inferior de
@@ -79,6 +83,8 @@ export function useArrastreDia({
   const [destinoInvalido, setDestinoInvalido] = useState(false);
   const pendiente = useRef<Pendiente | null>(null);
   const activo = useRef<Fantasma | null>(null);
+  const fantasmaRef = useRef<HTMLDivElement>(null);
+  const ultimoDestino = useRef<Destino | null>(null);
   const callbacks = useRef({ onPreview, onSoltar, onCancelar });
 
   useEffect(() => {
@@ -89,6 +95,7 @@ export function useArrastreDia({
     if (pendiente.current?.temporizador) window.clearTimeout(pendiente.current.temporizador);
     pendiente.current = null;
     activo.current = null;
+    ultimoDestino.current = null;
     setFantasma(null);
     setDestinoInvalido(false);
     document.body.style.removeProperty("user-select");
@@ -114,6 +121,18 @@ export function useArrastreDia({
 
   const arrastrando = fantasma !== null;
 
+  const posicionarFantasma = useCallback((a: Fantasma) => {
+    if (!fantasmaRef.current) return;
+    fantasmaRef.current.style.transform = `translate3d(${a.x - a.offsetX}px, ${a.y - a.offsetY}px, 0)`;
+  }, []);
+
+  const previsualizarDestino = useCallback((a: Fantasma, x: number, y: number) => {
+    const destino = resolverDestino(x, y);
+    if (!destino || mismoDestino(destino, ultimoDestino.current)) return;
+    ultimoDestino.current = destino;
+    setDestinoInvalido(!callbacks.current.onPreview(a.diaId, destino.semana, destino.posicion));
+  }, []);
+
   /** Empuja la ventana mientras el puntero se mantiene cerca de los bordes. */
   useEffect(() => {
     if (!arrastrando) return;
@@ -128,12 +147,13 @@ export function useArrastreDia({
         } else if (desdeAbajo < MARGEN_AUTOSCROLL) {
           window.scrollBy(0, VELOCIDAD_AUTOSCROLL * (1 - desdeAbajo / MARGEN_AUTOSCROLL));
         }
+        previsualizarDestino(a, a.x, a.y);
       }
       cuadro = requestAnimationFrame(paso);
     }
     cuadro = requestAnimationFrame(paso);
     return () => cancelAnimationFrame(cuadro);
-  }, [arrastrando]);
+  }, [arrastrando, previsualizarDestino]);
 
   useEffect(() => {
     function alMover(e: PointerEvent) {
@@ -156,14 +176,12 @@ export function useArrastreDia({
 
       const siguiente: Fantasma = { ...a, x: e.clientX, y: e.clientY };
       activo.current = siguiente;
-      setFantasma(siguiente);
+      posicionarFantasma(siguiente);
 
       // Sin semana bajo el cursor (los espacios entre contenedores) el día se
       // queda donde está, sin marcar nada: no es un destino rechazado, es que
       // todavía no hay destino.
-      const destino = resolverDestino(e.clientX, e.clientY);
-      if (!destino) return;
-      setDestinoInvalido(!callbacks.current.onPreview(a.diaId, destino.semana, destino.posicion));
+      previsualizarDestino(siguiente, e.clientX, e.clientY);
     }
 
     function alSoltarPuntero() {
@@ -205,7 +223,7 @@ export function useArrastreDia({
       window.removeEventListener("pointercancel", alCancelar);
       window.removeEventListener("keydown", alTeclear);
     };
-  }, [arrancar, limpiar]);
+  }, [arrancar, limpiar, posicionarFantasma, previsualizarDestino]);
 
   /** Se engancha al `onPointerDown` del casillero del día. */
   const alPresionar = useCallback(
@@ -236,5 +254,5 @@ export function useArrastreDia({
     [arrancar],
   );
 
-  return { fantasma, destinoInvalido, alPresionar };
+  return { fantasma, fantasmaRef, destinoInvalido, alPresionar };
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Smartphone, X } from "lucide-react";
 import type { BloquePlanificado } from "@/lib/rutinas";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { RegistrarEntrenamiento } from "@/app/entrenamientos/RegistrarEntrenamiento";
 import { conMediaDelCatalogo, type Ejercicio } from "./tipos";
 
@@ -52,7 +53,7 @@ export function ModalVistaPreviaDia({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: MOTION_DURATION.overlay }}
           role="dialog"
           aria-modal="true"
           aria-label={`Vista previa de ${titulo}`}
@@ -63,7 +64,7 @@ export function ModalVistaPreviaDia({
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
             // Alto fijo, no `max-h`: con un máximo, el modal crece y se achica
             // cada vez que se abre o cierra un bloque, y la tarjeta salta bajo

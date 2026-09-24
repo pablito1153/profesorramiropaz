@@ -65,6 +65,13 @@ function resolverDestino(x: number, y: number, altoHueco: number): Destino | nul
   return null;
 }
 
+function mismoDestino(a: Destino | null, b: Destino | null): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.tipo !== b.tipo) return false;
+  if (a.tipo !== "posicion" || b.tipo !== "posicion") return true;
+  return a.bloque === b.bloque && a.indice === b.indice;
+}
+
 type Pendiente = {
   origen: "cajon" | "rutina";
   ejercicio: EjercicioBorrador;
@@ -80,6 +87,7 @@ export function useArrastre(onSoltar: (arrastre: Arrastre, destino: Destino | nu
   const [arrastre, setArrastre] = useState<Arrastre | null>(null);
   const pendiente = useRef<Pendiente | null>(null);
   const activo = useRef<Arrastre | null>(null);
+  const fantasmaRef = useRef<HTMLDivElement>(null);
   const alSoltar = useRef(onSoltar);
 
   useEffect(() => {
@@ -117,6 +125,11 @@ export function useArrastre(onSoltar: (arrastre: Arrastre, destino: Destino | nu
 
   const arrastrando = arrastre !== null;
 
+  const posicionarFantasma = useCallback((a: Arrastre) => {
+    if (!fantasmaRef.current) return;
+    fantasmaRef.current.style.transform = `translate3d(${a.x - a.offsetX}px, ${a.y - a.offsetY}px, 0)`;
+  }, []);
+
   /** Empuja la ventana mientras el puntero se mantiene cerca de los bordes. */
   useEffect(() => {
     if (!arrastrando) return;
@@ -130,6 +143,12 @@ export function useArrastre(onSoltar: (arrastre: Arrastre, destino: Destino | nu
           window.scrollBy(0, -VELOCIDAD_AUTOSCROLL * (1 - desdeArriba / MARGEN_AUTOSCROLL));
         } else if (desdeAbajo < MARGEN_AUTOSCROLL) {
           window.scrollBy(0, VELOCIDAD_AUTOSCROLL * (1 - desdeAbajo / MARGEN_AUTOSCROLL));
+        }
+        const destino = resolverDestino(a.x, a.y, a.alto) ?? a.destino;
+        if (!mismoDestino(a.destino, destino)) {
+          const siguiente = { ...a, destino };
+          activo.current = siguiente;
+          setArrastre(siguiente);
         }
       }
       cuadro = requestAnimationFrame(paso);
@@ -161,7 +180,10 @@ export function useArrastre(onSoltar: (arrastre: Arrastre, destino: Destino | nu
       // hueco no parpadea al pasar por los espacios entre contenedores.
       const siguiente: Arrastre = { ...a, x: e.clientX, y: e.clientY, destino: destino ?? a.destino };
       activo.current = siguiente;
-      setArrastre(siguiente);
+      posicionarFantasma(siguiente);
+      // La posición visual se escribe directo en el nodo. React sólo vuelve a
+      // renderizar cuando cambia el hueco de destino, que sí modifica la lista.
+      if (!mismoDestino(a.destino, siguiente.destino)) setArrastre(siguiente);
     }
 
     function alSoltarPuntero() {
@@ -188,7 +210,7 @@ export function useArrastre(onSoltar: (arrastre: Arrastre, destino: Destino | nu
       window.removeEventListener("pointercancel", alCancelar);
       window.removeEventListener("keydown", alTeclear);
     };
-  }, [arrancar, limpiar]);
+  }, [arrancar, limpiar, posicionarFantasma]);
 
   /** Se engancha al `onPointerDown` de la tarjeta entera. */
   const alPresionar = useCallback(
@@ -227,5 +249,5 @@ export function useArrastre(onSoltar: (arrastre: Arrastre, destino: Destino | nu
     [arrancar],
   );
 
-  return { arrastre, alPresionar, cancelar: limpiar };
+  return { arrastre, fantasmaRef, alPresionar, cancelar: limpiar };
 }

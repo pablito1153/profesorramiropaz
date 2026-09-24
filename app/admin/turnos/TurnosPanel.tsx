@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -116,10 +116,10 @@ function HistorialItem({ turno }: { turno: Turno }) {
   );
 }
 
-export function TurnosPanel() {
+export function TurnosPanel({ turnosIniciales }: { turnosIniciales: Turno[] }) {
   const { confirm, dialog } = useConfirm();
-  const [turnos, setTurnos] = useState<Turno[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const [turnos, setTurnos] = useState<Turno[]>(turnosIniciales);
+  const [cargando, setCargando] = useState(false);
 
   // Calendario de días de atención
   const [mesActual, setMesActual] = useState(() => {
@@ -156,10 +156,6 @@ export function TurnosPanel() {
       setCargando(false);
     }
   }
-
-  useEffect(() => {
-    cargar();
-  }, []);
 
   const reservados = useMemo(() => turnos.filter((t) => t.estado === "reservado"), [turnos]);
   const disponibles = useMemo(() => turnos.filter((t) => t.estado === "disponible").length, [turnos]);
@@ -459,7 +455,7 @@ export function TurnosPanel() {
             whileTap={{ scale: 0.98 }}
             onClick={generarBloque}
             disabled={generando || diasSeleccionados.size === 0}
-            className="flex items-center justify-center gap-2 rounded-full bg-blue py-3 font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5"
+            className="flex items-center justify-center gap-2 rounded-full bg-blue py-3 font-extrabold text-ink transition-[transform,background-color,color,box-shadow,opacity] duration-200 disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 enabled:active:scale-[0.98]"
           >
             {generando ? <Loader2 className="h-5 w-5 animate-spin" /> : <CalendarPlus className="h-5 w-5" />}
             {diasSeleccionados.size > 0
@@ -569,7 +565,7 @@ export function TurnosPanel() {
             whileTap={{ scale: 0.98 }}
             onClick={() => buscarHistorial()}
             disabled={cargandoHistorial || !historialDesde || !historialHasta}
-            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-blue py-2.5 text-sm font-extrabold text-ink transition-all disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue"
+            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-blue py-2.5 text-sm font-extrabold text-ink transition-[transform,background-color,color,box-shadow,opacity] duration-200 disabled:cursor-not-allowed disabled:bg-surface-high disabled:text-muted enabled:glow-blue enabled:active:scale-[0.98]"
           >
             {cargandoHistorial ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             Buscar

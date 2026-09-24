@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import { BUCKET_NUTRICION, type EstadoReceta } from "@/lib/nutricion";
 import { createClient } from "@/lib/supabase/server";
+import { leerIngredientesFormulario } from "@/lib/ingredientes";
 
 export type ResultadoReceta =
   | { ok: true; id?: string; aviso?: string }
@@ -64,16 +65,28 @@ export async function guardarRecetaAction(formData: FormData): Promise<Resultado
   const objetivoIds = leerLista(formData, "objetivos").filter((valor) => UUID.test(valor));
   const categoriaIds = leerLista(formData, "categorias").filter((valor) => UUID.test(valor));
   const etiquetaIds = leerLista(formData, "etiquetas").filter((valor) => UUID.test(valor));
-  const ingredientes = leerLista(formData, "ingredientes");
+  let ingredientesCrudos: unknown = [];
+  try {
+    ingredientesCrudos = JSON.parse(String(formData.get("ingredientes") ?? "[]"));
+  } catch {
+    ingredientesCrudos = [];
+  }
+  const lecturaIngredientes = leerIngredientesFormulario(ingredientesCrudos);
   const pasos = leerLista(formData, "pasos");
+  const videoUrl = String(formData.get("videoUrl") ?? "").trim() || null;
 
   if (nombre.length < 3) return { ok: false, error: "El nombre debe tener al menos 3 caracteres." };
   if (descripcion.length < 10) return { ok: false, error: "Agregá una descripción un poco más completa." };
   if (!(["borrador", "publicada"] as string[]).includes(estado)) {
     return { ok: false, error: "El estado no es válido." };
   }
+  if (videoUrl && !/^https?:\/\//i.test(videoUrl)) {
+    return { ok: false, error: "El link del video tiene que empezar con http:// o https://" };
+  }
   if (objetivoIds.length === 0) return { ok: false, error: "Elegí al menos un objetivo." };
   if (categoriaIds.length === 0) return { ok: false, error: "Elegí al menos una categoría." };
+  if (!lecturaIngredientes.ok) return { ok: false, error: lecturaIngredientes.error };
+  const ingredientes = lecturaIngredientes.ingredientes;
   if (ingredientes.length === 0) return { ok: false, error: "Agregá al menos un ingrediente." };
   if (pasos.length === 0) return { ok: false, error: "Agregá al menos un paso de preparación." };
 
@@ -126,6 +139,7 @@ export async function guardarRecetaAction(formData: FormData): Promise<Resultado
     p_nombre: nombre,
     p_descripcion: descripcion,
     p_imagen_path: imagenPath,
+    p_video_url: videoUrl,
     p_estado: estado,
     p_objetivo_ids: objetivoIds,
     p_categoria_ids: categoriaIds,
@@ -147,7 +161,25 @@ export async function guardarRecetaAction(formData: FormData): Promise<Resultado
     await supabase.storage.from(BUCKET_NUTRICION).remove([imagenAnterior]);
   }
 
+  // Viene de "Formalizar" una sugerencia (ver FormularioReceta): la receta ya
+  // se creó bien, así que un fallo acá no debería impedir terminar el
+  // guardado — a lo sumo la sugerencia queda pendiente y se puede formalizar
+  // de nuevo (el segundo intento crearía una receta duplicada, pero eso el
+  // admin lo nota enseguida en la biblioteca).
+  const sugerenciaId = String(formData.get("sugerenciaId") ?? "").trim();
+  if (sugerenciaId && UUID.test(sugerenciaId)) {
+    const { error: errorSugerencia } = await supabase
+      .from("nutricion_sugerencias")
+      .update({ estado: "aceptada", receta_id: id, revisada_en: new Date().toISOString() })
+      .eq("id", sugerenciaId)
+      .eq("estado", "pendiente");
+    if (errorSugerencia) {
+      console.error("[nutricion] marcar sugerencia aceptada:", errorSugerencia.message);
+    }
+  }
+
   revalidarNutricion();
+  revalidatePath("/admin/nutricion/sugerencias");
   return { ok: true, id };
 }
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 import { BackButton } from "@/components/BackButton";
 import { DotBackground } from "@/components/DotBackground";
+import { MotionProvider } from "@/components/MotionProvider";
 import { PageTransitionLoader } from "@/components/PageTransitionLoader";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { anioActual } from "@/lib/fecha";
@@ -64,10 +65,11 @@ export default function RootLayout({
       className={`${bebasNeue.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <DotBackground />
-        <PageTransitionLoader />
-        <ServiceWorkerRegister />
-        {children}
+        <MotionProvider>
+          <DotBackground />
+          <PageTransitionLoader />
+          <ServiceWorkerRegister />
+          {children}
         {/* El botón de volver y el footer son dos elementos separados pero
             comparten fondo y borde: juntos forman la banda que cierra la
             página. El fondo es el mismo del navegador lateral del panel, que
@@ -77,8 +79,8 @@ export default function RootLayout({
             El botón trae su propio `mt-auto`, así que es lo que empuja este
             bloque final abajo de todo cuando el contenido no llena la
             pantalla. */}
-        <BackButton />
-        <footer
+          <BackButton />
+          <footer
           data-site-footer
           className="border-t border-surface-high bg-surface/60 px-4 py-5 text-xs text-muted"
         >
@@ -116,8 +118,9 @@ export default function RootLayout({
               </a>
             </p>
           </div>
-        </footer>
-        <Analytics />
+          </footer>
+          <Analytics />
+        </MotionProvider>
       </body>
     </html>
   );

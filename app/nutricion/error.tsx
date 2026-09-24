@@ -13,7 +13,7 @@ export default function ErrorNutricion({ unstable_retry }: { unstable_retry: () 
       <button
         type="button"
         onClick={unstable_retry}
-        className="glow-blue flex items-center gap-2 rounded-full bg-blue px-5 py-3 font-bold text-ink transition-transform hover:-translate-y-0.5"
+        className="glow-verde flex items-center gap-2 rounded-full bg-verde px-5 py-3 font-bold text-ink transition-transform hover:-translate-y-0.5"
       >
         <RefreshCw className="h-4 w-4" />
         Reintentar

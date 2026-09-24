@@ -1,95 +1,173 @@
 import { describe, expect, it } from "vitest";
 import {
-  borrarMensualidad,
-  calcularAjusteMensualidad,
+  actualizarIngresoExtra,
+  actualizarMontoCuota,
+  calcularAjusteCuota,
   calcularHistorialFinanciero,
   calcularResumen,
-  cambiarEstadoPago,
-  claveMesFinanzas,
-  contarAlumnosRegularesDelMes,
+  cambiarEstadoCuota,
+  cerrarCuotaVigente,
+  crearCuotaDePeriodo,
+  crearCuotaDelPeriodoActual,
+  eliminarIngresoExtra,
+  esMontoAtipico,
   listarEstadoDePagos,
-  listarIngresosExtraDelMes,
-  listarMensualidadesDelMes,
-  moverMensualidad,
+  listarIngresosExtraEntre,
+  montoDeReferencia,
   obtenerHistorialFinanciero,
   obtenerResumenFinanciero,
-  registrarIngresoExtra,
+  ordenarCuotas,
+  parsearMontoCuota,
+  rangoMes,
+  sincronizarCuotaConPeriodo,
+  ultimoMontoAlumno,
   ultimosMesesClaves,
-  upsertMensualidad,
+  validarIngresoExtra,
 } from "./finanzas";
 import type { ClienteFinanzas } from "./finanzas";
 
-/**
- * Fake mínimo de un cliente Supabase, en memoria, para testear las funciones
- * de `lib/finanzas.ts` sin pegarle a una base real. Solo implementa lo que
- * este módulo usa: `.from(tabla).select/eq/upsert/update/delete`. No es un
- * mock de toda la librería — es a propósito chico y tirable.
- */
-function crearClienteFalso(datosIniciales: {
-  finanzas_mensualidades?: Record<string, unknown>[];
-  finanzas_ingresos_extra?: Record<string, unknown>[];
-  alumnos?: Record<string, unknown>[];
-}): { cliente: ClienteFinanzas; tablas: Record<string, Record<string, unknown>[]> } {
-  const tablas: Record<string, Record<string, unknown>[]> = {
-    finanzas_mensualidades: [...(datosIniciales.finanzas_mensualidades ?? [])],
-    finanzas_ingresos_extra: [...(datosIniciales.finanzas_ingresos_extra ?? [])],
-    alumnos: [...(datosIniciales.alumnos ?? [])],
-  };
+type Fila = Record<string, unknown>;
+type Filtro = (fila: Fila) => boolean;
 
-  function coincide(fila: Record<string, unknown>, filtros: [string, unknown][]) {
-    return filtros.every(([campo, valor]) => fila[campo] === valor);
+/**
+ * Fake en memoria de un cliente Supabase, con lo que usa `lib/finanzas.ts`:
+ * select/insert/update/delete + eq/gt/gte/lt/in/is/not/order/limit/maybeSingle.
+ * Simula las dos reglas de la base que el código traduce a mensajes (clave
+ * única vieja y "pagada necesita monto"). NO simula los triggers: lo que
+ * hacen los triggers se probó contra Postgres al escribir la migración.
+ */
+function crearClienteFalso(
+  datos: { finanzas_mensualidades?: Fila[]; finanzas_ingresos_extra?: Fila[]; alumnos?: Fila[] },
+  opciones: { fallar?: string[] } = {},
+): { cliente: ClienteFinanzas; tablas: Record<string, Fila[]> } {
+  const tablas: Record<string, Fila[]> = {
+    finanzas_mensualidades: (datos.finanzas_mensualidades ?? []).map((f) => ({ vigente: true, fecha_pago: null, ...f })),
+    finanzas_ingresos_extra: [...(datos.finanzas_ingresos_extra ?? [])],
+    alumnos: [...(datos.alumnos ?? [])],
+  };
+  let secuencia = 0;
+
+  function violaReglas(nombre: string, fila: Fila, ignorarId?: unknown) {
+    if (nombre !== "finanzas_mensualidades") return null;
+    if (fila.estado_pago === "pagado" && !(((fila.monto as number | null) ?? 0) > 0)) return { code: "23514", message: "check" };
+    const duplicada = tablas[nombre].some(
+      (f) =>
+        f.id !== ignorarId &&
+        f.admin_id === fila.admin_id &&
+        f.alumno_id === fila.alumno_id &&
+        f.periodo_inicio === fila.periodo_inicio,
+    );
+    return duplicada ? { code: "23505", message: "duplicate" } : null;
   }
 
   const cliente = {
     from(nombre: string) {
-      const filtros: [string, unknown][] = [];
+      const filtros: Filtro[] = [];
+      let operacion: "select" | "insert" | "update" | "delete" = "select";
+      let payload: Fila = {};
+      let devolverFilas = false;
+      let soloConteo = false;
+      let unaSola = false;
+      const orden: { campo: string; asc: boolean }[] = [];
+      let limite: number | null = null;
+
+      function ejecutar() {
+        if (opciones.fallar?.includes(nombre)) return { data: null, count: null, error: { message: "falla simulada" } };
+        const coinciden = () => tablas[nombre].filter((f) => filtros.every((fn) => fn(f)));
+
+        if (operacion === "insert") {
+          const error = violaReglas(nombre, payload);
+          if (error) return { data: null, error };
+          tablas[nombre].push({ id: `fake-${++secuencia}`, ...payload });
+          return { data: null, error: null };
+        }
+        if (operacion === "update") {
+          const objetivo = coinciden();
+          for (const f of objetivo) {
+            const error = violaReglas(nombre, { ...f, ...payload }, f.id);
+            if (error) return { data: null, error };
+          }
+          tablas[nombre] = tablas[nombre].map((f) => (objetivo.includes(f) ? { ...f, ...payload } : f));
+          return { data: devolverFilas ? objetivo.map((f) => ({ id: f.id })) : null, error: null };
+        }
+        if (operacion === "delete") {
+          const objetivo = coinciden();
+          tablas[nombre] = tablas[nombre].filter((f) => !objetivo.includes(f));
+          return { data: devolverFilas ? objetivo.map((f) => ({ id: f.id })) : null, error: null };
+        }
+
+        let filas = coinciden();
+        for (const { campo, asc } of [...orden].reverse()) {
+          filas = filas.slice().sort((a, b) => String(a[campo]).localeCompare(String(b[campo])) * (asc ? 1 : -1));
+        }
+        if (limite !== null) filas = filas.slice(0, limite);
+        if (soloConteo) return { data: null, count: filas.length, error: null };
+        if (unaSola) return { data: filas[0] ?? null, error: null };
+        return { data: filas, error: null };
+      }
+
       const builder = {
-        eq(campo: string, valor: unknown) {
-          filtros.push([campo, valor]);
+        select(_columnas?: string, opcionesSelect?: { count?: string; head?: boolean }) {
+          if (operacion === "select") soloConteo = Boolean(opcionesSelect?.head);
+          else devolverFilas = true;
           return builder;
         },
-        select() {
-          // Igual que update/delete: select().eq(...) tiene que seguir
-          // encadenando después de llamado (el código real hace
-          // `.select("*").eq("admin_id", adminId)`), así que el filtrado se
-          // hace de forma perezosa (recién al resolver la promesa) y el
-          // `eq` que cuelga de esta promesa devuelve la misma promesa para
-          // permitir más `.eq(...)` encadenados.
-          const promesa = Promise.resolve().then(() => ({
-            data: tablas[nombre].filter((f) => coincide(f, filtros)),
-            error: null,
-          }));
-          return Object.assign(promesa, {
-            eq(campo: string, valor: unknown) {
-              filtros.push([campo, valor]);
-              return promesa;
-            },
-          });
+        insert(fila: Fila) {
+          operacion = "insert";
+          payload = fila;
+          return builder;
         },
-        upsert(fila: Record<string, unknown>, opciones: { onConflict: string }) {
-          const claves = opciones.onConflict.split(",");
-          const idx = tablas[nombre].findIndex((f) => claves.every((c) => f[c] === fila[c]));
-          if (idx >= 0) tablas[nombre][idx] = { ...tablas[nombre][idx], ...fila };
-          else tablas[nombre].push({ id: `fake-${tablas[nombre].length}`, ...fila });
-          return Promise.resolve({ error: null });
-        },
-        update(cambios: Record<string, unknown>) {
-          const promesa = Promise.resolve().then(() => {
-            tablas[nombre] = tablas[nombre].map((f) => (coincide(f, filtros) ? { ...f, ...cambios } : f));
-            return { error: null };
-          });
-          return Object.assign(promesa, { eq: builder.eq });
+        update(cambios: Fila) {
+          operacion = "update";
+          payload = cambios;
+          return builder;
         },
         delete() {
-          const promesa = Promise.resolve().then(() => {
-            tablas[nombre] = tablas[nombre].filter((f) => !coincide(f, filtros));
-            return { error: null };
-          });
-          return Object.assign(promesa, { eq: builder.eq });
+          operacion = "delete";
+          return builder;
         },
-        insert(fila: Record<string, unknown>) {
-          tablas[nombre].push({ id: `fake-${tablas[nombre].length}`, ...fila });
-          return Promise.resolve({ error: null });
+        eq(campo: string, valor: unknown) {
+          filtros.push((f) => f[campo] === valor);
+          return builder;
+        },
+        gt(campo: string, valor: number) {
+          filtros.push((f) => typeof f[campo] === "number" && (f[campo] as number) > valor);
+          return builder;
+        },
+        gte(campo: string, valor: string) {
+          filtros.push((f) => f[campo] != null && String(f[campo]) >= valor);
+          return builder;
+        },
+        lt(campo: string, valor: string) {
+          filtros.push((f) => f[campo] != null && String(f[campo]) < valor);
+          return builder;
+        },
+        in(campo: string, valores: unknown[]) {
+          filtros.push((f) => valores.includes(f[campo]));
+          return builder;
+        },
+        is(campo: string, valor: null) {
+          filtros.push((f) => (f[campo] ?? null) === valor);
+          return builder;
+        },
+        not(campo: string) {
+          filtros.push((f) => f[campo] != null);
+          return builder;
+        },
+        order(campo: string, opcionesOrden?: { ascending?: boolean }) {
+          orden.push({ campo, asc: opcionesOrden?.ascending ?? true });
+          return builder;
+        },
+        limit(n: number) {
+          limite = n;
+          return builder;
+        },
+        maybeSingle() {
+          unaSola = true;
+          return builder;
+        },
+        then(resolver: (valor: unknown) => unknown, rechazar?: (error: unknown) => unknown) {
+          return Promise.resolve().then(ejecutar).then(resolver, rechazar);
         },
       };
       return builder;
@@ -99,449 +177,565 @@ function crearClienteFalso(datosIniciales: {
   return { cliente, tablas };
 }
 
-describe("claveMesFinanzas", () => {
-  it("extrae el mes calendario de una fecha", () => {
-    expect(claveMesFinanzas("2026-09-01")).toBe("2026-09");
-    expect(claveMesFinanzas("2026-09-30")).toBe("2026-09");
+const RAMI = "admin-rami";
+const PABLO = "admin-pablo";
+
+function alumno(id: string, extra: Fila = {}): Fila {
+  return { id, nombre: `Alumno ${id}`, activo: true, es_prueba: false, periodo_inicio: null, owner_admin_id: RAMI, ...extra };
+}
+
+function cuota(extra: Fila): Fila {
+  return {
+    admin_id: RAMI,
+    alumno_nombre: `Alumno ${String(extra.alumno_id ?? "x")}`,
+    monto: 60000,
+    estado_pago: "pendiente",
+    fecha_pago: null,
+    vigente: true,
+    ...extra,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Reglas puras
+// ---------------------------------------------------------------------------
+
+describe("rangoMes", () => {
+  it("da [primero del mes, primero del siguiente)", () => {
+    expect(rangoMes(2026, 9)).toEqual({ desde: "2026-09-01", hasta: "2026-10-01" });
+  });
+  it("cruza el año en diciembre", () => {
+    expect(rangoMes(2026, 12)).toEqual({ desde: "2026-12-01", hasta: "2027-01-01" });
+  });
+});
+
+describe("esMontoAtipico", () => {
+  it("avisa si es 10 veces la cuota anterior", () => {
+    expect(esMontoAtipico(600000, 60000)).toBe(true);
+  });
+  it("avisa si es la mitad o menos", () => {
+    expect(esMontoAtipico(30000, 60000)).toBe(true);
+  });
+  it("no avisa con un aumento normal", () => {
+    expect(esMontoAtipico(70000, 60000)).toBe(false);
+  });
+  it("sin cuota anterior no hay contra qué comparar", () => {
+    expect(esMontoAtipico(600000, null)).toBe(false);
+  });
+});
+
+describe("montoDeReferencia", () => {
+  const cuotas = [
+    { periodoInicio: "2026-07-01", monto: 50000 },
+    { periodoInicio: "2026-08-01", monto: 60000 },
+    { periodoInicio: "2026-09-01", monto: null },
+  ];
+  it("la última cuota con monto", () => {
+    expect(montoDeReferencia(cuotas)).toBe(60000);
+  });
+  it("la última anterior a una fecha", () => {
+    expect(montoDeReferencia(cuotas, "2026-08-01")).toBe(50000);
+  });
+});
+
+describe("calcularAjusteCuota", () => {
+  it("sin cambio si la fecha no cambió", () => {
+    expect(calcularAjusteCuota("2026-09-01", "2026-09-01")).toEqual({ accion: "sin-cambio" });
+  });
+  it("crea si antes no había período", () => {
+    expect(calcularAjusteCuota(null, "2026-09-01")).toEqual({ accion: "crear", periodoInicio: "2026-09-01" });
+  });
+  it("mueve si cambió la fecha", () => {
+    expect(calcularAjusteCuota("2026-09-01", "2026-09-05")).toEqual({ accion: "mover", periodoInicio: "2026-09-05" });
+  });
+  it("cierra si se borró el período", () => {
+    expect(calcularAjusteCuota("2026-09-01", null)).toEqual({ accion: "cerrar" });
+  });
+});
+
+describe("ordenarCuotas", () => {
+  it("pendientes primero, después por nombre", () => {
+    const ordenadas = ordenarCuotas([
+      { alumnoNombre: "Zoe", estadoPago: "pendiente" as const },
+      { alumnoNombre: "Ana", estadoPago: "pagado" as const },
+      { alumnoNombre: "Beto", estadoPago: "pendiente" as const },
+    ]);
+    expect(ordenadas.map((c) => c.alumnoNombre)).toEqual(["Beto", "Zoe", "Ana"]);
+  });
+});
+
+describe("validarIngresoExtra", () => {
+  const base = { concepto: "antropometria", descripcion: "", cantidad: "3", monto: "45000", fecha: "2026-09-10" };
+  it("acepta antropometrías con cantidad", () => {
+    expect(validarIngresoExtra(base)).toEqual({
+      ok: true,
+      data: { concepto: "antropometria", descripcion: null, cantidad: 3, monto: 45000, fecha: "2026-09-10" },
+    });
+  });
+  it("rechaza monto 0", () => {
+    expect(validarIngresoExtra({ ...base, monto: "0" }).ok).toBe(false);
+  });
+  it("rechaza 'otro' sin descripción", () => {
+    expect(validarIngresoExtra({ ...base, concepto: "otro" }).ok).toBe(false);
+  });
+  it("rechaza una fecha mal formada", () => {
+    expect(validarIngresoExtra({ ...base, fecha: "10/09/2026" }).ok).toBe(false);
+  });
+});
+
+describe("parsearMontoCuota", () => {
+  it("vacío = sin monto", () => {
+    expect(parsearMontoCuota("")).toEqual({ ok: true, data: null });
+  });
+  it("rechaza decimales y negativos", () => {
+    expect(parsearMontoCuota("10.5").ok).toBe(false);
+    expect(parsearMontoCuota("-1").ok).toBe(false);
   });
 });
 
 describe("calcularResumen", () => {
-  it("suma solo las mensualidades pagadas, no las pendientes", () => {
-    const resumen = calcularResumen(
-      [
-        { monto: 30000, estadoPago: "pagado" },
-        { monto: 25000, estadoPago: "pagado" },
-        { monto: 30000, estadoPago: "pendiente" },
+  it("cobrado sale de lo cobrado en el mes, no de las cuotas del mes", () => {
+    const r = calcularResumen({
+      cuotasDelMes: [
+        { monto: 60000, estadoPago: "pendiente" },
+        { monto: null, estadoPago: "pendiente" },
+        { monto: 60000, estadoPago: "pagado" },
       ],
-      [],
-      3,
-    );
-    expect(resumen.mensualidades).toBe(55000);
-  });
-
-  it("cuenta pagados y pendientes sobre el total de alumnos regulares, no solo sobre las filas existentes", () => {
-    // 3 alumnos regulares, pero solo hay 1 fila de mensualidad (pagada): los
-    // otros 2 todavía no tienen fila y deben contar como pendientes.
-    const resumen = calcularResumen([{ monto: 30000, estadoPago: "pagado" }], [], 3);
-    expect(resumen.pagados).toBe(1);
-    expect(resumen.pendientes).toBe(2);
-    expect(resumen.alumnosRegulares).toBe(3);
-  });
-
-  it("una mensualidad con monto null no rompe la suma", () => {
-    const resumen = calcularResumen([{ monto: null, estadoPago: "pagado" }], [], 1);
-    expect(resumen.mensualidades).toBe(0);
-    expect(resumen.pagados).toBe(1);
-  });
-
-  it("suma antropometrías y otros por separado, y cuenta antropometrías realizadas", () => {
-    const resumen = calcularResumen(
-      [],
-      [
-        { concepto: "antropometria", monto: 80000, cantidad: 4 },
-        { concepto: "antropometria", monto: 40000, cantidad: 2 },
-        { concepto: "otro", monto: 20000, cantidad: null },
+      cobrosDelMes: [
+        { monto: 60000, fechaPago: "2026-09-03" },
+        { monto: 55000, fechaPago: "2026-09-05" },
       ],
-      0,
-    );
-    expect(resumen.antropometrias).toBe(120000);
-    expect(resumen.antropometriasRealizadas).toBe(6);
-    expect(resumen.otros).toBe(20000);
-  });
-
-  it("pendientes nunca es negativo, aunque haya más filas pagadas que alumnos regulares", () => {
-    // Un mismo alumno con dos periodos en el mismo mes puede generar 2 filas
-    // "pagado" en finanzas_mensualidades, mientras solo cuenta una vez como
-    // alumno regular: pagados.length (2) > alumnosRegularesCount (1).
-    const resumen = calcularResumen(
-      [
-        { monto: 30000, estadoPago: "pagado" },
-        { monto: 15000, estadoPago: "pagado" },
+      ingresosDelMes: [
+        { concepto: "antropometria", monto: 30000, cantidad: 2 },
+        { concepto: "otro", monto: 10000, cantidad: null },
       ],
-      [],
-      1,
-    );
-    expect(resumen.pagados).toBe(2);
-    expect(resumen.pendientes).toBe(0);
-  });
-
-  it("el total de ingresos suma los tres conceptos", () => {
-    const resumen = calcularResumen(
-      [{ monto: 30000, estadoPago: "pagado" }],
-      [
-        { concepto: "antropometria", monto: 80000, cantidad: 4 },
-        { concepto: "otro", monto: 20000, cantidad: null },
-      ],
-      1,
-    );
-    expect(resumen.ingresosTotales).toBe(130000);
-  });
-});
-
-describe("calcularAjusteMensualidad", () => {
-  it("no hace nada si el inicio del período no cambió", () => {
-    expect(calcularAjusteMensualidad("2026-09-01", "2026-09-01")).toEqual({ accion: "sin-cambio" });
-  });
-
-  it("mueve la mensualidad si el inicio cambió", () => {
-    expect(calcularAjusteMensualidad("2026-09-01", "2026-09-05")).toEqual({
-      accion: "mover",
-      nuevoPeriodoInicio: "2026-09-05",
+      pendientesAnteriores: [{ monto: 60000, estadoPago: "pendiente" }],
+      alumnosActivos: 28,
     });
-  });
-
-  it("borra la mensualidad si el período se limpia por completo", () => {
-    expect(calcularAjusteMensualidad("2026-09-01", null)).toEqual({ accion: "borrar" });
-  });
-
-  it("no hace nada si nunca hubo período (ambos null)", () => {
-    expect(calcularAjusteMensualidad(null, null)).toEqual({ accion: "sin-cambio" });
-  });
-});
-
-describe("upsertMensualidad", () => {
-  it("crea la fila si no existía", async () => {
-    const { cliente, tablas } = crearClienteFalso({});
-    const res = await upsertMensualidad(
-      { adminId: "admin-1", alumnoId: "alumno-1", periodoInicio: "2026-09-01", monto: 30000, estadoPago: "pagado" },
-      cliente,
-    );
-    expect(res).toEqual({ ok: true });
-    expect(tablas.finanzas_mensualidades).toHaveLength(1);
-    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ admin_id: "admin-1", monto: 30000, estado_pago: "pagado" });
-  });
-
-  it("actualiza la fila existente en vez de duplicarla", async () => {
-    const { cliente, tablas } = crearClienteFalso({
-      finanzas_mensualidades: [
-        {
-          id: "m-1",
-          admin_id: "admin-1",
-          alumno_id: "alumno-1",
-          periodo_inicio: "2026-09-01",
-          monto: null,
-          estado_pago: "pendiente",
-        },
-      ],
-    });
-    await upsertMensualidad(
-      { adminId: "admin-1", alumnoId: "alumno-1", periodoInicio: "2026-09-01", monto: 30000, estadoPago: "pagado" },
-      cliente,
-    );
-    expect(tablas.finanzas_mensualidades).toHaveLength(1);
-    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ monto: 30000, estado_pago: "pagado" });
-  });
-});
-
-describe("moverMensualidad y borrarMensualidad", () => {
-  function filaBase() {
-    return {
-      id: "m-1",
-      admin_id: "admin-1",
-      alumno_id: "alumno-1",
-      periodo_inicio: "2026-09-01",
-      monto: 30000,
-      estado_pago: "pagado",
-    };
-  }
-
-  it("mueve la fila al nuevo periodo_inicio sin crear una segunda", async () => {
-    const { cliente, tablas } = crearClienteFalso({ finanzas_mensualidades: [filaBase()] });
-    await moverMensualidad(
-      { adminId: "admin-1", alumnoId: "alumno-1", periodoInicioAnterior: "2026-09-01", periodoInicioNuevo: "2026-09-05" },
-      cliente,
-    );
-    expect(tablas.finanzas_mensualidades).toHaveLength(1);
-    expect(tablas.finanzas_mensualidades[0].periodo_inicio).toBe("2026-09-05");
-    expect(tablas.finanzas_mensualidades[0].monto).toBe(30000); // no se pierde al mover
-  });
-
-  it("borra la fila cuando el período se limpia", async () => {
-    const { cliente, tablas } = crearClienteFalso({ finanzas_mensualidades: [filaBase()] });
-    await borrarMensualidad({ adminId: "admin-1", alumnoId: "alumno-1", periodoInicio: "2026-09-01" }, cliente);
-    expect(tablas.finanzas_mensualidades).toHaveLength(0);
-  });
-
-  it("no toca la fila de otro admin aunque coincida alumno y período", async () => {
-    const { cliente, tablas } = crearClienteFalso({
-      finanzas_mensualidades: [filaBase(), { ...filaBase(), id: "m-2", admin_id: "admin-2" }],
-    });
-    await borrarMensualidad({ adminId: "admin-1", alumnoId: "alumno-1", periodoInicio: "2026-09-01" }, cliente);
-    expect(tablas.finanzas_mensualidades.find((f) => f.id === "m-2")).toBeDefined();
-  });
-});
-
-describe("listarMensualidadesDelMes: aislamiento por admin", () => {
-  it("nunca devuelve filas de otro admin_id", async () => {
-    const { cliente } = crearClienteFalso({
-      finanzas_mensualidades: [
-        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
-        { id: "m-2", admin_id: "admin-2", alumno_id: "a2", periodo_inicio: "2026-09-02", monto: 99999, estado_pago: "pagado" },
-      ],
-    });
-    const filas = await listarMensualidadesDelMes("admin-1", 2026, 9, cliente);
-    expect(filas).toHaveLength(1);
-    expect(filas[0].adminId).toBe("admin-1");
-  });
-
-  it("filtra por mes calendario de periodo_inicio", async () => {
-    const { cliente } = crearClienteFalso({
-      finanzas_mensualidades: [
-        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
-        { id: "m-2", admin_id: "admin-1", alumno_id: "a2", periodo_inicio: "2026-08-15", monto: 25000, estado_pago: "pagado" },
-      ],
-    });
-    const filas = await listarMensualidadesDelMes("admin-1", 2026, 9, cliente);
-    expect(filas.map((f) => f.alumnoId)).toEqual(["a1"]);
-  });
-});
-
-describe("registrarIngresoExtra y listarIngresosExtraDelMes", () => {
-  it("registra un ingreso de antropometrías", async () => {
-    const { cliente, tablas } = crearClienteFalso({});
-    await registrarIngresoExtra(
-      { adminId: "admin-1", concepto: "antropometria", descripcion: null, cantidad: 4, monto: 80000, fecha: "2026-09-09" },
-      cliente,
-    );
-    expect(tablas.finanzas_ingresos_extra).toHaveLength(1);
-    expect(tablas.finanzas_ingresos_extra[0]).toMatchObject({ concepto: "antropometria", cantidad: 4, monto: 80000 });
-  });
-
-  it("dos registros el mismo día se suman, no se pisan", async () => {
-    const { cliente, tablas } = crearClienteFalso({});
-    await registrarIngresoExtra(
-      { adminId: "admin-1", concepto: "antropometria", descripcion: null, cantidad: 4, monto: 80000, fecha: "2026-09-09" },
-      cliente,
-    );
-    await registrarIngresoExtra(
-      { adminId: "admin-1", concepto: "antropometria", descripcion: null, cantidad: 2, monto: 40000, fecha: "2026-09-09" },
-      cliente,
-    );
-    expect(tablas.finanzas_ingresos_extra).toHaveLength(2);
-  });
-
-  it("listarIngresosExtraDelMes nunca devuelve filas de otro admin ni de otro mes", async () => {
-    const { cliente } = crearClienteFalso({
-      finanzas_ingresos_extra: [
-        { id: "i-1", admin_id: "admin-1", concepto: "otro", descripcion: "Venta", cantidad: null, monto: 20000, fecha: "2026-09-05" },
-        { id: "i-2", admin_id: "admin-2", concepto: "otro", descripcion: "Venta", cantidad: null, monto: 99999, fecha: "2026-09-05" },
-        { id: "i-3", admin_id: "admin-1", concepto: "otro", descripcion: "Vieja", cantidad: null, monto: 111, fecha: "2026-08-05" },
-      ],
-    });
-    const filas = await listarIngresosExtraDelMes("admin-1", 2026, 9, cliente);
-    expect(filas.map((f) => f.id)).toEqual(["i-1"]);
-  });
-});
-
-describe("contarAlumnosRegularesDelMes", () => {
-  function alumno(extra: Record<string, unknown>) {
-    return { id: "a", nombre: "x", activo: true, es_prueba: false, periodo_inicio: "2026-09-01", ...extra };
-  }
-
-  it("cuenta activos, sin prueba, con periodo_inicio en el mes", async () => {
-    const { cliente } = crearClienteFalso({
-      alumnos: [
-        alumno({ id: "a1" }),
-        alumno({ id: "a2", activo: false }), // dado de baja, no cuenta
-        alumno({ id: "a3", es_prueba: true }), // cuenta de prueba, no cuenta
-        alumno({ id: "a4", periodo_inicio: null }), // sin período, no cuenta
-        alumno({ id: "a5", periodo_inicio: "2026-08-15" }), // otro mes, no cuenta
-      ],
-    });
-    expect(await contarAlumnosRegularesDelMes(2026, 9, cliente)).toBe(1);
-  });
-});
-
-describe("obtenerResumenFinanciero", () => {
-  it("combina mensualidades, ingresos extra y alumnos regulares del mes pedido", async () => {
-    const { cliente } = crearClienteFalso({
-      alumnos: [
-        { id: "a1", nombre: "Juan", activo: true, es_prueba: false, periodo_inicio: "2026-09-01" },
-        { id: "a2", nombre: "Pedro", activo: true, es_prueba: false, periodo_inicio: "2026-09-03" },
-      ],
-      finanzas_mensualidades: [
-        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
-      ],
-      finanzas_ingresos_extra: [
-        { id: "i-1", admin_id: "admin-1", concepto: "antropometria", descripcion: null, cantidad: 4, monto: 80000, fecha: "2026-09-09" },
-      ],
-    });
-    const resumen = await obtenerResumenFinanciero("admin-1", 2026, 9, cliente);
-    expect(resumen).toEqual({
-      anio: 2026,
-      mes: 9,
-      ingresosTotales: 110000,
-      mensualidades: 30000,
-      antropometrias: 80000,
-      otros: 0,
-      alumnosRegulares: 2,
-      pagados: 1,
-      pendientes: 1,
-      antropometriasRealizadas: 4,
-    });
-  });
-});
-
-describe("listarEstadoDePagos", () => {
-  it("lista a todos los alumnos regulares del mes, con o sin fila de mensualidad", async () => {
-    const { cliente } = crearClienteFalso({
-      alumnos: [
-        { id: "a1", nombre: "Juan Pérez", activo: true, es_prueba: false, periodo_inicio: "2026-09-01" },
-        { id: "a2", nombre: "Pedro López", activo: true, es_prueba: false, periodo_inicio: "2026-09-03" },
-      ],
-      finanzas_mensualidades: [
-        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
-      ],
-    });
-    const filas = await listarEstadoDePagos("admin-1", 2026, 9, cliente);
-    expect(filas).toEqual([
-      { alumnoId: "a1", nombre: "Juan Pérez", periodoInicio: "2026-09-01", monto: 30000, estadoPago: "pagado" },
-      { alumnoId: "a2", nombre: "Pedro López", periodoInicio: "2026-09-03", monto: null, estadoPago: "pendiente" },
-    ]);
-  });
-
-  it("no muestra la mensualidad de otro admin para el mismo alumno", async () => {
-    const { cliente } = crearClienteFalso({
-      alumnos: [{ id: "a1", nombre: "Juan Pérez", activo: true, es_prueba: false, periodo_inicio: "2026-09-01" }],
-      finanzas_mensualidades: [
-        { id: "m-1", admin_id: "admin-2", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 99999, estado_pago: "pagado" },
-      ],
-    });
-    const filas = await listarEstadoDePagos("admin-1", 2026, 9, cliente);
-    expect(filas[0]).toMatchObject({ monto: null, estadoPago: "pendiente" });
-  });
-
-  it("muestra la mensualidad del período VIGENTE del alumno, no otra fila del mismo mes", async () => {
-    // El alumno archivó un período (inicio 2026-09-01, ya pagado) y arrancó
-    // uno nuevo dentro del mismo mes calendario (inicio 2026-09-20, todavía
-    // pendiente). alumnos.periodo_inicio ya apunta al nuevo: la fila que se
-    // muestre (y sobre la que escribe el botón de alternar) tiene que ser la
-    // del período vigente, no la archivada, aunque ambas caigan en septiembre.
-    const { cliente } = crearClienteFalso({
-      alumnos: [{ id: "a1", nombre: "Juan Pérez", activo: true, es_prueba: false, periodo_inicio: "2026-09-20" }],
-      finanzas_mensualidades: [
-        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
-        { id: "m-2", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-20", monto: 25000, estado_pago: "pendiente" },
-      ],
-    });
-    const filas = await listarEstadoDePagos("admin-1", 2026, 9, cliente);
-    expect(filas).toEqual([
-      { alumnoId: "a1", nombre: "Juan Pérez", periodoInicio: "2026-09-20", monto: 25000, estadoPago: "pendiente" },
-    ]);
-  });
-});
-
-describe("cambiarEstadoPago", () => {
-  it("crea la fila (monto null) si el alumno todavía no tenía mensualidad", async () => {
-    const { cliente, tablas } = crearClienteFalso({});
-    const res = await cambiarEstadoPago(
-      { adminId: "admin-1", alumnoId: "a1", periodoInicio: "2026-09-01", estadoPago: "pagado" },
-      cliente,
-    );
-    expect(res).toEqual({ ok: true });
-    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ monto: null, estado_pago: "pagado" });
-  });
-
-  it("solo cambia el estado si ya había fila, sin tocar el monto", async () => {
-    const { cliente, tablas } = crearClienteFalso({
-      finanzas_mensualidades: [
-        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pendiente" },
-      ],
-    });
-    await cambiarEstadoPago({ adminId: "admin-1", alumnoId: "a1", periodoInicio: "2026-09-01", estadoPago: "pagado" }, cliente);
-    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ monto: 30000, estado_pago: "pagado" });
-  });
-});
-
-describe("ultimosMesesClaves", () => {
-  it("devuelve N claves terminando en el mes de hoy, de más vieja a más nueva", () => {
-    const hoy = new Date(2026, 8, 15); // 15 de septiembre de 2026
-    expect(ultimosMesesClaves(hoy, 6)).toEqual([
-      "2026-04",
-      "2026-05",
-      "2026-06",
-      "2026-07",
-      "2026-08",
-      "2026-09",
-    ]);
-  });
-
-  it("cruza el año hacia atrás sin romperse", () => {
-    const hoy = new Date(2026, 1, 10); // 10 de febrero de 2026
-    expect(ultimosMesesClaves(hoy, 6)).toEqual([
-      "2025-09",
-      "2025-10",
-      "2025-11",
-      "2025-12",
-      "2026-01",
-      "2026-02",
-    ]);
+    expect(r.cobradoCuotas).toBe(115000);
+    expect(r.cobradoTotal).toBe(155000);
+    expect(r.antropometriasRealizadas).toBe(2);
+    expect(r.cuotasDelMes).toBe(3);
+    expect(r.cuotasPagadas).toBe(1);
+    expect(r.cuotasPendientes).toBe(2);
+    expect(r.montoPendienteDelMes).toBe(60000);
+    expect(r.cuotasSinMonto).toBe(1);
+    expect(r.pendientesAnteriores).toBe(1);
+    expect(r.montoPendientesAnteriores).toBe(60000);
+    expect(r.alumnosActivos).toBe(28);
   });
 });
 
 describe("calcularHistorialFinanciero", () => {
-  const claves = ["2026-07", "2026-08", "2026-09"];
-
-  it("agrupa mensualidades e ingresos por mes, con etiqueta corta en español", () => {
-    const historial = calcularHistorialFinanciero(
-      [
-        { periodoInicio: "2026-08-01", monto: 30000, estadoPago: "pagado" },
-        { periodoInicio: "2026-09-01", monto: 25000, estadoPago: "pagado" },
-      ],
-      [
-        { fecha: "2026-09-09", concepto: "antropometria", monto: 80000, cantidad: 4 },
-        { fecha: "2026-09-10", concepto: "otro", monto: 20000, cantidad: null },
-      ],
-      claves,
+  it("una cuota de un período de agosto pagada en septiembre cuenta en septiembre", () => {
+    const puntos = calcularHistorialFinanciero(
+      [{ monto: 60000, fechaPago: "2026-09-03" }],
+      [{ concepto: "antropometria", monto: 20000, cantidad: 1, fecha: "2026-08-15" }],
+      ["2026-08", "2026-09"],
     );
-    expect(historial).toEqual([
-      { mes: "Jul", ingresosTotales: 0, mensualidades: 0, antropometrias: 0, otros: 0, antropometriasRealizadas: 0 },
-      { mes: "Ago", ingresosTotales: 30000, mensualidades: 30000, antropometrias: 0, otros: 0, antropometriasRealizadas: 0 },
-      {
-        mes: "Sep",
-        ingresosTotales: 125000,
-        mensualidades: 25000,
-        antropometrias: 80000,
-        otros: 20000,
-        antropometriasRealizadas: 4,
-      },
+    expect(puntos).toEqual([
+      { mes: "Ago", cobradoTotal: 20000, cobradoCuotas: 0, cobradoAntropometrias: 20000, cobradoOtros: 0, antropometriasRealizadas: 1 },
+      { mes: "Sep", cobradoTotal: 60000, cobradoCuotas: 60000, cobradoAntropometrias: 0, cobradoOtros: 0, antropometriasRealizadas: 0 },
+    ]);
+  });
+});
+
+describe("ultimosMesesClaves", () => {
+  it("cruza el año hacia atrás", () => {
+    expect(ultimosMesesClaves(new Date(2026, 1, 15), 3)).toEqual(["2025-12", "2026-01", "2026-02"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Cuotas: ownership y ciclo de vida
+// ---------------------------------------------------------------------------
+
+describe("crearCuotaDePeriodo", () => {
+  it("la cuota es del dueño del alumno aunque la cree otro admin, con copia del nombre", async () => {
+    const { cliente, tablas } = crearClienteFalso({ alumnos: [alumno("a1")] });
+    const res = await crearCuotaDePeriodo(
+      { actorAdminId: PABLO, alumnoId: "a1", periodoInicio: "2026-09-01", monto: 60000, estadoPago: "pendiente" },
+      cliente,
+    );
+    expect(res).toEqual({ ok: true, creada: true });
+    expect(tablas.finanzas_mensualidades).toHaveLength(1);
+    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ admin_id: RAMI, alumno_nombre: "Alumno a1", vigente: true });
+  });
+
+  it("si el alumno no tiene dueño, el admin que actúa pasa a serlo", async () => {
+    const { cliente, tablas } = crearClienteFalso({ alumnos: [alumno("a1", { owner_admin_id: null })] });
+    await crearCuotaDePeriodo(
+      { actorAdminId: PABLO, alumnoId: "a1", periodoInicio: "2026-09-01", monto: null, estadoPago: "pendiente" },
+      cliente,
+    );
+    expect(tablas.alumnos[0].owner_admin_id).toBe(PABLO);
+    expect(tablas.finanzas_mensualidades[0].admin_id).toBe(PABLO);
+  });
+
+  it("las cuentas de prueba no generan cuota", async () => {
+    const { cliente, tablas } = crearClienteFalso({ alumnos: [alumno("a1", { es_prueba: true })] });
+    const res = await crearCuotaDePeriodo(
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicio: "2026-09-01", monto: 60000, estadoPago: "pendiente" },
+      cliente,
+    );
+    expect(res).toEqual({ ok: true, creada: false });
+    expect(tablas.finanzas_mensualidades).toHaveLength(0);
+  });
+
+  it("no deja crearla pagada sin monto", async () => {
+    const { cliente, tablas } = crearClienteFalso({ alumnos: [alumno("a1")] });
+    const res = await crearCuotaDePeriodo(
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicio: "2026-09-01", monto: null, estadoPago: "pagado" },
+      cliente,
+    );
+    expect(res).toHaveProperty("error");
+    expect(tablas.finanzas_mensualidades).toHaveLength(0);
+  });
+
+  it("pagada al crearla: guarda la fecha de pago", async () => {
+    const { cliente, tablas } = crearClienteFalso({ alumnos: [alumno("a1")] });
+    await crearCuotaDePeriodo(
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicio: "2026-09-01", monto: 60000, estadoPago: "pagado", fechaPago: "2026-09-02" },
+      cliente,
+    );
+    expect(tablas.finanzas_mensualidades[0].fecha_pago).toBe("2026-09-02");
+  });
+
+  it("misma fecha que una cuota archivada: error claro, no pisa la archivada", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      alumnos: [alumno("a1")],
+      finanzas_mensualidades: [cuota({ id: "c1", alumno_id: "a1", periodo_inicio: "2026-09-01", estado_pago: "pagado", monto: 60000, fecha_pago: "2026-09-01", vigente: false })],
+    });
+    const res = await crearCuotaDePeriodo(
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicio: "2026-09-01", monto: 1, estadoPago: "pendiente" },
+      cliente,
+    );
+    expect(res).toHaveProperty("error");
+    expect(tablas.finanzas_mensualidades).toEqual([expect.objectContaining({ id: "c1", estado_pago: "pagado", monto: 60000 })]);
+  });
+});
+
+describe("renovar el período no pierde la deuda", () => {
+  it("la cuota anterior queda pendiente y aparece en 'pendientes de meses anteriores'", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      alumnos: [alumno("a1", { periodo_inicio: "2026-09-17" })],
+      finanzas_mensualidades: [cuota({ id: "c-ago", alumno_id: "a1", periodo_inicio: "2026-08-20" })],
+    });
+
+    // Lo que hace crearNuevoPeriodo: cerrar la vigente y crear la nueva.
+    await cerrarCuotaVigente("a1", cliente);
+    await crearCuotaDePeriodo(
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicio: "2026-09-17", monto: 60000, estadoPago: "pendiente" },
+      cliente,
+    );
+
+    expect(tablas.finanzas_mensualidades.find((c) => c.id === "c-ago")).toMatchObject({ vigente: false, estado_pago: "pendiente" });
+
+    const estado = await listarEstadoDePagos(RAMI, 2026, 9, cliente);
+    if (!estado.ok) throw new Error(estado.error);
+    expect(estado.data.cuotasDelMes.map((c) => c.periodoInicio)).toEqual(["2026-09-17"]);
+    expect(estado.data.pendientesAnteriores.map((c) => c.id)).toEqual(["c-ago"]);
+  });
+
+  it("la deuda anterior se puede cobrar después, y cuenta como cobrado del mes en que se pagó", async () => {
+    const { cliente } = crearClienteFalso({
+      alumnos: [alumno("a1", { periodo_inicio: "2026-09-17" })],
+      finanzas_mensualidades: [cuota({ id: "c-ago", alumno_id: "a1", periodo_inicio: "2026-08-20", vigente: false })],
+    });
+
+    expect(await cambiarEstadoCuota({ adminId: RAMI, cuotaId: "c-ago", estadoPago: "pagado", fechaPago: "2026-09-03" }, cliente)).toEqual({ ok: true });
+
+    const agosto = await obtenerResumenFinanciero(RAMI, 2026, 8, cliente);
+    const septiembre = await obtenerResumenFinanciero(RAMI, 2026, 9, cliente);
+    if (!agosto.ok || !septiembre.ok) throw new Error("falló el resumen");
+    expect(agosto.data.cobradoCuotas).toBe(0);
+    expect(agosto.data.cuotasPagadas).toBe(1);
+    expect(septiembre.data.cobradoCuotas).toBe(60000);
+    expect(septiembre.data.pendientesAnteriores).toBe(0);
+  });
+});
+
+describe("sincronizarCuotaConPeriodo", () => {
+  it("mover: mueve la cuota vigente aunque la edite otro admin, sin tocar las archivadas", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      alumnos: [alumno("a1")],
+      finanzas_mensualidades: [
+        cuota({ id: "vieja", alumno_id: "a1", periodo_inicio: "2026-08-01", vigente: false }),
+        cuota({ id: "actual", alumno_id: "a1", periodo_inicio: "2026-09-01" }),
+      ],
+    });
+    await sincronizarCuotaConPeriodo(
+      { actorAdminId: PABLO, alumnoId: "a1", periodoInicioAnterior: "2026-09-01", periodoInicioNuevo: "2026-09-05" },
+      cliente,
+    );
+    expect(tablas.finanzas_mensualidades.find((c) => c.id === "actual")).toMatchObject({ periodo_inicio: "2026-09-05", admin_id: RAMI });
+    expect(tablas.finanzas_mensualidades.find((c) => c.id === "vieja")?.periodo_inicio).toBe("2026-08-01");
+  });
+
+  it("cerrar: borra la cuota vigente si estaba pendiente", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      alumnos: [alumno("a1")],
+      finanzas_mensualidades: [cuota({ id: "actual", alumno_id: "a1", periodo_inicio: "2026-09-01" })],
+    });
+    await sincronizarCuotaConPeriodo(
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicioAnterior: "2026-09-01", periodoInicioNuevo: null },
+      cliente,
+    );
+    expect(tablas.finanzas_mensualidades).toHaveLength(0);
+  });
+
+  it("cerrar: si ya estaba pagada la conserva como historial", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      alumnos: [alumno("a1")],
+      finanzas_mensualidades: [
+        cuota({ id: "actual", alumno_id: "a1", periodo_inicio: "2026-09-01", estado_pago: "pagado", fecha_pago: "2026-09-02" }),
+      ],
+    });
+    await sincronizarCuotaConPeriodo(
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicioAnterior: "2026-09-01", periodoInicioNuevo: null },
+      cliente,
+    );
+    expect(tablas.finanzas_mensualidades).toEqual([expect.objectContaining({ id: "actual", estado_pago: "pagado", vigente: false })]);
+  });
+
+  it("crear: el alumno no tenía período → cuota pendiente con la última cuota como monto", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      alumnos: [alumno("a1")],
+      finanzas_mensualidades: [cuota({ id: "vieja", alumno_id: "a1", periodo_inicio: "2026-06-01", monto: 55000, vigente: false })],
+    });
+    await sincronizarCuotaConPeriodo(
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicioAnterior: null, periodoInicioNuevo: "2026-09-01" },
+      cliente,
+    );
+    expect(tablas.finanzas_mensualidades.find((c) => c.periodo_inicio === "2026-09-01")).toMatchObject({
+      monto: 55000,
+      estado_pago: "pendiente",
+      vigente: true,
+    });
+  });
+});
+
+describe("ultimoMontoAlumno", () => {
+  it("devuelve la última cuota con monto", async () => {
+    const { cliente } = crearClienteFalso({
+      finanzas_mensualidades: [
+        cuota({ alumno_id: "a1", periodo_inicio: "2026-07-01", monto: 50000 }),
+        cuota({ alumno_id: "a1", periodo_inicio: "2026-08-01", monto: 60000 }),
+        cuota({ alumno_id: "a1", periodo_inicio: "2026-09-01", monto: null }),
+      ],
+    });
+    expect(await ultimoMontoAlumno("a1", cliente)).toEqual({ ok: true, data: 60000 });
+  });
+});
+
+describe("cambiarEstadoCuota y actualizarMontoCuota", () => {
+  const inicial = () =>
+    crearClienteFalso({ finanzas_mensualidades: [cuota({ id: "c1", alumno_id: "a1", periodo_inicio: "2026-09-01" })] });
+
+  it("pagar guarda fecha_pago; volver a pendiente la borra", async () => {
+    const { cliente, tablas } = inicial();
+    await cambiarEstadoCuota({ adminId: RAMI, cuotaId: "c1", estadoPago: "pagado", fechaPago: "2026-09-03" }, cliente);
+    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ estado_pago: "pagado", fecha_pago: "2026-09-03", monto: 60000 });
+    await cambiarEstadoCuota({ adminId: RAMI, cuotaId: "c1", estadoPago: "pendiente" }, cliente);
+    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ estado_pago: "pendiente", fecha_pago: null, monto: 60000 });
+  });
+
+  it("otro admin no puede cobrar la cuota", async () => {
+    const { cliente, tablas } = inicial();
+    const res = await cambiarEstadoCuota({ adminId: PABLO, cuotaId: "c1", estadoPago: "pagado" }, cliente);
+    expect(res).toEqual({ error: "No se encontró la cuota." });
+    expect(tablas.finanzas_mensualidades[0].estado_pago).toBe("pendiente");
+  });
+
+  it("no se puede cobrar sin monto: mensaje claro", async () => {
+    const { cliente } = crearClienteFalso({
+      finanzas_mensualidades: [cuota({ id: "c1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: null })],
+    });
+    const res = await cambiarEstadoCuota({ adminId: RAMI, cuotaId: "c1", estadoPago: "pagado" }, cliente);
+    expect(res).toHaveProperty("error");
+    expect((res as { error: string }).error).toMatch(/monto/);
+  });
+
+  it("cambiar el monto no toca el estado", async () => {
+    const { cliente, tablas } = inicial();
+    await actualizarMontoCuota({ adminId: RAMI, cuotaId: "c1", monto: 65000 }, cliente);
+    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ monto: 65000, estado_pago: "pendiente" });
+  });
+});
+
+describe("listarEstadoDePagos", () => {
+  it("nunca muestra cuotas de otro admin", async () => {
+    const { cliente } = crearClienteFalso({
+      finanzas_mensualidades: [
+        cuota({ id: "rami", alumno_id: "a1", periodo_inicio: "2026-09-01" }),
+        cuota({ id: "pablo", admin_id: PABLO, alumno_id: "a2", periodo_inicio: "2026-09-01" }),
+        cuota({ id: "pablo-vieja", admin_id: PABLO, alumno_id: "a2", periodo_inicio: "2026-07-01", vigente: false }),
+      ],
+    });
+    const estado = await listarEstadoDePagos(RAMI, 2026, 9, cliente);
+    if (!estado.ok) throw new Error(estado.error);
+    expect(estado.data.cuotasDelMes.map((c) => c.id)).toEqual(["rami"]);
+    expect(estado.data.pendientesAnteriores).toEqual([]);
+  });
+
+  it("lista los períodos actuales sin cuota, con la última cuota como sugerencia", async () => {
+    const { cliente } = crearClienteFalso({
+      alumnos: [
+        alumno("con", { periodo_inicio: "2026-09-01" }),
+        alumno("sin", { periodo_inicio: "2026-09-10" }),
+        alumno("prueba", { periodo_inicio: "2026-09-10", es_prueba: true }),
+        alumno("de-pablo", { periodo_inicio: "2026-09-10", owner_admin_id: PABLO }),
+      ],
+      finanzas_mensualidades: [
+        cuota({ alumno_id: "con", periodo_inicio: "2026-09-01" }),
+        cuota({ alumno_id: "sin", periodo_inicio: "2026-08-10", monto: 58000, vigente: false, estado_pago: "pagado", fecha_pago: "2026-08-10" }),
+      ],
+    });
+    const estado = await listarEstadoDePagos(RAMI, 2026, 9, cliente);
+    if (!estado.ok) throw new Error(estado.error);
+    expect(estado.data.periodosSinCuota).toEqual([
+      { alumnoId: "sin", alumnoNombre: "Alumno sin", periodoInicio: "2026-09-10", montoSugerido: 58000 },
     ]);
   });
 
-  it("un mes sin ningún dato da todo en cero, no se cae", () => {
-    const historial = calcularHistorialFinanciero([], [], ["2026-01"]);
-    expect(historial).toEqual([
-      { mes: "Ene", ingresosTotales: 0, mensualidades: 0, antropometrias: 0, otros: 0, antropometriasRealizadas: 0 },
-    ]);
+  it("marca como referencia la cuota anterior del alumno (para avisar montos atípicos)", async () => {
+    const { cliente } = crearClienteFalso({
+      finanzas_mensualidades: [
+        cuota({ id: "ago", alumno_id: "a1", periodo_inicio: "2026-08-01", monto: 60000, vigente: false, estado_pago: "pagado", fecha_pago: "2026-08-01" }),
+        cuota({ id: "sep", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 600000 }),
+      ],
+    });
+    const estado = await listarEstadoDePagos(RAMI, 2026, 9, cliente);
+    if (!estado.ok) throw new Error(estado.error);
+    expect(estado.data.cuotasDelMes[0]).toMatchObject({ id: "sep", montoReferencia: 60000 });
   });
 
-  it("no cuenta mensualidades pendientes como ingreso del mes", () => {
-    const historial = calcularHistorialFinanciero(
-      [{ periodoInicio: "2026-09-01", monto: 30000, estadoPago: "pendiente" }],
-      [],
-      ["2026-09"],
-    );
-    expect(historial[0].mensualidades).toBe(0);
+  it("si falla una consulta devuelve error, no listas vacías", async () => {
+    const { cliente } = crearClienteFalso({}, { fallar: ["finanzas_mensualidades"] });
+    const estado = await listarEstadoDePagos(RAMI, 2026, 9, cliente);
+    expect(estado.ok).toBe(false);
+  });
+});
+
+describe("crearCuotaDelPeriodoActual", () => {
+  it("crea la cuota del período actual del alumno", async () => {
+    const { cliente, tablas } = crearClienteFalso({ alumnos: [alumno("a1", { periodo_inicio: "2026-09-10" })] });
+    expect(await crearCuotaDelPeriodoActual({ adminId: RAMI, alumnoId: "a1", monto: 60000 }, cliente)).toEqual({ ok: true });
+    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ periodo_inicio: "2026-09-10", monto: 60000, admin_id: RAMI });
+  });
+
+  it("solo el dueño del alumno puede crearla desde Finanzas", async () => {
+    const { cliente, tablas } = crearClienteFalso({ alumnos: [alumno("a1", { periodo_inicio: "2026-09-10" })] });
+    expect(await crearCuotaDelPeriodoActual({ adminId: PABLO, alumnoId: "a1", monto: 60000 }, cliente)).toHaveProperty("error");
+    expect(tablas.finanzas_mensualidades).toHaveLength(0);
+  });
+});
+
+describe("historial al borrar un alumno", () => {
+  it("con alumno_id en null (ON DELETE SET NULL) los totales no cambian y se ve el nombre guardado", async () => {
+    const datos = {
+      alumnos: [alumno("a1", { periodo_inicio: "2026-09-01" })],
+      finanzas_mensualidades: [
+        cuota({ id: "c1", alumno_id: "a1", alumno_nombre: "Juan", periodo_inicio: "2026-09-01", estado_pago: "pagado", fecha_pago: "2026-09-02" }),
+      ],
+    };
+    const antes = crearClienteFalso(datos);
+    const resumenAntes = await obtenerResumenFinanciero(RAMI, 2026, 9, antes.cliente);
+
+    const despues = crearClienteFalso({
+      alumnos: [],
+      finanzas_mensualidades: [{ ...datos.finanzas_mensualidades[0], alumno_id: null, vigente: false }],
+    });
+    const resumenDespues = await obtenerResumenFinanciero(RAMI, 2026, 9, despues.cliente);
+    const estado = await listarEstadoDePagos(RAMI, 2026, 9, despues.cliente);
+
+    if (!resumenAntes.ok || !resumenDespues.ok || !estado.ok) throw new Error("falló una consulta");
+    expect(resumenDespues.data.cobradoTotal).toBe(resumenAntes.data.cobradoTotal);
+    expect(resumenDespues.data.cuotasPagadas).toBe(resumenAntes.data.cuotasPagadas);
+    expect(estado.data.cuotasDelMes[0]).toMatchObject({ alumnoId: null, alumnoNombre: "Juan" });
+  });
+});
+
+describe("obtenerResumenFinanciero", () => {
+  it("si falla una consulta devuelve error, nunca $0", async () => {
+    const { cliente } = crearClienteFalso({}, { fallar: ["finanzas_ingresos_extra"] });
+    const resumen = await obtenerResumenFinanciero(RAMI, 2026, 9, cliente);
+    expect(resumen.ok).toBe(false);
+  });
+
+  it("cuenta alumnos activos del admin, sin cuentas de prueba", async () => {
+    const { cliente } = crearClienteFalso({
+      alumnos: [
+        alumno("a1"),
+        alumno("a2", { activo: false }),
+        alumno("a3", { es_prueba: true }),
+        alumno("a4", { owner_admin_id: PABLO }),
+      ],
+    });
+    const resumen = await obtenerResumenFinanciero(RAMI, 2026, 9, cliente);
+    if (!resumen.ok) throw new Error(resumen.error);
+    expect(resumen.data.alumnosActivos).toBe(1);
   });
 });
 
 describe("obtenerHistorialFinanciero", () => {
-  it("nunca devuelve datos de otro admin_id", async () => {
+  it("usa fecha_pago y nunca incluye datos de otro admin", async () => {
     const { cliente } = crearClienteFalso({
       finanzas_mensualidades: [
-        { id: "m-1", admin_id: "admin-1", alumno_id: "a1", periodo_inicio: "2026-09-01", monto: 30000, estado_pago: "pagado" },
-        { id: "m-2", admin_id: "admin-2", alumno_id: "a2", periodo_inicio: "2026-09-01", monto: 99999, estado_pago: "pagado" },
+        cuota({ alumno_id: "a1", periodo_inicio: "2026-08-20", estado_pago: "pagado", fecha_pago: "2026-09-03" }),
+        cuota({ admin_id: PABLO, alumno_id: "a2", periodo_inicio: "2026-09-01", estado_pago: "pagado", fecha_pago: "2026-09-01", monto: 999 }),
       ],
     });
-    const historial = await obtenerHistorialFinanciero("admin-1", 6, cliente);
-    const mesActual = historial.at(-1);
-    expect(mesActual?.mensualidades).toBe(30000);
+    const historial = await obtenerHistorialFinanciero(RAMI, 2, cliente, new Date(2026, 8, 23));
+    if (!historial.ok) throw new Error(historial.error);
+    expect(historial.data.map((p) => [p.mes, p.cobradoCuotas])).toEqual([
+      ["Ago", 0],
+      ["Sep", 60000],
+    ]);
+  });
+});
+
+describe("ingresos extra", () => {
+  const inicial = () =>
+    crearClienteFalso({
+      finanzas_ingresos_extra: [
+        { id: "i1", admin_id: RAMI, concepto: "antropometria", descripcion: null, cantidad: 2, monto: 30000, fecha: "2026-09-10", created_at: "1" },
+        { id: "i2", admin_id: PABLO, concepto: "otro", descripcion: "x", cantidad: null, monto: 5000, fecha: "2026-09-10", created_at: "2" },
+      ],
+    });
+
+  it("lista solo los del admin y del mes", async () => {
+    const { cliente } = inicial();
+    const lista = await listarIngresosExtraEntre(RAMI, "2026-09-01", "2026-10-01", cliente);
+    if (!lista.ok) throw new Error(lista.error);
+    expect(lista.data.map((i) => i.id)).toEqual(["i1"]);
   });
 
-  it("devuelve la cantidad de meses pedida", async () => {
-    const { cliente } = crearClienteFalso({});
-    const historial = await obtenerHistorialFinanciero("admin-1", 6, cliente);
-    expect(historial).toHaveLength(6);
+  it("se puede editar uno propio", async () => {
+    const { cliente, tablas } = inicial();
+    const res = await actualizarIngresoExtra(
+      { adminId: RAMI, id: "i1", concepto: "antropometria", descripcion: null, cantidad: 3, monto: 45000, fecha: "2026-09-11" },
+      cliente,
+    );
+    expect(res).toEqual({ ok: true });
+    expect(tablas.finanzas_ingresos_extra[0]).toMatchObject({ cantidad: 3, monto: 45000, fecha: "2026-09-11" });
+  });
+
+  it("no se puede editar ni borrar uno de otro admin", async () => {
+    const { cliente, tablas } = inicial();
+    expect(
+      await actualizarIngresoExtra(
+        { adminId: RAMI, id: "i2", concepto: "otro", descripcion: "y", cantidad: null, monto: 1, fecha: "2026-09-10" },
+        cliente,
+      ),
+    ).toHaveProperty("error");
+    expect(await eliminarIngresoExtra({ adminId: RAMI, id: "i2" }, cliente)).toHaveProperty("error");
+    expect(tablas.finanzas_ingresos_extra).toHaveLength(2);
+  });
+
+  it("se puede borrar uno propio", async () => {
+    const { cliente, tablas } = inicial();
+    expect(await eliminarIngresoExtra({ adminId: RAMI, id: "i1" }, cliente)).toEqual({ ok: true });
+    expect(tablas.finanzas_ingresos_extra.map((i) => i.id)).toEqual(["i2"]);
   });
 });

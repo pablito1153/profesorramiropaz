@@ -304,6 +304,13 @@ export async function reservarTurnoAction(id: string, datos: unknown): Promise<R
 
     return { ok: true, fecha: reserva.fecha, hora: reserva.hora };
   } catch (e) {
+    if (e instanceof Error && e.message === "DATOS_CLIENTE_NO_COINCIDEN") {
+      return {
+        ok: false,
+        error:
+          "No pudimos validar esos datos. Usá el mismo email de tu reserva anterior o contactá al profesor.",
+      };
+    }
     if (e instanceof Error && e.message === "DNI_DUPLICADO") {
       return {
         ok: false,

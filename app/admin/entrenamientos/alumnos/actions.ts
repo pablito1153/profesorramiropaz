@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getAdminActual } from "@/lib/admin-auth";
+import { esPdfValido } from "@/lib/archivo";
+import { getAdminActual, listarAdmins } from "@/lib/admin-auth";
 import { crearAlumno } from "@/lib/alumnos";
 import { enviarCredencialesAlumno } from "@/lib/resend";
 import {
@@ -13,6 +14,7 @@ import {
 import {
   actualizarAlumno,
   cambiarEstadoAlumno,
+  cambiarResponsableAlumno,
   eliminarAlumnoPermanente,
   listarAlumnos,
   listarUltimaActividad,
@@ -22,7 +24,7 @@ import {
 import { crearNuevoPeriodo, listarPeriodosArchivados, vaciarRutinasDelPeriodo } from "@/lib/periodos";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { fechaFinDesdeSemanas } from "@/lib/fecha";
-import { calcularAjusteMensualidad, moverMensualidad, borrarMensualidad } from "@/lib/finanzas";
+import { parsearMontoCuota, sincronizarCuotaConPeriodo } from "@/lib/finanzas";
 import type { EstadoPago } from "@/lib/finanzas";
 
 export async function listarAlumnosAction() {
@@ -55,7 +57,8 @@ export async function crearAlumnoAction(
   _state: CrearAlumnoState,
   formData: FormData,
 ): Promise<CrearAlumnoState> {
-  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
 
   const nombre = String(formData.get("nombre") ?? "").trim();
   const email = String(formData.get("email") ?? "")
@@ -66,8 +69,17 @@ export async function crearAlumnoAction(
     return { ok: false, error: "Completá nombre y email." };
   }
 
+  // Responsable = el que da de alta, salvo que elija otro admin en el form.
+  const responsableCrudo = String(formData.get("responsableId") ?? "").trim();
+  let responsableId = admin.id;
+  if (responsableCrudo && responsableCrudo !== admin.id) {
+    const admins = await listarAdmins();
+    if (!admins.some((a) => a.id === responsableCrudo)) return { ok: false, error: "Elegí un responsable válido." };
+    responsableId = responsableCrudo;
+  }
+
   try {
-    const { password } = await crearAlumno(nombre, email);
+    const { password } = await crearAlumno(nombre, email, responsableId);
     enviarCredencialesAlumno({ nombre, email, password }).catch(() => {});
     revalidatePath("/admin/entrenamientos/alumnos");
     return { ok: true, nombre, email, password };
@@ -79,7 +91,7 @@ export async function crearAlumnoAction(
   }
 }
 
-export type AccionState = { ok: true } | { ok: false; error: string } | undefined;
+export type AccionState = { ok: true; aviso?: string } | { ok: false; error: string } | undefined;
 
 export async function actualizarAlumnoAction(
   id: string,
@@ -92,6 +104,19 @@ export async function actualizarAlumnoAction(
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/alumnos");
+  return { ok: true };
+}
+
+export async function cambiarResponsableAlumnoAction(id: string, responsableId: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  const admins = await listarAdmins();
+  if (!admins.some((a) => a.id === responsableId)) return { ok: false, error: "Elegí un responsable válido." };
+
+  const resultado = await cambiarResponsableAlumno(id, responsableId);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${id}`);
+  revalidatePath("/admin/finanzas", "layout");
   return { ok: true };
 }
 
@@ -153,17 +178,17 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
   if (!supabaseAdmin) return { ok: false, error: "Falta configurar Supabase." };
 
   // Sincronizar Finanzas con el período editado. Se lee el periodo_inicio
-  // ANTERIOR del alumno (antes de este update) para saber si hay que mover o
-  // borrar la mensualidad vigente — nunca toca una ya archivada, porque una
-  // vez archivado el período viejo, alumnos.periodo_inicio ya no apunta a él.
+  // ANTERIOR del alumno (antes de este update) para saber si hay que crear,
+  // mover o cerrar la cuota vigente. Las cuotas de períodos archivados no se
+  // tocan: ya no son vigentes.
   const { data: alumnoAntes, error: errorAlumnoAntes } = await supabaseAdmin
     .from("alumnos")
     .select("periodo_inicio")
     .eq("id", alumnoId)
     .maybeSingle();
-  if (errorAlumnoAntes) {
-    console.error("Finanzas: no se pudo leer el periodo_inicio anterior del alumno", errorAlumnoAntes);
-  }
+  // Sin saber el inicio anterior no se puede sincronizar sin arriesgar una
+  // cuota duplicada: mejor frenar antes de tocar el período.
+  if (errorAlumnoAntes) return { ok: false, error: "No se pudo leer el período actual del alumno." };
   const periodoInicioAnterior = alumnoAntes?.periodo_inicio ?? null;
 
   const { error } = await supabaseAdmin
@@ -179,21 +204,20 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
 
   if (error) return { ok: false, error: "No se pudo guardar el período." };
 
-  const periodoInicioNuevo = inicio || null;
-  const ajuste = calcularAjusteMensualidad(periodoInicioAnterior, periodoInicioNuevo);
-  if (ajuste.accion === "mover" && periodoInicioAnterior) {
-    const resultado = await moverMensualidad({ adminId: admin.id, alumnoId, periodoInicioAnterior, periodoInicioNuevo: ajuste.nuevoPeriodoInicio });
-    if ("error" in resultado) console.error("Finanzas: no se pudo sincronizar la mensualidad", resultado.error);
-  } else if (ajuste.accion === "borrar" && periodoInicioAnterior) {
-    const resultado = await borrarMensualidad({ adminId: admin.id, alumnoId, periodoInicio: periodoInicioAnterior });
-    if ("error" in resultado) console.error("Finanzas: no se pudo sincronizar la mensualidad", resultado.error);
-  }
+  const cuota = await sincronizarCuotaConPeriodo({
+    actorAdminId: admin.id,
+    alumnoId,
+    periodoInicioAnterior,
+    periodoInicioNuevo: inicio || null,
+  });
+  if ("error" in cuota) console.error("Finanzas: no se pudo sincronizar la cuota", cuota.error);
 
   revalidatePath("/admin/entrenamientos/alumnos");
   // El mensaje del período lo lee el alumno en su panel: sin esto lo seguiría
   // viendo viejo hasta que la página se revalide sola.
   revalidatePath("/entrenamientos");
-  revalidatePath("/admin/finanzas");
+  revalidatePath("/admin/finanzas", "layout");
+  if ("error" in cuota) return { ok: true, aviso: `El período se guardó, pero no su cuota: ${cuota.error}` };
   return { ok: true };
 }
 
@@ -223,23 +247,24 @@ export async function crearNuevoPeriodoAction(_state: AccionState, formData: For
     return { ok: false, error: "Elegí una cantidad de semanas válida (mayor a 0)." };
   }
 
-  let monto: number | null = null;
-  if (montoCrudo) {
-    const n = Number(montoCrudo);
-    if (!Number.isInteger(n) || n < 0) {
-      return { ok: false, error: "El monto de la mensualidad tiene que ser un número entero mayor o igual a 0." };
-    }
-    monto = n;
-  }
+  const monto = parsearMontoCuota(montoCrudo);
+  if (!monto.ok) return { ok: false, error: monto.error };
   const estadoPago: EstadoPago = estadoPagoCrudo === "pagado" ? "pagado" : "pendiente";
+  if (estadoPago === "pagado" && !(monto.data !== null && monto.data > 0)) {
+    return { ok: false, error: "Para marcar la cuota como pagada cargá un monto mayor a $0." };
+  }
 
-  const resultado = await crearNuevoPeriodo(alumnoId, inicio, cantidadSemanas, { adminId: admin.id, monto, estadoPago });
+  const resultado = await crearNuevoPeriodo(alumnoId, inicio, cantidadSemanas, {
+    actorAdminId: admin.id,
+    monto: monto.data,
+    estadoPago,
+  });
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
   revalidatePath("/entrenamientos");
-  revalidatePath("/admin/finanzas");
-  return { ok: true };
+  revalidatePath("/admin/finanzas", "layout");
+  return resultado.aviso ? { ok: true, aviso: resultado.aviso } : { ok: true };
 }
 
 /** Deja el período actual sin rutinas cargadas, conservando semanas, días e historial. */
@@ -265,15 +290,15 @@ export async function subirResultadoAntropometriaAction(formData: FormData): Pro
 
   const alumnoId = String(formData.get("alumnoId") ?? "");
   const archivo = formData.get("archivo");
-  const esPdf = archivo instanceof File && (archivo.type === "application/pdf" || archivo.name.toLowerCase().endsWith(".pdf"));
-  if (!alumnoId || !esPdf) {
+  if (!alumnoId || !(archivo instanceof File) || !(await esPdfValido(archivo))) {
     return { ok: false, error: "Elegí un archivo PDF válido." };
   }
 
-  const resultado = await subirResultadoAntropometria(alumnoId, archivo as File, (archivo as File).name);
+  const resultado = await subirResultadoAntropometria(alumnoId, archivo, archivo.name);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  revalidatePath("/entrenamientos/historial");
   return { ok: true };
 }
 
@@ -284,6 +309,7 @@ export async function eliminarResultadoAntropometriaAction(id: string, alumnoId:
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  revalidatePath("/entrenamientos/historial");
   return { ok: true };
 }
 

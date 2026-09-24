@@ -39,7 +39,7 @@ export default async function EntrenamientosPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-8 px-4 py-8 sm:py-12 lg:max-w-2xl">
-      <header className="flex flex-col gap-2">
+      <header className="flex flex-col gap-2 text-center lg:text-left">
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
           Profesor Ramiro Paz
         </p>

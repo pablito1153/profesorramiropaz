@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "./supabase/server";
+import { esUnidad, type IngredienteReceta } from "./ingredientes";
 
 export const BUCKET_NUTRICION = "nutricion-recetas";
 
@@ -29,13 +30,14 @@ export type RecetaNutricion = {
   descripcion: string;
   imagenPath: string | null;
   imagenUrl: string | null;
+  videoUrl: string | null;
   estado: EstadoReceta;
   creadoEn: string;
   actualizadoEn: string;
   objetivos: ObjetivoNutricion[];
   categorias: CategoriaNutricion[];
   etiquetas: EtiquetaNutricion[];
-  ingredientes: { id: string; nombre: string; orden: number }[];
+  ingredientes: IngredienteReceta[];
   pasos: { id: string; descripcion: string; orden: number }[];
 };
 
@@ -46,15 +48,16 @@ export type CatalogosNutricion = {
 };
 
 const SELECT_RECETA = `
-  id, slug, nombre, descripcion, imagen_path, estado, created_at, updated_at,
-  nutricion_ingredientes(id, nombre, orden),
+  id, slug, nombre, descripcion, imagen_path, video_url, estado, created_at, updated_at,
+  nutricion_ingredientes(id, nombre, orden, cantidad, unidad),
   nutricion_pasos(id, descripcion, orden),
   nutricion_receta_objetivos(objetivo:nutricion_objetivos(id, slug, nombre, descripcion, orden)),
   nutricion_receta_categorias(categoria:nutricion_categorias(id, slug, nombre, orden)),
   nutricion_receta_etiquetas(etiqueta:nutricion_etiquetas(id, slug, nombre, orden))
 `;
 
-type UnoOMuchos<T> = T | T[] | null;
+/** Exportado: lib/nutricion-agenda.ts arma sus propias filas (select más liviano) y necesita el mismo desempaquetado de relaciones embebidas de Supabase. */
+export type UnoOMuchos<T> = T | T[] | null;
 
 type FilaReceta = {
   id: string;
@@ -62,21 +65,25 @@ type FilaReceta = {
   nombre: string;
   descripcion: string;
   imagen_path: string | null;
+  video_url: string | null;
   estado: EstadoReceta;
   created_at: string;
   updated_at: string;
-  nutricion_ingredientes: { id: string; nombre: string; orden: number }[] | null;
+  nutricion_ingredientes:
+    | { id: string; nombre: string; orden: number; cantidad: number | string | null; unidad: string | null }[]
+    | null;
   nutricion_pasos: { id: string; descripcion: string; orden: number }[] | null;
   nutricion_receta_objetivos: { objetivo: UnoOMuchos<ObjetivoNutricion> }[] | null;
   nutricion_receta_categorias: { categoria: UnoOMuchos<CategoriaNutricion> }[] | null;
   nutricion_receta_etiquetas: { etiqueta: UnoOMuchos<EtiquetaNutricion> }[] | null;
 };
 
-function primero<T>(valor: UnoOMuchos<T>): T | null {
+export function primero<T>(valor: UnoOMuchos<T>): T | null {
   return Array.isArray(valor) ? valor[0] ?? null : valor;
 }
 
-async function urlFirmada(
+/** Exportada para lib/nutricion-agenda.ts, que arma su propia fila liviana (sin ingredientes/pasos) y necesita firmar la imagen igual que acá. */
+export async function urlFirmada(
   supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
   path: string | null,
 ): Promise<string | null> {
@@ -89,9 +96,29 @@ async function urlFirmada(
   return data.signedUrl;
 }
 
+/** Firma rutas únicas en una sola llamada a Storage y conserva los fallos como null. */
+export async function urlsFirmadas(
+  supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
+  paths: (string | null)[],
+): Promise<Map<string, string | null>> {
+  const unicos = [...new Set(paths.filter((path): path is string => Boolean(path)))];
+  if (unicos.length === 0) return new Map();
+
+  const { data, error } = await supabase.storage.from(BUCKET_NUTRICION).createSignedUrls(unicos, 60 * 60);
+  if (error) {
+    console.error("[nutricion] firmar imágenes:", error.message);
+    return new Map(unicos.map((path) => [path, null]));
+  }
+
+  return new Map(
+    unicos.map((path, indice) => [path, data[indice]?.error ? null : (data[indice]?.signedUrl ?? null)]),
+  );
+}
+
 async function mapearReceta(
   supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
   fila: FilaReceta,
+  imagenes?: Map<string, string | null>,
 ): Promise<RecetaNutricion> {
   const objetivos = (fila.nutricion_receta_objetivos ?? [])
     .map((vinculo) => primero(vinculo.objetivo))
@@ -112,14 +139,29 @@ async function mapearReceta(
     nombre: fila.nombre,
     descripcion: fila.descripcion,
     imagenPath: fila.imagen_path,
-    imagenUrl: await urlFirmada(supabase, fila.imagen_path),
+    imagenUrl: fila.imagen_path
+      ? imagenes?.has(fila.imagen_path)
+        ? (imagenes.get(fila.imagen_path) ?? null)
+        : await urlFirmada(supabase, fila.imagen_path)
+      : null,
+    videoUrl: fila.video_url,
     estado: fila.estado,
     creadoEn: fila.created_at,
     actualizadoEn: fila.updated_at,
     objetivos,
     categorias,
     etiquetas,
-    ingredientes: [...(fila.nutricion_ingredientes ?? [])].sort((a, b) => a.orden - b.orden),
+    // `numeric` puede llegar como string desde PostgREST; la unidad se valida
+    // igual que en el CHECK de la base por si llega algo que la UI no conoce.
+    ingredientes: [...(fila.nutricion_ingredientes ?? [])]
+      .sort((a, b) => a.orden - b.orden)
+      .map((item) => ({
+        id: item.id,
+        nombre: item.nombre,
+        orden: item.orden,
+        cantidad: item.cantidad === null ? null : Number(item.cantidad),
+        unidad: esUnidad(item.unidad) ? item.unidad : null,
+      })),
     pasos: [...(fila.nutricion_pasos ?? [])].sort((a, b) => a.orden - b.orden),
   };
 }
@@ -168,8 +210,10 @@ export async function listarRecetasPublicadas(objetivoId?: string): Promise<Rece
 
   const { data, error } = await query;
   if (error) errorConsulta("las recetas", error);
+  const filas = (data ?? []) as unknown as FilaReceta[];
+  const imagenes = await urlsFirmadas(supabase, filas.map((fila) => fila.imagen_path));
   return Promise.all(
-    (data ?? []).map((fila) => mapearReceta(supabase, fila as unknown as FilaReceta)),
+    filas.map((fila) => mapearReceta(supabase, fila, imagenes)),
   );
 }
 
@@ -182,8 +226,10 @@ export async function listarRecetasAdmin(): Promise<RecetaNutricion[]> {
     .select(SELECT_RECETA)
     .order("updated_at", { ascending: false });
   if (error) errorConsulta("las recetas del administrador", error);
+  const filas = (data ?? []) as unknown as FilaReceta[];
+  const imagenes = await urlsFirmadas(supabase, filas.map((fila) => fila.imagen_path));
   return Promise.all(
-    (data ?? []).map((fila) => mapearReceta(supabase, fila as unknown as FilaReceta)),
+    filas.map((fila) => mapearReceta(supabase, fila, imagenes)),
   );
 }
 

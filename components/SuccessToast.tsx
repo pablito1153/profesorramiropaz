@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, X } from "lucide-react";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 /**
  * Toast de confirmación (glow-blue, tokens del sitio). Se monta/desmonta
@@ -40,7 +41,7 @@ export function SuccessToast({
           ? { opacity: 0 }
           : { opacity: 0, y: -12, scale: 0.96 }
       }
-      transition={{ duration: 0.25, ease: "easeOut" }}
+      transition={{ duration: MOTION_DURATION.panel, ease: EASE_OUT }}
       className="glow-blue pointer-events-auto fixed inset-x-4 top-4 z-50 flex items-center justify-between gap-3 rounded-md bg-surface px-3 py-3 sm:inset-x-auto sm:right-6 sm:w-80"
     >
       <div className="flex items-center gap-2.5">

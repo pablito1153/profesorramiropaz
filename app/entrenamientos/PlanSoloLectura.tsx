@@ -1,11 +1,14 @@
 "use client";
 
-import { ChevronDown, CheckCircle2, Dumbbell, Eye, Repeat } from "lucide-react";
+import { CheckCircle2, Dumbbell, Eye, Repeat } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { claseTamanioNombre } from "@/lib/texto";
 import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
-import { IconoBloque } from "@/components/IconoBloque";
+import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
 import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
+import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
+import { esCronometrada, etiquetaBloque } from "@/lib/bloques-cronometrados";
+import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
 
 /**
  * Vista de solo lectura del plan de un día que no es hoy (ayer o mañana,
@@ -20,10 +23,15 @@ import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
 export function PlanSoloLectura({
   plan,
   sesion,
+  celeste = false,
 }: {
   plan: BloquePlanificado[];
   sesion: SesionRegistrada;
+  /** Permite adaptar la paleta cuando se muestra fuera del plan actual. */
+  celeste?: boolean;
 }) {
+  const acento = celeste ? "text-celeste-light" : "text-blue-light";
+
   return (
     <div className="flex flex-col gap-4">
       <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
@@ -31,27 +39,36 @@ export function PlanSoloLectura({
         Completado, solo lectura
       </p>
 
-      {plan
-        .filter((bloque) => bloque.ejercicios.length > 0)
-        .map((bloque) => (
-          <details key={bloque.id} name="bloques-dia" className="group rounded-lg bg-surface p-3">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-1 py-1">
-              <span className="flex items-center gap-2">
-                <IconoBloque nombre={bloque.nombre} className="h-8 w-8 shrink-0 text-blue-light group-open:hidden" />
-                <h3 className="text-xs font-bold uppercase tracking-wide text-body">{bloque.nombre}</h3>
-              </span>
-              <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
-            </summary>
-
-            <div className="flex flex-col gap-3 pt-3">
-              {agruparEnCorridas(bloque.ejercicios).map((corrida) => {
+      <AcordeonBloques>
+        {plan
+          .filter((bloque) => bloque.ejercicios.length > 0)
+          .map((bloque, indice, bloques) => (
+            <BloqueDesplegable
+              key={bloque.id}
+              id={bloque.id}
+              nombre={bloque.nombre}
+              detalle={
+                esCronometrada(bloque.modalidad)
+                  ? etiquetaBloque(bloque, bloque.ejercicios)
+                  : `${bloque.ejercicios.length} ${bloque.ejercicios.length === 1 ? "ejercicio" : "ejercicios"}`
+              }
+              acento={acento}
+              fondoIcono={celeste ? "bg-celeste/25" : "bg-blue/20"}
+              style={estiloGradienteTarjeta(indice, bloques.length, celeste ? RGB_CELESTE : undefined)}
+            >
+              {esCronometrada(bloque.modalidad) ? (
+                <ResultadoBloqueCronometrado
+                  registro={sesion?.bloques.find((b) => b.rutinaBloqueId === bloque.id) ?? null}
+                  acento={acento}
+                />
+              ) : agruparEnCorridas(bloque.ejercicios).map((corrida) => {
                 const tarjetas = corrida.map((ej) => {
                   const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
 
                   return (
                     <div key={ej.id} className="flex flex-col gap-2 rounded-md bg-surface-high p-4">
                       <div className="flex items-center gap-2 px-1 font-bold text-ink">
-                        <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
+                        <Dumbbell className={`h-4 w-4 shrink-0 ${acento}`} />
                         <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
                         <span className="ml-auto text-xs font-normal normal-case text-muted">
                           {formatearRepeticiones(ej.series, ej.repeticiones, {
@@ -71,7 +88,7 @@ export function PlanSoloLectura({
                                 className="flex flex-col items-center gap-1 rounded-md bg-surface p-2.5"
                               >
                                 <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                                  <CheckCircle2 className="h-3 w-3 shrink-0 text-blue-light" />
+                                  <CheckCircle2 className={`h-3 w-3 shrink-0 ${acento}`} />
                                   Serie {s.numeroSerie}
                                 </span>
                                 {previa.sinPeso ? (
@@ -101,9 +118,11 @@ export function PlanSoloLectura({
                 return (
                   <div
                     key={corrida[0].id}
-                    className="flex flex-col gap-2 rounded-md border border-blue-light/40 bg-blue-light/5 p-2"
+                    className={`flex flex-col gap-2 rounded-md border p-2 ${
+                      celeste ? "border-celeste-light/40 bg-celeste-light/5" : "border-blue-light/40 bg-blue-light/5"
+                    }`}
                   >
-                    <span className="flex items-center gap-1.5 px-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">
+                    <span className={`flex items-center gap-1.5 px-1 text-[0.65rem] font-bold uppercase tracking-wide ${acento}`}>
                       <Repeat className="h-3 w-3" />
                       {nombreDeGrupo(corrida.length)} · alternados
                     </span>
@@ -111,9 +130,9 @@ export function PlanSoloLectura({
                   </div>
                 );
               })}
-            </div>
-          </details>
-        ))}
+            </BloqueDesplegable>
+          ))}
+      </AcordeonBloques>
     </div>
   );
 }

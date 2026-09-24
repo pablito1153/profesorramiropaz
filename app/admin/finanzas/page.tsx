@@ -5,6 +5,7 @@ import { obtenerHistorialFinanciero, obtenerResumenFinanciero } from "@/lib/fina
 import { parsearMes } from "@/lib/fecha";
 import { logout } from "@/app/admin/login/actions";
 import { ResumenMensual } from "./ResumenMensual";
+import { ErrorCarga } from "./ErrorCarga";
 
 export default async function AdminFinanzasPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const admin = await getAdminActual();
@@ -38,10 +39,14 @@ export default async function AdminFinanzasPage({ searchParams }: { searchParams
               </button>
             </form>
           </div>
-          <p className="text-body">Cómo viene el mes: ingresos, pagos y antropometrías.</p>
+          <p className="text-body">Cómo viene el mes: lo cobrado, las cuotas y lo que falta cobrar.</p>
         </header>
 
-        <ResumenMensual resumen={resumen} historial={historial} />
+        {resumen.ok && historial.ok ? (
+          <ResumenMensual resumen={resumen.data} historial={historial.data} />
+        ) : (
+          <ErrorCarga mensaje={!resumen.ok ? resumen.error : !historial.ok ? historial.error : ""} />
+        )}
       </div>
     </main>
   );

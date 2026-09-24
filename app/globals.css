@@ -12,11 +12,39 @@
   --color-muted: #8e96a2;
   --color-blue: #c91725;
   --color-blue-light: #ed646e;
+  /* Paleta exclusiva de Nutrición (lado alumno): mismo rol que blue/blue-light
+     en el resto del sitio, pero verde en vez de rojo — pedido explícito de
+     recolorear únicamente esa sección. No tocar fuera de app/nutricion,
+     components/nutricion y el tema verde de NavEntrenamientos. */
+  --color-verde: #3f6b4c;
+  --color-verde-light: #9ddcad;
+  /* Paleta exclusiva de Historial (dentro de Entrenamientos): mismo rol que
+     blue/blue-light, pero celeste — pedido explícito de recolorear solo el
+     contenido propio de esa página (no la barra de navegación, que sigue
+     roja). No tocar fuera de app/entrenamientos/historial y el `celeste` de
+     PlanSoloLectura, más los títulos de Tips y el vaso de agua del IMC en
+     Nutrición (ahí el celeste es por significado (es agua), no por tema). */
+  --color-celeste: #3a7ca5;
+  --color-celeste-light: #8ecae6;
+  /* Ámbar de acento, hoy exclusivo del CTA "Podés explorar" de la card de IMC.
+     Es el mismo valor que el tramo "sobrepeso" de la barra de IMC
+     (`CATEGORIAS` en lib/imc.ts): se eligió a pedido para que el link resalte
+     sobre el verde de Nutrición. Si cambia allá, cambiarlo acá. No hay un
+     `--color-ambar` base porque nunca se usa como relleno con texto encima. */
+  --color-ambar-light: #f5b942;
   --color-danger: #ff5c5c;
 
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
+
+  --motion-press: 130ms;
+  --motion-fast: 160ms;
+  --motion-base: 200ms;
+  --motion-panel: 250ms;
+  --ease-out-app: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-app: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer-app: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 body {
@@ -37,9 +65,44 @@ h3 {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity !important;
+    transition-duration: 120ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+@keyframes chart-grow-y {
+  from {
+    opacity: 0.35;
+    transform: scaleY(0.04);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes chart-grow-x {
+  from {
+    opacity: 0.45;
+    transform: scaleX(0.02);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.chart-bar-enter {
+  transform-origin: bottom;
+  animation: chart-grow-y 420ms var(--ease-out-app) both;
+}
+
+.chart-progress-enter {
+  transform-origin: left;
+  animation: chart-grow-x 420ms var(--ease-out-app) both;
 }
 
 /*
@@ -89,9 +152,62 @@ h3 {
     border-radius: 999px;
   }
 
+  /* Variante verde de scroll-blue, exclusiva de Nutrición */
+  .scroll-verde {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-verde-light) var(--color-surface-high);
+  }
+  .scroll-verde::-webkit-scrollbar {
+    height: 6px;
+  }
+  .scroll-verde::-webkit-scrollbar-track {
+    background: var(--color-surface-high);
+    border-radius: 999px;
+  }
+  .scroll-verde::-webkit-scrollbar-thumb {
+    background: var(--color-verde-light);
+    border-radius: 999px;
+  }
+
   /* Elevation vive en color, no en sombra gris (ver DESIGN.md) */
   .glow-blue {
     box-shadow: 0 8px 24px -8px rgb(201 23 37 / 45%);
+  }
+
+  /* Mismo principio que glow-blue, pero para los CTA de Nutrición (verde) */
+  .glow-verde {
+    box-shadow: 0 8px 24px -8px rgb(63 107 76 / 45%);
+  }
+
+  /*
+   * Fondos decorados de Mis comidas (Nutrición). El detalle del día lleva
+   * el degradé más marcado: es un bloque de lectura corta y ahí suma. El
+   * calendario lleva uno apenas visible y sólo arriba, detrás del título:
+   * detrás de los números y los puntitos grises bajaba el contraste justo
+   * donde más hay que leer.
+   */
+  .fondo-detalle-comidas {
+    background:
+      radial-gradient(110% 55% at 100% 0%, rgb(63 107 76 / 30%), transparent 62%),
+      radial-gradient(80% 45% at 0% 100%, rgb(157 220 173 / 7%), transparent 70%),
+      var(--color-surface);
+  }
+  .fondo-calendario-comidas {
+    background:
+      radial-gradient(70% 90px at 50% 0%, rgb(63 107 76 / 16%), transparent 100%),
+      var(--color-surface);
+  }
+  /* Fila con comida cargada: un velo verde que nace detrás del ícono y se apaga antes del texto. */
+  .fondo-fila-planificada {
+    background:
+      linear-gradient(90deg, rgb(63 107 76 / 26%), rgb(63 107 76 / 6%) 45%, transparent 75%),
+      rgb(6 13 25 / 40%);
+  }
+  /* Fila vacía: el mismo gesto en neutro, para que las cinco no se vean como un bloque plano. */
+  .fondo-fila-vacia {
+    background:
+      linear-gradient(90deg, rgb(255 255 255 / 4%), transparent 60%),
+      rgb(6 13 25 / 40%);
   }
 
   /* Mismo principio que glow-blue, para la acción destructiva del ConfirmDialog */
@@ -133,8 +249,8 @@ h3 {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
     transition:
-      transform 130ms cubic-bezier(0.23, 1, 0.32, 1),
-      color 160ms ease,
+      transform var(--motion-press) var(--ease-out-app),
+      color var(--motion-fast) ease,
       border-color 180ms ease,
       background-color 180ms ease,
       box-shadow 180ms ease,
@@ -161,7 +277,7 @@ h3 {
     filter: blur(7px);
     opacity: 0;
     transition:
-      transform 130ms cubic-bezier(0.23, 1, 0.32, 1),
+      transform var(--motion-press) var(--ease-out-app),
       background-color 180ms ease,
       opacity 180ms ease;
   }
@@ -183,8 +299,25 @@ h3 {
     backdrop-filter: blur(26px) saturate(170%);
     will-change: transform, opacity;
     transition:
-      transform 220ms cubic-bezier(0.32, 0.72, 0, 1),
-      opacity 160ms ease-out;
+      transform 220ms var(--ease-drawer-app),
+      opacity var(--motion-fast) ease-out;
+  }
+
+  /* El botón de menú, al lado del dock pero suelto: mismo vidrio, en círculo.
+     Se suma junto a mobile-glass-dock (no la reemplaza) y sólo pisa el radio,
+     igual criterio que -verde con el box-shadow. */
+  .mobile-glass-dock-circulo {
+    border-radius: 9999px;
+  }
+
+  /* Dock del nav en Nutrición: mismo look, resplandor ambiente verde en vez
+     de rojo. Se suma como clase extra junto a mobile-glass-dock (no la
+     reemplaza), así que solo pisa el box-shadow. */
+  .mobile-glass-dock-verde {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 17%),
+      0 18px 42px -16px rgb(0 0 0 / 92%),
+      0 10px 30px -22px rgb(63 107 76 / 72%);
   }
 
   .mobile-glass-dock[data-footer-visible="true"] {
@@ -230,6 +363,65 @@ h3 {
     /* Inactivo: solo se ilumina el ícono, sin dibujar una caja atrás. */
     .mobile-nav-glass-wrap[data-active="false"] .glass-button:hover {
       color: var(--color-ink);
+    }
+  }
+
+  /*
+   * Tema verde del dock/nav, exclusivo de Nutrición: se suma como clase extra
+   * junto a mobile-nav-glass-wrap (no la reemplaza) para pisar solo el color
+   * de la pastilla activa, igual patrón que mobile-glass-dock-verde.
+   */
+  .mobile-nav-glass-wrap-verde[data-active="true"] .glass-button {
+    background:
+      radial-gradient(90% 80% at 50% -8%, rgb(255 255 255 / 34%), transparent 60%),
+      linear-gradient(145deg, rgb(157 220 173 / 70%), rgb(63 107 76 / 82%) 54%, rgb(18 36 24 / 76%));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 26%),
+      inset 0 -8px 16px rgb(10 22 14 / 16%);
+  }
+
+  .mobile-nav-glass-wrap-verde[data-active="true"] .glass-button-shadow {
+    background: rgb(63 107 76 / 68%);
+  }
+
+  .mobile-nav-glass-wrap-verde[data-active="true"] svg {
+    filter: drop-shadow(0 2px 5px rgb(6 16 10 / 42%));
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .mobile-nav-glass-wrap-verde[data-active="true"] .glass-button {
+      background: var(--color-verde);
+    }
+  }
+
+  /*
+   * Ítem de Historial en el dock: siempre celeste, sea cual sea el tema del
+   * resto del nav (rojo en Entrenamientos, verde en Nutrición) — a
+   * diferencia de -verde, esto no es "todo el nav pisa su tema", es un ítem
+   * puntual que se identifica con su propio color en cualquier contexto. Se
+   * agrega junto a mobile-nav-glass-wrap (no lo reemplaza), mismo patrón que
+   * -verde.
+   */
+  .mobile-nav-glass-wrap-celeste[data-active="true"] .glass-button {
+    background:
+      radial-gradient(90% 80% at 50% -8%, rgb(255 255 255 / 34%), transparent 60%),
+      linear-gradient(145deg, rgb(142 202 230 / 70%), rgb(58 124 165 / 82%) 54%, rgb(15 45 66 / 76%));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 26%),
+      inset 0 -8px 16px rgb(6 20 30 / 16%);
+  }
+
+  .mobile-nav-glass-wrap-celeste[data-active="true"] .glass-button-shadow {
+    background: rgb(58 124 165 / 68%);
+  }
+
+  .mobile-nav-glass-wrap-celeste[data-active="true"] svg {
+    filter: drop-shadow(0 2px 5px rgb(6 20 30 / 42%));
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .mobile-nav-glass-wrap-celeste[data-active="true"] .glass-button {
+      background: var(--color-celeste);
     }
   }
 
@@ -283,6 +475,17 @@ h3 {
 
   .rain-bg.rain-bg-canvas-active {
     background-image: none;
+  }
+
+  /* Mismo fallback estático que rain-bg, pero verde: se suma en Nutrición
+     (touch / prefers-reduced-motion, donde DotBackground no monta el canvas). */
+  .rain-bg-verde {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1' fill='rgb(63 107 76 / 16%25)'/%3E%3C/svg%3E");
+  }
+
+  /* Variante celeste de Historial, incluido el fallback sin animación. */
+  .rain-bg-celeste {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1' fill='rgb(58 124 165 / 16%25)'/%3E%3C/svg%3E");
   }
 
   .rain-bg-hover {
@@ -372,6 +575,18 @@ h3 {
     /* :not(:focus) para no pisar el box-shadow del anillo de foco (ring-blue-light) */
     .hover-field:hover:not(:focus) {
       box-shadow: inset 0 0 0 1.5px rgb(237 100 110 / 45%);
+    }
+  }
+
+  /* Variante verde de hover-field, exclusiva de Nutrición */
+  .hover-field-verde {
+    box-shadow: inset 0 0 0 1.5px transparent;
+    transition: box-shadow 0.2s ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .hover-field-verde:hover:not(:focus) {
+      box-shadow: inset 0 0 0 1.5px rgb(157 220 173 / 45%);
     }
   }
 

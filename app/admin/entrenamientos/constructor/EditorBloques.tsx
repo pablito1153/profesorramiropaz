@@ -12,6 +12,7 @@ import {
   Plus,
   Repeat,
   Table2,
+  Timer,
   Trash2,
 } from "lucide-react";
 import type { MediaEjercicio } from "@/lib/rutinas";
@@ -26,6 +27,20 @@ import {
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import { colorDeBloque, esNombreLibre, OPCIONES_BLOQUE, OTRO } from "@/lib/bloque-nombres";
+import { EASE_IN_OUT, EASE_OUT, MOTION_DURATION } from "@/lib/motion";
+import {
+  AMRAP_MINUTOS_MAX,
+  AMRAP_MINUTOS_MIN,
+  duracionTotalSegundos,
+  EMOM_VUELTAS_MAX,
+  esCronometrada,
+  ETIQUETA_MODALIDAD,
+  MODALIDADES,
+  minutosDelCiclo,
+  validarModalidad,
+  type Modalidad,
+} from "@/lib/bloques-cronometrados";
+import { InputNumeroSerie } from "./InputNumeroSerie";
 import { ManijaRedimensionar } from "@/components/admin/ManijaRedimensionar";
 import { useAnchoRedimensionable } from "@/components/admin/useAnchoRedimensionable";
 import { BotonGuardarBloqueComoPlantilla } from "./BotonesGuardarPlantilla";
@@ -39,8 +54,11 @@ import {
   AGRUPADO_POR_DEFECTO,
   bloquesDesdePlantilla,
   bloquesDesdePlantillaDia,
+  configDeBloque,
+  conModalidad,
   nombreParaBloqueNuevo,
   nuevaClave,
+  nuevoBloque,
   POR_LADO_POR_DEFECTO,
   REPETICIONES_POR_DEFECTO,
   SERIES_POR_DEFECTO,
@@ -147,7 +165,7 @@ export function EditorBloques({
 
   const puedeAgregarBloque = maxBloques === undefined || bloques.length < maxBloques;
 
-  const { arrastre, alPresionar } = useArrastre((a, destino) => {
+  const { arrastre, fantasmaRef, alPresionar } = useArrastre((a, destino) => {
     if (!destino || destino.tipo === "cancelar") return; // vuelve todo como estaba
     // Sin cupo no hay zona de "nuevo bloque" dibujada, así que este destino no
     // debería llegar nunca; el corte está igual para que el tope no dependa de
@@ -169,13 +187,8 @@ export function EditorBloques({
       if (destino.tipo === "nuevo-bloque") {
         return [
           ...base,
-          {
-            id: null,
-            clave: nuevaClave("bloque"),
-            nombre: nombreParaBloqueNuevo(base),
-            // Sola en un bloque nuevo no hay grupo que heredar.
-            ejercicios: [{ ...a.ejercicio, agrupadoConAnterior: false }],
-          },
+          // Sola en un bloque nuevo no hay grupo que heredar.
+          nuevoBloque(nombreParaBloqueNuevo(base), [{ ...a.ejercicio, agrupadoConAnterior: false }]),
         ];
       }
 
@@ -221,10 +234,7 @@ export function EditorBloques({
   const cancelando = Boolean(arrastre) && (!arrastre?.destino || arrastre.destino.tipo === "cancelar");
 
   function agregarBloque() {
-    setBloques((prev) => [
-      ...prev,
-      { id: null, clave: nuevaClave("bloque"), nombre: nombreParaBloqueNuevo(prev), ejercicios: [] },
-    ]);
+    setBloques((prev) => [...prev, nuevoBloque(nombreParaBloqueNuevo(prev))]);
   }
 
   /** Un ejercicio recién creado desde la biblioteca: entra al catálogo y cae al final del día. */
@@ -261,7 +271,9 @@ export function EditorBloques({
       nombre: ejercicio.nombre,
       series: SERIES_POR_DEFECTO,
       repeticiones: REPETICIONES_POR_DEFECTO,
-      observaciones: null,
+      // Copia, no referencia: el profe la sigue editando desde acá (nota de
+      // `TarjetaEjercicio`) sin que eso toque el default del catálogo.
+      observaciones: ejercicio.comentarioDefault ?? null,
       porLado: POR_LADO_POR_DEFECTO,
       tipoMedida: TIPO_MEDIDA_POR_DEFECTO,
       unidadTiempo: UNIDAD_TIEMPO_POR_DEFECTO,
@@ -280,7 +292,7 @@ export function EditorBloques({
     setBloques((prev) => {
       const nuevo = nuevoDesdeCatalogo(ejercicio);
       if (prev.length === 0) {
-        return [{ id: null, clave: nuevaClave("bloque"), nombre: nombreParaBloqueNuevo(prev), ejercicios: [nuevo] }];
+        return [nuevoBloque(nombreParaBloqueNuevo(prev), [nuevo])];
       }
       return prev.map((b, i) =>
         i === prev.length - 1 ? { ...b, ejercicios: [...b.ejercicios, nuevo] } : b,
@@ -395,6 +407,12 @@ export function EditorBloques({
               onRenombrar={(nombre) =>
                 setBloques((prev) => prev.map((b, i) => (i === indiceBloque ? { ...b, nombre } : b)))
               }
+              onCambiarModalidad={(modalidad) =>
+                setBloques((prev) => prev.map((b, i) => (i === indiceBloque ? conModalidad(b, modalidad) : b)))
+              }
+              onCambiarParametros={(cambios) =>
+                setBloques((prev) => prev.map((b, i) => (i === indiceBloque ? { ...b, ...cambios } : b)))
+              }
               onEliminar={() => setBloques((prev) => prev.filter((_, i) => i !== indiceBloque))}
               onCambiarEjercicio={(clave, cambios) =>
                 setBloques((prev) =>
@@ -462,6 +480,7 @@ export function EditorBloques({
 
       <TarjetaFlotante
         arrastre={arrastre}
+        fantasmaRef={fantasmaRef}
         categoria={arrastre ? categorias.get(arrastre.ejercicio.ejercicioId) : null}
       />
       <ModalDemoEjercicio demo={demo} onCerrar={() => setDemo(null)} />
@@ -489,6 +508,8 @@ function BloqueRutina({
   hueco,
   onPresionar,
   onRenombrar,
+  onCambiarModalidad,
+  onCambiarParametros,
   onEliminar,
   onCambiarEjercicio,
   onEliminarEjercicio,
@@ -508,6 +529,8 @@ function BloqueRutina({
   hueco: number | null;
   onPresionar: (e: React.PointerEvent, ejercicio: EjercicioBorrador, indiceEjercicio: number) => void;
   onRenombrar: (nombre: string) => void;
+  onCambiarModalidad: (modalidad: Modalidad) => void;
+  onCambiarParametros: (cambios: { duracionSegundos?: number; vueltas?: number }) => void;
   onEliminar: () => void;
   onCambiarEjercicio: (clave: string, cambios: Partial<EjercicioBorrador>) => void;
   onEliminarEjercicio: (clave: string) => void;
@@ -518,8 +541,17 @@ function BloqueRutina({
   // Las corridas con el índice plano donde arranca cada una: el arrastre
   // sigue razonando en índices planos del bloque (data-indice / hueco), así
   // que agrupar visualmente no puede cambiar esa numeración.
+  const esAmrap = bloque.modalidad === "amrap";
+  const esEmom = bloque.modalidad === "emom";
+  const cronometrado = esCronometrada(bloque.modalidad);
+
   const corridas = useMemo(() => {
-    return agruparEnCorridas(bloque.ejercicios).reduce<{ ejercicios: EjercicioBorrador[]; inicio: number }[]>(
+    // En AMRAP no hay agrupados: cada ejercicio va suelto aunque arrastre un
+    // flag viejo (el guardado lo apaga igual).
+    const lista = bloque.modalidad === "amrap"
+      ? bloque.ejercicios.map((e) => ({ ...e, agrupadoConAnterior: false }))
+      : bloque.ejercicios;
+    return agruparEnCorridas(lista).reduce<{ ejercicios: EjercicioBorrador[]; inicio: number }[]>(
       (acumulado, ejercicios) => {
         const anterior = acumulado[acumulado.length - 1];
         const inicio = anterior ? anterior.inicio + anterior.ejercicios.length : 0;
@@ -527,7 +559,10 @@ function BloqueRutina({
       },
       [],
     );
-  }, [bloque.ejercicios]);
+  }, [bloque.ejercicios, bloque.modalidad]);
+
+  const errorModalidad = validarModalidad(configDeBloque(bloque), bloque.ejercicios);
+  const minutosTotales = Math.round((duracionTotalSegundos(configDeBloque(bloque), bloque.ejercicios) ?? 0) / 60);
 
   // `seleccion` guarda claves y no se limpia cuando una tarjeta tildada se
   // borra o se va a otro bloque, así que el contador y el botón se cuelgan de
@@ -542,7 +577,9 @@ function BloqueRutina({
       ? "Elegí al menos dos ejercicios para agrupar."
       : puedeAgrupar
         ? undefined
-        : "Los ejercicios de una biserie tienen que estar uno al lado del otro.";
+        : esEmom
+          ? "Los ejercicios de un mismo minuto tienen que estar uno al lado del otro."
+          : "Los ejercicios de una biserie tienen que estar uno al lado del otro.";
 
   function alternarSeleccion(clave: string, seleccionado: boolean) {
     setSeleccion((prev) => {
@@ -573,10 +610,17 @@ function BloqueRutina({
         >
           <GripVertical className="h-4 w-4" />
         </button>
-        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-          <Layers className="h-3 w-3" />
-          {bloque.ejercicios.length > 1 ? "Circuito" : "Bloque"}
-        </span>
+        {cronometrado ? (
+          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-yellow-400/15 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-yellow-400">
+            <Timer className="h-3 w-3" />
+            {ETIQUETA_MODALIDAD[bloque.modalidad]}
+          </span>
+        ) : (
+          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+            <Layers className="h-3 w-3" />
+            {bloque.ejercicios.length > 1 ? "Circuito" : "Bloque"}
+          </span>
+        )}
         {nombreEditable && (
           <>
             <span
@@ -611,10 +655,24 @@ function BloqueRutina({
             )}
           </>
         )}
+        <select
+          value={bloque.modalidad}
+          onChange={(e) => onCambiarModalidad(e.target.value as Modalidad)}
+          aria-label={`Modalidad del bloque ${indice + 1}`}
+          title="Normal: series y repeticiones. AMRAP: todas las rondas posibles en un tiempo. EMOM: un ejercicio por minuto."
+          data-sin-arrastre
+          className="hover-field shrink-0 rounded-md bg-surface-high px-1.5 py-1 text-xs font-bold text-ink outline-none focus:ring-2 focus:ring-blue-light"
+        >
+          {MODALIDADES.map((m) => (
+            <option key={m} value={m}>
+              {ETIQUETA_MODALIDAD[m]}
+            </option>
+          ))}
+        </select>
         <span className="shrink-0 text-xs text-muted">
           {bloque.ejercicios.length} {bloque.ejercicios.length === 1 ? "ej." : "ejs."}
         </span>
-        {cantidadSeleccionada > 0 && (
+        {cantidadSeleccionada > 0 && !esAmrap && (
           <button
             type="button"
             data-sin-arrastre
@@ -624,13 +682,14 @@ function BloqueRutina({
             className="flex shrink-0 items-center gap-1 rounded-full border border-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-surface-high disabled:hover:text-muted"
           >
             <Link2 className="h-3 w-3" />
-            Agrupar ({cantidadSeleccionada})
+            {esEmom ? "Mismo minuto" : "Agrupar"} ({cantidadSeleccionada})
           </button>
         )}
         {onPlantillaCreada && (
           <BotonGuardarBloqueComoPlantilla
             nombreSugerido={bloque.nombre}
             ejercicios={bloque.ejercicios}
+            config={configDeBloque(bloque)}
             onCreada={onPlantillaCreada}
           />
         )}
@@ -644,14 +703,60 @@ function BloqueRutina({
         </button>
       </div>
 
+      {cronometrado && (
+        <div className="flex flex-col gap-1.5 rounded-md border border-yellow-400/25 bg-yellow-400/5 px-3 py-2" data-sin-arrastre>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-body">
+            <Timer className="h-3.5 w-3.5 shrink-0 text-yellow-400" />
+            {esAmrap ? (
+              <>
+                <span className="font-bold text-ink">Duración</span>
+                <InputNumeroSerie
+                  valor={Math.round((bloque.duracionSegundos ?? 0) / 60)}
+                  onCommit={(minutos) => onCambiarParametros({ duracionSegundos: minutos * 60 })}
+                  ariaLabel={`Minutos del AMRAP del bloque ${indice + 1}`}
+                  className="hover-field w-14 rounded-md bg-surface-high px-2 py-1 text-center font-bold text-ink outline-none focus:ring-2 focus:ring-yellow-400"
+                />
+                <span>min · todas las rondas que salgan</span>
+              </>
+            ) : (
+              <>
+                <span className="font-bold text-ink">
+                  Ciclo de {minutosDelCiclo(bloque.ejercicios)} min ×
+                </span>
+                <InputNumeroSerie
+                  valor={bloque.vueltas ?? 0}
+                  onCommit={(vueltas) => onCambiarParametros({ vueltas })}
+                  ariaLabel={`Vueltas del EMOM del bloque ${indice + 1}`}
+                  className="hover-field w-14 rounded-md bg-surface-high px-2 py-1 text-center font-bold text-ink outline-none focus:ring-2 focus:ring-yellow-400"
+                />
+                <span>
+                  vueltas = <span className="font-bold text-ink">{minutosTotales} min</span>
+                </span>
+              </>
+            )}
+          </div>
+          <p className="text-[0.7rem] text-muted">
+            {esAmrap
+              ? `Cada ejercicio es una serie con sus repeticiones o su tiempo (${AMRAP_MINUTOS_MIN} a ${AMRAP_MINUTOS_MAX} min).`
+              : `Cada ejercicio es un minuto, en orden. Para hacer dos en el mismo minuto, tildalos y tocá "Mismo minuto" (hasta ${EMOM_VUELTAS_MAX} vueltas).`}
+          </p>
+          {errorModalidad && bloque.ejercicios.length > 0 && (
+            <p className="flex items-center gap-1.5 text-[0.7rem] font-bold text-amber-500">
+              <AlertCircle className="h-3 w-3 shrink-0" />
+              {errorModalidad}
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-col gap-2">
-        {corridas.map((corrida) => {
+        {corridas.map((corrida, indiceCorrida) => {
           const tarjetas = corrida.ejercicios.map((ejercicio, j) => {
             const i = corrida.inicio + j;
             return (
               <div key={ejercicio.clave} className="contents">
                 {hueco === i && arrastre && <Hueco arrastre={arrastre} />}
-                <motion.div layout transition={{ duration: 0.18, ease: "easeOut" }} data-zona="slot" data-indice={i}>
+                <motion.div layout transition={{ duration: MOTION_DURATION.layout, ease: EASE_OUT }} data-zona="slot" data-indice={i}>
                   <TarjetaEjercicio
                     ejercicio={ejercicio}
                     categoria={categorias.get(ejercicio.ejercicioId)}
@@ -661,16 +766,46 @@ function BloqueRutina({
                     onEliminar={() => onEliminarEjercicio(ejercicio.clave)}
                     onVerDemo={() => onVerDemo(ejercicio)}
                     seleccionado={seleccion.has(ejercicio.clave)}
-                    onSeleccionar={(v) => alternarSeleccion(ejercicio.clave, v)}
+                    onSeleccionar={esAmrap ? undefined : (v) => alternarSeleccion(ejercicio.clave, v)}
+                    cronometrado={cronometrado}
                   />
                 </motion.div>
               </div>
             );
           });
 
-          if (corrida.ejercicios.length === 1) {
+          if (corrida.ejercicios.length === 1 && !esEmom) {
             return (
               <div key={corrida.ejercicios[0].clave} className="contents">
+                {tarjetas}
+              </div>
+            );
+          }
+
+          // EMOM: cada corrida es un minuto del ciclo, sola o con compañía.
+          if (esEmom) {
+            return (
+              <div
+                key={corrida.ejercicios[0].clave}
+                className="flex flex-col gap-2 rounded-md border border-yellow-400/25 bg-yellow-400/5 p-2"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="flex items-center gap-1.5 rounded-full bg-yellow-400/15 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-yellow-400">
+                    <Timer className="h-3 w-3" />
+                    Minuto {indiceCorrida + 1}
+                  </span>
+                  {corrida.ejercicios.length > 1 && (
+                    <button
+                      type="button"
+                      data-sin-arrastre
+                      onClick={() => onCambiarAgrupamiento(new Set(corrida.ejercicios.map((e) => e.clave)), false)}
+                      className="ml-auto flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted transition-colors hover:text-danger"
+                    >
+                      <Link2Off className="h-3 w-3" />
+                      Separar
+                    </button>
+                  )}
+                </div>
                 {tarjetas}
               </div>
             );
@@ -686,7 +821,7 @@ function BloqueRutina({
                   <Repeat className="h-3 w-3" />
                   {nombreDeGrupo(corrida.ejercicios.length)}
                 </span>
-                {tieneSeriesDistintas(corrida.ejercicios) && (
+                {!cronometrado && tieneSeriesDistintas(corrida.ejercicios) && (
                   <span className="flex items-center gap-1 text-[0.65rem] font-bold text-amber-500">
                     <AlertCircle className="h-3 w-3 shrink-0" />
                     Series distintas ({corrida.ejercicios.map((e) => e.series).join(" y ")}): la última vuelta la hace
@@ -770,9 +905,11 @@ function ZonaFinDelDia({ arrastre, activa }: { arrastre: Arrastre | null; activa
 /** La misma tarjeta de la lista, siguiendo al cursor: elevada y con un temblor sutil. */
 function TarjetaFlotante({
   arrastre,
+  fantasmaRef,
   categoria,
 }: {
   arrastre: Arrastre | null;
+  fantasmaRef: React.RefObject<HTMLDivElement | null>;
   categoria?: string | null;
 }) {
   // En el servidor no hay `document`. No hay riesgo de desajuste de
@@ -784,23 +921,31 @@ function TarjetaFlotante({
     <AnimatePresence>
       {arrastre && (
         <motion.div
-          initial={{ scale: 1 }}
-          animate={{ scale: 1.03, rotate: [-1.4, 1.4, -1.4] }}
-          exit={{ opacity: 0, scale: 0.98 }}
-          transition={{
-            rotate: { duration: 0.4, repeat: Infinity, ease: "easeInOut" },
-            scale: { duration: 0.12 },
-          }}
+          ref={fantasmaRef}
+          initial={{ opacity: 0.85 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: MOTION_DURATION.press }}
           style={{
             position: "fixed",
-            top: arrastre.y - arrastre.offsetY,
-            left: arrastre.x - arrastre.offsetX,
+            top: 0,
+            left: 0,
             width: arrastre.ancho,
+            transform: `translate3d(${arrastre.x - arrastre.offsetX}px, ${arrastre.y - arrastre.offsetY}px, 0)`,
             pointerEvents: "none",
             zIndex: 60,
           }}
         >
-          <TarjetaEjercicio ejercicio={arrastre.ejercicio} categoria={categoria} flotante />
+          <motion.div
+            initial={{ scale: 1 }}
+            animate={{ scale: 1.03, rotate: [-1.4, 1.4, -1.4] }}
+            transition={{
+              rotate: { duration: 0.4, repeat: Infinity, ease: EASE_IN_OUT },
+              scale: { duration: MOTION_DURATION.press },
+            }}
+          >
+            <TarjetaEjercicio ejercicio={arrastre.ejercicio} categoria={categoria} flotante />
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>,

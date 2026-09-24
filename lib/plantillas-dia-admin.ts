@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
 import type { TipoMedida, UnidadTiempo } from "./repeticiones";
+import type { Modalidad } from "./bloques-cronometrados";
 
 export type EjercicioPlantillaDia = {
   id: string; // plantilla_dia_ejercicio id
@@ -23,6 +24,10 @@ export type BloquePlantillaDia = {
   id: string; // plantilla_dia_bloque id
   nombre: string;
   orden: number;
+  /** Modalidad del bloque (ver lib/bloques-cronometrados.ts): viaja con la plantilla para que un AMRAP siga siéndolo al aplicarla. */
+  modalidad: Modalidad;
+  duracionSegundos: number | null;
+  vueltas: number | null;
   ejercicios: EjercicioPlantillaDia[];
 };
 
@@ -33,7 +38,7 @@ export type PlantillaDia = {
 };
 
 const SELECT_PLANTILLA_DIA =
-  "id, nombre, plantilla_dia_bloques(id, nombre, orden, plantilla_dia_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre)))";
+  "id, nombre, plantilla_dia_bloques(id, nombre, orden, modalidad, duracion_segundos, vueltas, plantilla_dia_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre)))";
 
 type EjercicioRow = {
   id: string;
@@ -55,6 +60,9 @@ type BloqueRow = {
   id: string;
   nombre: string;
   orden: number;
+  modalidad: Modalidad;
+  duracion_segundos: number | null;
+  vueltas: number | null;
   plantilla_dia_ejercicios: EjercicioRow[] | null;
 };
 
@@ -64,6 +72,9 @@ function mapearFilaPlantillaDia(row: { id: string; nombre: string; plantilla_dia
       id: b.id,
       nombre: b.nombre,
       orden: b.orden,
+      modalidad: b.modalidad ?? "normal",
+      duracionSegundos: b.duracion_segundos,
+      vueltas: b.vueltas,
       ejercicios: (b.plantilla_dia_ejercicios ?? [])
         .map((pe) => {
           const ejercicio = Array.isArray(pe.ejercicios) ? pe.ejercicios[0] : pe.ejercicios;
@@ -116,6 +127,9 @@ export async function obtenerPlantillaDiaPorId(id: string): Promise<PlantillaDia
 /** Los bloques de un día tal como llegan del editor, ya validados. */
 export type BloquePlantillaDiaPayload = {
   nombre: string;
+  modalidad: Modalidad;
+  duracionSegundos: number | null;
+  vueltas: number | null;
   ejercicios: {
     ejercicioId: string;
     series: number;
@@ -143,6 +157,9 @@ async function insertarBloquesPlantillaDia(
     plantilla_dia_id: plantillaDiaId,
     nombre: b.nombre,
     orden: i + 1,
+    modalidad: b.modalidad,
+    duracion_segundos: b.duracionSegundos,
+    vueltas: b.vueltas,
   }));
 
   const { data: bloquesCreados, error: errorBloques } = await supabaseAdmin!

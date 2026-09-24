@@ -1,94 +1,50 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./supabase/admin";
-import { hoyArgentina, MESES } from "./fecha";
+import { fechaISO, hoyArgentina, MESES } from "./fecha";
+
+/*
+ * Modelo (ver docs/superpowers/specs/2026-09-23-finanzas-cuotas-design.md):
+ *
+ * - Cada fila de `finanzas_mensualidades` es la CUOTA de un período de
+ *   entrenamiento, con vida propia: sobrevive a que el período se archive, a
+ *   que se borre el alumno (`alumno_id` queda null y `alumno_nombre` guarda el
+ *   nombre) y a que otro admin toque el período.
+ * - Un período genera una cuota, dure lo que dure (4, 12 o 20 semanas): nada
+ *   acá asume que período = mes.
+ * - `vigente` marca la cuota del período actual del alumno (a lo sumo una por
+ *   alumno). Es la única que editar/borrar el período puede tocar.
+ * - La cuota es del admin DUEÑO del alumno (`alumnos.owner_admin_id`), no del
+ *   que ejecuta la acción. La base lo refuerza con un trigger.
+ * - Lo cobrado se cuenta por `fecha_pago` (cuándo entró la plata), no por el
+ *   inicio del período.
+ */
 
 export type EstadoPago = "pendiente" | "pagado";
+export type ConceptoIngreso = "antropometria" | "otro";
 
-export type MensualidadCalculo = {
-  monto: number | null;
-  estadoPago: EstadoPago;
-};
-
-export type IngresoExtraCalculo = {
-  concepto: "antropometria" | "otro";
-  monto: number;
-  cantidad: number | null;
-};
-
-export type ResumenNumeros = {
-  ingresosTotales: number;
-  mensualidades: number;
-  antropometrias: number;
-  otros: number;
-  alumnosRegulares: number;
-  pagados: number;
-  pendientes: number;
-  antropometriasRealizadas: number;
-};
+/** Resultado de una lectura: distingue "vino vacío" de "no se pudo cargar". */
+export type Resultado<T> = { ok: true; data: T } | { ok: false; error: string };
+/** Resultado de una escritura. */
+export type ResultadoEscritura = { ok: true } | { error: string };
 
 /**
- * Cálculo puro del resumen mensual. `alumnosRegularesCount` es el total de
- * alumnos regulares del mes (no solo los que ya tienen fila de mensualidad):
- * un alumno regular sin fila todavía cuenta como pendiente, tal como pide el
- * spec — por eso `pendientes` sale de restar sobre ese total y no de contar
- * filas con estado_pago = 'pendiente'.
- *
- * Un mismo alumno puede tener dos filas de mensualidad "pagado" cayendo en
- * el mismo mes calendario (ej. archivó un período y arrancó otro dentro del
- * mismo mes): `mensualidades` suma TODAS esas filas a propósito, tratando
- * cada una como un cobro real — dos pagos reales en un mes son legítimos
- * (ej. un alumno que reinició a mitad de mes). Lo que sí puede pasar en ese
- * caso es que `pagados.length` supere a `alumnosRegularesCount` (un alumno
- * cuenta una sola vez como "regular" pero puede tener 2+ filas "pagado" ese
- * mes) — por eso `pendientes` se acota con `Math.max(0, …)`: nunca puede ser
- * negativo aunque haya más filas pagadas que alumnos regulares.
+ * El subconjunto mínimo de `SupabaseClient` que usa este módulo. Se declara
+ * chico a propósito: permite inyectar un fake en memoria en los tests sin
+ * implementar toda la interfaz real de supabase-js.
  */
-export function calcularResumen(
-  mensualidadesDelMes: MensualidadCalculo[],
-  ingresosDelMes: IngresoExtraCalculo[],
-  alumnosRegularesCount: number,
-): ResumenNumeros {
-  const pagados = mensualidadesDelMes.filter((m) => m.estadoPago === "pagado");
-  const mensualidades = pagados.reduce((acc, m) => acc + (m.monto ?? 0), 0);
+export type ClienteFinanzas = Pick<SupabaseClient, "from">;
 
-  const antropometriaRows = ingresosDelMes.filter((i) => i.concepto === "antropometria");
-  const antropometrias = antropometriaRows.reduce((acc, i) => acc + i.monto, 0);
-  const antropometriasRealizadas = antropometriaRows.reduce((acc, i) => acc + (i.cantidad ?? 0), 0);
+const ERROR_CARGA = "No se pudieron cargar los datos de Finanzas.";
+const SIN_SUPABASE = "Falta configurar Supabase.";
 
-  const otros = ingresosDelMes.filter((i) => i.concepto === "otro").reduce((acc, i) => acc + i.monto, 0);
+// Códigos de Postgres que vale la pena traducir a un mensaje claro.
+const VIOLACION_UNIQUE = "23505";
+const VIOLACION_CHECK = "23514";
 
-  return {
-    ingresosTotales: mensualidades + antropometrias + otros,
-    mensualidades,
-    antropometrias,
-    otros,
-    alumnosRegulares: alumnosRegularesCount,
-    pagados: pagados.length,
-    pendientes: Math.max(0, alumnosRegularesCount - pagados.length),
-    antropometriasRealizadas,
-  };
-}
-
-export type AjusteMensualidad =
-  | { accion: "sin-cambio" }
-  | { accion: "mover"; nuevoPeriodoInicio: string }
-  | { accion: "borrar" };
-
-/**
- * Qué hacerle a la fila de `finanzas_mensualidades` vigente de un alumno
- * cuando se edita (no se archiva) su período. Nunca toca una mensualidad ya
- * archivada: solo decide sobre la transición de un `periodo_inicio` vigente
- * al siguiente.
- */
-export function calcularAjusteMensualidad(
-  periodoInicioAnterior: string | null,
-  periodoInicioNuevo: string | null,
-): AjusteMensualidad {
-  if (periodoInicioAnterior === periodoInicioNuevo) return { accion: "sin-cambio" };
-  if (!periodoInicioNuevo) return { accion: "borrar" };
-  return { accion: "mover", nuevoPeriodoInicio: periodoInicioNuevo };
-}
+// ---------------------------------------------------------------------------
+// Fechas
+// ---------------------------------------------------------------------------
 
 /** El mes calendario ("YYYY-MM") de una fecha "YYYY-MM-DD". */
 export function claveMesFinanzas(fecha: string): string {
@@ -100,124 +56,744 @@ export function claveMes(anio: number, mes: number): string {
   return `${anio}-${String(mes).padStart(2, "0")}`;
 }
 
+/** Límites [desde, hasta) de un mes calendario, como fechas "YYYY-MM-DD". */
+export function rangoMes(anio: number, mes: number): { desde: string; hasta: string } {
+  const siguiente = mes === 12 ? { anio: anio + 1, mes: 1 } : { anio, mes: mes + 1 };
+  return { desde: `${claveMes(anio, mes)}-01`, hasta: `${claveMes(siguiente.anio, siguiente.mes)}-01` };
+}
+
+/** Las N claves de mes ("YYYY-MM") terminando en el mes de `hoy`, de la más vieja a la más nueva. Mismo criterio que `ultimosMeses` de `lib/estadisticas.ts`. */
+export function ultimosMesesClaves(hoy: Date, n: number): string[] {
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth() - (n - 1 - i), 1);
+    return claveMes(d.getFullYear(), d.getMonth() + 1);
+  });
+}
+
+export function esFechaISO(texto: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(texto) && !Number.isNaN(new Date(`${texto}T00:00:00`).getTime());
+}
+
+// ---------------------------------------------------------------------------
+// Reglas puras
+// ---------------------------------------------------------------------------
+
+export { esMontoAtipico } from "./finanzas-montos";
+
 /**
- * El subconjunto mínimo de `SupabaseClient` que usa este módulo. Se declara
- * chico a propósito: permite inyectar un fake en memoria en los tests sin
- * implementar toda la interfaz real de supabase-js.
+ * Última cuota con monto de un alumno, anterior a `antesDe` (o la última de
+ * todas si no se pasa). Sirve como sugerencia para la cuota nueva y como
+ * referencia para detectar montos atípicos.
  */
-export type ClienteFinanzas = Pick<SupabaseClient, "from">;
-
-export type Mensualidad = {
-  id: string;
-  adminId: string;
-  alumnoId: string;
-  periodoInicio: string;
-  monto: number | null;
-  estadoPago: EstadoPago;
-};
-
-type MensualidadRow = {
-  id: string;
-  admin_id: string;
-  alumno_id: string;
-  periodo_inicio: string;
-  monto: number | null;
-  estado_pago: EstadoPago;
-};
-
-function mapearMensualidad(row: MensualidadRow): Mensualidad {
-  return {
-    id: row.id,
-    adminId: row.admin_id,
-    alumnoId: row.alumno_id,
-    periodoInicio: row.periodo_inicio,
-    monto: row.monto,
-    estadoPago: row.estado_pago,
-  };
+export function montoDeReferencia(
+  cuotasDelAlumno: { periodoInicio: string; monto: number | null }[],
+  antesDe?: string,
+): number | null {
+  const candidatas = cuotasDelAlumno
+    .filter((c) => c.monto !== null && c.monto > 0 && (antesDe === undefined || c.periodoInicio < antesDe))
+    .sort((a, b) => b.periodoInicio.localeCompare(a.periodoInicio));
+  return candidatas[0]?.monto ?? null;
 }
 
-/** Crea o actualiza la mensualidad vigente de un alumno para ese admin+período. Nunca duplica: la clave es (admin_id, alumno_id, periodo_inicio). */
-export async function upsertMensualidad(
-  params: { adminId: string; alumnoId: string; periodoInicio: string; monto: number | null; estadoPago: EstadoPago },
-  cliente: ClienteFinanzas | null = supabaseAdmin,
-): Promise<{ ok: true } | { error: string }> {
-  if (!cliente) return { error: "Falta configurar Supabase." };
-  const { error } = await cliente.from("finanzas_mensualidades").upsert(
-    {
-      admin_id: params.adminId,
-      alumno_id: params.alumnoId,
-      periodo_inicio: params.periodoInicio,
-      monto: params.monto,
-      estado_pago: params.estadoPago,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "admin_id,alumno_id,periodo_inicio" },
-  );
-  if (error) return { error: "No se pudo guardar la mensualidad." };
-  return { ok: true };
+export type AjusteCuota =
+  | { accion: "sin-cambio" }
+  | { accion: "crear"; periodoInicio: string }
+  | { accion: "mover"; periodoInicio: string }
+  | { accion: "cerrar" };
+
+/**
+ * Qué hacerle a la cuota vigente cuando se edita (no se archiva) el período
+ * actual del alumno. Nunca toca una cuota que ya no es vigente.
+ */
+export function calcularAjusteCuota(anterior: string | null, nuevo: string | null): AjusteCuota {
+  if (anterior === nuevo) return { accion: "sin-cambio" };
+  if (!nuevo) return { accion: "cerrar" };
+  if (!anterior) return { accion: "crear", periodoInicio: nuevo };
+  return { accion: "mover", periodoInicio: nuevo };
 }
 
-/** Mueve la mensualidad vigente al nuevo periodo_inicio cuando se edita el período sin archivarlo. Nunca alcanza una fila ya archivada (ver invariante en el spec). */
-export async function moverMensualidad(
-  params: { adminId: string; alumnoId: string; periodoInicioAnterior: string; periodoInicioNuevo: string },
-  cliente: ClienteFinanzas | null = supabaseAdmin,
-): Promise<{ ok: true } | { error: string }> {
-  if (!cliente) return { error: "Falta configurar Supabase." };
-  const { error } = await cliente
-    .from("finanzas_mensualidades")
-    .update({ periodo_inicio: params.periodoInicioNuevo, updated_at: new Date().toISOString() })
-    .eq("admin_id", params.adminId)
-    .eq("alumno_id", params.alumnoId)
-    .eq("periodo_inicio", params.periodoInicioAnterior);
-  if (error) return { error: "No se pudo actualizar la mensualidad." };
-  return { ok: true };
+/** Pendientes primero; dentro de cada grupo, por nombre. */
+export function ordenarCuotas<T extends { estadoPago: EstadoPago; alumnoNombre: string }>(filas: T[]): T[] {
+  return filas.slice().sort((a, b) => {
+    if (a.estadoPago !== b.estadoPago) return a.estadoPago === "pendiente" ? -1 : 1;
+    return a.alumnoNombre.localeCompare(b.alumnoNombre, "es");
+  });
 }
 
-/** Borra la mensualidad vigente cuando el período se limpia por completo (sin periodo_inicio no hay mensualidad que rastrear). */
-export async function borrarMensualidad(
-  params: { adminId: string; alumnoId: string; periodoInicio: string },
-  cliente: ClienteFinanzas | null = supabaseAdmin,
-): Promise<{ ok: true } | { error: string }> {
-  if (!cliente) return { error: "Falta configurar Supabase." };
-  const { error } = await cliente
-    .from("finanzas_mensualidades")
-    .delete()
-    .eq("admin_id", params.adminId)
-    .eq("alumno_id", params.alumnoId)
-    .eq("periodo_inicio", params.periodoInicio);
-  if (error) return { error: "No se pudo borrar la mensualidad." };
-  return { ok: true };
-}
-
-/** Mensualidades de un admin cuyo periodo_inicio cae en ese mes calendario. */
-export async function listarMensualidadesDelMes(
-  adminId: string,
-  anio: number,
-  mes: number,
-  cliente: ClienteFinanzas | null = supabaseAdmin,
-): Promise<Mensualidad[]> {
-  if (!cliente) return [];
-  const { data } = await cliente.from("finanzas_mensualidades").select("*").eq("admin_id", adminId);
-  const clave = claveMes(anio, mes);
-  return ((data ?? []) as MensualidadRow[])
-    .filter((row) => claveMesFinanzas(row.periodo_inicio) === clave)
-    .map(mapearMensualidad);
-}
-
-export type IngresoExtra = {
-  id: string;
-  adminId: string;
-  concepto: "antropometria" | "otro";
+export type IngresoExtraDatos = {
+  concepto: ConceptoIngreso;
   descripcion: string | null;
   cantidad: number | null;
   monto: number;
   fecha: string;
 };
 
+/** Valida los campos crudos de un ingreso extra (alta o edición). */
+export function validarIngresoExtra(crudo: {
+  concepto: string;
+  descripcion: string;
+  cantidad: string;
+  monto: string;
+  fecha: string;
+}): Resultado<IngresoExtraDatos> {
+  const concepto = crudo.concepto.trim();
+  if (concepto !== "antropometria" && concepto !== "otro") return { ok: false, error: "Elegí un concepto válido." };
+
+  const fecha = crudo.fecha.trim();
+  if (!esFechaISO(fecha)) return { ok: false, error: "Elegí la fecha." };
+
+  const monto = Number(crudo.monto.trim());
+  if (!crudo.monto.trim() || !Number.isInteger(monto) || monto <= 0) {
+    return { ok: false, error: "El monto tiene que ser un número entero mayor a 0." };
+  }
+
+  if (concepto === "antropometria") {
+    const cantidad = Number(crudo.cantidad.trim());
+    if (!crudo.cantidad.trim() || !Number.isInteger(cantidad) || cantidad <= 0) {
+      return { ok: false, error: "La cantidad de antropometrías tiene que ser un número entero mayor a 0." };
+    }
+    return { ok: true, data: { concepto, descripcion: null, cantidad, monto, fecha } };
+  }
+
+  const descripcion = crudo.descripcion.trim();
+  if (!descripcion) return { ok: false, error: "Escribí una descripción para el ingreso." };
+  return { ok: true, data: { concepto, descripcion, cantidad: null, monto, fecha } };
+}
+
+/** Monto opcional de una cuota: vacío = sin cargar; si no, entero ≥ 0. */
+export function parsearMontoCuota(texto: string): Resultado<number | null> {
+  const limpio = texto.trim();
+  if (!limpio) return { ok: true, data: null };
+  const n = Number(limpio);
+  if (!Number.isInteger(n) || n < 0) {
+    return { ok: false, error: "El monto tiene que ser un número entero mayor o igual a 0." };
+  }
+  return { ok: true, data: n };
+}
+
+// ---------------------------------------------------------------------------
+// Resumen e historial (puros)
+// ---------------------------------------------------------------------------
+
+export type CobroCalculo = { monto: number | null; fechaPago: string };
+export type CuotaCalculo = { monto: number | null; estadoPago: EstadoPago };
+export type IngresoExtraCalculo = { concepto: ConceptoIngreso; monto: number; cantidad: number | null };
+
+export type ResumenNumeros = {
+  /** Plata que entró en el mes: cuotas cobradas (por fecha de pago) + ingresos extra. */
+  cobradoTotal: number;
+  cobradoCuotas: number;
+  cobradoAntropometrias: number;
+  cobradoOtros: number;
+  antropometriasRealizadas: number;
+  /** Cuotas de los períodos que arrancan en el mes, sin importar cuándo se pagaron. */
+  cuotasDelMes: number;
+  cuotasPagadas: number;
+  cuotasPendientes: number;
+  /** Suma de las cuotas pendientes del mes que tienen monto cargado. */
+  montoPendienteDelMes: number;
+  /** Cuotas pendientes del mes que todavía no tienen monto. */
+  cuotasSinMonto: number;
+  /** Cuotas pendientes de períodos que arrancaron antes de este mes. */
+  pendientesAnteriores: number;
+  montoPendientesAnteriores: number;
+  /** Alumnos activos del admin hoy (no depende del mes mirado). */
+  alumnosActivos: number;
+};
+
+const sumarMontos = (filas: { monto: number | null }[]) => filas.reduce((acc, f) => acc + (f.monto ?? 0), 0);
+
+export function calcularResumen(params: {
+  cuotasDelMes: CuotaCalculo[];
+  cobrosDelMes: CobroCalculo[];
+  ingresosDelMes: IngresoExtraCalculo[];
+  pendientesAnteriores: CuotaCalculo[];
+  alumnosActivos: number;
+}): ResumenNumeros {
+  const pagadas = params.cuotasDelMes.filter((c) => c.estadoPago === "pagado");
+  const pendientes = params.cuotasDelMes.filter((c) => c.estadoPago === "pendiente");
+  const antropometrias = params.ingresosDelMes.filter((i) => i.concepto === "antropometria");
+  const otros = params.ingresosDelMes.filter((i) => i.concepto === "otro");
+
+  const cobradoCuotas = sumarMontos(params.cobrosDelMes);
+  const cobradoAntropometrias = sumarMontos(antropometrias);
+  const cobradoOtros = sumarMontos(otros);
+
+  return {
+    cobradoTotal: cobradoCuotas + cobradoAntropometrias + cobradoOtros,
+    cobradoCuotas,
+    cobradoAntropometrias,
+    cobradoOtros,
+    antropometriasRealizadas: antropometrias.reduce((acc, i) => acc + (i.cantidad ?? 0), 0),
+    cuotasDelMes: params.cuotasDelMes.length,
+    cuotasPagadas: pagadas.length,
+    cuotasPendientes: pendientes.length,
+    montoPendienteDelMes: sumarMontos(pendientes),
+    cuotasSinMonto: pendientes.filter((c) => c.monto === null).length,
+    pendientesAnteriores: params.pendientesAnteriores.length,
+    montoPendientesAnteriores: sumarMontos(params.pendientesAnteriores),
+    alumnosActivos: params.alumnosActivos,
+  };
+}
+
+export type PuntoFinanciero = {
+  mes: string;
+  cobradoTotal: number;
+  cobradoCuotas: number;
+  cobradoAntropometrias: number;
+  cobradoOtros: number;
+  antropometriasRealizadas: number;
+};
+
+/** Agrupa lo cobrado por mes calendario (cuotas por `fechaPago`, ingresos extra por `fecha`), para los gráficos. */
+export function calcularHistorialFinanciero(
+  cobros: CobroCalculo[],
+  ingresos: (IngresoExtraCalculo & { fecha: string })[],
+  claves: string[],
+): PuntoFinanciero[] {
+  return claves.map((clave) => {
+    const numeros = calcularResumen({
+      cuotasDelMes: [],
+      cobrosDelMes: cobros.filter((c) => claveMesFinanzas(c.fechaPago) === clave),
+      ingresosDelMes: ingresos.filter((i) => claveMesFinanzas(i.fecha) === clave),
+      pendientesAnteriores: [],
+      alumnosActivos: 0,
+    });
+    const [, mes] = clave.split("-").map(Number);
+    return {
+      mes: MESES[mes - 1].slice(0, 3),
+      cobradoTotal: numeros.cobradoTotal,
+      cobradoCuotas: numeros.cobradoCuotas,
+      cobradoAntropometrias: numeros.cobradoAntropometrias,
+      cobradoOtros: numeros.cobradoOtros,
+      antropometriasRealizadas: numeros.antropometriasRealizadas,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Cuotas: lectura
+// ---------------------------------------------------------------------------
+
+export type Cuota = {
+  id: string;
+  alumnoId: string | null;
+  /** Nombre actual del alumno si sigue existiendo; si se borró, el guardado al crear la cuota. */
+  alumnoNombre: string;
+  periodoInicio: string;
+  monto: number | null;
+  estadoPago: EstadoPago;
+  fechaPago: string | null;
+  vigente: boolean;
+};
+
+type CuotaRow = {
+  id: string;
+  alumno_id: string | null;
+  alumno_nombre: string;
+  periodo_inicio: string;
+  monto: number | null;
+  estado_pago: EstadoPago;
+  fecha_pago: string | null;
+  vigente: boolean;
+  alumnos?: { nombre: string } | null;
+};
+
+const SELECT_CUOTA =
+  "id, alumno_id, alumno_nombre, periodo_inicio, monto, estado_pago, fecha_pago, vigente, alumnos(nombre)";
+
+function mapearCuota(row: CuotaRow): Cuota {
+  return {
+    id: row.id,
+    alumnoId: row.alumno_id,
+    alumnoNombre: row.alumnos?.nombre ?? row.alumno_nombre,
+    periodoInicio: row.periodo_inicio,
+    monto: row.monto,
+    estadoPago: row.estado_pago,
+    fechaPago: row.fecha_pago,
+    vigente: row.vigente,
+  };
+}
+
+function falla<T>(contexto: string, error: { message: string }): Resultado<T> {
+  console.error(`[finanzas] ${contexto}:`, error.message);
+  return { ok: false, error: ERROR_CARGA };
+}
+
+/** Cuotas de un admin cuyo período arranca en ese mes calendario. */
+export async function listarCuotasDelMes(
+  adminId: string,
+  anio: number,
+  mes: number,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<Cuota[]>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { desde, hasta } = rangoMes(anio, mes);
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .select(SELECT_CUOTA)
+    .eq("admin_id", adminId)
+    .gte("periodo_inicio", desde)
+    .lt("periodo_inicio", hasta);
+  if (error) return falla("listarCuotasDelMes", error);
+  return { ok: true, data: ((data ?? []) as unknown as CuotaRow[]).map(mapearCuota) };
+}
+
+/** Cuotas pendientes de un admin de períodos que arrancaron antes de `antesDe`. Son deuda: no desaparecen al renovar el período. */
+export async function listarPendientesAnteriores(
+  adminId: string,
+  antesDe: string,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<Cuota[]>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .select(SELECT_CUOTA)
+    .eq("admin_id", adminId)
+    .eq("estado_pago", "pendiente")
+    .lt("periodo_inicio", antesDe);
+  if (error) return falla("listarPendientesAnteriores", error);
+  return { ok: true, data: ((data ?? []) as unknown as CuotaRow[]).map(mapearCuota) };
+}
+
+/** Cuotas cobradas por un admin con fecha de pago en [desde, hasta). */
+export async function listarCobrosEntre(
+  adminId: string,
+  desde: string,
+  hasta: string,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<CobroCalculo[]>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .select("monto, fecha_pago")
+    .eq("admin_id", adminId)
+    .eq("estado_pago", "pagado")
+    .gte("fecha_pago", desde)
+    .lt("fecha_pago", hasta);
+  if (error) return falla("listarCobrosEntre", error);
+  return {
+    ok: true,
+    data: ((data ?? []) as { monto: number | null; fecha_pago: string }[]).map((r) => ({
+      monto: r.monto,
+      fechaPago: r.fecha_pago,
+    })),
+  };
+}
+
+/** Montos cargados de las cuotas de esos alumnos (del admin), para sugerir y detectar atípicos. */
+async function listarMontosPorAlumno(
+  adminId: string,
+  alumnoIds: string[],
+  cliente: ClienteFinanzas,
+): Promise<Resultado<Map<string, { periodoInicio: string; monto: number | null }[]>>> {
+  const porAlumno = new Map<string, { periodoInicio: string; monto: number | null }[]>();
+  if (alumnoIds.length === 0) return { ok: true, data: porAlumno };
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .select("alumno_id, periodo_inicio, monto")
+    .eq("admin_id", adminId)
+    .in("alumno_id", alumnoIds)
+    .not("monto", "is", null);
+  if (error) return falla("listarMontosPorAlumno", error);
+  for (const row of (data ?? []) as { alumno_id: string; periodo_inicio: string; monto: number | null }[]) {
+    const lista = porAlumno.get(row.alumno_id) ?? [];
+    lista.push({ periodoInicio: row.periodo_inicio, monto: row.monto });
+    porAlumno.set(row.alumno_id, lista);
+  }
+  return { ok: true, data: porAlumno };
+}
+
+/** Última cuota con monto de un alumno: la sugerencia para su cuota nueva. */
+export async function ultimoMontoAlumno(
+  alumnoId: string,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<number | null>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .select("periodo_inicio, monto")
+    .eq("alumno_id", alumnoId)
+    .gt("monto", 0)
+    .order("periodo_inicio", { ascending: false })
+    .limit(1);
+  if (error) return falla("ultimoMontoAlumno", error);
+  const fila = ((data ?? []) as { monto: number | null }[])[0];
+  return { ok: true, data: fila?.monto ?? null };
+}
+
+/** Alumnos activos (sin cuentas de prueba) de los que ese admin es dueño. */
+export async function contarAlumnosActivos(
+  adminId: string,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<number>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { count, error } = await cliente
+    .from("alumnos")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_admin_id", adminId)
+    .eq("activo", true)
+    .eq("es_prueba", false);
+  if (error) return falla("contarAlumnosActivos", error);
+  return { ok: true, data: count ?? 0 };
+}
+
+export type PeriodoSinCuota = {
+  alumnoId: string;
+  alumnoNombre: string;
+  periodoInicio: string;
+  montoSugerido: number | null;
+};
+
+/**
+ * Alumnos activos del admin cuyo período actual todavía no tiene cuota
+ * (períodos asignados antes de que existiera Finanzas, o creados con una
+ * versión vieja del panel). No se les crea cuota sola: el admin decide.
+ */
+export async function listarPeriodosSinCuota(
+  adminId: string,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<PeriodoSinCuota[]>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { data: alumnos, error } = await cliente
+    .from("alumnos")
+    .select("id, nombre, periodo_inicio")
+    .eq("owner_admin_id", adminId)
+    .eq("activo", true)
+    .eq("es_prueba", false)
+    .not("periodo_inicio", "is", null);
+  if (error) return falla("listarPeriodosSinCuota", error);
+
+  const filas = (alumnos ?? []) as { id: string; nombre: string; periodo_inicio: string }[];
+  if (filas.length === 0) return { ok: true, data: [] };
+  const ids = filas.map((a) => a.id);
+
+  const { data: cuotas, error: errorCuotas } = await cliente
+    .from("finanzas_mensualidades")
+    .select("alumno_id, periodo_inicio")
+    .in("alumno_id", ids);
+  if (errorCuotas) return falla("listarPeriodosSinCuota (cuotas)", errorCuotas);
+  const conCuota = new Set(
+    ((cuotas ?? []) as { alumno_id: string; periodo_inicio: string }[]).map((c) => `${c.alumno_id}:${c.periodo_inicio}`),
+  );
+
+  const montos = await listarMontosPorAlumno(adminId, ids, cliente);
+  if (!montos.ok) return montos;
+
+  return {
+    ok: true,
+    data: filas
+      .filter((a) => !conCuota.has(`${a.id}:${a.periodo_inicio}`))
+      .map((a) => ({
+        alumnoId: a.id,
+        alumnoNombre: a.nombre,
+        periodoInicio: a.periodo_inicio,
+        montoSugerido: montoDeReferencia(montos.data.get(a.id) ?? []),
+      }))
+      .sort((a, b) => a.alumnoNombre.localeCompare(b.alumnoNombre, "es")),
+  };
+}
+
+export type FilaCuota = Cuota & {
+  /** Cuota anterior del alumno con monto, para avisar si el monto de esta es atípico. */
+  montoReferencia: number | null;
+};
+
+export type EstadoDePagos = {
+  cuotasDelMes: FilaCuota[];
+  pendientesAnteriores: FilaCuota[];
+  periodosSinCuota: PeriodoSinCuota[];
+};
+
+/** Todo lo que muestra "Estado de pagos" para un mes, sin depender del período actual de cada alumno. */
+export async function listarEstadoDePagos(
+  adminId: string,
+  anio: number,
+  mes: number,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<EstadoDePagos>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { desde } = rangoMes(anio, mes);
+
+  const [delMes, anteriores, sinCuota] = await Promise.all([
+    listarCuotasDelMes(adminId, anio, mes, cliente),
+    listarPendientesAnteriores(adminId, desde, cliente),
+    listarPeriodosSinCuota(adminId, cliente),
+  ]);
+  if (!delMes.ok) return delMes;
+  if (!anteriores.ok) return anteriores;
+  if (!sinCuota.ok) return sinCuota;
+
+  const alumnoIds = [
+    ...new Set([...delMes.data, ...anteriores.data].map((c) => c.alumnoId).filter((id): id is string => id !== null)),
+  ];
+  const montos = await listarMontosPorAlumno(adminId, alumnoIds, cliente);
+  if (!montos.ok) return montos;
+
+  const conReferencia = (c: Cuota): FilaCuota => ({
+    ...c,
+    montoReferencia: c.alumnoId ? montoDeReferencia(montos.data.get(c.alumnoId) ?? [], c.periodoInicio) : null,
+  });
+
+  return {
+    ok: true,
+    data: {
+      cuotasDelMes: ordenarCuotas(delMes.data.map(conReferencia)),
+      pendientesAnteriores: anteriores.data
+        .map(conReferencia)
+        .sort((a, b) => a.periodoInicio.localeCompare(b.periodoInicio) || a.alumnoNombre.localeCompare(b.alumnoNombre, "es")),
+      periodosSinCuota: sinCuota.data,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Cuotas: escritura
+// ---------------------------------------------------------------------------
+
+/**
+ * Crea la cuota vigente de un período nuevo. La cuota queda a nombre del
+ * DUEÑO del alumno aunque la acción la ejecute otro admin; si el alumno no
+ * tiene dueño todavía (alta hecha con una versión vieja del panel), el admin
+ * que actúa pasa a serlo. Las cuentas de prueba no generan cuotas.
+ *
+ * La cuota vigente anterior (si quedó alguna) la cierra la base al insertar
+ * esta (trigger `finanzas_mensualidades_b_cerrar_vigente_anterior`).
+ */
+export async function crearCuotaDePeriodo(
+  params: {
+    actorAdminId: string;
+    alumnoId: string;
+    periodoInicio: string;
+    monto: number | null;
+    estadoPago: EstadoPago;
+    fechaPago?: string | null;
+  },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<{ ok: true; creada: boolean } | { error: string }> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  if (params.estadoPago === "pagado" && !(params.monto !== null && params.monto > 0)) {
+    return { error: "Para marcar la cuota como pagada cargá un monto mayor a $0." };
+  }
+
+  const { data: alumno, error: errorAlumno } = await cliente
+    .from("alumnos")
+    .select("owner_admin_id, nombre, es_prueba")
+    .eq("id", params.alumnoId)
+    .maybeSingle();
+  if (errorAlumno) return { error: "No se pudo leer el alumno para registrar la cuota." };
+  if (!alumno) return { error: "No se encontró el alumno." };
+  const { owner_admin_id, nombre, es_prueba } = alumno as { owner_admin_id: string | null; nombre: string; es_prueba: boolean };
+  if (es_prueba) return { ok: true, creada: false };
+
+  let duenoId = owner_admin_id;
+  if (!duenoId) {
+    const { error } = await cliente
+      .from("alumnos")
+      .update({ owner_admin_id: params.actorAdminId })
+      .eq("id", params.alumnoId)
+      .is("owner_admin_id", null);
+    if (error) return { error: "No se pudo asignar el responsable del alumno." };
+    duenoId = params.actorAdminId;
+  }
+
+  const { error } = await cliente.from("finanzas_mensualidades").insert({
+    admin_id: duenoId,
+    alumno_id: params.alumnoId,
+    alumno_nombre: nombre,
+    periodo_inicio: params.periodoInicio,
+    monto: params.monto,
+    estado_pago: params.estadoPago,
+    fecha_pago: params.estadoPago === "pagado" ? (params.fechaPago ?? fechaISO(hoyArgentina())) : null,
+    vigente: true,
+  });
+  if (error) {
+    if (error.code === VIOLACION_UNIQUE) {
+      return { error: "Ya hay una cuota de este alumno con esa misma fecha de inicio. Revisala en Finanzas → Estado de pagos." };
+    }
+    return { error: "No se pudo registrar la cuota." };
+  }
+  return { ok: true, creada: true };
+}
+
+/**
+ * El período actual se archivó: su cuota deja de ser la vigente y queda como
+ * historial (con su estado, pendiente o pagada). No se borra nunca.
+ */
+export async function cerrarCuotaVigente(
+  alumnoId: string,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { error } = await cliente
+    .from("finanzas_mensualidades")
+    .update({ vigente: false })
+    .eq("alumno_id", alumnoId)
+    .eq("vigente", true);
+  if (error) return { error: "No se pudo cerrar la cuota del período anterior." };
+  return { ok: true };
+}
+
+/**
+ * Sincroniza la cuota vigente cuando se EDITA el período actual (sin
+ * archivarlo). No filtra por el admin que actúa: la cuota es del dueño del
+ * alumno y cualquier admin puede corregir el período.
+ *
+ * - crear: el alumno no tenía período → cuota pendiente con la última cuota como monto sugerido.
+ * - mover: cambió la fecha de inicio → la cuota vigente se mueve con ella.
+ * - cerrar: se borró el período → si la cuota estaba pendiente se borra (no
+ *   hay período que cobrar); si estaba pagada queda como historial.
+ */
+export async function sincronizarCuotaConPeriodo(
+  params: { actorAdminId: string; alumnoId: string; periodoInicioAnterior: string | null; periodoInicioNuevo: string | null },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const ajuste = calcularAjusteCuota(params.periodoInicioAnterior, params.periodoInicioNuevo);
+
+  if (ajuste.accion === "sin-cambio") return { ok: true };
+
+  if (ajuste.accion === "crear") {
+    const sugerido = await ultimoMontoAlumno(params.alumnoId, cliente);
+    const resultado = await crearCuotaDePeriodo(
+      {
+        actorAdminId: params.actorAdminId,
+        alumnoId: params.alumnoId,
+        periodoInicio: ajuste.periodoInicio,
+        monto: sugerido.ok ? sugerido.data : null,
+        estadoPago: "pendiente",
+      },
+      cliente,
+    );
+    return "error" in resultado ? resultado : { ok: true };
+  }
+
+  if (ajuste.accion === "mover") {
+    const { error } = await cliente
+      .from("finanzas_mensualidades")
+      .update({ periodo_inicio: ajuste.periodoInicio })
+      .eq("alumno_id", params.alumnoId)
+      .eq("vigente", true);
+    if (error) return { error: "No se pudo mover la cuota a la nueva fecha del período." };
+    return { ok: true };
+  }
+
+  const { error: errorBorrar } = await cliente
+    .from("finanzas_mensualidades")
+    .delete()
+    .eq("alumno_id", params.alumnoId)
+    .eq("vigente", true)
+    .eq("estado_pago", "pendiente");
+  if (errorBorrar) return { error: "No se pudo borrar la cuota del período." };
+  return cerrarCuotaVigente(params.alumnoId, cliente);
+}
+
+/** Traduce los errores de escritura de una cuota a un mensaje claro. */
+function errorDeCuota(error: { code?: string }, porDefecto: string): { error: string } {
+  if (error.code === VIOLACION_CHECK) {
+    return { error: "Una cuota pagada necesita un monto mayor a $0. Cargá el monto primero." };
+  }
+  return { error: porDefecto };
+}
+
+/**
+ * Cobra o des-cobra una cuota. Pagada → `fecha_pago` (hoy si no se indica
+ * otra); pendiente → sin fecha de pago, así deja de contar como ingreso.
+ * Escribe solo las columnas que cambian: nunca pisa el monto.
+ */
+export async function cambiarEstadoCuota(
+  params: { adminId: string; cuotaId: string; estadoPago: EstadoPago; fechaPago?: string | null },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const fechaPago = params.estadoPago === "pagado" ? (params.fechaPago ?? fechaISO(hoyArgentina())) : null;
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .update({ estado_pago: params.estadoPago, fecha_pago: fechaPago })
+    .eq("id", params.cuotaId)
+    .eq("admin_id", params.adminId)
+    .select("id");
+  if (error) return errorDeCuota(error, "No se pudo cambiar el estado de la cuota.");
+  if (!data || data.length === 0) return { error: "No se encontró la cuota." };
+  return { ok: true };
+}
+
+/** Cambia el monto de una cuota sin tocar su estado. */
+export async function actualizarMontoCuota(
+  params: { adminId: string; cuotaId: string; monto: number | null },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .update({ monto: params.monto })
+    .eq("id", params.cuotaId)
+    .eq("admin_id", params.adminId)
+    .select("id");
+  if (error) return errorDeCuota(error, "No se pudo guardar el monto.");
+  if (!data || data.length === 0) return { error: "No se encontró la cuota." };
+  return { ok: true };
+}
+
+/** Corrige la fecha en que se cobró una cuota ya pagada. */
+export async function actualizarFechaPagoCuota(
+  params: { adminId: string; cuotaId: string; fechaPago: string },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .update({ fecha_pago: params.fechaPago })
+    .eq("id", params.cuotaId)
+    .eq("admin_id", params.adminId)
+    .eq("estado_pago", "pagado")
+    .select("id");
+  if (error) return { error: "No se pudo guardar la fecha de pago." };
+  if (!data || data.length === 0) return { error: "No se encontró la cuota pagada." };
+  return { ok: true };
+}
+
+/**
+ * Crea la cuota del período actual de un alumno que no la tenía (sección
+ * "Períodos sin cuota"). Solo el dueño del alumno puede hacerlo desde acá.
+ */
+export async function crearCuotaDelPeriodoActual(
+  params: { adminId: string; alumnoId: string; monto: number | null },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("alumnos")
+    .select("periodo_inicio, owner_admin_id")
+    .eq("id", params.alumnoId)
+    .maybeSingle();
+  if (error) return { error: "No se pudo leer el alumno." };
+  const alumno = data as { periodo_inicio: string | null; owner_admin_id: string | null } | null;
+  if (!alumno || alumno.owner_admin_id !== params.adminId) return { error: "No se encontró el alumno." };
+  if (!alumno.periodo_inicio) return { error: "El alumno no tiene un período cargado." };
+
+  const resultado = await crearCuotaDePeriodo(
+    {
+      actorAdminId: params.adminId,
+      alumnoId: params.alumnoId,
+      periodoInicio: alumno.periodo_inicio,
+      monto: params.monto,
+      estadoPago: "pendiente",
+    },
+    cliente,
+  );
+  return "error" in resultado ? resultado : { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Ingresos extra
+// ---------------------------------------------------------------------------
+
+export type IngresoExtra = IngresoExtraDatos & { id: string };
+
 type IngresoExtraRow = {
   id: string;
-  admin_id: string;
-  concepto: "antropometria" | "otro";
+  concepto: ConceptoIngreso;
   descripcion: string | null;
   cantidad: number | null;
   monto: number;
@@ -227,7 +803,6 @@ type IngresoExtraRow = {
 function mapearIngresoExtra(row: IngresoExtraRow): IngresoExtra {
   return {
     id: row.id,
-    adminId: row.admin_id,
     concepto: row.concepto,
     descripcion: row.descripcion,
     cantidad: row.cantidad,
@@ -236,19 +811,12 @@ function mapearIngresoExtra(row: IngresoExtraRow): IngresoExtra {
   };
 }
 
-/** Registra un ingreso de antropometrías (agregado del día) u otro ingreso. Cada envío es una fila nueva: no hay upsert acá, no hay clave natural de unicidad. */
+/** Registra un ingreso de antropometrías (agregado del día) u otro ingreso. Cada envío es una fila nueva. */
 export async function registrarIngresoExtra(
-  params: {
-    adminId: string;
-    concepto: "antropometria" | "otro";
-    descripcion: string | null;
-    cantidad: number | null;
-    monto: number;
-    fecha: string;
-  },
+  params: IngresoExtraDatos & { adminId: string },
   cliente: ClienteFinanzas | null = supabaseAdmin,
-): Promise<{ ok: true } | { error: string }> {
-  if (!cliente) return { error: "Falta configurar Supabase." };
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
   const { error } = await cliente.from("finanzas_ingresos_extra").insert({
     admin_id: params.adminId,
     concepto: params.concepto,
@@ -261,199 +829,119 @@ export async function registrarIngresoExtra(
   return { ok: true };
 }
 
-/** Ingresos extra (antropometrías + otros) de un admin cuya fecha cae en ese mes calendario. */
-export async function listarIngresosExtraDelMes(
-  adminId: string,
-  anio: number,
-  mes: number,
+export async function actualizarIngresoExtra(
+  params: IngresoExtraDatos & { adminId: string; id: string },
   cliente: ClienteFinanzas | null = supabaseAdmin,
-): Promise<IngresoExtra[]> {
-  if (!cliente) return [];
-  const { data } = await cliente.from("finanzas_ingresos_extra").select("*").eq("admin_id", adminId);
-  const clave = claveMes(anio, mes);
-  return ((data ?? []) as IngresoExtraRow[])
-    .filter((row) => claveMesFinanzas(row.fecha) === clave)
-    .map(mapearIngresoExtra);
-}
-
-type AlumnoRegularRow = {
-  activo: boolean;
-  es_prueba: boolean;
-  periodo_inicio: string | null;
-};
-
-/**
- * Cantidad de alumnos regulares (activo, sin prueba, con período) cuyo
- * periodo_inicio cae en ese mes. No depende de admin_id: los alumnos son
- * compartidos por todos los admins, como el resto del panel.
- */
-export async function contarAlumnosRegularesDelMes(
-  anio: number,
-  mes: number,
-  cliente: ClienteFinanzas | null = supabaseAdmin,
-): Promise<number> {
-  if (!cliente) return 0;
-  const { data } = await cliente.from("alumnos").select("activo, es_prueba, periodo_inicio");
-  const clave = claveMes(anio, mes);
-  return ((data ?? []) as AlumnoRegularRow[]).filter(
-    (a) => a.activo && !a.es_prueba && a.periodo_inicio !== null && claveMesFinanzas(a.periodo_inicio) === clave,
-  ).length;
-}
-
-export type FilaPago = {
-  alumnoId: string;
-  nombre: string;
-  periodoInicio: string;
-  monto: number | null;
-  estadoPago: EstadoPago;
-};
-
-type AlumnoRegularConNombreRow = {
-  id: string;
-  nombre: string;
-  activo: boolean;
-  es_prueba: boolean;
-  periodo_inicio: string | null;
-};
-
-/** El estado de pagos del mes: un alumno regular por fila, con su mensualidad (o "pendiente" sin monto si todavía no tiene fila). */
-export async function listarEstadoDePagos(
-  adminId: string,
-  anio: number,
-  mes: number,
-  cliente: ClienteFinanzas | null = supabaseAdmin,
-): Promise<FilaPago[]> {
-  if (!cliente) return [];
-  const clave = claveMes(anio, mes);
-
-  const [{ data: alumnosData }, mensualidades] = await Promise.all([
-    cliente.from("alumnos").select("id, nombre, activo, es_prueba, periodo_inicio"),
-    listarMensualidadesDelMes(adminId, anio, mes, cliente),
-  ]);
-
-  // Clave compuesta alumno+periodo_inicio, no solo alumnoId: si el mismo
-  // alumno tiene dos filas de mensualidad con periodo_inicio distinto cayendo
-  // en este mismo mes calendario (ej. archivó un período y arrancó otro
-  // dentro del mismo mes), el Map por alumnoId se queda con una fila
-  // arbitraria — que puede no ser la del período VIGENTE del alumno, mientras
-  // que el botón de alternar siempre escribe sobre `a.periodo_inicio`
-  // (el vigente). Con la clave compuesta, cada alumno solo puede matchear la
-  // fila de SU período actual.
-  const porAlumnoYPeriodo = new Map(mensualidades.map((m) => [`${m.alumnoId}:${m.periodoInicio}`, m]));
-
-  return ((alumnosData ?? []) as AlumnoRegularConNombreRow[])
-    .filter((a) => a.activo && !a.es_prueba && a.periodo_inicio !== null && claveMesFinanzas(a.periodo_inicio) === clave)
-    .map((a) => {
-      const mensualidad = porAlumnoYPeriodo.get(`${a.id}:${a.periodo_inicio}`);
-      return {
-        alumnoId: a.id,
-        nombre: a.nombre,
-        periodoInicio: a.periodo_inicio as string,
-        monto: mensualidad?.monto ?? null,
-        estadoPago: mensualidad?.estadoPago ?? "pendiente",
-      };
-    });
-}
-
-/** Cambia (o crea) el estado de pago de la mensualidad vigente de un alumno, sin pisar el monto si ya existía. */
-export async function cambiarEstadoPago(
-  params: { adminId: string; alumnoId: string; periodoInicio: string; estadoPago: EstadoPago },
-  cliente: ClienteFinanzas | null = supabaseAdmin,
-): Promise<{ ok: true } | { error: string }> {
-  if (!cliente) return { error: "Falta configurar Supabase." };
-  const { data } = await cliente
-    .from("finanzas_mensualidades")
-    .select("monto")
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_ingresos_extra")
+    .update({
+      concepto: params.concepto,
+      descripcion: params.descripcion,
+      cantidad: params.cantidad,
+      monto: params.monto,
+      fecha: params.fecha,
+    })
+    .eq("id", params.id)
     .eq("admin_id", params.adminId)
-    .eq("alumno_id", params.alumnoId)
-    .eq("periodo_inicio", params.periodoInicio);
-  const montoExistente = ((data ?? []) as { monto: number | null }[])[0]?.monto ?? null;
-
-  return upsertMensualidad(
-    { adminId: params.adminId, alumnoId: params.alumnoId, periodoInicio: params.periodoInicio, monto: montoExistente, estadoPago: params.estadoPago },
-    cliente,
-  );
+    .select("id");
+  if (error) return { error: "No se pudo guardar el ingreso." };
+  if (!data || data.length === 0) return { error: "No se encontró el ingreso." };
+  return { ok: true };
 }
 
-/** Las N claves de mes ("YYYY-MM") terminando en el mes de `hoy`, de la más vieja a la más nueva. Mismo criterio que `ultimosMeses` de `lib/estadisticas.ts`. */
-export function ultimosMesesClaves(hoy: Date, n: number): string[] {
-  return Array.from({ length: n }, (_, i) => {
-    const d = new Date(hoy.getFullYear(), hoy.getMonth() - (n - 1 - i), 1);
-    return claveMes(d.getFullYear(), d.getMonth() + 1);
-  });
-}
-
-export type PuntoFinanciero = {
-  mes: string;
-  ingresosTotales: number;
-  mensualidades: number;
-  antropometrias: number;
-  otros: number;
-  antropometriasRealizadas: number;
-};
-
-/**
- * Agrupa mensualidades e ingresos extra por mes calendario, para los
- * gráficos de tendencia. Reutiliza `calcularResumen` por mes (con
- * `alumnosRegularesCount: 0`, ya que el historial no necesita alumnos
- * regulares/pagados/pendientes — eso solo tiene sentido para el mes
- * vigente, no para una tendencia histórica).
- */
-export function calcularHistorialFinanciero(
-  mensualidades: (MensualidadCalculo & { periodoInicio: string })[],
-  ingresos: (IngresoExtraCalculo & { fecha: string })[],
-  claves: string[],
-): PuntoFinanciero[] {
-  return claves.map((clave) => {
-    const mensualidadesDelMes = mensualidades.filter((m) => claveMesFinanzas(m.periodoInicio) === clave);
-    const ingresosDelMes = ingresos.filter((i) => claveMesFinanzas(i.fecha) === clave);
-    const numeros = calcularResumen(mensualidadesDelMes, ingresosDelMes, 0);
-    const [, mes] = clave.split("-").map(Number);
-    return {
-      mes: MESES[mes - 1].slice(0, 3),
-      ingresosTotales: numeros.ingresosTotales,
-      mensualidades: numeros.mensualidades,
-      antropometrias: numeros.antropometrias,
-      otros: numeros.otros,
-      antropometriasRealizadas: numeros.antropometriasRealizadas,
-    };
-  });
-}
-
-/** El historial financiero de un admin de los últimos `meses` meses (incluyendo el actual), para los gráficos de tendencia. */
-export async function obtenerHistorialFinanciero(
-  adminId: string,
-  meses: number = 6,
+export async function eliminarIngresoExtra(
+  params: { adminId: string; id: string },
   cliente: ClienteFinanzas | null = supabaseAdmin,
-): Promise<PuntoFinanciero[]> {
-  if (!cliente) return [];
-  const claves = ultimosMesesClaves(hoyArgentina(), meses);
-
-  const [{ data: mensualidadesData }, { data: ingresosData }] = await Promise.all([
-    cliente.from("finanzas_mensualidades").select("*").eq("admin_id", adminId),
-    cliente.from("finanzas_ingresos_extra").select("*").eq("admin_id", adminId),
-  ]);
-
-  const mensualidades = ((mensualidadesData ?? []) as MensualidadRow[]).map(mapearMensualidad);
-  const ingresos = ((ingresosData ?? []) as IngresoExtraRow[]).map(mapearIngresoExtra);
-
-  return calcularHistorialFinanciero(mensualidades, ingresos, claves);
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_ingresos_extra")
+    .delete()
+    .eq("id", params.id)
+    .eq("admin_id", params.adminId)
+    .select("id");
+  if (error) return { error: "No se pudo eliminar el ingreso." };
+  if (!data || data.length === 0) return { error: "No se encontró el ingreso." };
+  return { ok: true };
 }
+
+/** Ingresos extra de un admin con fecha en [desde, hasta), del más nuevo al más viejo. */
+export async function listarIngresosExtraEntre(
+  adminId: string,
+  desde: string,
+  hasta: string,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<IngresoExtra[]>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_ingresos_extra")
+    .select("id, concepto, descripcion, cantidad, monto, fecha")
+    .eq("admin_id", adminId)
+    .gte("fecha", desde)
+    .lt("fecha", hasta)
+    .order("fecha", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) return falla("listarIngresosExtraEntre", error);
+  return { ok: true, data: ((data ?? []) as IngresoExtraRow[]).map(mapearIngresoExtra) };
+}
+
+// ---------------------------------------------------------------------------
+// Pantallas
+// ---------------------------------------------------------------------------
 
 export type ResumenFinanciero = ResumenNumeros & { anio: number; mes: number };
 
-/** El resumen financiero completo de un admin para un mes dado. */
+/** El resumen financiero de un admin para un mes. Si falla cualquier consulta, error: nunca números a medias. */
 export async function obtenerResumenFinanciero(
   adminId: string,
   anio: number,
   mes: number,
   cliente: ClienteFinanzas | null = supabaseAdmin,
-): Promise<ResumenFinanciero> {
-  const [mensualidades, ingresos, alumnosRegulares] = await Promise.all([
-    listarMensualidadesDelMes(adminId, anio, mes, cliente),
-    listarIngresosExtraDelMes(adminId, anio, mes, cliente),
-    contarAlumnosRegularesDelMes(anio, mes, cliente),
+): Promise<Resultado<ResumenFinanciero>> {
+  const { desde, hasta } = rangoMes(anio, mes);
+  const [cuotas, cobros, ingresos, anteriores, activos] = await Promise.all([
+    listarCuotasDelMes(adminId, anio, mes, cliente),
+    listarCobrosEntre(adminId, desde, hasta, cliente),
+    listarIngresosExtraEntre(adminId, desde, hasta, cliente),
+    listarPendientesAnteriores(adminId, desde, cliente),
+    contarAlumnosActivos(adminId, cliente),
   ]);
-  const numeros = calcularResumen(mensualidades, ingresos, alumnosRegulares);
-  return { ...numeros, anio, mes };
+  if (!cuotas.ok) return cuotas;
+  if (!cobros.ok) return cobros;
+  if (!ingresos.ok) return ingresos;
+  if (!anteriores.ok) return anteriores;
+  if (!activos.ok) return activos;
+
+  const numeros = calcularResumen({
+    cuotasDelMes: cuotas.data,
+    cobrosDelMes: cobros.data,
+    ingresosDelMes: ingresos.data,
+    pendientesAnteriores: anteriores.data,
+    alumnosActivos: activos.data,
+  });
+  return { ok: true, data: { ...numeros, anio, mes } };
+}
+
+/** Lo cobrado por un admin en los últimos `meses` meses (incluido el actual), para los gráficos. */
+export async function obtenerHistorialFinanciero(
+  adminId: string,
+  meses: number = 6,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+  hoy: Date = hoyArgentina(),
+): Promise<Resultado<PuntoFinanciero[]>> {
+  const claves = ultimosMesesClaves(hoy, meses);
+  const [anioDesde, mesDesde] = claves[0].split("-").map(Number);
+  const [anioHasta, mesHasta] = claves[claves.length - 1].split("-").map(Number);
+  const desde = rangoMes(anioDesde, mesDesde).desde;
+  const hasta = rangoMes(anioHasta, mesHasta).hasta;
+
+  const [cobros, ingresos] = await Promise.all([
+    listarCobrosEntre(adminId, desde, hasta, cliente),
+    listarIngresosExtraEntre(adminId, desde, hasta, cliente),
+  ]);
+  if (!cobros.ok) return cobros;
+  if (!ingresos.ok) return ingresos;
+  return { ok: true, data: calcularHistorialFinanciero(cobros.data, ingresos.data, claves) };
 }

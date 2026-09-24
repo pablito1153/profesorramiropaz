@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { BookmarkPlus, Calendar, Check, Loader2 } from "lucide-react";
 import type { BloquePlanificado, EjercicioPlanificado } from "@/lib/rutinas";
 import type { Plantilla } from "@/lib/plantillas-admin";
+import { CONFIG_NORMAL, normalizarConfig, type ConfigModalidad } from "@/lib/bloques-cronometrados";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import { crearPlantillaDesdeBloqueAction, crearPlantillaDiaDesdeDiaAction } from "../actions";
 import type { BloqueBorrador, EjercicioBorrador } from "./tipos";
@@ -30,10 +31,13 @@ function ejercicioParaPayload(e: EjercicioParaPlantilla) {
 export function BotonGuardarBloqueComoPlantilla({
   nombreSugerido,
   ejercicios,
+  config = CONFIG_NORMAL,
   onCreada,
 }: {
   nombreSugerido: string;
   ejercicios: EjercicioParaPlantilla[];
+  /** Modalidad del bloque (AMRAP/EMOM viajan con la plantilla). */
+  config?: ConfigModalidad;
   onCreada?: (plantilla: Plantilla) => void;
 }) {
   const [abierto, setAbierto] = useState(false);
@@ -72,6 +76,7 @@ export function BotonGuardarBloqueComoPlantilla({
     const formData = new FormData();
     formData.set("nombre", limpio);
     formData.set("ejercicios", JSON.stringify(ejercicios.map(ejercicioParaPayload)));
+    formData.set("modalidad", JSON.stringify(config));
     setError(null);
 
     startTransition(async () => {
@@ -163,6 +168,7 @@ export function BotonGuardarDiaComoPlantilla({
         bloques.map((b) => ({
           id: b.id,
           nombre: b.nombre,
+          ...normalizarConfig({ modalidad: b.modalidad, duracionSegundos: b.duracionSegundos, vueltas: b.vueltas }),
           ejercicios: b.ejercicios.map((e) => ({ id: e.id, ...ejercicioParaPayload(e) })),
         })),
       ),

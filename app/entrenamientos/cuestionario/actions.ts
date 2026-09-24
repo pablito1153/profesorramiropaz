@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { componerFechaNacimiento } from "@/lib/fecha";
+import { medicionEnRango } from "@/lib/imc";
 import { createClient } from "@/lib/supabase/server";
 
 export type GuardarPerfilState = { ok: false; error: string } | undefined;
@@ -149,6 +150,40 @@ export async function guardarPerfilAction(
     return { ok: false, error: "No se pudo guardar. Probá de nuevo." };
   }
 
+  await crearImcInicialSiFalta(supabase, alumno.id, peso, altura);
+
   revalidatePath("/entrenamientos");
+  revalidatePath("/nutricion");
   redirect("/entrenamientos");
+}
+
+/**
+ * El peso y la altura del cuestionario sirven de IMC inicial: si el alumno
+ * todavía no tiene ninguna medición, se crea la primera con esos datos, así
+ * Nutrición muestra su IMC desde el arranque. Si ya tiene alguna no se toca:
+ * de ahí en más el seguimiento se hace desde Nutrición ("Actualizar datos"),
+ * y editar el cuestionario no le suma filas al historial.
+ *
+ * Nunca hace fallar el cuestionario, que ya se guardó: si los valores están
+ * fuera de rango para una medición (ej. la altura en metros) o el insert
+ * falla, el alumno simplemente arranca sin IMC y lo carga desde Nutrición.
+ */
+async function crearImcInicialSiFalta(
+  supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
+  alumnoId: string,
+  pesoKg: number,
+  alturaCm: number,
+) {
+  if (!medicionEnRango(pesoKg, alturaCm)) return;
+
+  const { count, error: errorConteo } = await supabase
+    .from("nutricion_mediciones_imc")
+    .select("id", { count: "exact", head: true })
+    .eq("alumno_id", alumnoId);
+  if (errorConteo || count === null || count > 0) return;
+
+  const { error } = await supabase
+    .from("nutricion_mediciones_imc")
+    .insert({ alumno_id: alumnoId, peso_kg: pesoKg, altura_cm: alturaCm });
+  if (error) console.error("[cuestionario] IMC inicial:", error.message);
 }

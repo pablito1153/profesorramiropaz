@@ -14,6 +14,8 @@ import {
   type Cronometro,
 } from "@/lib/cronometro";
 import { vibrar } from "@/lib/haptics";
+import { sonarAlarma } from "@/lib/alarma";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 const MS_ENTRE_TICKS = 200;
 const RADIO = 52;
@@ -65,9 +67,10 @@ function useMantenerPantallaEncendida(activo: boolean) {
  *
  * Arranca corriendo solo: el alumno ya tocó el reloj, pedirle un segundo tap en
  * "empezar" sería tiempo suyo perdido con el ejercicio ya empezado. Cuando la
- * cuenta llega a cero avisa (vibración y verde, sin sonido: el alumno puede
- * estar con música o en un gimnasio lleno) y deja la duración cargada en la
- * serie. Si frena antes no pisa nada por su cuenta: ofrece cargar lo que hizo.
+ * cuenta llega a cero avisa (vibración, alarma sonora y verde — así no hace
+ * falta estar mirando el reloj para darse cuenta) y deja la duración cargada
+ * en la serie. Si frena antes no pisa nada por su cuenta: ofrece cargar lo que
+ * hizo.
  *
  * Sin objetivo —un ejercicio por tiempo al fallo— no hay a dónde ir hacia
  * abajo, así que cuenta para arriba desde cero hasta que el alumno frene.
@@ -131,6 +134,7 @@ export function ModalCronometro({
   useEffect(() => {
     if (!terminado || objetivoSegundos === null) return;
     vibrar([40, 60, 40]);
+    sonarAlarma();
     onCargarRef.current(objetivoSegundos);
   }, [objetivoSegundos, terminado]);
 
@@ -185,7 +189,7 @@ export function ModalCronometro({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.15 }}
+      transition={{ duration: MOTION_DURATION.overlay }}
       // Tocar afuera cierra sólo cuando no hay nada que perder: recién abierto,
       // o con la cuenta terminada y el tiempo ya cargado. Con el reloj corriendo
       // —o pausado a la mitad— un dedo mal apoyado tiraría la serie a la basura,
@@ -202,7 +206,7 @@ export function ModalCronometro({
         initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
-        transition={{ duration: 0.2, ease: "easeOut" }}
+        transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
         onClick={(e) => e.stopPropagation()}
         className={`relative flex w-full max-w-sm flex-col items-center gap-5 rounded-lg bg-surface p-6 ${
           terminado ? "ring-2 ring-emerald-500" : ""

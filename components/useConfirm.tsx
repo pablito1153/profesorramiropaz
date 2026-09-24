@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertTriangle } from "lucide-react";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 type ConfirmOptions = {
   title: string;
@@ -57,8 +58,8 @@ export function useConfirm() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-night/80 p-4 sm:items-center"
+          transition={{ duration: MOTION_DURATION.overlay }}
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-night/80 p-4 sm:items-center"
           onClick={() => responder(false)}
         >
           <motion.div
@@ -79,7 +80,7 @@ export function useConfirm() {
                 ? { opacity: 0 }
                 : { opacity: 0, y: 16, scale: 0.97 }
             }
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
             className="flex w-full max-w-sm flex-col gap-4 rounded-lg bg-surface p-6"
           >

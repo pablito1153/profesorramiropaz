@@ -9,6 +9,12 @@ import type {
   SesionRegistrada,
 } from "./rutinas";
 import type { TipoMedida, UnidadTiempo } from "./repeticiones";
+import {
+  COLUMNAS_SESION_BLOQUES,
+  mapearSesionBloque,
+  type FilaSesionBloque,
+  type Modalidad,
+} from "./bloques-cronometrados";
 import { MAX_DIAS_POR_SEMANA } from "./orden-dias";
 
 export type EstadoPeriodo = "vencido" | "proximo" | "activo" | "sin-periodo";
@@ -33,6 +39,12 @@ export type AlumnoResumen = {
    * se mezclen con la gente que entrena de verdad.
    */
   esPrueba: boolean;
+  /**
+   * Admin responsable del alumno: sus cuotas son ingresos de ese admin, no
+   * del que ejecute la acción (ver lib/finanzas.ts). null solo en altas
+   * hechas antes de que existiera la columna.
+   */
+  responsableId: string | null;
 };
 export type Ejercicio = {
   id: string;
@@ -40,6 +52,8 @@ export type Ejercicio = {
   categoria: string | null;
   favorito: boolean;
   media: MediaEjercicio[];
+  /** Lo que el profe repite siempre para este ejercicio; se copia a `observaciones` al agregarlo a un día (ver `nuevoDesdeCatalogo`). */
+  comentarioDefault: string | null;
 };
 
 /**
@@ -374,9 +388,24 @@ function mapearMedia(filas: MediaRow[] | null): MediaEjercicio[] {
  * por cada ejercicio.
  */
 async function adjuntarMedia(
-  base: { id: string; nombre: string; categoria: string | null; favorito: boolean }[],
+  base: {
+    id: string;
+    nombre: string;
+    categoria: string | null;
+    favorito: boolean;
+    comentario_default: string | null;
+  }[],
 ): Promise<Ejercicio[]> {
-  if (!supabaseAdmin || base.length === 0) return base.map((e) => ({ ...e, media: [] }));
+  const sinMedia = (e: (typeof base)[number]): Ejercicio => ({
+    id: e.id,
+    nombre: e.nombre,
+    categoria: e.categoria,
+    favorito: e.favorito,
+    comentarioDefault: e.comentario_default,
+    media: [],
+  });
+
+  if (!supabaseAdmin || base.length === 0) return base.map(sinMedia);
 
   const data = avisar("adjuntarMedia", await supabaseAdmin
     .from("ejercicio_media")
@@ -394,7 +423,7 @@ async function adjuntarMedia(
     porEjercicio.set(m.ejercicio_id, lista);
   }
 
-  return base.map((e) => ({ ...e, media: mapearMedia(porEjercicio.get(e.id) ?? null) }));
+  return base.map((e) => ({ ...sinMedia(e), media: mapearMedia(porEjercicio.get(e.id) ?? null) }));
 }
 
 export const DIAS_AVISO_VENCIMIENTO = 7;
@@ -414,7 +443,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
   if (!supabaseAdmin) return [];
   const data = avisar("listarAlumnos", await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, owner_admin_id")
     .order("nombre"));
   return (data ?? []).map((a) => ({
     id: a.id,
@@ -428,6 +457,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
     cantidadSemanas: a.cantidad_semanas,
     mensajePeriodo: a.mensaje_periodo,
     esPrueba: a.es_prueba,
+    responsableId: a.owner_admin_id,
   }));
 }
 
@@ -463,7 +493,7 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
   if (!supabaseAdmin) return null;
   const data = avisar("obtenerAlumnoPorId", await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, owner_admin_id")
     .eq("id", id)
     .maybeSingle());
   if (!data) return null;
@@ -479,7 +509,19 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
     cantidadSemanas: data.cantidad_semanas,
     mensajePeriodo: data.mensaje_periodo,
     esPrueba: data.es_prueba,
+    responsableId: data.owner_admin_id,
   };
+}
+
+/** Cambia el admin responsable del alumno. Las cuotas ya creadas quedan con quien eran; las nuevas van al responsable nuevo. */
+export async function cambiarResponsableAlumno(
+  id: string,
+  responsableId: string,
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  const { error } = await supabaseAdmin.from("alumnos").update({ owner_admin_id: responsableId }).eq("id", id);
+  if (error) return { error: "No se pudo cambiar el responsable." };
+  return { ok: true };
 }
 
 export async function actualizarAlumno(
@@ -530,6 +572,7 @@ type EjercicioRowConMedia = {
   categoria: string | null;
   favorito: boolean;
   created_at?: string;
+  comentario_default: string | null;
   ejercicio_media: MediaRow[] | null;
 };
 
@@ -537,7 +580,7 @@ export async function listarEjercicios(): Promise<EjercicioCatalogo[]> {
   if (!supabaseAdmin) return [];
   const data = avisar("listarEjercicios", await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, favorito, created_at, ejercicio_media(id, tipo, valor, orden)")
+    .select("id, nombre, categoria, favorito, created_at, comentario_default, ejercicio_media(id, tipo, valor, orden)")
     .order("categoria", { nullsFirst: false })
     .order("nombre"));
   return ((data ?? []) as EjercicioRowConMedia[]).map((r) => ({
@@ -546,6 +589,7 @@ export async function listarEjercicios(): Promise<EjercicioCatalogo[]> {
     categoria: r.categoria,
     favorito: r.favorito,
     creadoEn: r.created_at ?? "",
+    comentarioDefault: r.comentario_default,
     media: mapearMedia(r.ejercicio_media),
   }));
 }
@@ -561,7 +605,7 @@ export async function obtenerEjercicioPorId(id: string): Promise<EjercicioCatalo
   if (!supabaseAdmin) return null;
   const data = avisar("obtenerEjercicioPorId", await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, favorito, created_at, ejercicio_media(id, tipo, valor, orden)")
+    .select("id, nombre, categoria, favorito, created_at, comentario_default, ejercicio_media(id, tipo, valor, orden)")
     .eq("id", id)
     .maybeSingle());
   if (!data) return null;
@@ -572,6 +616,7 @@ export async function obtenerEjercicioPorId(id: string): Promise<EjercicioCatalo
     categoria: r.categoria,
     favorito: r.favorito,
     creadoEn: r.created_at ?? "",
+    comentarioDefault: r.comentario_default,
     media: mapearMedia(r.ejercicio_media),
   };
 }
@@ -590,7 +635,7 @@ export async function listarEjerciciosMasUtilizados(limite = LIMITE_SUGERENCIAS)
   if (!supabaseAdmin) return [];
   const data = avisar("listarEjerciciosMasUtilizados", await supabaseAdmin
     .from("ejercicios")
-    .select("id, nombre, categoria, favorito, ejercicio_media(id, tipo, valor, orden)")
+    .select("id, nombre, categoria, favorito, comentario_default, ejercicio_media(id, tipo, valor, orden)")
     .gt("veces_usado", 0)
     .order("veces_usado", { ascending: false })
     .limit(limite));
@@ -599,6 +644,7 @@ export async function listarEjerciciosMasUtilizados(limite = LIMITE_SUGERENCIAS)
     nombre: r.nombre,
     categoria: r.categoria,
     favorito: r.favorito,
+    comentarioDefault: r.comentario_default,
     media: mapearMedia(r.ejercicio_media),
   }));
 }
@@ -623,7 +669,7 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
   const data = avisar("obtenerRutinaAlumno", await supabaseAdmin
     .from("rutina_bloques")
     .select(
-      "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre))",
+      "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre))",
     )
     .eq("alumno_id", alumnoId)
     .order("orden", { ascending: true })
@@ -652,6 +698,9 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
       dia_id: string;
       nombre: string;
       orden: number;
+      modalidad: Modalidad;
+      duracion_segundos: number | null;
+      vueltas: number | null;
       rutina_ejercicios: EjercicioRow[] | null;
     };
 
@@ -677,7 +726,15 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
       })
       .sort((a, b) => a.orden - b.orden);
 
-    (porDia[r.dia_id] ??= []).push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
+    (porDia[r.dia_id] ??= []).push({
+      id: r.id,
+      nombre: r.nombre,
+      orden: r.orden,
+      modalidad: r.modalidad ?? "normal",
+      duracionSegundos: r.duracion_segundos,
+      vueltas: r.vueltas,
+      ejercicios,
+    });
   }
   return porDia;
 }
@@ -696,7 +753,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
   const data = avisar("obtenerSesionesAlumno", await supabaseAdmin
     .from("sesiones")
     .select(
-      "dia_id, comentario, created_at, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+      `dia_id, comentario, created_at, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones)), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`,
     )
     .eq("alumno_id", alumnoId));
 
@@ -717,6 +774,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
       ejercicios: { nombre: string } | { nombre: string }[] | null;
       sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
     }[];
+    sesion_bloques: FilaSesionBloque[] | null;
   };
 
   const porDia: Record<string, SesionRegistrada> = {};
@@ -746,6 +804,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
             .sort((a, b) => a.numeroSerie - b.numeroSerie),
         };
       }),
+      bloques: (row.sesion_bloques ?? []).map(mapearSesionBloque).sort((a, b) => a.orden - b.orden),
     };
   }
 
@@ -771,6 +830,10 @@ export type EjercicioBorradorPayload = {
 export type BloqueBorradorPayload = {
   id: string | null;
   nombre: string;
+  /** Modalidad del bloque y sus parámetros (ver lib/bloques-cronometrados.ts). El RPC los valida otra vez. */
+  modalidad: Modalidad;
+  duracionSegundos: number | null;
+  vueltas: number | null;
   ejercicios: EjercicioBorradorPayload[];
 };
 
@@ -812,6 +875,9 @@ export async function guardarRutinaDia(
     id: string;
     nombre: string;
     orden: number;
+    modalidad: Modalidad;
+    duracionSegundos: number | null;
+    vueltas: number | null;
     ejercicios: {
       id: string;
       ejercicioId: string;
@@ -833,6 +899,9 @@ export async function guardarRutinaDia(
     id: b.id,
     nombre: b.nombre,
     orden: b.orden,
+    modalidad: b.modalidad ?? "normal",
+    duracionSegundos: b.duracionSegundos,
+    vueltas: b.vueltas,
     ejercicios: (b.ejercicios ?? []).map((e) => ({
       id: e.id,
       ejercicioId: e.ejercicioId,
@@ -881,6 +950,9 @@ export async function duplicarRutinaDia(
   const payload: BloqueBorradorPayload[] = bloquesOrigen.map((b) => ({
     id: null,
     nombre: b.nombre,
+    modalidad: b.modalidad,
+    duracionSegundos: b.duracionSegundos,
+    vueltas: b.vueltas,
     ejercicios: b.ejercicios.map((e) => ({
       id: null,
       ejercicioId: e.ejercicioId,

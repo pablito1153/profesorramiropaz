@@ -109,18 +109,26 @@ export async function getTurnosDisponibles(): Promise<Turno[]> {
 }
 
 /**
- * Busca por DNI un cliente existente y actualiza sus datos de contacto, o
- * crea uno nuevo. El DNI es la identidad estable del cliente entre turnos
- * (a diferencia del teléfono, que puede cambiar).
+ * Busca por DNI un cliente existente o crea uno nuevo.
+ *
+ * El correo de un cliente existente nunca se cambia desde el formulario
+ * público: conocer un DNI no demuestra que quien reserva controle la cuenta.
+ * Para reutilizar la identidad, el correo ingresado debe coincidir con el que
+ * ya fue verificado mediante los códigos de gestión de turnos.
  */
 async function buscarOCrearCliente(client: SupabaseClient, datos: DatosCliente): Promise<string> {
-  const { data: existente } = await client.from(CLIENTES_TABLA).select("id").eq("dni", datos.dni).maybeSingle();
+  const { data: existente, error: errorBusqueda } = await client
+    .from(CLIENTES_TABLA)
+    .select("id, email")
+    .eq("dni", datos.dni)
+    .maybeSingle();
+
+  if (errorBusqueda) throw new Error(errorBusqueda.message);
 
   if (existente) {
-    await client
-      .from(CLIENTES_TABLA)
-      .update({ nombre: datos.nombre, email: datos.email, telefono: datos.telefono })
-      .eq("id", existente.id);
+    if (existente.email.trim().toLowerCase() !== datos.email.trim().toLowerCase()) {
+      throw new Error("DATOS_CLIENTE_NO_COINCIDEN");
+    }
     return existente.id;
   }
 

@@ -27,9 +27,11 @@ import {
   type TipoMedida,
   type UnidadTiempo,
 } from "@/lib/repeticiones";
+import { prescripcion } from "@/lib/bloques-cronometrados";
 import { InputNumeroSerie } from "./InputNumeroSerie";
 import { InputTiempoSerie } from "./InputTiempoSerie";
 import type { EjercicioBorrador } from "./tipos";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 /**
  * Tarjeta de un ejercicio ya puesto en la rutina. Arrastra la tarjeta entera
@@ -48,6 +50,7 @@ export function TarjetaEjercicio({
   flotante = false,
   seleccionado = false,
   onSeleccionar,
+  cronometrado = false,
 }: {
   ejercicio: EjercicioBorrador;
   categoria?: string | null;
@@ -61,6 +64,8 @@ export function TarjetaEjercicio({
   /** Selección para agrupar en biserie. Solo la usa la tarjeta de la lista, nunca la flotante. */
   seleccionado?: boolean;
   onSeleccionar?: (seleccionado: boolean) => void;
+  /** Va dentro de un AMRAP/EMOM: una sola serie con un solo valor, sin "al fallo". */
+  cronometrado?: boolean;
 }) {
   const [notaAbierta, setNotaAbierta] = useState(Boolean(ejercicio.observaciones));
   const [seriesAbierta, setSeriesAbierta] = useState(false);
@@ -108,6 +113,16 @@ export function TarjetaEjercicio({
                 alFallo: ejercicio.alFallo,
               })}
             </span>
+          ) : cronometrado ? (
+            <button
+              type="button"
+              onClick={() => setSeriesAbierta(true)}
+              aria-label={`Editar repeticiones de ${ejercicio.nombre}`}
+              className="flex shrink-0 items-center gap-1 rounded-md bg-yellow-400/10 px-2 py-1 text-xs font-bold text-yellow-400 transition-colors hover:bg-yellow-400/20"
+            >
+              {prescripcion(ejercicio)}
+              <Rows3 className="h-3 w-3" />
+            </button>
           ) : (
             <BadgeRepeticiones
               nombreEjercicio={ejercicio.nombre}
@@ -176,7 +191,8 @@ export function TarjetaEjercicio({
           tipoMedida={ejercicio.tipoMedida}
           unidadTiempo={ejercicio.unidadTiempo}
           sinPeso={ejercicio.sinPeso}
-          alFallo={ejercicio.alFallo}
+          alFallo={cronometrado ? false : ejercicio.alFallo}
+          cronometrado={cronometrado}
           onCerrar={() => setSeriesAbierta(false)}
           onCambiar={(cambios) => onCambiar?.(cambios)}
           onCambiarMedida={(cambios) => onCambiar?.(cambios)}
@@ -243,6 +259,7 @@ function ModalRepeticiones({
   unidadTiempo,
   sinPeso,
   alFallo,
+  cronometrado = false,
   onCerrar,
   onCambiar,
   onCambiarMedida,
@@ -256,6 +273,8 @@ function ModalRepeticiones({
   unidadTiempo: UnidadTiempo;
   sinPeso: boolean;
   alFallo: boolean;
+  /** AMRAP/EMOM: un solo valor, sin series que agregar ni "al fallo". */
+  cronometrado?: boolean;
   onCerrar: () => void;
   onCambiar: (cambios: { series: number; repeticiones: string; unidadTiempo?: UnidadTiempo }) => void;
   onCambiarMedida: (cambios: {
@@ -266,7 +285,7 @@ function ModalRepeticiones({
     alFallo?: boolean;
   }) => void;
 }) {
-  const valores = valoresPorSerie(series, repeticiones);
+  const valores = cronometrado ? valoresPorSerie(series, repeticiones).slice(0, 1) : valoresPorSerie(series, repeticiones);
   const esPorTiempo = tipoMedida === "tiempo";
   const sufijo = sufijoMedida({ porLado, tipoMedida, unidadTiempo });
 
@@ -280,6 +299,10 @@ function ModalRepeticiones({
   }, [abierto, onCerrar]);
 
   function cambiarValor(indice: number, nuevoValor: number) {
+    if (cronometrado) {
+      onCambiar({ series: 1, repeticiones: String(nuevoValor) });
+      return;
+    }
     const cambio = conValorDeSerieCambiado(series, repeticiones, indice, nuevoValor);
     onCambiar(cambio);
   }
@@ -290,6 +313,10 @@ function ModalRepeticiones({
    * única forma en que una fila vieja se convierte: tocándola.
    */
   function cambiarSegundos(indice: number, segundos: number) {
+    if (cronometrado) {
+      onCambiar({ series: 1, repeticiones: String(segundos), unidadTiempo: "segundos" });
+      return;
+    }
     const cambio = conValorDeSerieCambiado(series, repeticiones, indice, segundos);
     onCambiar({ ...cambio, unidadTiempo: "segundos" });
   }
@@ -310,7 +337,7 @@ function ModalRepeticiones({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: MOTION_DURATION.overlay }}
           role="dialog"
           aria-modal="true"
           aria-label={`Series y repeticiones de ${nombreEjercicio}`}
@@ -321,7 +348,7 @@ function ModalRepeticiones({
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
             className="flex w-[min(90vw,20rem)] flex-col gap-4 rounded-lg bg-surface-high p-5"
           >
@@ -379,6 +406,7 @@ function ModalRepeticiones({
               </button>
               <button
                 type="button"
+                hidden={cronometrado}
                 onClick={() =>
                   onCambiarMedida(alFallo ? { alFallo: false } : { alFallo: true, tipoMedida: "repeticiones" })
                 }
@@ -404,7 +432,9 @@ function ModalRepeticiones({
             <div className="scroll-blue flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
               {valores.map((valor, indice) => (
                 <div key={indice} className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-muted">Serie {indice + 1}</span>
+                  <span className="text-sm text-muted">
+                    {cronometrado ? (esPorTiempo ? "Tiempo" : "Repeticiones") : `Serie ${indice + 1}`}
+                  </span>
                   {alFallo ? (
                     // El número por serie sigue guardado (vuelve si se apaga el
                     // toggle) pero no se edita: acá el objetivo no es un número.
@@ -432,7 +462,7 @@ function ModalRepeticiones({
               ))}
             </div>
 
-            <div className="flex items-center justify-center gap-2">
+            <div className="flex items-center justify-center gap-2" hidden={cronometrado}>
               <button
                 type="button"
                 onClick={quitarSerie}

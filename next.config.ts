@@ -1,12 +1,14 @@
 import type { NextConfig } from "next";
 
 const esDesarrollo = process.env.NODE_ENV === "development";
+const supabaseConfigurado = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseUrl = new URL(supabaseConfigurado ?? "https://jaeicjmzcuqnrpggxncd.supabase.co");
+const supabaseWsOrigin = `${supabaseUrl.protocol === "http:" ? "ws" : "wss"}://${supabaseUrl.host}`;
 
 /**
- * Content Security Policy. Va en modo Report-Only por ahora: framer-motion y
- * los estilos inline de Next necesitan 'unsafe-inline', y hasta no ver la
- * consola limpia en producción no conviene pasarla a enforcing (cambiar la
- * clave del header a "Content-Security-Policy" a secas cuando se confirme).
+ * Content Security Policy aplicada a todas las rutas. Framer Motion y los
+ * estilos inline de Next todavía requieren 'unsafe-inline'; aun así, hacerla
+ * cumplir bloquea orígenes inesperados, iframes, objetos y formularios.
  *
  * Los orígenes externos son los que la app realmente usa: Supabase (base,
  * storage y realtime), los thumbnails de YouTube, los embeds de video y el
@@ -18,9 +20,9 @@ const csp = [
   `script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com${esDesarrollo ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   // blob: y data: son para las previews de imagen que arma el canvas antes de subir (ver lib/media-client.ts).
-  "img-src 'self' data: blob: https://*.supabase.co https://img.youtube.com",
+  `img-src 'self' data: blob: ${supabaseUrl.origin} https://img.youtube.com`,
   "font-src 'self'",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://va.vercel-scripts.com",
+  `connect-src 'self' ${supabaseUrl.origin} ${supabaseWsOrigin} https://va.vercel-scripts.com`,
   "frame-src https://www.youtube-nocookie.com",
   // Clickjacking: nadie puede meter el panel de admin en un iframe.
   "frame-ancestors 'none'",
@@ -34,17 +36,34 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       // Fotos de ejercicios y resultados de antropometría (Supabase Storage).
-      { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/**" },
+      {
+        protocol: supabaseUrl.protocol === "http:" ? "http" : "https",
+        hostname: supabaseUrl.hostname,
+        port: supabaseUrl.port,
+        pathname: "/storage/v1/object/**",
+      },
       // Thumbnails de video de ejemplo.
       { protocol: "https", hostname: "img.youtube.com" },
     ],
+  },
+  async redirects() {
+    return [
+      // El objetivo "Bajar de peso" pasó a "Descenso de peso" (slug incluido,
+      // ver supabase/migrations/20260924130000_slug_objetivo_descenso_de_peso.sql).
+      // Los links viejos que ya circulan siguen llegando.
+      {
+        source: "/nutricion/objetivos/bajar-de-peso",
+        destination: "/nutricion/objetivos/descenso-de-peso",
+        permanent: true,
+      },
+    ];
   },
   async headers() {
     return [
       {
         source: "/:path*",
         headers: [
-          { key: "Content-Security-Policy-Report-Only", value: csp },
+          { key: "Content-Security-Policy", value: csp },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

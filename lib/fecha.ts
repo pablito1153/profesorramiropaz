@@ -142,6 +142,16 @@ export function fechaCorta(fecha: string): string {
   return new Date(anio, mes - 1, dia).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" });
 }
 
+/** "DD/MM/YYYY" para mostrar, mismo cuidado con el huso que `fechaCorta`. Usada por el historial de IMC. */
+export function fechaCortaConAnio(fecha: string): string {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  return new Date(anio, mes - 1, dia).toLocaleDateString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
 /** El año en curso según el huso de Argentina. Lo usa el copyright del footer, para no tener que tocarlo cada 1 de enero. */
 export function anioActual(): number {
   return hoyArgentina().getFullYear();
@@ -183,6 +193,76 @@ const ANIO_MINIMO = 1900;
 /** Días que tiene un mes (1-12) de un año, contemplando los bisiestos. */
 export function diasDelMes(mes: number, anio: number): number {
   return new Date(anio, mes, 0).getDate();
+}
+
+/**
+ * "Miércoles 16 de septiembre" para el encabezado del detalle de día de la
+ * Agenda de Nutrición. Mismo cuidado que `fechaCorta`: se parsea a mano para
+ * no correrse un día por interpretar `fecha` como UTC.
+ */
+export function diaLargo(fecha: string): string {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  const texto = new Date(anio, mes - 1, dia).toLocaleDateString("es-AR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).replace(",", "");
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+/** "YYYY-MM-DD" del primer y último día de `mes` (1-12) de `anio` — el rango que trae un mes calendario completo de la Agenda de Nutrición en una sola consulta. */
+export function rangoMes(anio: number, mes: number): { desde: string; hasta: string } {
+  const mm = String(mes).padStart(2, "0");
+  const ultimoDia = diasDelMes(mes, anio);
+  return { desde: `${anio}-${mm}-01`, hasta: `${anio}-${mm}-${String(ultimoDia).padStart(2, "0")}` };
+}
+
+/** "YYYY-MM" de un año y mes (1-12) — clave del cache de la Agenda de Nutrición, un mes calendario a la vez. */
+export function claveMes(anio: number, mes: number): string {
+  return `${anio}-${String(mes).padStart(2, "0")}`;
+}
+
+/**
+ * Los 7 días (lunes a domingo, misma convención que `construirGrillaMes`) de
+ * la semana que contiene `fecha`. Usado por la vista semanal de la Agenda de
+ * Nutrición — a diferencia de la grilla mensual, acá no hay relleno: los 7
+ * días siempre son "reales", aunque puedan pertenecer a dos meses distintos
+ * (ej. la semana del 31 de agosto al 6 de septiembre).
+ */
+export function diasDeLaSemana(fecha: string): string[] {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  const base = new Date(anio, mes - 1, dia);
+  const offset = (base.getDay() + 6) % 7; // días desde el lunes de esa semana
+  return Array.from({ length: 7 }, (_, i) => fechaISO(new Date(anio, mes - 1, dia - offset + i)));
+}
+
+export type CeldaCalendario = { fecha: string; delMesActual: boolean };
+
+/**
+ * Grilla semanal (lunes a domingo, convención local) para pintar un
+ * calendario mensual: los días de `mes`/`anio` más el relleno de los meses
+ * lindantes que hace falta para completar semanas de 7 — así la grilla
+ * siempre es un múltiplo de 7 y nunca corta una semana a la mitad.
+ * `delMesActual` distingue el relleno para poder atenuarlo en vez de
+ * ocultarlo (usado por la Agenda de Nutrición).
+ */
+export function construirGrillaMes(anio: number, mes: number): CeldaCalendario[] {
+  const primerDia = new Date(anio, mes - 1, 1);
+  // getDay(): 0=domingo..6=sábado. Se corrige a 0=lunes..6=domingo para que la semana arranque un lunes.
+  const offsetInicio = (primerDia.getDay() + 6) % 7;
+  const totalDias = diasDelMes(mes, anio);
+
+  const celdas: CeldaCalendario[] = [];
+  for (let i = offsetInicio; i > 0; i--) {
+    celdas.push({ fecha: fechaISO(new Date(anio, mes - 1, 1 - i)), delMesActual: false });
+  }
+  for (let dia = 1; dia <= totalDias; dia++) {
+    celdas.push({ fecha: fechaISO(new Date(anio, mes - 1, dia)), delMesActual: true });
+  }
+  for (let dia = 1; celdas.length % 7 !== 0; dia++) {
+    celdas.push({ fecha: fechaISO(new Date(anio, mes, dia)), delMesActual: false });
+  }
+  return celdas;
 }
 
 /**

@@ -125,7 +125,7 @@ export function SelectorSemanaDia({
     [alumnoId, onCambio, onDiasOptimistas],
   );
 
-  const { fantasma, destinoInvalido, alPresionar } = useArrastreDia({
+  const { fantasma, fantasmaRef, destinoInvalido, alPresionar } = useArrastreDia({
     onPreview: alPreview,
     onSoltar: alSoltarDia,
     onCancelar: revertir,
@@ -322,7 +322,14 @@ export function SelectorSemanaDia({
         </button>
       )}
 
-      {fantasma && diaFantasma && <FantasmaDia fantasma={fantasma} dia={diaFantasma} invalido={destinoInvalido} />}
+      {fantasma && diaFantasma && (
+        <FantasmaDia
+          fantasma={fantasma}
+          fantasmaRef={fantasmaRef}
+          dia={diaFantasma}
+          invalido={destinoInvalido}
+        />
+      )}
     </section>
   );
 }
@@ -333,18 +340,30 @@ export function SelectorSemanaDia({
  * (ver EditorBloques): cualquier ancestro con `transform` convertiría el
  * `position: fixed` en relativo a ese ancestro y el fantasma quedaría corrido.
  */
-function FantasmaDia({ fantasma, dia, invalido }: { fantasma: Fantasma; dia: DiaAdmin; invalido: boolean }) {
+function FantasmaDia({
+  fantasma,
+  fantasmaRef,
+  dia,
+  invalido,
+}: {
+  fantasma: Fantasma;
+  fantasmaRef: React.RefObject<HTMLDivElement | null>;
+  dia: DiaAdmin;
+  invalido: boolean;
+}) {
   return createPortal(
     // `pointer-events-none` no es cosmético: sin eso el fantasma tapa la grilla
     // y `elementsFromPoint` nunca encontraría la semana de abajo.
     <div
+      ref={fantasmaRef}
       aria-hidden
       className="pointer-events-none fixed z-[60]"
       style={{
         width: fantasma.ancho,
         height: fantasma.alto,
-        left: fantasma.x - fantasma.offsetX,
-        top: fantasma.y - fantasma.offsetY,
+        left: 0,
+        top: 0,
+        transform: `translate3d(${fantasma.x - fantasma.offsetX}px, ${fantasma.y - fantasma.offsetY}px, 0)`,
       }}
     >
       <div

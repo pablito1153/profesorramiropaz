@@ -73,7 +73,11 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
  * service_role, ignora RLS) y su fila en `alumnos`. Devuelve la
  * contraseña temporal generada para que el admin se la pase al alumno.
  */
-export async function crearAlumno(nombre: string, email: string): Promise<{ password: string }> {
+export async function crearAlumno(
+  nombre: string,
+  email: string,
+  responsableId: string,
+): Promise<{ password: string }> {
   if (!supabaseAdmin) {
     throw new Error(
       "Falta SUPABASE_SERVICE_ROLE_KEY en .env.local. Ver SUPABASE_SETUP.md, sección 3.",
@@ -94,7 +98,7 @@ export async function crearAlumno(nombre: string, email: string): Promise<{ pass
 
   const { error: errorPerfil } = await supabaseAdmin
     .from("alumnos")
-    .insert({ id: data.user.id, nombre, email });
+    .insert({ id: data.user.id, nombre, email, owner_admin_id: responsableId });
   if (errorPerfil) {
     // El usuario de Auth ya se creó pero el perfil falló: deshacer para no dejar cuentas huérfanas.
     await supabaseAdmin.auth.admin.deleteUser(data.user.id);

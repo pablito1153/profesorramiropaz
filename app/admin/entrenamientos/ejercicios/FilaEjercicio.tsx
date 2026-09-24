@@ -27,6 +27,7 @@ export const FilaEjercicio = memo(function FilaEjercicio({
   categorias,
   onGuardarDatos,
   onGuardarVideo,
+  onGuardarComentarioDefault,
   onAlternarFavorito,
   onEliminar,
   onVerVideo,
@@ -35,6 +36,7 @@ export const FilaEjercicio = memo(function FilaEjercicio({
   categorias: Categoria[];
   onGuardarDatos: (id: string, nombre: string, categoriaId: string | null) => void;
   onGuardarVideo: (id: string, url: string) => void;
+  onGuardarComentarioDefault: (id: string, comentario: string) => void;
   onAlternarFavorito: (id: string, favorito: boolean) => void;
   onEliminar: (ejercicio: EjercicioConMedia) => void;
   onVerVideo: (ejercicio: EjercicioConMedia) => void;
@@ -42,12 +44,14 @@ export const FilaEjercicio = memo(function FilaEjercicio({
   const videoId = videoDe(ejercicio);
   const [nombre, setNombre] = useState(ejercicio.nombre);
   const [video, setVideo] = useState(videoId ?? "");
+  const [comentarioDefault, setComentarioDefault] = useState(ejercicio.comentarioDefault ?? "");
   const [guardando, setGuardando] = useState(false);
 
   // Si el servidor revirtió el cambio (o lo confirmó distinto), la celda tiene
   // que reflejar lo que quedó realmente, no lo que se tipeó.
   useEffect(() => setNombre(ejercicio.nombre), [ejercicio.nombre]);
   useEffect(() => setVideo(videoId ?? ""), [videoId]);
+  useEffect(() => setComentarioDefault(ejercicio.comentarioDefault ?? ""), [ejercicio.comentarioDefault]);
 
   function guardarNombre() {
     const limpio = nombre.trim();
@@ -56,6 +60,12 @@ export const FilaEjercicio = memo(function FilaEjercicio({
       return;
     }
     onGuardarDatos(ejercicio.id, limpio, ejercicio.categoriaId);
+  }
+
+  function guardarComentarioDefault() {
+    const limpio = comentarioDefault.trim();
+    if (limpio === (ejercicio.comentarioDefault ?? "")) return;
+    onGuardarComentarioDefault(ejercicio.id, limpio);
   }
 
   function guardarVideo() {
@@ -120,6 +130,22 @@ export const FilaEjercicio = memo(function FilaEjercicio({
           }}
           aria-label={`Nombre de ${ejercicio.nombre}`}
           className={campo}
+        />
+      </td>
+
+      <td className={celda}>
+        <input
+          type="text"
+          value={comentarioDefault}
+          onChange={(e) => setComentarioDefault(e.target.value)}
+          onBlur={guardarComentarioDefault}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") setComentarioDefault(ejercicio.comentarioDefault ?? "");
+          }}
+          placeholder="Ej: bajar lento"
+          aria-label={`Comentario por defecto de ${ejercicio.nombre}`}
+          className={`${campo} italic placeholder:not-italic`}
         />
       </td>
 

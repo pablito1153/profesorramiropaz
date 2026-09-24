@@ -17,10 +17,21 @@ import { ModalCronometro } from "./ModalCronometro";
  * Lo tecleado en una serie. Por repeticiones se usa `repeticiones`; por tiempo,
  * `minutos` y `segundos`. Los tres son texto y no números porque el campo tiene
  * que poder quedar vacío mientras el alumno escribe.
+ *
+ * `completa` es "1" o "" (mismo criterio de texto que el resto): marca visual
+ * que el alumno prende a mano tocando el número de la serie, para llevar la
+ * cuenta de cuáles ya hizo. Es puramente de UI — no viaja al servidor, así que
+ * no importa si no coincide con si la serie tiene peso/reps cargados.
  */
-export type ValorSerie = { peso: string; repeticiones: string; minutos: string; segundos: string };
+export type ValorSerie = {
+  peso: string;
+  repeticiones: string;
+  minutos: string;
+  segundos: string;
+  completa: string;
+};
 
-export const SERIE_VACIA: ValorSerie = { peso: "", repeticiones: "", minutos: "", segundos: "" };
+export const SERIE_VACIA: ValorSerie = { peso: "", repeticiones: "", minutos: "", segundos: "", completa: "" };
 
 /**
  * El número que viaja al servidor por una serie: los segundos totales si el

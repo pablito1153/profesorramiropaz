@@ -1,123 +1,323 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
-import type { FilaPago } from "@/lib/finanzas";
+import { useRef, useState, useTransition } from "react";
+import { AlertCircle, Check, Loader2, Plus } from "lucide-react";
+import type { EstadoDePagos, FilaCuota, PeriodoSinCuota } from "@/lib/finanzas";
+import { esMontoAtipico } from "@/lib/finanzas-montos";
 import { fechaCorta } from "@/lib/fecha";
-import { cambiarEstadoPagoAction, actualizarMontoMensualidadAction } from "../actions";
+import { formatearPesos } from "@/lib/formato";
+import { useConfirm } from "@/components/useConfirm";
+import {
+  actualizarFechaPagoCuotaAction,
+  actualizarMontoCuotaAction,
+  cambiarEstadoCuotaAction,
+  crearCuotaDelPeriodoActualAction,
+} from "../actions";
 
-export function PagosPanel({ filasIniciales }: { filasIniciales: FilaPago[] }) {
-  const [filas, setFilas] = useState(filasIniciales);
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [montoPendienteId, setMontoPendienteId] = useState<string | null>(null);
+type Confirmar = ReturnType<typeof useConfirm>["confirm"];
+
+const claseInput =
+  "hover-field rounded-md bg-surface-high px-2 py-1 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:opacity-50";
+
+/** "" → null; entero ≥ 0 → número; cualquier otra cosa → undefined (inválido). */
+function leerMonto(texto: string): number | null | undefined {
+  const limpio = texto.trim();
+  if (limpio === "") return null;
+  const n = Number(limpio);
+  return Number.isInteger(n) && n >= 0 ? n : undefined;
+}
+
+async function confirmarSiAtipico(confirm: Confirmar, monto: number | null, referencia: number | null) {
+  if (!esMontoAtipico(monto, referencia)) return true;
+  return confirm({
+    title: "¿Monto correcto?",
+    description: `${formatearPesos(monto)} es muy distinto a la cuota anterior de este alumno (${formatearPesos(referencia)}). ¿Lo guardamos igual?`,
+    confirmLabel: "Sí, guardar",
+  });
+}
+
+/**
+ * Una cuota: monto editable, cobrar / volver a pendiente y fecha de pago.
+ * Después de cada acción el servidor revalida la página y la fila se vuelve a
+ * pintar con los datos reales (puede cambiar de lugar en la lista).
+ */
+function FilaDeCuota({ cuota, confirm, mostrarPeriodo }: { cuota: FilaCuota; confirm: Confirmar; mostrarPeriodo: boolean }) {
+  const montoGuardado = cuota.monto === null ? "" : String(cuota.monto);
+  const [borrador, setBorrador] = useState(montoGuardado);
   const [error, setError] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
+  // Blur y submit (Enter o el botón ✓) pueden dispararse juntos: esto evita
+  // mandar el mismo monto dos veces.
+  const guardando = useRef(false);
+  const pagada = cuota.estadoPago === "pagado";
+  const sinGuardar = borrador.trim() !== montoGuardado;
 
-  function alternar(fila: FilaPago) {
-    const nuevoEstado = fila.estadoPago === "pagado" ? "pendiente" : "pagado";
-    setError(null);
-    setPendingId(fila.alumnoId);
-    startTransition(async () => {
-      const res = await cambiarEstadoPagoAction(fila.alumnoId, fila.periodoInicio, nuevoEstado);
-      setPendingId(null);
-      if (res?.ok) {
-        setFilas((prev) => prev.map((f) => (f.alumnoId === fila.alumnoId ? { ...f, estadoPago: nuevoEstado } : f)));
-      } else {
-        setError(res?.error ?? "No se pudo cambiar el estado de pago.");
-      }
-    });
-  }
-
-  function guardarMonto(fila: FilaPago, input: HTMLInputElement) {
-    const texto = input.value.trim();
-    const nuevoMonto = texto === "" ? null : Number(texto);
-
-    // Texto no numérico ("abc") o con decimales ("10.5") da NaN o un número no
-    // entero: no hay nada válido que mandarle al servidor, así que se repone
-    // el último valor confirmado (mismo patrón que InputNumeroSerie.tsx) en
-    // vez de dejar el texto inválido pegado en pantalla sin feedback.
-    if (nuevoMonto !== null && !Number.isInteger(nuevoMonto)) {
-      input.value = fila.monto === null ? "" : String(fila.monto);
+  async function guardarMonto() {
+    if (!sinGuardar || pending || guardando.current) return;
+    const monto = leerMonto(borrador);
+    if (monto === undefined) {
+      setError("El monto tiene que ser un número entero mayor o igual a 0.");
       return;
     }
-
-    if (nuevoMonto === fila.monto) return;
-
+    guardando.current = true;
+    if (!(await confirmarSiAtipico(confirm, monto, cuota.montoReferencia))) {
+      guardando.current = false;
+      setBorrador(montoGuardado);
+      return;
+    }
     setError(null);
-    setMontoPendienteId(fila.alumnoId);
     startTransition(async () => {
-      const res = await actualizarMontoMensualidadAction(fila.alumnoId, fila.periodoInicio, nuevoMonto);
-      setMontoPendienteId(null);
-      if (res?.ok) {
-        setFilas((prev) => prev.map((f) => (f.alumnoId === fila.alumnoId ? { ...f, monto: nuevoMonto } : f)));
-      } else {
-        setError(res?.error ?? "No se pudo guardar el monto.");
-      }
+      const res = await actualizarMontoCuotaAction(cuota.id, monto);
+      guardando.current = false;
+      if (!res?.ok) setError(res?.error ?? "No se pudo guardar el monto.");
     });
   }
 
-  if (filas.length === 0) {
-    return <p className="text-sm text-muted">Ningún alumno regular con período en este mes.</p>;
+  function alternarEstado() {
+    if (!pagada) {
+      if (sinGuardar) {
+        setError("Guardá el monto antes de marcar la cuota como pagada.");
+        return;
+      }
+      if (!(cuota.monto !== null && cuota.monto > 0)) {
+        setError("Cargá un monto mayor a $0 antes de marcar la cuota como pagada.");
+        return;
+      }
+    }
+    setError(null);
+    startTransition(async () => {
+      const res = await cambiarEstadoCuotaAction(cuota.id, pagada ? "pendiente" : "pagado");
+      if (!res?.ok) setError(res?.error ?? "No se pudo cambiar el estado.");
+    });
+  }
+
+  function cambiarFechaPago(fecha: string) {
+    if (!fecha || fecha === cuota.fechaPago) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await actualizarFechaPagoCuotaAction(cuota.id, fecha);
+      if (!res?.ok) setError(res?.error ?? "No se pudo guardar la fecha de pago.");
+    });
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <li className="flex flex-col gap-2 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col">
+          <span className="text-sm font-bold text-ink">
+            {cuota.alumnoNombre}
+            {cuota.alumnoId === null && <span className="ml-1.5 text-xs font-normal text-muted">(alumno eliminado)</span>}
+          </span>
+          {mostrarPeriodo && (
+            <span className="text-xs text-muted">Período desde el {fechaCorta(cuota.periodoInicio)}</span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <form
+            className="flex items-center gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              guardarMonto();
+            }}
+          >
+            <span className="text-sm text-muted">$</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min="0"
+              placeholder="Sin monto"
+              aria-label={`Monto de la cuota de ${cuota.alumnoNombre}`}
+              value={borrador}
+              disabled={pending}
+              onChange={(e) => setBorrador(e.target.value)}
+              onBlur={guardarMonto}
+              className={`${claseInput} w-28`}
+            />
+            {sinGuardar && (
+              <button
+                type="submit"
+                aria-label="Guardar monto"
+                disabled={pending}
+                className="rounded-full bg-blue p-1.5 text-ink disabled:opacity-50"
+              >
+                <Check className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </form>
+
+          <button
+            type="button"
+            onClick={alternarEstado}
+            disabled={pending}
+            aria-pressed={pagada}
+            aria-label={`Cuota de ${cuota.alumnoNombre}: ${pagada ? "pagada, marcar como pendiente" : "pendiente, marcar como pagada"}`}
+            className={`flex min-w-[6.5rem] items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors disabled:opacity-50 ${
+              pagada
+                ? "bg-blue text-ink"
+                : "border border-surface-high text-muted hover:border-blue-light hover:text-blue-light"
+            }`}
+          >
+            {pending && <Loader2 className="h-3 w-3 animate-spin" />}
+            {pagada ? "Pagada" : "Pendiente"}
+          </button>
+        </div>
+      </div>
+
+      {pagada && cuota.fechaPago && (
+        <label className="flex items-center gap-2 self-end text-xs text-muted">
+          Cobrada el
+          <input
+            type="date"
+            value={cuota.fechaPago}
+            disabled={pending}
+            onChange={(e) => cambiarFechaPago(e.target.value)}
+            aria-label={`Fecha de pago de la cuota de ${cuota.alumnoNombre}`}
+            className={claseInput}
+          />
+        </label>
+      )}
+      {sinGuardar && !error && <p className="self-end text-xs text-muted">Monto sin guardar.</p>}
       {error && (
-        <p className="flex items-start gap-1.5 text-xs text-danger">
+        <p role="alert" className="flex items-start gap-1.5 self-end text-xs text-danger">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           {error}
         </p>
       )}
-      <div className="flex flex-col divide-y divide-surface-high rounded-lg bg-surface">
-        <div className="hidden px-4 pt-3 text-xs font-bold uppercase tracking-wide text-muted lg:grid lg:grid-cols-[1fr_9rem_9rem_9rem]">
-          <span>Alumno</span>
-          <span>Desde</span>
-          <span>Monto</span>
-          <span>Estado</span>
+    </li>
+  );
+}
+
+function FilaSinCuota({ periodo }: { periodo: PeriodoSinCuota }) {
+  const [borrador, setBorrador] = useState(periodo.montoSugerido === null ? "" : String(periodo.montoSugerido));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function crear() {
+    const monto = leerMonto(borrador);
+    if (monto === undefined) {
+      setError("El monto tiene que ser un número entero mayor o igual a 0.");
+      return;
+    }
+    setError(null);
+    startTransition(async () => {
+      const res = await crearCuotaDelPeriodoActualAction(periodo.alumnoId, monto);
+      if (!res?.ok) setError(res?.error ?? "No se pudo crear la cuota.");
+    });
+  }
+
+  return (
+    <li className="flex flex-col gap-2 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col">
+          <span className="text-sm font-bold text-ink">{periodo.alumnoNombre}</span>
+          <span className="text-xs text-muted">Período desde el {fechaCorta(periodo.periodoInicio)}</span>
         </div>
-        {filas.map((fila) => (
-          <div
-            key={fila.alumnoId}
-            className="flex items-center justify-between gap-3 p-4 lg:grid lg:grid-cols-[1fr_9rem_9rem_9rem] lg:items-center lg:gap-4"
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            crear();
+          }}
+        >
+          <span className="text-sm text-muted">$</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min="0"
+            placeholder="Sin monto"
+            aria-label={`Monto de la cuota de ${periodo.alumnoNombre}`}
+            value={borrador}
+            disabled={pending}
+            onChange={(e) => setBorrador(e.target.value)}
+            className={`${claseInput} w-28`}
+          />
+          <button
+            type="submit"
+            disabled={pending}
+            className="flex items-center gap-1.5 rounded-full border border-surface-high px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
           >
-            <div className="flex flex-col">
-              <span className="text-sm font-bold text-ink">{fila.nombre}</span>
-              <span className="text-xs text-muted lg:hidden">Desde el {fechaCorta(fila.periodoInicio)}</span>
-            </div>
-            <span className="hidden text-sm text-body lg:block">{fechaCorta(fila.periodoInicio)}</span>
-            <div className="flex items-center gap-3 lg:contents">
-              <div className="flex items-center gap-1">
-                <span className="text-sm text-muted">$</span>
-                <input
-                  key={fila.monto}
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  placeholder="—"
-                  defaultValue={fila.monto ?? ""}
-                  disabled={montoPendienteId === fila.alumnoId}
-                  onBlur={(e) => guardarMonto(fila, e.target)}
-                  className="hover-field w-24 rounded-md bg-surface-high px-2 py-1 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:opacity-50"
-                />
-                {montoPendienteId === fila.alumnoId && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted" />}
-              </div>
-              <button
-                type="button"
-                onClick={() => alternar(fila)}
-                disabled={pendingId === fila.alumnoId}
-                className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors disabled:opacity-50 lg:w-fit ${
-                  fila.estadoPago === "pagado"
-                    ? "bg-blue text-ink"
-                    : "border border-surface-high text-muted hover:border-blue-light hover:text-blue-light"
-                }`}
-              >
-                {pendingId === fila.alumnoId && <Loader2 className="h-3 w-3 animate-spin" />}
-                {fila.estadoPago === "pagado" ? "Pagado" : "Pendiente"}
-              </button>
-            </div>
-          </div>
-        ))}
+            {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+            Crear cuota
+          </button>
+        </form>
       </div>
+      {error && (
+        <p role="alert" className="flex items-start gap-1.5 self-end text-xs text-danger">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function Seccion({ titulo, descripcion, children }: { titulo: string; descripcion: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-lg font-bold text-ink">{titulo}</h2>
+        <p className="text-xs text-muted">{descripcion}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function PagosPanel({ estado, nombreMes }: { estado: EstadoDePagos; nombreMes: string }) {
+  const { confirm, dialog } = useConfirm();
+  const totalAnteriores = estado.pendientesAnteriores.reduce((acc, c) => acc + (c.monto ?? 0), 0);
+
+  return (
+    <div className="flex flex-col gap-8">
+      <Seccion
+        titulo={`Cuotas de ${nombreMes}`}
+        descripcion="Cuotas de los períodos que arrancan este mes. Pendientes primero."
+      >
+        {estado.cuotasDelMes.length === 0 ? (
+          <p className="rounded-lg bg-surface p-4 text-sm text-muted">No arrancó ningún período con cuota este mes.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-surface-high rounded-lg bg-surface">
+            {estado.cuotasDelMes.map((c) => (
+              <FilaDeCuota key={`${c.id}-${c.monto}-${c.estadoPago}`} cuota={c} confirm={confirm} mostrarPeriodo />
+            ))}
+          </ul>
+        )}
+      </Seccion>
+
+      <Seccion
+        titulo="Pendientes de meses anteriores"
+        descripcion={
+          estado.pendientesAnteriores.length === 0
+            ? "Nada sin cobrar de períodos anteriores."
+            : `${estado.pendientesAnteriores.length} ${
+                estado.pendientesAnteriores.length === 1 ? "cuota" : "cuotas"
+              } sin cobrar${totalAnteriores > 0 ? ` · ${formatearPesos(totalAnteriores)}` : ""}. Siguen acá aunque el alumno ya haya renovado.`
+        }
+      >
+        {estado.pendientesAnteriores.length > 0 && (
+          <ul className="flex flex-col divide-y divide-surface-high rounded-lg bg-surface">
+            {estado.pendientesAnteriores.map((c) => (
+              <FilaDeCuota key={`${c.id}-${c.monto}-${c.estadoPago}`} cuota={c} confirm={confirm} mostrarPeriodo />
+            ))}
+          </ul>
+        )}
+      </Seccion>
+
+      {estado.periodosSinCuota.length > 0 && (
+        <Seccion
+          titulo="Períodos actuales sin cuota"
+          descripcion="Alumnos activos a tu cargo cuyo período actual todavía no tiene cuota registrada. Creala para poder cobrarla."
+        >
+          <ul className="flex flex-col divide-y divide-surface-high rounded-lg bg-surface">
+            {estado.periodosSinCuota.map((p) => (
+              <FilaSinCuota key={`${p.alumnoId}-${p.periodoInicio}`} periodo={p} />
+            ))}
+          </ul>
+        </Seccion>
+      )}
+
+      {dialog}
     </div>
   );
 }

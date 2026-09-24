@@ -20,24 +20,39 @@ export async function GET(request: Request) {
   }
 
   const manana = fechaManana();
-  const { data: turnos } = await supabaseAdmin
+  const { data: turnos, error } = await supabaseAdmin
     .from("turnos_antropometria")
     .select("fecha, hora, antropometria_clientes(nombre, email)")
     .eq("estado", "reservado")
     .eq("fecha", manana);
-
-  let enviados = 0;
-  for (const t of turnos ?? []) {
-    const cliente = Array.isArray(t.antropometria_clientes) ? t.antropometria_clientes[0] : t.antropometria_clientes;
-    if (!cliente?.email) continue;
-    await enviarRecordatorioTurno({
-      nombre: cliente.nombre ?? "",
-      email: cliente.email,
-      fecha: t.fecha,
-      hora: String(t.hora).slice(0, 5),
-    }).catch(() => {});
-    enviados++;
+  if (error) {
+    console.error("[cron recordatorio-turnos] consulta:", error.message);
+    return NextResponse.json({ error: "No se pudieron cargar los turnos." }, { status: 500 });
   }
 
-  return NextResponse.json({ enviados });
+  let enviados = 0;
+  let fallidos = 0;
+  const pendientes = (turnos ?? []).filter((t) => {
+    const cliente = Array.isArray(t.antropometria_clientes) ? t.antropometria_clientes[0] : t.antropometria_clientes;
+    return Boolean(cliente?.email);
+  });
+  for (let indice = 0; indice < pendientes.length; indice += 5) {
+    const resultados = await Promise.allSettled(
+      pendientes.slice(indice, indice + 5).map((t) => {
+        const cliente = Array.isArray(t.antropometria_clientes)
+          ? t.antropometria_clientes[0]!
+          : t.antropometria_clientes!;
+        return enviarRecordatorioTurno({
+          nombre: cliente.nombre ?? "",
+          email: cliente.email,
+          fecha: t.fecha,
+          hora: String(t.hora).slice(0, 5),
+        });
+      }),
+    );
+    enviados += resultados.filter((resultado) => resultado.status === "fulfilled").length;
+    fallidos += resultados.filter((resultado) => resultado.status === "rejected").length;
+  }
+
+  return NextResponse.json({ enviados, fallidos });
 }

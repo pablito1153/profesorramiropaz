@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertTriangle, ChevronLeft, ChevronRight, Dumbbell, Lock } from "lucide-react";
 import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { fechaCorta } from "@/lib/fecha";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
 
@@ -55,6 +57,9 @@ export function EntrenamientoDashboard({
 
   const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(inicial?.diaId ?? null);
   const [numeroSemanaActual, setNumeroSemanaActual] = useState<number | null>(inicial?.numeroSemana ?? null);
+  const [direccionSemana, setDireccionSemana] = useState(1);
+  const [direccionDia, setDireccionDia] = useState(1);
+  const prefiereMenosMovimiento = useReducedMotion();
 
   const indiceSemanaActual =
     numeroSemanaActual === null ? -1 : semanas.findIndex((s) => s.numeroSemana === numeroSemanaActual);
@@ -63,8 +68,19 @@ export function EntrenamientoDashboard({
   function irASemana(indice: number) {
     const semana = semanas[indice];
     if (!semana) return;
+    const direccion = indice > indiceSemanaActual ? 1 : -1;
+    setDireccionSemana(direccion);
+    setDireccionDia(direccion);
     setNumeroSemanaActual(semana.numeroSemana);
     setDiaSeleccionadoId(primerPendienteDeSemana(semana));
+  }
+
+  function elegirDia(dia: EntrenamientoDia) {
+    if (!semanaActual || dia.id === diaSeleccionadoId) return;
+    const indiceAnterior = semanaActual.dias.findIndex((actual) => actual.id === diaSeleccionadoId);
+    const indiceNuevo = semanaActual.dias.findIndex((actual) => actual.id === dia.id);
+    setDireccionDia(indiceAnterior < 0 || indiceNuevo > indiceAnterior ? 1 : -1);
+    setDiaSeleccionadoId(dia.id);
   }
 
   const diaSeleccionado: EntrenamientoDia | null =
@@ -117,8 +133,23 @@ export function EntrenamientoDashboard({
               Todavía no hay ningún plan cargado. Hablá con el profe.
             </div>
           ) : (
-            semanaActual && (
-              <section className="flex flex-col gap-3 rounded-lg border border-surface-high bg-transparent p-4">
+            <AnimatePresence mode="wait" initial={false}>
+              {semanaActual && (
+              <motion.section
+                key={semanaActual.numeroSemana}
+                initial={{
+                  opacity: 0,
+                  transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionSemana * 18}px, 0, 0)`,
+                }}
+                animate={{ opacity: 1, transform: "translate3d(0px, 0, 0)" }}
+                exit={{
+                  opacity: 0,
+                  transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionSemana * -18}px, 0, 0)`,
+                }}
+                transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
+                // Brillo rojo de marca desde la esquina, el mismo recurso que las tarjetas de Nutrición.
+                className="flex flex-col gap-3 rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_0%_0%,rgb(201_23_37_/_22%),transparent_55%)] p-4"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
@@ -158,7 +189,7 @@ export function EntrenamientoDashboard({
                       <button
                         key={dia.id}
                         type="button"
-                        onClick={() => setDiaSeleccionadoId(dia.id)}
+                        onClick={() => elegirDia(dia)}
                         aria-pressed={seleccionado}
                         className={`hover-select flex flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-4 text-center transition-colors ${
                           completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"
@@ -170,43 +201,57 @@ export function EntrenamientoDashboard({
                     );
                   })}
                 </div>
-              </section>
-            )
+              </motion.section>
+              )}
+            </AnimatePresence>
           )}
 
-          <section className="rounded-lg border border-surface-high bg-transparent p-5 text-center">
-            <p className="text-2xl font-bold text-blue-light">
+          {/* Brillo centrado arriba y el número en Bebas grande, como las cifras de los carruseles. */}
+          <section className="rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_50%_0%,rgb(201_23_37_/_24%),transparent_60%)] p-5 text-center">
+            <p className="font-display text-5xl leading-none tracking-tight text-blue-light">
               {sesionesEsteMes}
               {metaEsteMes !== null && <span className="text-muted">/{metaEsteMes}</span>}
             </p>
-            <p className="text-sm text-muted">Entrenamientos completados este mes</p>
+            <p className="mt-1.5 text-sm text-muted">Entrenamientos completados este mes</p>
           </section>
 
           {/* Ni la semana pasada ni la futura bloquean: cualquier día del período
               se puede completar cuando el alumno pueda. Lo único que sigue
               cerrado es el período vencido (arriba) y un día ya completado. */}
-          {diaSeleccionado &&
-            (!tienePlanContenido ? (
-              <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
-                  <Dumbbell className="h-4 w-4" />
-                </span>
-                <p className="text-sm text-body">El profe todavía no cargó los ejercicios de este día.</p>
-              </div>
-            ) : diaSeleccionado.sesion ? (
-              <PlanSoloLectura
+          <AnimatePresence mode="wait" initial={false}>
+            {diaSeleccionado && (
+              <motion.div
                 key={diaSeleccionado.id}
-                plan={diaSeleccionado.bloques}
-                sesion={diaSeleccionado.sesion}
-              />
-            ) : (
-              <RegistrarEntrenamiento
-                key={diaSeleccionado.id}
-                diaId={diaSeleccionado.id}
-                plan={diaSeleccionado.bloques}
-                ultimosRegistros={ultimosRegistros}
-              />
-            ))}
+                initial={{
+                  opacity: 0,
+                  transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionDia * 14}px, 0, 0)`,
+                }}
+                animate={{ opacity: 1, transform: "translate3d(0px, 0, 0)" }}
+                exit={{
+                  opacity: 0,
+                  transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionDia * -10}px, 0, 0)`,
+                }}
+                transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
+              >
+                {!tienePlanContenido ? (
+                  <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
+                      <Dumbbell className="h-4 w-4" />
+                    </span>
+                    <p className="text-sm text-body">El profe todavía no cargó los ejercicios de este día.</p>
+                  </div>
+                ) : diaSeleccionado.sesion ? (
+                  <PlanSoloLectura plan={diaSeleccionado.bloques} sesion={diaSeleccionado.sesion} />
+                ) : (
+                  <RegistrarEntrenamiento
+                    diaId={diaSeleccionado.id}
+                    plan={diaSeleccionado.bloques}
+                    ultimosRegistros={ultimosRegistros}
+                  />
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </>
       )}
     </div>

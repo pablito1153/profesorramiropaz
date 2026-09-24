@@ -17,6 +17,7 @@ import {
   renombrarPlantillaDia,
 } from "@/lib/plantillas-dia-admin";
 import { bloquesParaPlantilla, parsearBorrador } from "@/lib/borrador";
+import { CONFIG_NORMAL, validarModalidad } from "@/lib/bloques-cronometrados";
 
 export async function listarPlantillasAction() {
   if (!(await getAdminActual())) return [];
@@ -61,6 +62,13 @@ export async function guardarPlantillaAction(
 
   const paraGuardar = bloquesParaPlantilla(bloques);
 
+  // Mismas reglas de AMRAP/EMOM que el guardado de un día: mejor avisarlo acá
+  // que rebotar contra el check de la base con un error genérico.
+  for (const bloque of paraGuardar) {
+    const error = validarModalidad(bloque, bloque.ejercicios);
+    if (error) return { ok: false, error };
+  }
+
   if (tipo === "dia") {
     const resultado = plantillaId
       ? await reemplazarPlantillaDia(plantillaId, nombre, paraGuardar)
@@ -79,10 +87,12 @@ export async function guardarPlantillaAction(
     return { ok: false, error: "Una plantilla de bloque es un solo grupo de ejercicios." };
   }
   const ejercicios = conEjercicios[0]?.ejercicios ?? [];
+  const config = conEjercicios[0] ?? CONFIG_NORMAL;
+  const modalidad = { modalidad: config.modalidad, duracionSegundos: config.duracionSegundos, vueltas: config.vueltas };
 
   const resultado = plantillaId
-    ? await reemplazarPlantilla(plantillaId, nombre, ejercicios)
-    : await crearPlantillaDesdeEjercicios(nombre, ejercicios);
+    ? await reemplazarPlantilla(plantillaId, nombre, ejercicios, modalidad)
+    : await crearPlantillaDesdeEjercicios(nombre, ejercicios, modalidad);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/plantillas");

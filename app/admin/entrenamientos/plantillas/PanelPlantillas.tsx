@@ -42,7 +42,7 @@ export function PanelPlantillas({
       <button
         type="button"
         onClick={() => setModalAbierto(true)}
-        className="flex w-fit items-center gap-2 rounded-full bg-blue px-5 py-3 font-extrabold text-ink transition-all glow-blue hover:-translate-y-0.5"
+        className="glow-blue flex w-fit items-center gap-2 rounded-full bg-blue px-5 py-3 font-extrabold text-ink transition-transform duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
       >
         <Plus className="h-4 w-4" />
         Nueva plantilla
