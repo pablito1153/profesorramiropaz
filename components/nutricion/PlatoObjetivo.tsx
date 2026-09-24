@@ -104,7 +104,8 @@ export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
   }
 
   return (
-    <section className="flex flex-col items-center gap-4 rounded-lg bg-surface p-5 lg:items-start">
+    // Mismo brillo verde de esquina que las otras tarjetas de Nutrición (tips, guía, nutrientes).
+    <section className="flex flex-col items-center gap-4 rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_0%_0%,rgb(63_107_76_/_32%),transparent_55%)] p-5 lg:items-start">
       <div className="flex flex-col gap-1 text-center lg:text-left">
         <h2 className="text-lg font-extrabold text-ink">Cómo armar el plato</h2>
         <p className="text-sm text-body">

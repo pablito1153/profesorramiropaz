@@ -54,8 +54,9 @@ export default async function ObjetivoNutricionPage({ params }: PageProps<"/nutr
         explicacion={explicacionDeObjetivo(objetivo.slug)}
         tips={tips.map((t) => ({ id: t.id, titulo: t.titulo, contenido: t.contenido }))}
       />
-      <ExploradorRecetas recetas={recetas} categorias={catalogos.categorias} />
+      {/* El plato va antes de las recetas: primero cómo armar la comida, después ideas concretas. */}
       {plato && <PlatoObjetivo opciones={plato} />}
+      <ExploradorRecetas recetas={recetas} categorias={catalogos.categorias} />
       <DisclaimerNutricion />
     </main>
   );
