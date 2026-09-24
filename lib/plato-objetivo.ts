@@ -14,7 +14,7 @@ export type GrupoPlato = "proteinas" | "carbohidratos" | "verduras";
 
 export const GRUPOS_PLATO: Record<GrupoPlato, { etiqueta: string }> = {
   proteinas: { etiqueta: "Proteínas" },
-  carbohidratos: { etiqueta: "Carbohidratos" },
+  carbohidratos: { etiqueta: "Hidratos de carbono" },
   verduras: { etiqueta: "Verduras y frutas" },
 };
 

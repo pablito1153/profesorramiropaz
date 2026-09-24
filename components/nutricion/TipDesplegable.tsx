@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
+import { TextoTip } from "@/components/nutricion/TextoTip";
 
 /**
  * Un tip suelto: título siempre visible, contenido detrás de un click. Lo usan
@@ -31,7 +32,7 @@ export function TipDesplegable({ titulo, contenido }: { titulo: string; contenid
 
       {abierto && (
         <div ref={contenidoRef} id={contenidoId} className="overflow-hidden">
-          <p className="pt-2 text-sm text-body">{contenido}</p>
+          <TextoTip texto={contenido} className="pt-2" />
         </div>
       )}
     </section>

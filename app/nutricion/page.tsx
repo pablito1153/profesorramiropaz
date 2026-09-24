@@ -4,6 +4,7 @@ import { listarCatalogosNutricion, listarRecetasPublicadas } from "@/lib/nutrici
 import { obtenerUltimaMedicionImc } from "@/lib/nutricion-imc";
 import { listarTipsPublicados } from "@/lib/nutricion-tips";
 import { ModuloImc } from "@/components/nutricion/ModuloImc";
+import { NutrientesNutricion } from "@/components/nutricion/NutrientesNutricion";
 import { TipsNutricion } from "@/components/nutricion/TipsNutricion";
 import { BibliotecaNutricion } from "./BibliotecaNutricion";
 import { TabsNutricion } from "./TabsNutricion";
@@ -37,6 +38,8 @@ export default async function NutricionPage() {
       <ModuloImc medicionInicial={medicionImc} objetivos={catalogos.objetivos} />
 
       <BibliotecaNutricion objetivos={catalogos.objetivos} recetas={recetas} />
+
+      <NutrientesNutricion />
 
       <TipsNutricion tips={tips} />
     </main>

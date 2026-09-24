@@ -184,7 +184,7 @@ export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutric
                           {tip.estado === "publicada" ? "Publicada" : "Borrador"}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm text-body">{tip.contenido}</p>
+                      <p className="mt-1 line-clamp-3 whitespace-pre-line text-sm text-body">{tip.contenido}</p>
                     </div>
                     <div className="flex shrink-0 gap-1.5">
                       <button
@@ -261,10 +261,16 @@ export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutric
               <textarea
                 value={formulario.contenido}
                 onChange={(e) => setFormulario({ ...formulario, contenido: e.target.value })}
-                rows={4}
+                rows={8}
                 required
                 className={`${CAMPO} resize-y normal-case tracking-normal`}
               />
+              {/* El formato que entiende lib/texto-tip.ts. */}
+              <span className="text-xs font-normal normal-case leading-relaxed tracking-normal text-muted">
+                Cada renglón es un párrafo. Empezá un renglón con &quot;- &quot; para armar una lista, escribí
+                &quot;Algunas opciones:&quot; solo en un renglón para un subtítulo, y &quot;Tip: …&quot; para
+                destacar el comienzo de un párrafo.
+              </span>
             </label>
 
             <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">

@@ -1,6 +1,13 @@
-import { GRUPOS_PLATO, porcionesConAngulos, type GrupoPlato, type PorcionPlato } from "@/lib/plato-objetivo";
+"use client";
 
-/** Colores de la app por grupo: verde para verduras y frutas, ámbar para carbohidratos, el rojo claro de la marca para proteínas. */
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { nutriente, NUTRIENTE_DE_GRUPO } from "@/lib/nutrientes";
+import { GRUPOS_PLATO, porcionesConAngulos, type GrupoPlato, type PorcionPlato } from "@/lib/plato-objetivo";
+import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
+import { EjemplosNutriente } from "@/components/nutricion/EjemplosNutriente";
+
+/** Colores de la app por grupo: verde para verduras y frutas, ámbar para hidratos, el rojo claro de la marca para proteínas. */
 const COLOR: Record<GrupoPlato, string> = {
   verduras: "var(--color-verde-light)",
   carbohidratos: "var(--color-ambar-light)",
@@ -34,9 +41,12 @@ function lineasEtiqueta(etiqueta: string): string[] {
  * Plato visto desde arriba, dividido en porciones de torta según el objetivo
  * (ver `lib/plato-objetivo.ts`). Adentro del plato va sólo el nombre de cada
  * grupo; el porcentaje exacto está en la leyenda de al lado, así el dibujo se
- * lee como un plato y no como un gráfico.
+ * lee como un plato y no como un gráfico. Tocar un grupo de la leyenda
+ * muestra qué alimentos entran en esa porción (ver `lib/nutrientes.ts`).
  */
 export function PlatoObjetivo({ porciones }: { porciones: PorcionPlato[] }) {
+  const [grupoAbierto, setGrupoAbierto] = useState<GrupoPlato | null>(null);
+  const ejemplosRef = useAnimacionDespliegue(grupoAbierto !== null);
   const conAngulos = porcionesConAngulos(porciones);
   const descripcion = porciones
     .map((p) => `${GRUPOS_PLATO[p.grupo].etiqueta}: ${p.porcentaje}%`)
@@ -86,22 +96,46 @@ export function PlatoObjetivo({ porciones }: { porciones: PorcionPlato[] }) {
           })}
         </svg>
 
-        <ul className="flex w-full flex-col gap-2 sm:w-auto">
-          {porciones.map((porcion) => (
-            <li key={porcion.grupo} className="flex items-center gap-3 text-sm text-body">
-              <span
-                aria-hidden="true"
-                className="h-3 w-3 shrink-0 rounded-full"
-                style={{ backgroundColor: COLOR[porcion.grupo] }}
-              />
-              <span className="flex-1 font-semibold text-ink">{GRUPOS_PLATO[porcion.grupo].etiqueta}</span>
-              <span className="font-bold tabular-nums" style={{ color: COLOR[porcion.grupo] }}>
-                {porcion.porcentaje}%
-              </span>
-            </li>
-          ))}
+        <ul className="flex w-full flex-col gap-1 sm:w-auto sm:min-w-56">
+          {porciones.map((porcion) => {
+            const abierto = grupoAbierto === porcion.grupo;
+            return (
+              <li key={porcion.grupo}>
+                <button
+                  type="button"
+                  aria-expanded={abierto}
+                  onClick={() => setGrupoAbierto(abierto ? null : porcion.grupo)}
+                  className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm text-body outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
+                    abierto ? "bg-surface-high" : "hover:bg-surface-high/60"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-3 w-3 shrink-0 rounded-full"
+                    style={{ backgroundColor: COLOR[porcion.grupo] }}
+                  />
+                  <span className="flex-1 font-semibold text-ink">{GRUPOS_PLATO[porcion.grupo].etiqueta}</span>
+                  <span className="font-bold tabular-nums" style={{ color: COLOR[porcion.grupo] }}>
+                    {porcion.porcentaje}%
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${abierto ? "rotate-180" : ""}`}
+                  />
+                </button>
+              </li>
+            );
+          })}
+          <li className="px-2 pt-1 text-xs text-muted">Tocá un grupo para ver qué alimentos entran.</li>
         </ul>
       </div>
+
+      {grupoAbierto && (
+        <div ref={ejemplosRef} className="w-full overflow-hidden">
+          <div className="rounded-lg bg-surface-high/60 p-4">
+            <EjemplosNutriente nutriente={nutriente(NUTRIENTE_DE_GRUPO[grupoAbierto])} />
+          </div>
+        </div>
+      )}
 
       <p className="text-center text-xs text-muted lg:text-left">Es una referencia general.</p>
     </section>

@@ -3,11 +3,13 @@
 import { useId, useMemo, useState } from "react";
 import {
   Activity,
+  CalendarHeart,
   ChevronDown,
   Droplets,
   Dumbbell,
   Lightbulb,
   Moon,
+  RotateCcw,
   Search,
   Sunrise,
   Zap,
@@ -17,6 +19,7 @@ import { agruparTipsPorCategoria, buscarTips } from "@/lib/tips";
 import type { TipNutricion } from "@/lib/nutricion-tips";
 import { normalizarTexto } from "@/lib/texto";
 import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
+import { TextoTip } from "@/components/nutricion/TextoTip";
 
 /**
  * Ícono y color de cada categoría. Las categorías son texto libre que carga el
@@ -45,6 +48,20 @@ const ESTILOS_CATEGORIA: (EstiloCategoria & { claves: string[] })[] = [
     circulo: "bg-blue/25 text-blue-light",
     texto: "text-blue-light",
     chip: "bg-blue text-ink",
+  },
+  {
+    claves: ["despues", "recuper"],
+    icono: RotateCcw,
+    circulo: "bg-orange-400/15 text-orange-300",
+    texto: "text-orange-300",
+    chip: "bg-orange-400 text-night",
+  },
+  {
+    claves: ["habito"],
+    icono: CalendarHeart,
+    circulo: "bg-teal-400/15 text-teal-300",
+    texto: "text-teal-300",
+    chip: "bg-teal-400 text-night",
   },
   {
     claves: ["energ", "sintoma"],
@@ -97,7 +114,7 @@ function TarjetaTip({ tip, abierto, onAlternar }: { tip: TipNutricion; abierto: 
       </button>
       {abierto && (
         <div ref={contenidoRef} id={contenidoId} className="overflow-hidden">
-          <p className="px-3 pb-3.5 pl-[3.75rem] text-sm leading-relaxed text-body">{tip.contenido}</p>
+          <TextoTip texto={tip.contenido} className="px-3 pb-3.5 pl-[3.75rem]" />
         </div>
       )}
     </li>
