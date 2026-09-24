@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
 import type { TipoMedida, UnidadTiempo } from "./repeticiones";
+import { CONFIG_NORMAL, type ConfigModalidad, type Modalidad } from "./bloques-cronometrados";
 
 export type EjercicioPlantilla = {
   id: string; // plantilla_ejercicio id
@@ -22,11 +23,15 @@ export type EjercicioPlantilla = {
 export type Plantilla = {
   id: string;
   nombre: string;
+  /** Modalidad del bloque guardado (ver lib/bloques-cronometrados.ts). */
+  modalidad: Modalidad;
+  duracionSegundos: number | null;
+  vueltas: number | null;
   ejercicios: EjercicioPlantilla[];
 };
 
 const SELECT_PLANTILLA =
-  "id, nombre, plantilla_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre))";
+  "id, nombre, modalidad, duracion_segundos, vueltas, plantilla_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre))";
 
 type EjercicioRow = {
   id: string;
@@ -44,7 +49,14 @@ type EjercicioRow = {
   ejercicios: { nombre: string } | { nombre: string }[] | null;
 };
 
-function mapearFilaPlantilla(row: { id: string; nombre: string; plantilla_ejercicios: EjercicioRow[] | null }): Plantilla {
+function mapearFilaPlantilla(row: {
+  id: string;
+  nombre: string;
+  modalidad: Modalidad;
+  duracion_segundos: number | null;
+  vueltas: number | null;
+  plantilla_ejercicios: EjercicioRow[] | null;
+}): Plantilla {
   const ejercicios: EjercicioPlantilla[] = (row.plantilla_ejercicios ?? [])
     .map((pe) => {
       const ejercicio = Array.isArray(pe.ejercicios) ? pe.ejercicios[0] : pe.ejercicios;
@@ -66,7 +78,14 @@ function mapearFilaPlantilla(row: { id: string; nombre: string; plantilla_ejerci
     })
     .sort((a, b) => a.orden - b.orden);
 
-  return { id: row.id, nombre: row.nombre, ejercicios };
+  return {
+    id: row.id,
+    nombre: row.nombre,
+    modalidad: row.modalidad ?? "normal",
+    duracionSegundos: row.duracion_segundos,
+    vueltas: row.vueltas,
+    ejercicios,
+  };
 }
 
 export async function listarPlantillas(): Promise<Plantilla[]> {
@@ -141,13 +160,14 @@ async function insertarEjerciciosPlantilla(
 export async function crearPlantillaDesdeEjercicios(
   nombre: string,
   ejercicios: EjercicioPlantillaPayload[],
+  config: ConfigModalidad = CONFIG_NORMAL,
 ): Promise<{ id: string } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
   if (ejercicios.length === 0) return { error: "El bloque no tiene ejercicios." };
 
   const { data: plantilla, error: errorPlantilla } = await supabaseAdmin
     .from("plantillas")
-    .insert({ nombre })
+    .insert({ nombre, modalidad: config.modalidad, duracion_segundos: config.duracionSegundos, vueltas: config.vueltas })
     .select("id")
     .single();
   if (errorPlantilla || !plantilla) return { error: "No se pudo crear la plantilla." };
@@ -176,11 +196,15 @@ export async function reemplazarPlantilla(
   id: string,
   nombre: string,
   ejercicios: EjercicioPlantillaPayload[],
+  config: ConfigModalidad = CONFIG_NORMAL,
 ): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
   if (ejercicios.length === 0) return { error: "La plantilla no tiene ejercicios." };
 
-  const { error: errorNombre } = await supabaseAdmin.from("plantillas").update({ nombre }).eq("id", id);
+  const { error: errorNombre } = await supabaseAdmin
+    .from("plantillas")
+    .update({ nombre, modalidad: config.modalidad, duracion_segundos: config.duracionSegundos, vueltas: config.vueltas })
+    .eq("id", id);
   if (errorNombre) return { error: "No se pudo guardar la plantilla." };
 
   const { error: errorBorrado } = await supabaseAdmin.from("plantilla_ejercicios").delete().eq("plantilla_id", id);

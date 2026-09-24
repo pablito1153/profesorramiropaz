@@ -3,6 +3,13 @@ import { createClient } from "./supabase/server";
 import type { Alumno } from "./alumnos";
 import { hoyArgentina, fechaISO, fechaISODesdeTimestamp, inicioDeDiaArgentinaISO, numeroSemanaActiva } from "./fecha";
 import type { TipoMedida, UnidadTiempo } from "./repeticiones";
+import {
+  COLUMNAS_SESION_BLOQUES,
+  mapearSesionBloque,
+  type BloqueRegistrado,
+  type FilaSesionBloque,
+  type Modalidad,
+} from "./bloques-cronometrados";
 
 export type MediaEjercicio = { id: string; tipo: "imagen" | "youtube"; url: string };
 
@@ -34,6 +41,12 @@ export type BloquePlanificado = {
   id: string; // rutina_bloque id
   nombre: string;
   orden: number;
+  /** "normal" (series y repeticiones de siempre), "amrap" o "emom". Ver lib/bloques-cronometrados.ts. */
+  modalidad: Modalidad;
+  /** AMRAP: duración total en segundos. null en las otras modalidades. */
+  duracionSegundos: number | null;
+  /** EMOM: vueltas del ciclo. null en las otras modalidades. */
+  vueltas: number | null;
   ejercicios: EjercicioPlanificado[];
 };
 
@@ -54,7 +67,13 @@ export type EjercicioRegistrado = {
   alFallo: boolean;
 };
 
-export type SesionRegistrada = { fecha: string; comentario: string | null; ejercicios: EjercicioRegistrado[] };
+export type SesionRegistrada = {
+  fecha: string;
+  comentario: string | null;
+  ejercicios: EjercicioRegistrado[];
+  /** Resultados de los bloques AMRAP/EMOM del día (vacío si no tenía o no los registró). */
+  bloques: BloqueRegistrado[];
+};
 
 export type EstadoSemana = "pasada" | "activa" | "futura";
 
@@ -104,10 +123,9 @@ function diasEnElMes(fecha: Date): number {
 type ClienteSupabase = Awaited<ReturnType<typeof createClient>>;
 
 const SELECT_BLOQUES =
-  "id, dia_id, nombre, orden, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))";
+  "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))";
 
-const SELECT_SESIONES =
-  "dia_id, comentario, created_at, sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))";
+const SELECT_SESIONES = `dia_id, comentario, created_at, sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones)), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`;
 
 type EjercicioRow = {
   id: string;
@@ -128,7 +146,16 @@ type EjercicioRow = {
     | null;
 };
 
-type BloqueRow = { id: string; dia_id: string; nombre: string; orden: number; rutina_ejercicios: EjercicioRow[] | null };
+type BloqueRow = {
+  id: string;
+  dia_id: string;
+  nombre: string;
+  orden: number;
+  modalidad: Modalidad;
+  duracion_segundos: number | null;
+  vueltas: number | null;
+  rutina_ejercicios: EjercicioRow[] | null;
+};
 
 type SesionRow = {
   dia_id: string;
@@ -147,6 +174,7 @@ type SesionRow = {
     ejercicios: { nombre: string } | { nombre: string }[] | null;
     sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
   }[];
+  sesion_bloques: FilaSesionBloque[] | null;
 };
 
 type DiaRow = { id: string; numero_semana: number; numero_dia: number; nombre: string | null };
@@ -186,7 +214,15 @@ function agruparBloquesPorDia(filas: unknown[], supabase: ClienteSupabase): Map<
       .sort((a, b) => a.orden - b.orden);
 
     const lista = porDia.get(r.dia_id) ?? [];
-    lista.push({ id: r.id, nombre: r.nombre, orden: r.orden, ejercicios });
+    lista.push({
+      id: r.id,
+      nombre: r.nombre,
+      orden: r.orden,
+      modalidad: r.modalidad ?? "normal",
+      duracionSegundos: r.duracion_segundos,
+      vueltas: r.vueltas,
+      ejercicios,
+    });
     porDia.set(r.dia_id, lista);
   }
   return porDia;
@@ -217,6 +253,7 @@ function agruparSesionesPorDia(filas: unknown[]): Map<string, SesionRegistrada> 
             .sort((a, b) => a.numeroSerie - b.numeroSerie),
         };
       }),
+      bloques: (row.sesion_bloques ?? []).map(mapearSesionBloque).sort((a, b) => a.orden - b.orden),
     });
   }
   return porDia;

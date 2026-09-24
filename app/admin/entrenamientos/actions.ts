@@ -25,7 +25,8 @@ import {
 } from "@/lib/rutina-admin";
 import { agregarMediaYoutube, crearEjercicio, extraerYoutubeId } from "@/lib/ejercicios-admin";
 import { listarCategorias } from "@/lib/categorias-admin";
-import { bloquesParaPlantilla, parsearBorrador, parsearEjerciciosPlantilla } from "@/lib/borrador";
+import { bloquesParaPlantilla, parsearBorrador, parsearConfigModalidad, parsearEjerciciosPlantilla } from "@/lib/borrador";
+import { CONFIG_NORMAL, validarModalidad } from "@/lib/bloques-cronometrados";
 import { crearPlantillaDesdeEjercicios, listarPlantillas, obtenerPlantillaPorId, type Plantilla } from "@/lib/plantillas-admin";
 import {
   crearPlantillaDiaDesdeBloques,
@@ -321,7 +322,27 @@ export async function crearPlantillaDesdeBloqueAction(
   const ejercicios = parsearEjerciciosPlantilla(crudo);
   if (!ejercicios) return { ok: false, error: "El bloque llegó incompleto o mal formado." };
 
-  const resultado = await crearPlantillaDesdeEjercicios(nombre, ejercicios);
+  // La modalidad viaja aparte (un cliente viejo no la manda: queda "normal").
+  let config = CONFIG_NORMAL;
+  const crudoModalidad = formData.get("modalidad");
+  if (typeof crudoModalidad === "string" && crudoModalidad) {
+    let datosModalidad: unknown;
+    try {
+      datosModalidad = JSON.parse(crudoModalidad);
+    } catch {
+      return { ok: false, error: "El bloque llegó incompleto o mal formado." };
+    }
+    const parseada =
+      typeof datosModalidad === "object" && datosModalidad !== null
+        ? parsearConfigModalidad(datosModalidad as Record<string, unknown>)
+        : null;
+    if (!parseada) return { ok: false, error: "El bloque llegó incompleto o mal formado." };
+    config = parseada;
+  }
+  const errorModalidad = validarModalidad(config, ejercicios);
+  if (errorModalidad) return { ok: false, error: errorModalidad };
+
+  const resultado = await crearPlantillaDesdeEjercicios(nombre, ejercicios, config);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   const plantilla = await obtenerPlantillaPorId(resultado.id);
@@ -357,6 +378,11 @@ export async function crearPlantillaDiaDesdeDiaAction(
 
   const bloques = parsearBorrador(crudo);
   if (!bloques) return { ok: false, error: "El día llegó incompleto o mal formado." };
+
+  for (const bloque of bloques) {
+    const errorModalidad = validarModalidad(bloque, bloque.ejercicios);
+    if (errorModalidad) return { ok: false, error: errorModalidad };
+  }
 
   const resultado = await crearPlantillaDiaDesdeBloques(nombre, bloquesParaPlantilla(bloques));
   if ("error" in resultado) return { ok: false, error: resultado.error };

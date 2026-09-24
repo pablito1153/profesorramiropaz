@@ -4,11 +4,18 @@ import {
   bloquesDesdePlantillaDia,
   bloquesParaVistaPrevia,
   conMediaDelCatalogo,
+  conModalidad,
+  nuevoBloque,
+  serializarBorrador,
+  type BloqueBorrador,
   type EjercicioBorrador,
 } from "./tipos";
 import type { BloquePlanificado } from "@/lib/rutinas";
 import type { EjercicioPlantilla, Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
+
+/** Un bloque de siempre: todo lo que existía antes de AMRAP/EMOM es esto. */
+const NORMAL = { modalidad: "normal" as const, duracionSegundos: null, vueltas: null };
 
 function ejercicio(nombre: string, orden: number, extra: Partial<EjercicioPlantilla> = {}): EjercicioPlantilla {
   return {
@@ -32,6 +39,7 @@ function ejercicio(nombre: string, orden: number, extra: Partial<EjercicioPlanti
 const plantillaBloque: Plantilla = {
   id: "pl-1",
   nombre: "Calentamiento tren superior",
+  ...NORMAL,
   ejercicios: [
     ejercicio("Banco plano", 1, { series: 3, repeticiones: "8-8-6", sinPeso: true, observaciones: "bajar lento" }),
     ejercicio("Remo", 2, { porLado: true, tipoMedida: "tiempo", agrupadoConAnterior: true }),
@@ -42,11 +50,12 @@ const plantillaDia: PlantillaDia = {
   id: "pd-1",
   nombre: "Full body A",
   bloques: [
-    { id: "b-1", nombre: "Entrada en calor", orden: 1, ejercicios: [ejercicio("Movilidad", 1)] },
+    { id: "b-1", nombre: "Entrada en calor", orden: 1, ...NORMAL, ejercicios: [ejercicio("Movilidad", 1)] },
     {
       id: "b-2",
       nombre: "Fuerza",
       orden: 2,
+      ...NORMAL,
       ejercicios: [
         ejercicio("Sentadilla", 1, { observaciones: "bajar lento" }),
         ejercicio("Prensa", 2, { agrupadoConAnterior: true }),
@@ -93,7 +102,7 @@ describe("bloquesDesdePlantilla", () => {
   });
 
   it("con una plantilla vacía devuelve el bloque sin ejercicios", () => {
-    const bloques = bloquesDesdePlantilla({ id: "pl-0", nombre: "Vacía", ejercicios: [] });
+    const bloques = bloquesDesdePlantilla({ id: "pl-0", nombre: "Vacía", ...NORMAL, ejercicios: [] });
     expect(bloques).toHaveLength(1);
     expect(bloques[0].ejercicios).toEqual([]);
   });
@@ -163,7 +172,7 @@ function tarjeta(nombre: string, extra: Partial<EjercicioBorrador> = {}): Ejerci
 describe("bloquesParaVistaPrevia", () => {
   it("usa la clave local como id cuando la tarjeta todavía no existe en la base", () => {
     const [bloque] = bloquesParaVistaPrevia([
-      { id: null, clave: "bloque-local-1", nombre: "Fuerza", ejercicios: [tarjeta("Sentadilla")] },
+      { id: null, clave: "bloque-local-1", nombre: "Fuerza", ...NORMAL, ejercicios: [tarjeta("Sentadilla")] },
     ]);
     expect(bloque.id).toBe("bloque-local-1");
     expect(bloque.ejercicios[0].id).toBe("local-Sentadilla");
@@ -176,6 +185,7 @@ describe("bloquesParaVistaPrevia", () => {
           id: "bloque-guardado",
           clave: "bloque-guardado",
           nombre: "Fuerza",
+          ...NORMAL,
           ejercicios: [tarjeta("Sentadilla", { id: "re-1" })],
         },
       ],
@@ -187,8 +197,8 @@ describe("bloquesParaVistaPrevia", () => {
   it("numera bloques y ejercicios por su posición", () => {
     const bloques = bloquesParaVistaPrevia(
       [
-        { id: null, clave: "b1", nombre: "Entrada en calor", ejercicios: [tarjeta("Movilidad")] },
-        { id: null, clave: "b2", nombre: "Fuerza", ejercicios: [tarjeta("Sentadilla"), tarjeta("Prensa")] },
+        { id: null, clave: "b1", nombre: "Entrada en calor", ...NORMAL, ejercicios: [tarjeta("Movilidad")] },
+        { id: null, clave: "b2", nombre: "Fuerza", ...NORMAL, ejercicios: [tarjeta("Sentadilla"), tarjeta("Prensa")] },
       ],
     );
     expect(bloques.map((b) => b.orden)).toEqual([1, 2]);
@@ -202,6 +212,7 @@ describe("bloquesParaVistaPrevia", () => {
           id: null,
           clave: "b",
           nombre: "Fuerza",
+          ...NORMAL,
           ejercicios: [
             tarjeta("Sentadilla", { agrupadoConAnterior: true }),
             tarjeta("Prensa", { agrupadoConAnterior: true }),
@@ -219,6 +230,7 @@ describe("bloquesParaVistaPrevia", () => {
           id: null,
           clave: "b",
           nombre: "Fuerza",
+          ...NORMAL,
           ejercicios: [
             tarjeta("Plancha", { tipoMedida: "tiempo", unidadTiempo: "minutos", sinPeso: true, repeticiones: "2" }),
             tarjeta("Dominadas", { alFallo: true, porLado: true, observaciones: "bajar lento" }),
@@ -250,6 +262,7 @@ describe("conMediaDelCatalogo", () => {
         id: "b-1",
         nombre: "Fuerza",
         orden: 1,
+        ...NORMAL,
         ejercicios: ejercicioIds.map((ejercicioId, i) => ({
           id: `re-${i}`,
           ejercicioId,
@@ -288,5 +301,61 @@ describe("conMediaDelCatalogo", () => {
     // El plan que entra queda como estaba: la vista previa no le pisa la media
     // al plan que el resto de la pantalla sigue usando.
     expect(original[0].ejercicios[0].media).toEqual([]);
+  });
+});
+
+describe("modalidad del bloque en el borrador", () => {
+  function bloque(ejercicios: EjercicioBorrador[], extra: Partial<BloqueBorrador> = {}): BloqueBorrador {
+    return { ...nuevoBloque("Bloque 2", ejercicios), ...extra };
+  }
+
+  it("un bloque nuevo arranca normal", () => {
+    expect(nuevoBloque("Bloque 1")).toMatchObject(NORMAL);
+  });
+
+  it("un bloque normal se serializa como siempre: series, repeticiones y agrupados intactos", () => {
+    const [serializado] = serializarBorrador([
+      bloque([tarjeta("Sentadilla", { series: 4, repeticiones: "10-8-8-6" }), tarjeta("Prensa", { agrupadoConAnterior: true, alFallo: true })]),
+    ]);
+    expect(serializado).toMatchObject(NORMAL);
+    expect(serializado.ejercicios[0]).toMatchObject({ series: 4, repeticiones: "10-8-8-6" });
+    expect(serializado.ejercicios[1]).toMatchObject({ agrupadoConAnterior: true, alFallo: true });
+  });
+
+  it("pasar a AMRAP: 12 minutos por defecto y cada ejercicio una sola serie, sin fallo ni agrupados", () => {
+    const amrap = conModalidad(
+      bloque([tarjeta("Burpees", { series: 4, repeticiones: "10-8-8-6", alFallo: true }), tarjeta("Sentadilla", { agrupadoConAnterior: true })]),
+      "amrap",
+    );
+    expect(amrap).toMatchObject({ modalidad: "amrap", duracionSegundos: 720, vueltas: null });
+    expect(amrap.ejercicios[0]).toMatchObject({ series: 1, repeticiones: "10", alFallo: false });
+    expect(amrap.ejercicios[1]).toMatchObject({ series: 1, agrupadoConAnterior: false });
+  });
+
+  it("pasar a EMOM: 4 vueltas por defecto y los agrupados se quedan (son el mismo minuto)", () => {
+    const emom = conModalidad(bloque([tarjeta("Dominadas"), tarjeta("Flexiones", { agrupadoConAnterior: true })]), "emom");
+    expect(emom).toMatchObject({ modalidad: "emom", duracionSegundos: null, vueltas: 4 });
+    expect(emom.ejercicios.map((e) => e.agrupadoConAnterior)).toEqual([false, true]);
+  });
+
+  it("serializar un AMRAP manda la modalidad y los ejercicios ya normalizados, aunque el borrador tenga series viejas", () => {
+    const [serializado] = serializarBorrador([
+      bloque([tarjeta("Burpees", { series: 4, repeticiones: "15" })], { modalidad: "amrap", duracionSegundos: 600 }),
+    ]);
+    expect(serializado).toMatchObject({ modalidad: "amrap", duracionSegundos: 600, vueltas: null });
+    expect(serializado.ejercicios[0]).toMatchObject({ series: 1, repeticiones: "15" });
+  });
+
+  it("la vista previa muestra el bloque cronometrado tal como se va a guardar", () => {
+    const [previa] = bloquesParaVistaPrevia([
+      bloque([tarjeta("Swings", { series: 3, repeticiones: "12" })], { modalidad: "emom", vueltas: 5 }),
+    ]);
+    expect(previa).toMatchObject({ modalidad: "emom", vueltas: 5, duracionSegundos: null });
+    expect(previa.ejercicios[0]).toMatchObject({ series: 1, repeticiones: "12" });
+  });
+
+  it("una plantilla de AMRAP se aplica como AMRAP", () => {
+    const [aplicado] = bloquesDesdePlantilla({ ...plantillaBloque, modalidad: "amrap", duracionSegundos: 900, vueltas: null });
+    expect(aplicado).toMatchObject({ modalidad: "amrap", duracionSegundos: 900, vueltas: null });
   });
 });

@@ -51,7 +51,9 @@ export function ModalEditarSeriesDia({
     return () => window.removeEventListener("keydown", alTeclear);
   }, [abierto, onCerrar, notaAbierta]);
 
-  const bloquesConContenido = bloques.filter((b) => b.ejercicios.length > 0);
+  // AMRAP/EMOM quedan afuera: son una sola serie por ejercicio y se editan en
+  // su propia tarjeta; la grilla por serie no tiene nada que ofrecerles.
+  const bloquesConContenido = bloques.filter((b) => b.ejercicios.length > 0 && b.modalidad === "normal");
 
   const ejercicioConNota = notaAbierta
     ? (bloquesConContenido

@@ -1,4 +1,5 @@
 import type { BloqueBorradorPayload } from "./rutina-admin";
+import { esModalidad, normalizarConfig, type ConfigModalidad } from "./bloques-cronometrados";
 import {
   parsearTipoMedida,
   parsearUnidadTiempo,
@@ -23,6 +24,26 @@ function unidadTiempoODefault(valor: unknown): UnidadTiempo | null {
 function booleanoODefault(valor: unknown): boolean | null {
   if (valor === undefined || valor === null) return false;
   return typeof valor === "boolean" ? valor : null;
+}
+
+/** Un entero, o null si no vino. `undefined` si vino algo que no es un entero (borrador mal formado). */
+function enteroONulo(valor: unknown): number | null | undefined {
+  if (valor === undefined || valor === null) return null;
+  return typeof valor === "number" && Number.isInteger(valor) ? valor : undefined;
+}
+
+/**
+ * Modalidad del bloque con default "normal": un borrador de un bundle viejo
+ * no la manda. Sólo se revisa la forma; los rangos (duración, vueltas) los
+ * valida el RPC con mensajes para mostrar, igual que las series.
+ */
+export function parsearConfigModalidad(b: Record<string, unknown>): ConfigModalidad | null {
+  const modalidad = b.modalidad === undefined || b.modalidad === null ? "normal" : b.modalidad;
+  if (!esModalidad(modalidad)) return null;
+  const duracionSegundos = enteroONulo(b.duracionSegundos);
+  const vueltas = enteroONulo(b.vueltas);
+  if (duracionSegundos === undefined || vueltas === undefined) return null;
+  return normalizarConfig({ modalidad, duracionSegundos, vueltas });
 }
 
 /**
@@ -50,6 +71,8 @@ export function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
     if (b.id !== null && typeof b.id !== "string") return null;
     if (typeof b.nombre !== "string") return null;
     if (!Array.isArray(b.ejercicios)) return null;
+    const config = parsearConfigModalidad(b);
+    if (!config) return null;
 
     const ejercicios: BloqueBorradorPayload["ejercicios"] = [];
     for (const ejercicio of b.ejercicios) {
@@ -87,7 +110,7 @@ export function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
       });
     }
 
-    bloques.push({ id: (b.id as string | null) ?? null, nombre: b.nombre, ejercicios });
+    bloques.push({ id: (b.id as string | null) ?? null, nombre: b.nombre, ...config, ejercicios });
   }
   return bloques;
 }
@@ -154,6 +177,9 @@ export function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaPar
 export function bloquesParaPlantilla(bloques: BloqueBorradorPayload[]) {
   return bloques.map((b) => ({
     nombre: b.nombre,
+    modalidad: b.modalidad,
+    duracionSegundos: b.duracionSegundos,
+    vueltas: b.vueltas,
     ejercicios: b.ejercicios.map((e) => ({
       ejercicioId: e.ejercicioId,
       series: e.series,
