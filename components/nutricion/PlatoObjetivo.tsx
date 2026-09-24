@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { nutriente, NUTRIENTE_DE_GRUPO } from "@/lib/nutrientes";
 import { GRUPOS_PLATO, porcionesConAngulos, type GrupoPlato, type OpcionPlato } from "@/lib/plato-objetivo";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
 import { EjemplosNutriente } from "@/components/nutricion/EjemplosNutriente";
+import { ESTILO_NUTRIENTE } from "@/components/nutricion/estilosNutrientes";
 
 /**
  * Colores de la app por grupo: verde para verduras y frutas, ámbar para
@@ -20,24 +23,46 @@ const COLOR: Record<GrupoPlato, string> = {
   grasas: "#94a3b8",
 };
 
-/** Debajo de esto la porción es muy angosta para escribirle el nombre adentro: queda sólo en la leyenda. */
+/** Debajo de esto la porción es muy angosta para escribirle el nombre adentro: va sólo el ícono. */
 const MINIMO_PARA_ETIQUETA = 15;
 
 const CENTRO = 100;
-/** Borde del plato y zona de comida adentro. */
-const RADIO_PLATO = 96;
-const RADIO_COMIDA = 82;
+/** Borde exterior del plato, cara interna y zona de comida. */
+const RADIO_PLATO = 97;
+const RADIO_CARA = 89;
+const RADIO_COMIDA = 80;
+/** Cuánto se separa del plato la porción elegida. */
+const SEPARACION_ELEGIDA = 5;
 
+/**
+ * Redondeado a centésimas: el seno/coseno puede diferir en el último decimal
+ * entre el servidor y el navegador, y eso rompía la hidratación del SVG.
+ */
 function punto(angulo: number, radio: number): [number, number] {
   const rad = (angulo * Math.PI) / 180;
-  return [CENTRO + radio * Math.sin(rad), CENTRO - radio * Math.cos(rad)];
+  const redondear = (n: number) => Math.round(n * 100) / 100;
+  return [redondear(CENTRO + radio * Math.sin(rad)), redondear(CENTRO - radio * Math.cos(rad))];
 }
 
-function porcionPath(desde: number, hasta: number): string {
-  const [x1, y1] = punto(desde, RADIO_COMIDA);
-  const [x2, y2] = punto(hasta, RADIO_COMIDA);
+/** Porción de torta. Con 100% (un solo grupo) el arco degenera: va un círculo entero. */
+function porcionPath(desde: number, hasta: number, radio: number): string {
+  if (hasta - desde >= 359.99) {
+    return `M ${CENTRO} ${CENTRO - radio} A ${radio} ${radio} 0 1 1 ${CENTRO - 0.01} ${CENTRO - radio} Z`;
+  }
+  const [x1, y1] = punto(desde, radio);
+  const [x2, y2] = punto(hasta, radio);
   const arcoLargo = hasta - desde > 180 ? 1 : 0;
-  return `M ${CENTRO} ${CENTRO} L ${x1} ${y1} A ${RADIO_COMIDA} ${RADIO_COMIDA} 0 ${arcoLargo} 1 ${x2} ${y2} Z`;
+  return `M ${CENTRO} ${CENTRO} L ${x1} ${y1} A ${radio} ${radio} 0 ${arcoLargo} 1 ${x2} ${y2} Z`;
+}
+
+/** Sólo el arco del borde de una porción: la marca de color firme que la delimita. */
+function arcoPath(desde: number, hasta: number, radio: number): string {
+  // Un poco de aire en cada punta para que los arcos vecinos no se toquen.
+  const margen = Math.min(2, (hasta - desde) / 4);
+  const [x1, y1] = punto(desde + margen, radio);
+  const [x2, y2] = punto(hasta - margen, radio);
+  const arcoLargo = hasta - desde - margen * 2 > 180 ? 1 : 0;
+  return `M ${x1} ${y1} A ${radio} ${radio} 0 ${arcoLargo} 1 ${x2} ${y2}`;
 }
 
 /** "Verduras y frutas" no entra en una línea dentro de una porción chica: va en dos. */
@@ -46,24 +71,37 @@ function lineasEtiqueta(etiqueta: string): string[] {
   return palabras.length > 2 ? [palabras[0], palabras.slice(1).join(" ")] : [etiqueta];
 }
 
+function iconoDeGrupo(grupo: GrupoPlato) {
+  return ESTILO_NUTRIENTE[NUTRIENTE_DE_GRUPO[grupo]];
+}
+
 /**
- * Plato visto desde arriba, dividido en porciones de torta según el objetivo
- * (ver `lib/plato-objetivo.ts`). Adentro del plato va sólo el nombre de cada
- * grupo; el porcentaje exacto está en la leyenda de al lado, así el dibujo se
- * lee como un plato y no como un gráfico. Tocar un grupo de la leyenda
- * muestra qué alimentos entran en esa porción (ver `lib/nutrientes.ts`). Si
+ * Plato visto desde arriba, dividido en porciones según el objetivo (ver
+ * `lib/plato-objetivo.ts`). Adentro de cada porción va el ícono y el nombre
+ * del grupo; el porcentaje exacto está en la leyenda, así el dibujo se lee
+ * como un plato y no como un gráfico.
+ *
+ * Cada porción se delimita con un relleno en degradé, un arco de color firme
+ * en el borde y una separación del color del plato. Tocar una porción (en el
+ * plato o en la leyenda) la resalta —se separa un poco y las demás se
+ * atenúan— y muestra abajo qué alimentos entran (ver `lib/nutrientes.ts`). Si
  * el objetivo tiene más de una forma de armar el plato, un selector arriba
  * cambia entre ellas.
  */
 export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
   const [indiceOpcion, setIndiceOpcion] = useState(0);
-  const [grupoAbierto, setGrupoAbierto] = useState<GrupoPlato | null>(null);
-  const ejemplosRef = useAnimacionDespliegue(grupoAbierto !== null);
+  const [grupoElegido, setGrupoElegido] = useState<GrupoPlato | null>(null);
+  const ejemplosRef = useAnimacionDespliegue(grupoElegido !== null);
+  const reducirMovimiento = useReducedMotion();
+  const idBase = useId().replace(/:/g, "");
+
   const { porciones } = opciones[Math.min(indiceOpcion, opciones.length - 1)];
   const conAngulos = porcionesConAngulos(porciones);
-  const descripcion = porciones
-    .map((p) => `${GRUPOS_PLATO[p.grupo].etiqueta}: ${p.porcentaje}%`)
-    .join(", ");
+  const descripcion = porciones.map((p) => `${GRUPOS_PLATO[p.grupo].etiqueta}: ${p.porcentaje}%`).join(", ");
+
+  function alternar(grupo: GrupoPlato) {
+    setGrupoElegido((actual) => (actual === grupo ? null : grupo));
+  }
 
   return (
     <section className="flex flex-col items-center gap-4 rounded-lg bg-surface p-5 lg:items-start">
@@ -85,8 +123,8 @@ export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
               aria-pressed={indice === indiceOpcion}
               onClick={() => {
                 setIndiceOpcion(indice);
-                // El grupo abierto puede no existir en la otra opción (ej. la 2 no tiene hidratos).
-                setGrupoAbierto(null);
+                // El grupo elegido puede no existir en la otra opción (ej. la 2 no tiene hidratos).
+                setGrupoElegido(null);
               }}
               className={`rounded-full px-4 py-1.5 text-xs font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
                 indice === indiceOpcion ? "bg-verde text-ink" : "text-muted hover:text-ink"
@@ -98,81 +136,160 @@ export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
         </div>
       )}
 
-      <div className="flex w-full flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-8">
+      <div className="flex w-full flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8">
         <svg
           viewBox="0 0 200 200"
-          role="img"
+          role="group"
           aria-label={`Plato dividido en ${descripcion}`}
-          className="w-full max-w-[16rem] shrink-0"
+          className="w-full max-w-[17rem] shrink-0 overflow-visible drop-shadow-[0_18px_28px_rgb(0_0_0_/_0.45)]"
         >
-          <circle cx={CENTRO} cy={CENTRO} r={RADIO_PLATO} fill="var(--color-surface-high)" />
-          <circle cx={CENTRO} cy={CENTRO} r={RADIO_PLATO - 3} fill="none" stroke="var(--color-night)" strokeOpacity={0.5} />
-          {conAngulos.map((porcion) => (
-            <path
-              key={porcion.grupo}
-              d={porcionPath(porcion.desde, porcion.hasta)}
-              fill={COLOR[porcion.grupo]}
-              fillOpacity={0.22}
-              stroke="var(--color-surface-high)"
-              strokeWidth={2.5}
-              strokeLinejoin="round"
-            />
-          ))}
-          {conAngulos.map((porcion) => {
-            if (porcion.porcentaje < MINIMO_PARA_ETIQUETA) return null;
-            const [x, y] = punto(porcion.medio, RADIO_COMIDA * (porcion.porcentaje >= 50 ? 0.45 : 0.6));
-            const lineas = lineasEtiqueta(GRUPOS_PLATO[porcion.grupo].etiqueta);
-            // Centrado vertical del bloque de líneas sobre el punto medio de la porción.
-            const primeraLinea = y - ((lineas.length - 1) * 11) / 2 + 3;
-            return (
-              <text key={porcion.grupo} textAnchor="middle" fontSize={9} fontWeight={800} fill={COLOR[porcion.grupo]}>
-                {lineas.map((linea, indice) => (
-                  <tspan key={linea} x={x} y={primeraLinea + indice * 11}>
-                    {linea}
-                  </tspan>
-                ))}
-              </text>
-            );
-          })}
+          <defs>
+            {/* Borde del plato: un poco más claro arriba, como si le diera la luz. */}
+            <linearGradient id={`${idBase}-borde`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#2a3547" />
+              <stop offset="100%" stopColor="#141d2b" />
+            </linearGradient>
+            <radialGradient id={`${idBase}-cara`} cx="50%" cy="40%" r="60%">
+              <stop offset="0%" stopColor="#1f2a3b" />
+              <stop offset="100%" stopColor="var(--color-surface-high)" />
+            </radialGradient>
+            {conAngulos.map((porcion) => (
+              <radialGradient
+                key={porcion.grupo}
+                id={`${idBase}-${porcion.grupo}`}
+                cx={CENTRO}
+                cy={CENTRO}
+                r={RADIO_COMIDA}
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stopColor={COLOR[porcion.grupo]} stopOpacity={0.2} />
+                <stop offset="100%" stopColor={COLOR[porcion.grupo]} stopOpacity={0.5} />
+              </radialGradient>
+            ))}
+          </defs>
+
+          <circle cx={CENTRO} cy={CENTRO} r={RADIO_PLATO} fill={`url(#${idBase}-borde)`} />
+          <circle cx={CENTRO} cy={CENTRO} r={RADIO_CARA} fill={`url(#${idBase}-cara)`} />
+          <circle cx={CENTRO} cy={CENTRO} r={RADIO_CARA} fill="none" stroke="rgb(0 0 0 / 0.35)" strokeWidth={1.5} />
+
+          <motion.g
+            key={indiceOpcion}
+            initial={reducirMovimiento ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
+            style={{ transformOrigin: `${CENTRO}px ${CENTRO}px` }}
+          >
+            {conAngulos.map((porcion) => {
+              const elegida = grupoElegido === porcion.grupo;
+              const atenuada = grupoElegido !== null && !elegida;
+              const [dx, dy] = punto(porcion.medio, SEPARACION_ELEGIDA);
+              const etiqueta = GRUPOS_PLATO[porcion.grupo].etiqueta;
+              const { icono: Icono } = iconoDeGrupo(porcion.grupo);
+              const conNombre = porcion.porcentaje >= MINIMO_PARA_ETIQUETA;
+              const [x, y] = punto(
+                porcion.medio,
+                RADIO_COMIDA * (porcion.porcentaje >= 50 ? 0.42 : conNombre ? 0.58 : 0.68),
+              );
+              const lineas = conNombre ? lineasEtiqueta(etiqueta) : [];
+              // Ícono arriba y las líneas del nombre debajo, centrado todo sobre el punto medio.
+              const altoBloque = 16 + lineas.length * 10;
+              const arriba = y - altoBloque / 2;
+
+              return (
+                <g
+                  key={porcion.grupo}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={elegida}
+                  aria-label={`${etiqueta}, ${porcion.porcentaje}% del plato`}
+                  onClick={() => alternar(porcion.grupo)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" && e.key !== " ") return;
+                    e.preventDefault();
+                    alternar(porcion.grupo);
+                  }}
+                  className="cursor-pointer outline-none [&:focus-visible>path:first-child]:stroke-ink"
+                  style={{
+                    transform: elegida && !reducirMovimiento ? `translate(${dx - CENTRO}px, ${dy - CENTRO}px)` : undefined,
+                    opacity: atenuada ? 0.35 : 1,
+                    transition: "transform 260ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms ease-out",
+                  }}
+                >
+                  <path
+                    d={porcionPath(porcion.desde, porcion.hasta, RADIO_COMIDA)}
+                    fill={`url(#${idBase}-${porcion.grupo})`}
+                    stroke="var(--color-surface-high)"
+                    strokeWidth={3}
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d={arcoPath(porcion.desde, porcion.hasta, RADIO_COMIDA - 3)}
+                    fill="none"
+                    stroke={COLOR[porcion.grupo]}
+                    strokeWidth={elegida ? 5 : 3.5}
+                    strokeLinecap="round"
+                    style={{ transition: "stroke-width 200ms ease-out" }}
+                  />
+                  <Icono x={x - 8} y={arriba} width={16} height={16} color={COLOR[porcion.grupo]} strokeWidth={2.2} aria-hidden="true" />
+                  {lineas.length > 0 && (
+                    <text textAnchor="middle" fontSize={8.5} fontWeight={800} fill="var(--color-ink)">
+                      {lineas.map((linea, indice) => (
+                        <tspan key={linea} x={x} y={arriba + 25 + indice * 10}>
+                          {linea}
+                        </tspan>
+                      ))}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </motion.g>
         </svg>
 
-        <ul className="flex w-full flex-col gap-1 sm:w-auto sm:min-w-56">
+        <ul className="flex w-full flex-col gap-1.5 sm:w-auto sm:min-w-64">
           {porciones.map((porcion) => {
-            const abierto = grupoAbierto === porcion.grupo;
+            const elegida = grupoElegido === porcion.grupo;
+            const { icono: Icono, circulo } = iconoDeGrupo(porcion.grupo);
             return (
               <li key={porcion.grupo}>
                 <button
                   type="button"
-                  aria-expanded={abierto}
-                  onClick={() => setGrupoAbierto(abierto ? null : porcion.grupo)}
-                  className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm text-body outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
-                    abierto ? "bg-surface-high" : "hover:bg-surface-high/60"
+                  aria-expanded={elegida}
+                  onClick={() => alternar(porcion.grupo)}
+                  className={`flex w-full items-center gap-3 rounded-lg border px-2.5 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
+                    elegida ? "border-surface-high bg-surface-high" : "border-transparent hover:bg-surface-high/60"
                   }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="h-3 w-3 shrink-0 rounded-full"
-                    style={{ backgroundColor: COLOR[porcion.grupo] }}
-                  />
-                  <span className="flex-1 font-semibold text-ink">{GRUPOS_PLATO[porcion.grupo].etiqueta}</span>
-                  <span className="font-bold tabular-nums" style={{ color: COLOR[porcion.grupo] }}>
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${circulo}`}>
+                    <Icono className="h-4 w-4" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <span className="text-sm font-bold leading-none text-ink">{GRUPOS_PLATO[porcion.grupo].etiqueta}</span>
+                    <span className="h-1.5 w-full overflow-hidden rounded-full bg-surface-high" aria-hidden="true">
+                      <span
+                        className="block h-full rounded-full"
+                        style={{ width: `${porcion.porcentaje}%`, backgroundColor: COLOR[porcion.grupo] }}
+                      />
+                    </span>
+                  </span>
+                  <span className="font-display text-2xl leading-none tabular-nums" style={{ color: COLOR[porcion.grupo] }}>
                     {porcion.porcentaje}%
                   </span>
                   <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${abierto ? "rotate-180" : ""}`}
+                    className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${elegida ? "rotate-180" : ""}`}
                   />
                 </button>
               </li>
             );
           })}
-          <li className="px-2 pt-1 text-xs text-muted">Tocá un grupo para ver qué alimentos entran.</li>
+          <li className="px-2.5 pt-1 text-xs text-muted">Tocá una porción para ver qué alimentos entran.</li>
         </ul>
       </div>
 
-      {grupoAbierto && (
+      {grupoElegido && (
         <div ref={ejemplosRef} className="w-full overflow-hidden">
           <div className="rounded-lg bg-surface-high/60 p-4">
-            <EjemplosNutriente nutriente={nutriente(NUTRIENTE_DE_GRUPO[grupoAbierto])} />
+            <EjemplosNutriente nutriente={nutriente(NUTRIENTE_DE_GRUPO[grupoElegido])} />
           </div>
         </div>
       )}
