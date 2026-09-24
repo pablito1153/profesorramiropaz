@@ -15,6 +15,7 @@ import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
 import { SuccessToast } from "@/components/SuccessToast";
+import { PortalCuerpo } from "@/components/PortalCuerpo";
 import { CarruselDemo } from "@/components/CarruselDemo";
 import { BloqueRpe } from "@/components/BloqueRpe";
 import { GrupoAlternado } from "./GrupoAlternado";
@@ -400,6 +401,9 @@ export function RegistrarEntrenamiento({
       </form>
     )}
 
+    {/* Por portal: el día vive adentro de un contenedor animado con transform,
+        que desplaza cualquier `fixed` (el video salía corrido a la derecha). */}
+    <PortalCuerpo>
     <AnimatePresence>
       {mostrarToast && (
         <SuccessToast
@@ -420,7 +424,7 @@ export function RegistrarEntrenamiento({
           role="dialog"
           aria-modal="true"
           onClick={() => setMediaAmpliada(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-night/90 p-4"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-night/90 p-4"
         >
           <button
             ref={cerrarModalRef}
@@ -459,6 +463,7 @@ export function RegistrarEntrenamiento({
         </motion.div>
       )}
     </AnimatePresence>
+    </PortalCuerpo>
     </>
   );
 }
