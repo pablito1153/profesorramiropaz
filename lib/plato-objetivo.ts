@@ -21,7 +21,7 @@ export const GRUPOS_PLATO: Record<GrupoPlato, { etiqueta: string }> = {
 export type PorcionPlato = { grupo: GrupoPlato; porcentaje: number };
 
 export const PLATOS: Record<string, PorcionPlato[]> = {
-  "bajar-de-peso": [
+  "descenso-de-peso": [
     { grupo: "verduras", porcentaje: 50 },
     { grupo: "proteinas", porcentaje: 25 },
     { grupo: "carbohidratos", porcentaje: 25 },

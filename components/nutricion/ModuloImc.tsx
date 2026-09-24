@@ -47,65 +47,73 @@ export function ModuloImc({
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-surface-high bg-surface p-5">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Seguimiento</p>
-          <h2 className="mt-1 text-lg font-extrabold text-ink">Índice de masa corporal (IMC)</h2>
-        </div>
-        <button
-          type="button"
-          onClick={() => setInfoAbierto(true)}
-          aria-label="Sobre el IMC"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high text-muted transition-colors hover:text-verde-light"
-        >
-          <Info className="h-4 w-4" />
-        </button>
-      </div>
-
-      {medicion ? (
-        <ResultadoImc
-          medicion={medicion}
-          objetivos={objetivos}
-          onActualizar={() => setFormularioAbierto(true)}
-          onVerHistorial={() => setHistorialAbierto(true)}
-        />
-      ) : (
-        <div className="flex flex-col items-center gap-3 rounded-lg bg-surface-high p-6 text-center">
-          <span className="flex h-11 w-11 items-center justify-center rounded-md bg-surface text-verde-light">
-            <Scale className="h-5 w-5" />
-          </span>
-          <p className="max-w-xs text-sm text-body">
-            Registrá tus datos para conocer tu IMC y comenzar a llevar un seguimiento.
-          </p>
+    <section className="relative rounded-lg border border-surface-high bg-surface p-5">
+      {/* Brillo verde de fondo, el mismo que "Tips generales". Sin overflow-hidden
+          en la sección para no recortar las hojas inferiores que viven adentro. */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_0%_0%,rgb(63_107_76_/_32%),transparent_55%)]"
+      />
+      <div className="relative flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Seguimiento</p>
+            <h2 className="mt-1 text-lg font-extrabold text-ink">Índice de masa corporal (IMC)</h2>
+          </div>
           <button
             type="button"
-            onClick={() => setFormularioAbierto(true)}
-            className="glow-verde flex min-h-11 items-center justify-center rounded-full bg-verde px-5 text-sm font-bold text-ink transition-transform hover:-translate-y-0.5"
+            onClick={() => setInfoAbierto(true)}
+            aria-label="Sobre el IMC"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high text-muted transition-colors hover:text-verde-light"
           >
-            Calcular IMC
+            <Info className="h-4 w-4" />
           </button>
         </div>
-      )}
 
-      <FormularioMedicionImc
-        abierto={formularioAbierto}
-        ultimaMedicion={medicion}
-        onCerrar={() => setFormularioAbierto(false)}
-        onGuardado={alGuardar}
-      />
-      <HistorialImc abierto={historialAbierto} onCerrar={() => setHistorialAbierto(false)} />
-      <ModalInfoImc abierto={infoAbierto} onCerrar={() => setInfoAbierto(false)} />
-
-      <AnimatePresence>
-        {toast && (
-          <SuccessToast
-            titulo="¡Listo!"
-            descripcion="Tu IMC se actualizó con la nueva medición."
-            onClose={() => setToast(false)}
+        {medicion ? (
+          <ResultadoImc
+            medicion={medicion}
+            objetivos={objetivos}
+            onActualizar={() => setFormularioAbierto(true)}
+            onVerHistorial={() => setHistorialAbierto(true)}
           />
+        ) : (
+          <div className="flex flex-col items-center gap-3 rounded-lg bg-surface-high p-6 text-center">
+            <span className="flex h-11 w-11 items-center justify-center rounded-md bg-surface text-verde-light">
+              <Scale className="h-5 w-5" />
+            </span>
+            <p className="max-w-xs text-sm text-body">
+              Registrá tus datos para conocer tu IMC y comenzar a llevar un seguimiento.
+            </p>
+            <button
+              type="button"
+              onClick={() => setFormularioAbierto(true)}
+              className="glow-verde flex min-h-11 items-center justify-center rounded-full bg-verde px-5 text-sm font-bold text-ink transition-transform hover:-translate-y-0.5"
+            >
+              Calcular IMC
+            </button>
+          </div>
         )}
-      </AnimatePresence>
+
+        <FormularioMedicionImc
+          abierto={formularioAbierto}
+          ultimaMedicion={medicion}
+          onCerrar={() => setFormularioAbierto(false)}
+          onGuardado={alGuardar}
+        />
+        <HistorialImc abierto={historialAbierto} onCerrar={() => setHistorialAbierto(false)} />
+        <ModalInfoImc abierto={infoAbierto} onCerrar={() => setInfoAbierto(false)} />
+
+        <AnimatePresence>
+          {toast && (
+            <SuccessToast
+              titulo="¡Listo!"
+              descripcion="Tu IMC se actualizó con la nueva medición."
+              onClose={() => setToast(false)}
+            />
+          )}
+        </AnimatePresence>
+      </div>
     </section>
   );
 }

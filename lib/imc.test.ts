@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calcularImc, clasificarImc, formatearDecimal, posicionEnBarra } from "./imc";
+import { calcularImc, clasificarImc, formatearDecimal, medicionEnRango, posicionEnBarra } from "./imc";
 
 describe("calcularImc", () => {
   it("calcula el ejemplo de referencia (87kg, 183cm → 25,98)", () => {
@@ -58,5 +58,20 @@ describe("formatearDecimal", () => {
 
   it("redondea igual que toFixed", () => {
     expect(formatearDecimal(87)).toBe("87,0");
+  });
+});
+
+describe("medicionEnRango", () => {
+  it("acepta una medición normal y los bordes del rango", () => {
+    expect(medicionEnRango(87, 183)).toBe(true);
+    expect(medicionEnRango(20, 90)).toBe(true);
+    expect(medicionEnRango(400, 250)).toBe(true);
+  });
+
+  it("rechaza la altura en metros y los tipeos", () => {
+    expect(medicionEnRango(87, 1.83)).toBe(false);
+    expect(medicionEnRango(0, 183)).toBe(false);
+    expect(medicionEnRango(7000, 183)).toBe(false);
+    expect(medicionEnRango(Number.NaN, 183)).toBe(false);
   });
 });

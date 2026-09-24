@@ -87,6 +87,26 @@ export function posicionEnBarra(imc: number): number {
   return ((clampeado - DOMINIO_BARRA.min) / (DOMINIO_BARRA.max - DOMINIO_BARRA.min)) * 100;
 }
 
+// Rangos humanos razonables para una medición: bastante amplios para no
+// rechazar un caso real, pero suficientes para descartar tipeos (ej. "0",
+// "-70", "7000", o la altura en metros: "1.75").
+export const PESO_MIN = 20;
+export const PESO_MAX = 400;
+export const ALTURA_MIN = 90;
+export const ALTURA_MAX = 250;
+
+/** ¿Peso y altura están dentro de los rangos de arriba? */
+export function medicionEnRango(pesoKg: number, alturaCm: number): boolean {
+  return (
+    Number.isFinite(pesoKg) &&
+    Number.isFinite(alturaCm) &&
+    pesoKg >= PESO_MIN &&
+    pesoKg <= PESO_MAX &&
+    alturaCm >= ALTURA_MIN &&
+    alturaCm <= ALTURA_MAX
+  );
+}
+
 /** IMC = peso (kg) / altura (m)². */
 export function calcularImc(pesoKg: number, alturaCm: number): number {
   const alturaM = alturaCm / 100;
@@ -123,8 +143,8 @@ export function clasificarImc(imc: number): ClasificacionImc {
 export const OBJETIVO_SUGERIDO_POR_CATEGORIA: Record<CategoriaImc, string> = {
   bajo_peso: "ganar-masa-muscular",
   saludable: "mantenimiento",
-  sobrepeso: "bajar-de-peso",
-  obesidad: "bajar-de-peso",
+  sobrepeso: "descenso-de-peso",
+  obesidad: "descenso-de-peso",
 };
 
 /** "26,0" / "87,0" — coma decimal, para mostrar IMC y peso/altura. */

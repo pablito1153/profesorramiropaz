@@ -1,14 +1,8 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { ALTURA_MAX, ALTURA_MIN, PESO_MAX, PESO_MIN } from "@/lib/imc";
 import { listarHistorialImc, type MedicionImc } from "@/lib/nutricion-imc";
-
-// Rangos humanos razonables: bastante amplios para no rechazar un caso real,
-// pero suficientes para descartar tipeos (ej. "0", "-70", "7000").
-const PESO_MIN = 20;
-const PESO_MAX = 400;
-const ALTURA_MIN = 90;
-const ALTURA_MAX = 250;
 
 export type RegistrarMedicionState =
   | { ok: true; medicion: MedicionImc }

@@ -46,6 +46,18 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "img.youtube.com" },
     ],
   },
+  async redirects() {
+    return [
+      // El objetivo "Bajar de peso" pasó a "Descenso de peso" (slug incluido,
+      // ver supabase/migrations/20260924130000_slug_objetivo_descenso_de_peso.sql).
+      // Los links viejos que ya circulan siguen llegando.
+      {
+        source: "/nutricion/objetivos/bajar-de-peso",
+        destination: "/nutricion/objetivos/descenso-de-peso",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

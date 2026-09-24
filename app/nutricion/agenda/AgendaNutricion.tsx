@@ -400,6 +400,7 @@ export function AgendaNutricion({
                 totalCategorias={categorias.length}
                 onSeleccionar={seleccionarFecha}
                 onCambiarSemana={cambiarSemana}
+                encabezadoEnFranja
                 cargando={cargandoMes}
               />
             ) : (
@@ -413,6 +414,7 @@ export function AgendaNutricion({
                 onSeleccionar={seleccionarFecha}
                 onCambiarMes={cambiarMes}
                 cargando={cargandoMes}
+                encabezadoEnFranja
               />
             )}
           </motion.div>

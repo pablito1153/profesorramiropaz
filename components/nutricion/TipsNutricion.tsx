@@ -5,6 +5,7 @@ import {
   Activity,
   ChevronDown,
   Droplets,
+  Dumbbell,
   Lightbulb,
   Moon,
   Search,
@@ -71,10 +72,8 @@ function estiloCategoria(categoria: string): EstiloCategoria {
   );
 }
 
-/** Un tip: título siempre visible, contenido al tocarlo. Mientras se busca, se muestra abierto para que se vea por qué coincidió. */
-function TarjetaTip({ tip, abiertoPorBusqueda }: { tip: TipNutricion; abiertoPorBusqueda: boolean }) {
-  const [abiertoManual, setAbiertoManual] = useState(false);
-  const abierto = abiertoManual || abiertoPorBusqueda;
+/** Un tip: título siempre visible, contenido al tocarlo. Quién está abierto lo decide `TipsNutricion`. */
+function TarjetaTip({ tip, abierto, onAlternar }: { tip: TipNutricion; abierto: boolean; onAlternar: () => void }) {
   const contenidoId = useId();
   const contenidoRef = useAnimacionDespliegue(abierto);
   const { icono: Icono, circulo } = estiloCategoria(tip.categoria);
@@ -85,7 +84,7 @@ function TarjetaTip({ tip, abiertoPorBusqueda }: { tip: TipNutricion; abiertoPor
         type="button"
         aria-expanded={abierto}
         aria-controls={contenidoId}
-        onClick={() => setAbiertoManual((actual) => !actual)}
+        onClick={onAlternar}
         className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
       >
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${circulo}`}>
@@ -105,17 +104,90 @@ function TarjetaTip({ tip, abiertoPorBusqueda }: { tip: TipNutricion; abiertoPor
   );
 }
 
+/** Un tema: encabezado plegable con sus tips adentro. */
+function GrupoTips({
+  categoria,
+  tips,
+  abierto,
+  onAlternar,
+  tipAbierto,
+  buscando,
+  onAlternarTip,
+}: {
+  categoria: string;
+  tips: TipNutricion[];
+  abierto: boolean;
+  onAlternar: () => void;
+  tipAbierto: string | null;
+  buscando: boolean;
+  onAlternarTip: (id: string) => void;
+}) {
+  const contenidoId = useId();
+  const contenidoRef = useAnimacionDespliegue(abierto);
+  const { icono: Icono, texto } = estiloCategoria(categoria);
+
+  return (
+    <div className="flex flex-col">
+      <button
+        type="button"
+        aria-expanded={abierto}
+        aria-controls={contenidoId}
+        onClick={onAlternar}
+        className={`flex w-full items-center gap-2 rounded-md py-2 text-left text-xs font-bold uppercase tracking-wide outline-none focus-visible:ring-2 focus-visible:ring-verde-light ${texto}`}
+      >
+        <Icono className="h-3.5 w-3.5 shrink-0" />
+        <span className="min-w-0 flex-1">{categoria}</span>
+        <span className="text-[11px] font-semibold normal-case tracking-normal text-muted">
+          {tips.length} {tips.length === 1 ? "tip" : "tips"}
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${abierto ? "rotate-180" : ""}`}
+        />
+      </button>
+      {abierto && (
+        <div ref={contenidoRef} id={contenidoId} className="overflow-hidden">
+          <ul className="flex flex-col gap-2 pt-1">
+            {tips.map((tip) => (
+              <TarjetaTip
+                key={tip.id}
+                tip={tip}
+                abierto={buscando || tipAbierto === tip.id}
+                onAlternar={() => onAlternarTip(tip.id)}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * "Tips generales" de la pestaña Contenido de Nutrición: plegados de entrada;
+ * "Tips generales" de la pestaña Contenido de
+ * Nutrición: plegados de entrada;
  * al abrir, buscador por palabras clave, filtro por categoría y los tips
- * agrupados. No se renderiza si no hay tips publicados.
+ * agrupados por tema. Temas y tips arrancan cerrados y hay a lo sumo uno de
+ * cada abierto: abrir otro cierra el anterior. Mientras se busca se muestra
+ * todo abierto para que se vea por qué coincidió; si el filtro deja un solo
+ * tema, ese tema se abre solo. No se renderiza si no hay tips publicados.
  */
 export function TipsNutricion({ tips }: { tips: TipNutricion[] }) {
   const [abierto, setAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
+  const [categoriaAbierta, setCategoriaAbierta] = useState<string | null>(null);
+  const [tipAbierto, setTipAbierto] = useState<string | null>(null);
   const contenidoId = useId();
   const contenidoRef = useAnimacionDespliegue(abierto);
+
+  function alternarCategoria(c: string) {
+    setCategoriaAbierta((actual) => (actual === c ? null : c));
+    setTipAbierto(null);
+  }
+
+  function alternarTip(id: string) {
+    setTipAbierto((actual) => (actual === id ? null : id));
+  }
 
   const categorias = useMemo(() => agruparTipsPorCategoria(tips).map((g) => g.categoria), [tips]);
   const buscando = busqueda.trim() !== "";
@@ -139,18 +211,31 @@ export function TipsNutricion({ tips }: { tips: TipNutricion[] }) {
         aria-expanded={abierto}
         aria-controls={contenidoId}
         onClick={() => setAbierto((actual) => !actual)}
-        className="relative flex w-full cursor-pointer items-center gap-4 rounded-lg p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-verde-light"
+        className="group relative flex w-full cursor-pointer items-center gap-4 rounded-lg p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-verde-light"
       >
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-verde text-ink shadow-[0_8px_24px_-8px_rgb(63_107_76_/_45%)]">
-          <Lightbulb className="h-5 w-5" />
+        {/* Ladeado como un sticker de carrusel; se endereza al abrir. */}
+        <span
+          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-verde text-ink shadow-[0_8px_24px_-8px_rgb(63_107_76_/_45%)] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
+            abierto ? "rotate-0" : "-rotate-6 group-hover:rotate-0"
+          }`}
+        >
+          <Dumbbell className="h-6 w-6" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Consejos</span>
-          <span className="mt-0.5 block text-lg font-extrabold leading-tight text-ink">Tips generales</span>
+          <span className="block text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Rendimiento</span>
+          <span className="mt-1 block font-display text-3xl uppercase leading-[0.9] tracking-tight text-ink">
+            Tips generales
+          </span>
+          <span className="mt-1.5 block text-xs font-semibold text-muted">
+            {tips.length} {tips.length === 1 ? "tip" : "tips"} · {categorias.length}{" "}
+            {categorias.length === 1 ? "tema" : "temas"}
+          </span>
         </span>
-        <ChevronDown
-          className={`h-5 w-5 shrink-0 text-muted transition-transform duration-200 ${abierto ? "rotate-180" : ""}`}
-        />
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high/80 text-muted transition-colors group-hover:text-verde-light">
+          <ChevronDown
+            className={`h-5 w-5 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`}
+          />
+        </span>
       </button>
 
       {abierto && (
@@ -200,23 +285,19 @@ export function TipsNutricion({ tips }: { tips: TipNutricion[] }) {
                 <p className="text-xs text-muted">Probá con otra, por ejemplo “agua” o “descanso”.</p>
               </div>
             ) : (
-              <div className="flex flex-col gap-5">
-                {grupos.map((grupo) => {
-                  const { icono: Icono, texto } = estiloCategoria(grupo.categoria);
-                  return (
-                    <div key={grupo.categoria} className="flex flex-col gap-2">
-                      <h3 className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wide ${texto}`}>
-                        <Icono className="h-3.5 w-3.5" />
-                        {grupo.categoria}
-                      </h3>
-                      <ul className="flex flex-col gap-2">
-                        {grupo.tips.map((tip) => (
-                          <TarjetaTip key={tip.id} tip={tip} abiertoPorBusqueda={buscando} />
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })}
+              <div className="flex flex-col gap-1">
+                {grupos.map((grupo) => (
+                  <GrupoTips
+                    key={grupo.categoria}
+                    categoria={grupo.categoria}
+                    tips={grupo.tips}
+                    abierto={buscando || grupos.length === 1 || categoriaAbierta === grupo.categoria}
+                    onAlternar={() => alternarCategoria(grupo.categoria)}
+                    tipAbierto={tipAbierto}
+                    buscando={buscando}
+                    onAlternarTip={alternarTip}
+                  />
+                ))}
               </div>
             )}
           </div>

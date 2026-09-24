@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { claveMes, construirGrillaMes, MESES } from "@/lib/fecha";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
-import { DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
+import { CLASE_FRANJA_ENCABEZADO, DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
 import { useSwipeHorizontal } from "./useSwipeHorizontal";
 
 /**
@@ -27,6 +27,7 @@ export function CalendarioMes({
   onSeleccionar,
   onCambiarMes,
   cargando = false,
+  encabezadoEnFranja = false,
   fechaDeshabilitada,
 }: {
   anio: number;
@@ -39,6 +40,8 @@ export function CalendarioMes({
   onSeleccionar: (fecha: string) => void;
   onCambiarMes: (delta: -1 | 1) => void;
   cargando?: boolean;
+  /** Encabezado del período como franja separada de los días (ver `CLASE_FRANJA_ENCABEZADO`). */
+  encabezadoEnFranja?: boolean;
   /** Ej: el propio día de origen al elegir destino para "Copiar comidas". */
   fechaDeshabilitada?: string;
 }) {
@@ -63,7 +66,7 @@ export function CalendarioMes({
 
   return (
     <div className="flex touch-pan-y flex-col gap-3 will-change-transform" {...swipe}>
-      <div className="flex items-center justify-between gap-2">
+      <div className={`flex items-center justify-between gap-2 ${encabezadoEnFranja ? CLASE_FRANJA_ENCABEZADO : ""}`}>
         <button
           type="button"
           onClick={() => onCambiarMes(-1)}

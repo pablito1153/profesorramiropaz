@@ -12,7 +12,7 @@ describe("PLATOS", () => {
   it("Suplementación y objetivos desconocidos no tienen plato", () => {
     expect(platoDeObjetivo("suplementacion")).toBeNull();
     expect(platoDeObjetivo("no-existe")).toBeNull();
-    expect(platoDeObjetivo("bajar-de-peso")).not.toBeNull();
+    expect(platoDeObjetivo("descenso-de-peso")).not.toBeNull();
   });
 });
 

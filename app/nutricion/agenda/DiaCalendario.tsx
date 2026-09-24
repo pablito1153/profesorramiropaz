@@ -3,6 +3,14 @@
 /** Iniciales lunes a domingo, en ese orden — misma convención en toda la Agenda. */
 export const INICIALES_DIAS = ["L", "M", "M", "J", "V", "S", "D"];
 
+/**
+ * Encabezado del período (flechas + "21 – 27 septiembre") como franja de
+ * borde a borde, separada de los días por una línea. Los márgenes negativos
+ * compensan el `p-4` de la tarjeta de la Agenda: sólo sirve dentro de un
+ * contenedor con ese padding, por eso es opcional (`CopiarDia` no la usa).
+ */
+export const CLASE_FRANJA_ENCABEZADO = "-mx-4 -mt-4 mb-1 border-b border-surface-high bg-surface-high/40 px-4 py-2.5";
+
 /** Arriba de esto la fila de puntitos no entra en una celda de ~42px, así que degrada a un punto solo. */
 const MAX_PUNTOS = 5;
 

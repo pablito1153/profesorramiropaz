@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Utensils } from "lucide-react";
 import { diasDeLaSemana, MESES } from "@/lib/fecha";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
-import { DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
+import { CLASE_FRANJA_ENCABEZADO, DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
 import { useSwipeHorizontal } from "./useSwipeHorizontal";
 
 /**
@@ -44,6 +44,7 @@ export function CalendarioSemana({
   onSeleccionar,
   onCambiarSemana,
   cargando = false,
+  encabezadoEnFranja = false,
 }: {
   /** Cualquier fecha "YYYY-MM-DD" dentro de la semana a mostrar. */
   fechaFoco: string;
@@ -56,6 +57,8 @@ export function CalendarioSemana({
   onSeleccionar: (fecha: string) => void;
   onCambiarSemana: (delta: -1 | 1) => void;
   cargando?: boolean;
+  /** Encabezado del período como franja separada de los días (ver `CLASE_FRANJA_ENCABEZADO`). */
+  encabezadoEnFranja?: boolean;
 }) {
   const dias = diasDeLaSemana(fechaFoco);
   const prefiereMenosMovimiento = useReducedMotion();
@@ -74,7 +77,7 @@ export function CalendarioSemana({
 
   return (
     <div className="flex touch-pan-y flex-col gap-3 will-change-transform" {...swipe}>
-      <div className="flex items-center justify-between gap-2">
+      <div className={`flex items-center justify-between gap-2 ${encabezadoEnFranja ? CLASE_FRANJA_ENCABEZADO : ""}`}>
         <button
           type="button"
           onClick={() => onCambiarSemana(-1)}
