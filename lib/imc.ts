@@ -22,7 +22,10 @@ type DefinicionCategoria = {
   categoria: CategoriaImc;
   etiqueta: string;
   color: string;
-  /** Qué significa este resultado en particular — se muestra debajo del badge, en `ResultadoImc`. */
+  /**
+   * Qué significa este resultado en particular — se muestra debajo del badge,
+   * en `ResultadoImc`. Textos de la nutricionista de la app (2026-09-24).
+   */
   explicacion: string;
 };
 
@@ -41,28 +44,31 @@ const CATEGORIAS: DefinicionCategoria[] = [
     categoria: "bajo_peso",
     etiqueta: "Bajo peso",
     color: "#4a90d9",
-    explicacion: "Tu peso está por debajo del rango esperado para tu altura.",
+    explicacion: "Indica un peso inferior al esperado en relación con la altura.",
   },
   {
     hasta: LIMITE_SALUDABLE,
     categoria: "saludable",
-    etiqueta: "Rango saludable",
+    etiqueta: "Rango normal",
     color: "#4ad980",
-    explicacion: "Tu peso está dentro del rango esperado para tu altura.",
+    explicacion:
+      "Indica una relación entre peso y altura dentro del rango considerado normal para la población adulta.",
   },
   {
     hasta: LIMITE_SOBREPESO,
     categoria: "sobrepeso",
     etiqueta: "Sobrepeso",
     color: "#f5b942",
-    explicacion: "Puede indicar exceso de tejido adiposo, aunque también puede deberse a mayor masa muscular.",
+    explicacion:
+      "Indica un peso superior al rango considerado normal en relación con la altura y puede asociarse con un mayor riesgo para la salud.",
   },
   {
     hasta: Infinity,
     categoria: "obesidad",
     etiqueta: "Obesidad",
     color: "#e8492a",
-    explicacion: "Bien por encima del rango esperado — conviene una evaluación profesional para entender la causa.",
+    explicacion:
+      "Indica un peso elevado en relación con la talla y se asocia con un mayor riesgo de desarrollar diferentes problemas de salud.",
   },
 ];
 
@@ -152,7 +158,7 @@ export function formatearDecimal(valor: number, decimales = 1): string {
   return valor.toFixed(decimales).replace(".", ",");
 }
 
-/** Agua diaria recomendada (ml): 35 ml por kg de peso corporal, según el profe. */
+/** Agua diaria recomendada (ml): 35 ml por kg de peso corporal, fórmula de la nutricionista. Orientativa. */
 export function mlAguaRecomendados(pesoKg: number): number {
   return pesoKg * 35;
 }

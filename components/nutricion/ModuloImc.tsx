@@ -160,6 +160,8 @@ function ResultadoImc({
             {formatearDecimal(mlAguaRecomendados(medicion.pesoKg) / 1000)} litros de agua
           </span>{" "}
           por día
+          {/* Aclaración de la nutricionista: la fórmula (35 ml × kg) es una referencia, no una indicación. */}
+          <span className="mt-0.5 block text-xs text-muted">Es una cantidad orientativa (35 ml por kg de peso).</span>
         </p>
       </div>
 

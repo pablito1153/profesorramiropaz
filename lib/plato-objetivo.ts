@@ -27,10 +27,10 @@ export const PLATOS: Record<string, PorcionPlato[]> = {
     { grupo: "carbohidratos", porcentaje: 25 },
   ],
   "ganar-masa-muscular": [
-    // Tercios no dan enteros: el punto que sobra va a proteínas.
-    { grupo: "proteinas", porcentaje: 34 },
-    { grupo: "carbohidratos", porcentaje: 33 },
-    { grupo: "verduras", porcentaje: 33 },
+    // Plato de la nutricionista: medio plato de hidratos para cubrir el superávit.
+    { grupo: "carbohidratos", porcentaje: 50 },
+    { grupo: "proteinas", porcentaje: 25 },
+    { grupo: "verduras", porcentaje: 25 },
   ],
   mantenimiento: [
     { grupo: "proteinas", porcentaje: 50 },
