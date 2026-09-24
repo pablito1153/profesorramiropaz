@@ -493,7 +493,16 @@ function NavegacionInferior({
 
   const variante = glassButtonVariants({ size: "sm" });
 
-  const anillo = verde ? "focus-visible:ring-verde-light" : "focus-visible:ring-blue-light";
+  // En Historial el dock y el botón del menú toman su celeste, igual que en
+  // Nutrición toman el verde (el ítem de Historial ya era celeste siempre).
+  const celeste = !verde && pathname === "/entrenamientos/historial";
+  const dockTema = verde ? "mobile-glass-dock-verde" : celeste ? "mobile-glass-dock-celeste" : "";
+  const wrapMenu = verde ? "mobile-nav-glass-wrap-verde" : celeste ? "mobile-nav-glass-wrap-celeste" : "";
+  const anillo = verde
+    ? "focus-visible:ring-verde-light"
+    : celeste
+      ? "focus-visible:ring-celeste-light"
+      : "focus-visible:ring-blue-light";
 
   return (
     // `sticky` (no `fixed`) + `order-last`: como flex item del mismo
@@ -512,7 +521,7 @@ function NavegacionInferior({
     <div className="sticky order-last inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit items-center gap-2 lg:hidden">
       <nav
         aria-label="Secciones principales del alumno"
-        className={`mobile-glass-dock flex items-center gap-1 p-1 ${verde ? "mobile-glass-dock-verde" : ""}`}
+        className={`mobile-glass-dock flex items-center gap-1 p-1 ${dockTema}`}
       >
         {items.map((item) => (
           <div
@@ -545,15 +554,11 @@ function NavegacionInferior({
           URL), así que queda fuera del `<nav>` y en su propia píldora
           redonda — mismo vidrio y misma altura que el dock. */}
       <div
-        className={`mobile-glass-dock mobile-glass-dock-circulo flex items-center p-1 ${
-          verde ? "mobile-glass-dock-verde" : ""
-        }`}
+        className={`mobile-glass-dock mobile-glass-dock-circulo flex items-center p-1 ${dockTema}`}
       >
         <div
           data-active={menuAbierto ? "true" : "false"}
-          className={`glass-button-wrap mobile-nav-glass-wrap rounded-full ${
-            verde ? "mobile-nav-glass-wrap-verde" : ""
-          }`}
+          className={`glass-button-wrap mobile-nav-glass-wrap rounded-full ${wrapMenu}`}
         >
           {/* Cuadrado y sin `rounded-[1rem]`: el `rounded-full` que ya trae `glassButtonVariants` lo deja redondo. */}
           <button
