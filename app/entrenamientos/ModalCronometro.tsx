@@ -17,10 +17,10 @@ import { vibrar } from "@/lib/haptics";
 import { sonarAlarma } from "@/lib/sonido";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
+import { AnilloProgreso } from "@/components/reloj/AnilloProgreso";
+import { DigitosReloj } from "@/components/reloj/DigitosReloj";
 
 const MS_ENTRE_TICKS = 200;
-const RADIO = 52;
-const PERIMETRO = 2 * Math.PI * RADIO;
 
 /**
  * El cronómetro de una serie por tiempo, en un modal.
@@ -143,7 +143,15 @@ export function ModalCronometro({
   }
 
   const numero = formatearReloj(restante ?? transcurrido);
-  const progreso = objetivoSegundos === null || objetivoSegundos === 0 ? 0 : transcurrido / objetivoSegundos;
+  const pausado = cronometro.arranqueMs === null && !terminado;
+  const tono = terminado ? "listo" : pausado ? "pausa" : restante !== null && restante >= 1 && restante <= 3 ? "urgente" : "base";
+  // Con objetivo, el anillo se vacía con lo que falta. Sin objetivo (al fallo)
+  // no hay nada que vaciar: la punta da una vuelta por minuto, como una aguja.
+  const progreso = terminado
+    ? 1
+    : objetivoSegundos === null || objetivoSegundos === 0
+      ? (transcurrido % 60) / 60
+      : (restante ?? 0) / objetivoSegundos;
 
   return (
     <motion.div
@@ -158,77 +166,62 @@ export function ModalCronometro({
       onClick={() => {
         if (terminado || transcurrido === 0) onCerrar();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-night/90 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-night/85 p-4 backdrop-blur-md"
     >
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-label={`Cronómetro · ${titulo}`}
-        initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
-        animate={{ opacity: 1, scale: 1 }}
+        initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
-        transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
+        transition={{ duration: MOTION_DURATION.panel, ease: EASE_OUT }}
         onClick={(e) => e.stopPropagation()}
-        className={`relative flex w-full max-w-sm flex-col items-center gap-5 rounded-lg bg-surface p-6 ${
-          terminado ? "ring-2 ring-emerald-500" : ""
+        className={`relative flex w-full max-w-sm flex-col items-center gap-5 overflow-hidden rounded-[2rem] border bg-gradient-to-b from-surface to-night px-6 pb-6 pt-7 shadow-[0_30px_80px_-30px_rgb(0_0_0_/_0.9)] transition-colors duration-500 ${
+          terminado ? "border-emerald-500/40" : "border-white/[0.08]"
         }`}
       >
+        {/* Luz de fondo, del color del momento. */}
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full blur-3xl transition-colors duration-500 ${
+            terminado ? "bg-emerald-500/25" : pausado ? "bg-transparent" : "bg-blue/30"
+          }`}
+        />
+
         <button
           type="button"
           onClick={onCerrar}
           aria-label="Cerrar cronómetro"
-          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-surface-high text-muted transition-colors hover:text-blue-light"
+          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-muted transition-colors hover:text-blue-light"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <p className="max-w-[80%] text-center text-xs font-bold uppercase tracking-wide text-muted">{titulo}</p>
+        <p className="relative max-w-[80%] text-center text-[0.6875rem] font-bold uppercase tracking-[0.18em] text-muted">{titulo}</p>
 
-        <div className="relative flex h-[140px] w-[140px] items-center justify-center">
-          <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-            <circle
-              cx="60"
-              cy="60"
-              r={RADIO}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="8"
-              className="text-surface-high"
-            />
-            {objetivoSegundos !== null && (
-              <circle
-                cx="60"
-                cy="60"
-                r={RADIO}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="8"
-                strokeLinecap="round"
-                strokeDasharray={PERIMETRO}
-                // El anillo se vacía a medida que corre el tiempo. Terminado
-                // vuelve a estar entero, en verde: ahí ya no mide nada, marca
-                // que la serie se completó.
-                strokeDashoffset={terminado ? 0 : PERIMETRO * Math.min(1, progreso)}
-                className={terminado ? "text-emerald-500" : "text-blue-light"}
-              />
-            )}
-          </svg>
+        <AnilloProgreso progreso={progreso} tema="coral" tono={tono} grosor={10} className="h-56 w-56">
+          <span className="text-[0.6875rem] font-bold uppercase tracking-[0.22em] text-muted">
+            {terminado ? "Completado" : objetivoSegundos === null ? "Transcurrido" : "Restante"}
+          </span>
           {/* role="timer" con aria-live off: leer cada segundo en voz alta sería
               insoportable. El final sí se anuncia, en el párrafo de abajo. */}
-          <span
-            role="timer"
-            aria-live="off"
-            className={`font-display text-4xl leading-none tracking-tight tabular-nums ${
-              terminado ? "text-emerald-500" : "text-ink"
-            }`}
-          >
-            {numero}
+          <span role="timer" aria-live="off" aria-label={numero} className="my-0.5">
+            <DigitosReloj
+              texto={numero}
+              className={`text-[4.5rem] transition-colors duration-300 ${
+                terminado ? "text-emerald-400" : pausado ? "text-muted" : tono === "urgente" ? "text-[#ffb4a8]" : "text-ink"
+              }`}
+            />
           </span>
-        </div>
+          {objetivoSegundos !== null && !terminado && (
+            <span className="text-xs font-semibold text-muted">de {formatearReloj(objetivoSegundos)}</span>
+          )}
+        </AnilloProgreso>
 
-        <p aria-live="polite" className="min-h-[2.5rem] text-center text-sm text-body">
+        <p aria-live="polite" className="relative min-h-[2.5rem] text-center text-sm text-body">
           {terminado ? (
-            <span className="flex items-center justify-center gap-1.5 font-bold text-emerald-500">
+            <span className="flex items-center justify-center gap-1.5 font-bold text-emerald-400">
               <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} />
               ¡Listo! Cargamos {formatearReloj(aCargar)} en la serie.
             </span>
@@ -242,11 +235,11 @@ export function ModalCronometro({
         </p>
 
         {terminado ? (
-          <div className="flex w-full gap-3">
+          <div className="relative flex w-full gap-3">
             <button
               type="button"
               onClick={reiniciar}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-surface-high bg-transparent py-3 font-bold text-body transition-colors hover:border-blue-light hover:text-ink"
+              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/5 py-3.5 font-bold text-body transition-colors hover:border-white/20 hover:text-ink"
             >
               <RotateCcw className="h-4 w-4" />
               De nuevo
@@ -255,54 +248,54 @@ export function ModalCronometro({
               ref={botonPrincipalRef}
               type="button"
               onClick={onCerrar}
-              className="glow-emerald flex-1 rounded-full bg-emerald-600 py-3 font-bold text-ink transition-transform hover:-translate-y-0.5"
+              className="glow-emerald flex-1 rounded-full bg-gradient-to-b from-emerald-500 to-emerald-700 py-3.5 font-bold text-ink shadow-[inset_0_1px_0_rgb(255_255_255_/_25%)] transition-transform hover:-translate-y-0.5"
             >
               Listo
             </button>
           </div>
         ) : frenado ? (
-          <div className="flex w-full gap-3">
+          <div className="relative flex w-full gap-3">
             <button
               type="button"
               onClick={alternarPausa}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-surface-high bg-transparent py-3 font-bold text-body transition-colors hover:border-blue-light hover:text-ink"
+              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/5 py-3.5 font-bold text-body transition-colors hover:border-white/20 hover:text-ink"
             >
-              <Play className="h-4 w-4" />
+              <Play className="h-4 w-4" fill="currentColor" />
               Seguir
             </button>
             <button
               ref={botonPrincipalRef}
               type="button"
               onClick={cargarYCerrar}
-              className="glow-emerald flex-1 rounded-full bg-emerald-600 py-3 font-bold text-ink transition-transform hover:-translate-y-0.5"
+              className="glow-emerald flex-1 rounded-full bg-gradient-to-b from-emerald-500 to-emerald-700 py-3.5 font-bold text-ink shadow-[inset_0_1px_0_rgb(255_255_255_/_25%)] transition-transform hover:-translate-y-0.5"
             >
               Cargar {formatearReloj(aCargar)}
             </button>
           </div>
         ) : (
-          <div className="flex w-full items-center gap-3">
+          <div className="relative flex w-full items-center justify-center gap-5">
             <button
               type="button"
               onClick={reiniciar}
               aria-label="Reiniciar cronómetro"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-surface-high text-body transition-colors hover:border-blue-light hover:text-ink"
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-body transition-colors hover:border-white/20 hover:text-ink"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-5 w-5" />
             </button>
             <button
               ref={botonPrincipalRef}
               type="button"
               onClick={alternarPausa}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-surface-high py-3 font-bold text-ink transition-colors hover:text-blue-light"
+              aria-label={corriendo ? "Pausar" : "Seguir"}
+              className="glow-blue flex h-[4.75rem] w-[4.75rem] items-center justify-center rounded-full bg-gradient-to-b from-[#e0303e] to-blue text-ink shadow-[inset_0_1px_0_rgb(255_255_255_/_25%)] outline-none transition-transform focus-visible:ring-2 focus-visible:ring-blue-light focus-visible:ring-offset-4 focus-visible:ring-offset-surface active:scale-95"
             >
-              {corriendo ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              {corriendo ? "Pausar" : "Seguir"}
+              {corriendo ? <Pause className="h-7 w-7" fill="currentColor" /> : <Play className="ml-1 h-7 w-7" fill="currentColor" />}
             </button>
             <button
               type="button"
               onClick={frenar}
               aria-label="Terminar antes"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-surface-high text-danger transition-colors hover:border-danger"
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-danger transition-colors hover:border-danger/60"
             >
               <Square className="h-4 w-4" fill="currentColor" />
             </button>

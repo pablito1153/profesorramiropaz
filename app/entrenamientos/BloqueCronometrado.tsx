@@ -24,6 +24,8 @@ import {
 import { useAhora } from "@/hooks/useAhora";
 import { fechaCorta } from "@/lib/fecha";
 import { BloqueRpe } from "@/components/BloqueRpe";
+import { AnilloProgreso } from "@/components/reloj/AnilloProgreso";
+import { fraccionRestante } from "@/lib/reloj-visual";
 import { ModoCronometrado, type ValoresResultado } from "./ModoCronometrado";
 
 /**
@@ -73,18 +75,19 @@ export function BloqueCronometrado({
   const minutosCiclo = minutosDelCiclo(bloque.ejercicios);
 
   const enCurso = ejecucion !== null && !resultado;
-  const [ahora] = useAhora(enCurso && ejecucion?.reloj.pausadoDesde == null, 1000);
+  const pausadoEnCurso = ejecucion?.reloj.pausadoDesde != null;
+  const [ahora] = useAhora(enCurso && !pausadoEnCurso, 1000);
   const transcurrido = ejecucion ? transcurridoMs(ejecucion.reloj, ahora) : 0;
   const restante = esAmrap
     ? estadoAmrap(transcurrido, totalMinutos * 60).restanteTotalMs
     : estadoEmom(transcurrido, minutosCiclo, bloque.vueltas ?? 0).restanteTotalMs;
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-yellow-400/25 bg-surface-high p-4 shadow-[inset_0_1px_0_rgb(255_255_255_/_4%)]">
+    <div className="fondo-bloque-cronometrado flex flex-col gap-4 rounded-2xl border border-yellow-400/20 p-4 shadow-[inset_0_1px_0_rgb(255_255_255_/_5%)]">
       {/* 1. Qué es */}
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-yellow-400/15 text-yellow-400">
-          <Timer className="h-5 w-5" />
+        <span className="glow-ambar flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-yellow-300 to-orange-500 text-night shadow-[inset_0_1px_0_rgb(255_255_255_/_45%)]">
+          <Timer className="h-6 w-6" strokeWidth={2.4} />
         </span>
         <div className="flex min-w-0 flex-col">
           <p className="font-display text-3xl uppercase leading-[0.95] tracking-tight text-ink">
@@ -105,7 +108,10 @@ export function BloqueCronometrado({
         <div className="flex flex-col gap-3">
           {agruparEnCorridas(bloque.ejercicios).map((corrida, i) => (
             <div key={corrida[0].id} className="flex flex-col gap-1.5">
-              <p className="px-1 text-[0.6875rem] font-bold uppercase tracking-wide text-yellow-400">Minuto {i + 1}</p>
+              <p className="flex items-center gap-2 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.16em] text-yellow-300">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full border border-yellow-400/40 font-display text-sm tracking-normal">{i + 1}</span>
+                Minuto {i + 1}
+              </p>
               <FilasEjercicios ejercicios={corrida} onAmpliarMedia={onAmpliarMedia} />
             </div>
           ))}
@@ -113,8 +119,8 @@ export function BloqueCronometrado({
       )}
 
       {anterior && (
-        <p className="flex items-center gap-2 rounded-md bg-surface px-3 py-2 text-sm text-body">
-          <History className="h-4 w-4 shrink-0 text-blue-light" />
+        <p className="flex items-center gap-2 rounded-xl border border-white/5 bg-night/40 px-3 py-2.5 text-sm text-body">
+          <History className="h-4 w-4 shrink-0 text-yellow-300" />
           <span>
             La última vez ({fechaCorta(anterior.fecha)}):{" "}
             <span className="font-bold text-ink">{resumenResultado(anterior.bloque)}</span>
@@ -124,9 +130,9 @@ export function BloqueCronometrado({
 
       {/* 3. Estado: por hacer, en curso o hecho */}
       {resultado ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3.5">
+        <div className="flex flex-col gap-3 rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/20 via-emerald-500/5 to-transparent p-3.5 shadow-[0_0_30px_-16px_rgb(16_185_129_/_70%)]">
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-500" />
+            <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-400" />
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-[0.6875rem] font-bold uppercase tracking-wide text-emerald-500">Tu resultado</span>
               <span className="font-display text-3xl leading-none text-ink">
@@ -149,9 +155,17 @@ export function BloqueCronometrado({
         </div>
       ) : enCurso ? (
         <Accion onActivar={() => setAbierto(true)} etiqueta="Volver al reloj" variante="primaria">
-          <Timer className="h-5 w-5" />
+          <span className="rounded-full bg-night p-1">
+            <AnilloProgreso
+              progreso={fraccionRestante(restante, totalMinutos * 60_000)}
+              tema="ambar"
+              tono={pausadoEnCurso ? "pausa" : "base"}
+              grosor={24}
+              className="h-8 w-8"
+            />
+          </span>
           Volver al reloj
-          <span className="rounded-md bg-night/30 px-2 py-0.5 tabular-nums">{formatearReloj(restante)}</span>
+          <span className="rounded-full bg-night/15 px-2.5 py-0.5 tabular-nums">{formatearReloj(restante)}</span>
         </Accion>
       ) : (
         <Accion onActivar={() => setAbierto(true)} etiqueta={`Empezar ${esAmrap ? "AMRAP" : "EMOM"}`} variante="primaria">
@@ -214,13 +228,13 @@ function FilasEjercicios({
       {ejercicios.map((e) => {
         const demo = e.media[0];
         return (
-          <li key={e.id} className="flex items-center gap-3 rounded-lg bg-surface px-3 py-2.5">
-            <span className="min-w-12 shrink-0 rounded-md bg-yellow-400/15 px-1.5 py-1 text-center font-display text-xl leading-none text-yellow-400">
+          <li key={e.id} className="flex items-center gap-3 rounded-xl border border-white/5 bg-night/40 px-3 py-2.5">
+            <span className="min-w-12 shrink-0 rounded-lg bg-gradient-to-b from-yellow-300/20 to-orange-500/10 px-1.5 py-1 text-center font-display text-xl leading-none text-yellow-300 ring-1 ring-inset ring-yellow-400/25">
               {prescripcion(e)}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-sm font-extrabold leading-tight text-ink">{e.nombre}</span>
-              {e.observaciones && <span className="text-xs italic text-emerald-500">{e.observaciones}</span>}
+              {e.observaciones && <span className="text-xs italic text-emerald-400">{e.observaciones}</span>}
             </span>
             {demo && (
               <span
@@ -247,8 +261,8 @@ function FilasEjercicios({
 
 /** Botón que sigue andando adentro de un `<fieldset disabled>` (ver el comentario del componente). */
 const VARIANTES_ACCION = {
-  primaria: "glow-blue min-h-16 bg-blue px-4 font-display text-2xl uppercase tracking-tight text-ink",
-  secundaria: "border border-surface-high px-4 py-2.5 text-sm font-bold text-body hover:text-ink",
+  primaria: "boton-ambar min-h-16 rounded-full px-5 font-display text-2xl uppercase tracking-tight",
+  secundaria: "rounded-full border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-bold text-body hover:border-white/20 hover:text-ink",
 };
 
 function Accion({
@@ -276,7 +290,7 @@ function Accion({
         e.preventDefault();
         onActivar();
       }}
-      className={`flex cursor-pointer select-none items-center justify-center gap-2 rounded-lg outline-none transition-transform focus-visible:ring-2 focus-visible:ring-blue-light active:scale-[0.98] ${VARIANTES_ACCION[variante]} ${className}`}
+      className={`flex cursor-pointer select-none items-center justify-center gap-2 outline-none transition-transform focus-visible:ring-2 focus-visible:ring-blue-light active:scale-[0.98] ${VARIANTES_ACCION[variante]} ${className}`}
     >
       {children}
     </span>
