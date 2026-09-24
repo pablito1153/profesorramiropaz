@@ -2,11 +2,19 @@ import { describe, expect, it } from "vitest";
 import { PLATOS, platoDeObjetivo, porcionesConAngulos } from "./plato-objetivo";
 
 describe("PLATOS", () => {
-  it("cada plato suma 100% con porcentajes enteros", () => {
-    for (const [slug, porciones] of Object.entries(PLATOS)) {
-      expect(porciones.reduce((suma, p) => suma + p.porcentaje, 0), slug).toBe(100);
-      for (const p of porciones) expect(Number.isInteger(p.porcentaje), `${slug} ${p.grupo}`).toBe(true);
+  it("cada opción de plato suma 100% con porcentajes enteros y sin grupos repetidos", () => {
+    for (const [slug, opciones] of Object.entries(PLATOS)) {
+      expect(opciones.length, slug).toBeGreaterThan(0);
+      for (const { nombre, porciones } of opciones) {
+        expect(porciones.reduce((suma, p) => suma + p.porcentaje, 0), `${slug} ${nombre}`).toBe(100);
+        for (const p of porciones) expect(Number.isInteger(p.porcentaje), `${slug} ${p.grupo}`).toBe(true);
+        expect(new Set(porciones.map((p) => p.grupo)).size, `${slug} ${nombre}`).toBe(porciones.length);
+      }
     }
+  });
+
+  it("Descenso de peso tiene las dos opciones de la nutricionista", () => {
+    expect(platoDeObjetivo("descenso-de-peso")?.map((o) => o.nombre)).toEqual(["Opción 1", "Opción 2"]);
   });
 
   it("Suplementación y objetivos desconocidos no tienen plato", () => {

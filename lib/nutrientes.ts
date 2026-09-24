@@ -111,6 +111,7 @@ export const NUTRIENTE_DE_GRUPO: Record<GrupoPlato, IdNutriente> = {
   carbohidratos: "hidratos",
   proteinas: "proteinas",
   verduras: "vitaminas",
+  grasas: "grasas",
 };
 
 export function nutriente(id: IdNutriente): Nutriente {

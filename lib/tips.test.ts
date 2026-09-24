@@ -25,6 +25,7 @@ describe("esSeccionTip", () => {
   it("acepta las dos secciones reales", () => {
     expect(esSeccionTip("contenido")).toBe(true);
     expect(esSeccionTip("suplementacion")).toBe(true);
+    expect(esSeccionTip("objetivo")).toBe(true);
   });
 
   it("rechaza el nombre escrito como lo ve el usuario", () => {

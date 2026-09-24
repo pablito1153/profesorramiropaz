@@ -3,7 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { listarCatalogosNutricion, listarRecetasPublicadas } from "@/lib/nutricion";
+import { listarTipsDeObjetivo } from "@/lib/nutricion-tips";
+import { explicacionDeObjetivo } from "@/lib/guia-objetivo";
 import { DisclaimerNutricion } from "@/components/nutricion/DisclaimerNutricion";
+import { GuiaObjetivo } from "@/components/nutricion/GuiaObjetivo";
 import { PlatoObjetivo } from "@/components/nutricion/PlatoObjetivo";
 import { platoDeObjetivo } from "@/lib/plato-objetivo";
 import { ExploradorRecetas } from "../../ExploradorRecetas";
@@ -22,7 +25,10 @@ export default async function ObjetivoNutricionPage({ params }: PageProps<"/nutr
   const objetivo = catalogos.objetivos.find((item) => item.slug === slug);
   if (!objetivo) notFound();
 
-  const recetas = await listarRecetasPublicadas(objetivo.id);
+  const [recetas, tips] = await Promise.all([
+    listarRecetasPublicadas(objetivo.id),
+    listarTipsDeObjetivo(objetivo.id),
+  ]);
   const plato = platoDeObjetivo(objetivo.slug);
 
   return (
@@ -44,8 +50,12 @@ export default async function ObjetivoNutricionPage({ params }: PageProps<"/nutr
         <p className="text-body">{objetivo.descripcion}</p>
       </header>
 
+      <GuiaObjetivo
+        explicacion={explicacionDeObjetivo(objetivo.slug)}
+        tips={tips.map((t) => ({ id: t.id, titulo: t.titulo, contenido: t.contenido }))}
+      />
       <ExploradorRecetas recetas={recetas} categorias={catalogos.categorias} />
-      {plato && <PlatoObjetivo porciones={plato} />}
+      {plato && <PlatoObjetivo opciones={plato} />}
       <DisclaimerNutricion />
     </main>
   );

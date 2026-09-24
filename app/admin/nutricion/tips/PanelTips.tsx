@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { AlertCircle, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { HojaInferior } from "@/components/HojaInferior";
-import { agruparTipsPorCategoria } from "@/lib/tips";
+import { agruparTipsPorCategoria, CATEGORIA_TIPS_OBJETIVO } from "@/lib/tips";
 import type { SeccionTip } from "@/lib/tips";
 import type { EstadoTip, TipNutricion } from "@/lib/nutricion-tips";
 import { cambiarEstadoTipAction, eliminarTipAction, guardarTipAction } from "./actions";
@@ -23,7 +23,22 @@ type FormularioTip = {
 
 const VACIO: FormularioTip = { id: null, categoria: "", titulo: "", contenido: "", orden: "0", estado: "borrador" };
 
-export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutricion[]; seccion: SeccionTip }) {
+type ObjetivoTips = { id: string; slug: string; nombre: string };
+
+export function PanelTips({
+  tipsIniciales,
+  seccion,
+  objetivos,
+  objetivo,
+}: {
+  tipsIniciales: TipNutricion[];
+  seccion: SeccionTip;
+  /** Objetivos que pueden tener tips propios (todos menos Suplementación). */
+  objetivos: ObjetivoTips[];
+  /** El objetivo elegido, sólo en la sección "objetivo". */
+  objetivo: ObjetivoTips | null;
+}) {
+  const esObjetivo = seccion === "objetivo";
   const [tips, setTips] = useState(tipsIniciales);
   const [formulario, setFormulario] = useState<FormularioTip | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +48,7 @@ export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutric
 
   function abrirNuevo() {
     setError(null);
-    setFormulario(VACIO);
+    setFormulario(esObjetivo ? { ...VACIO, categoria: CATEGORIA_TIPS_OBJETIVO } : VACIO);
   }
 
   function abrirEdicion(tip: TipNutricion) {
@@ -61,6 +76,7 @@ export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutric
     datos.set("orden", formulario.orden);
     datos.set("estado", formulario.estado);
     datos.set("seccion", seccion);
+    if (esObjetivo && objetivo) datos.set("objetivoId", objetivo.id);
 
     empezarTransicion(async () => {
       const resultado = await guardarTipAction(datos);
@@ -72,7 +88,8 @@ export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutric
       const guardado: TipNutricion = {
         id: resultado.id ?? formulario.id ?? "",
         seccion,
-        categoria: formulario.categoria.trim(),
+        objetivoId: esObjetivo ? (objetivo?.id ?? null) : null,
+        categoria: esObjetivo ? CATEGORIA_TIPS_OBJETIVO : formulario.categoria.trim(),
         titulo: formulario.titulo.trim(),
         contenido: formulario.contenido.trim(),
         orden: Number(formulario.orden) || 0,
@@ -121,6 +138,7 @@ export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutric
         {([
           { valor: "contenido", etiqueta: "Contenido" },
           { valor: "suplementacion", etiqueta: "Suplementación" },
+          { valor: "objetivo", etiqueta: "Objetivos" },
         ] as const).map((opcion) => (
           <Link
             key={opcion.valor}
@@ -136,6 +154,26 @@ export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutric
           </Link>
         ))}
       </div>
+
+      {/* Tips de objetivo: se cargan de a un objetivo, el elegido acá. */}
+      {esObjetivo && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Objetivo">
+          {objetivos.map((o) => (
+            <Link
+              key={o.id}
+              href={`/admin/nutricion/tips?seccion=objetivo&objetivo=${o.slug}`}
+              aria-current={objetivo?.id === o.id ? "page" : undefined}
+              className={`rounded-md px-3 py-1.5 text-sm font-bold transition-colors ${
+                objetivo?.id === o.id
+                  ? "bg-blue-light/15 text-blue-light"
+                  : "text-muted hover:bg-surface-high hover:text-ink"
+              }`}
+            >
+              {o.nombre}
+            </Link>
+          ))}
+        </div>
+      )}
 
       <button
         type="button"
@@ -160,7 +198,9 @@ export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutric
 
       {grupos.length === 0 ? (
         <p className="rounded-lg border border-surface-high p-10 text-center text-sm text-muted">
-          Todavía no cargaste ningún tip.
+          {esObjetivo && objetivo
+            ? `Todavía no cargaste tips para ${objetivo.nombre}.`
+            : "Todavía no cargaste ningún tip."}
         </p>
       ) : (
         <div className="flex flex-col gap-6">
@@ -234,16 +274,22 @@ export function PanelTips({ tipsIniciales, seccion }: { tipsIniciales: TipNutric
               {formulario.id ? "Editar tip" : "Nuevo tip"}
             </h2>
 
-            <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
-              Categoría
-              <input
-                value={formulario.categoria}
-                onChange={(e) => setFormulario({ ...formulario, categoria: e.target.value })}
-                placeholder="Ej. Hidratación"
-                required
-                className={`${CAMPO} normal-case tracking-normal`}
-              />
-            </label>
+            {esObjetivo ? (
+              <p className="text-sm text-body">
+                Objetivo: <span className="font-bold text-ink">{objetivo?.nombre}</span>
+              </p>
+            ) : (
+              <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+                Categoría
+                <input
+                  value={formulario.categoria}
+                  onChange={(e) => setFormulario({ ...formulario, categoria: e.target.value })}
+                  placeholder="Ej. Hidratación"
+                  required
+                  className={`${CAMPO} normal-case tracking-normal`}
+                />
+              </label>
+            )}
 
             <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
               Título

@@ -3,16 +3,25 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { nutriente, NUTRIENTE_DE_GRUPO } from "@/lib/nutrientes";
-import { GRUPOS_PLATO, porcionesConAngulos, type GrupoPlato, type PorcionPlato } from "@/lib/plato-objetivo";
+import { GRUPOS_PLATO, porcionesConAngulos, type GrupoPlato, type OpcionPlato } from "@/lib/plato-objetivo";
 import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
 import { EjemplosNutriente } from "@/components/nutricion/EjemplosNutriente";
 
-/** Colores de la app por grupo: verde para verduras y frutas, ámbar para hidratos, el rojo claro de la marca para proteínas. */
+/**
+ * Colores de la app por grupo: verde para verduras y frutas, ámbar para
+ * hidratos, el rojo claro de la marca para proteínas y gris para grasas, como
+ * en los platos de la nutricionista. El gris es slate-400, el mismo del ícono
+ * de grasas en `estilosNutrientes.ts`.
+ */
 const COLOR: Record<GrupoPlato, string> = {
   verduras: "var(--color-verde-light)",
   carbohidratos: "var(--color-ambar-light)",
   proteinas: "var(--color-blue-light)",
+  grasas: "#94a3b8",
 };
+
+/** Debajo de esto la porción es muy angosta para escribirle el nombre adentro: queda sólo en la leyenda. */
+const MINIMO_PARA_ETIQUETA = 15;
 
 const CENTRO = 100;
 /** Borde del plato y zona de comida adentro. */
@@ -42,11 +51,15 @@ function lineasEtiqueta(etiqueta: string): string[] {
  * (ver `lib/plato-objetivo.ts`). Adentro del plato va sólo el nombre de cada
  * grupo; el porcentaje exacto está en la leyenda de al lado, así el dibujo se
  * lee como un plato y no como un gráfico. Tocar un grupo de la leyenda
- * muestra qué alimentos entran en esa porción (ver `lib/nutrientes.ts`).
+ * muestra qué alimentos entran en esa porción (ver `lib/nutrientes.ts`). Si
+ * el objetivo tiene más de una forma de armar el plato, un selector arriba
+ * cambia entre ellas.
  */
-export function PlatoObjetivo({ porciones }: { porciones: PorcionPlato[] }) {
+export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
+  const [indiceOpcion, setIndiceOpcion] = useState(0);
   const [grupoAbierto, setGrupoAbierto] = useState<GrupoPlato | null>(null);
   const ejemplosRef = useAnimacionDespliegue(grupoAbierto !== null);
+  const { porciones } = opciones[Math.min(indiceOpcion, opciones.length - 1)];
   const conAngulos = porcionesConAngulos(porciones);
   const descripcion = porciones
     .map((p) => `${GRUPOS_PLATO[p.grupo].etiqueta}: ${p.porcentaje}%`)
@@ -56,8 +69,34 @@ export function PlatoObjetivo({ porciones }: { porciones: PorcionPlato[] }) {
     <section className="flex flex-col items-center gap-4 rounded-lg bg-surface p-5 lg:items-start">
       <div className="flex flex-col gap-1 text-center lg:text-left">
         <h2 className="text-lg font-extrabold text-ink">Cómo armar el plato</h2>
-        <p className="text-sm text-body">Una guía para repartir el plato en las comidas principales.</p>
+        <p className="text-sm text-body">
+          {opciones.length > 1
+            ? "Dos formas de repartir el plato en las comidas principales. Podés elegir la que prefieras."
+            : "Una guía para repartir el plato en las comidas principales."}
+        </p>
       </div>
+
+      {opciones.length > 1 && (
+        <div className="flex rounded-full bg-surface-high p-1" role="group" aria-label="Opción de plato">
+          {opciones.map((opcion, indice) => (
+            <button
+              key={opcion.nombre}
+              type="button"
+              aria-pressed={indice === indiceOpcion}
+              onClick={() => {
+                setIndiceOpcion(indice);
+                // El grupo abierto puede no existir en la otra opción (ej. la 2 no tiene hidratos).
+                setGrupoAbierto(null);
+              }}
+              className={`rounded-full px-4 py-1.5 text-xs font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
+                indice === indiceOpcion ? "bg-verde text-ink" : "text-muted hover:text-ink"
+              }`}
+            >
+              {opcion.nombre}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="flex w-full flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-8">
         <svg
@@ -80,6 +119,7 @@ export function PlatoObjetivo({ porciones }: { porciones: PorcionPlato[] }) {
             />
           ))}
           {conAngulos.map((porcion) => {
+            if (porcion.porcentaje < MINIMO_PARA_ETIQUETA) return null;
             const [x, y] = punto(porcion.medio, RADIO_COMIDA * (porcion.porcentaje >= 50 ? 0.45 : 0.6));
             const lineas = lineasEtiqueta(GRUPOS_PLATO[porcion.grupo].etiqueta);
             // Centrado vertical del bloque de líneas sobre el punto medio de la porción.

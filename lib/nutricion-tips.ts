@@ -7,6 +7,8 @@ export type EstadoTip = "borrador" | "publicada";
 export type TipNutricion = {
   id: string;
   seccion: SeccionTip;
+  /** Sólo en la sección "objetivo": a qué objetivo pertenece el tip. */
+  objetivoId: string | null;
   categoria: string;
   titulo: string;
   contenido: string;
@@ -19,6 +21,7 @@ export type TipNutricion = {
 type FilaTip = {
   id: string;
   seccion: SeccionTip;
+  objetivo_id: string | null;
   categoria: string;
   titulo: string;
   contenido: string;
@@ -28,12 +31,13 @@ type FilaTip = {
   updated_at: string;
 };
 
-const COLUMNAS = "id, seccion, categoria, titulo, contenido, orden, estado, created_at, updated_at";
+const COLUMNAS = "id, seccion, objetivo_id, categoria, titulo, contenido, orden, estado, created_at, updated_at";
 
 function mapear(fila: FilaTip): TipNutricion {
   return {
     id: fila.id,
     seccion: fila.seccion,
+    objetivoId: fila.objetivo_id,
     categoria: fila.categoria,
     titulo: fila.titulo,
     contenido: fila.contenido,
@@ -64,16 +68,34 @@ export async function listarTipsPublicados(seccion: SeccionTip): Promise<TipNutr
   return (data ?? []).map((fila) => mapear(fila as unknown as FilaTip));
 }
 
-/** Todos los tips de una sección (borrador y publicada) para el panel admin. */
-export async function listarTipsAdmin(seccion: SeccionTip): Promise<TipNutricion[]> {
+/** "Tips para tu objetivo" visibles para alumnos: los publicados de ese objetivo, por `orden`. */
+export async function listarTipsDeObjetivo(objetivoId: string): Promise<TipNutricion[]> {
   const supabase = await createClient();
   if (!supabase) return [];
 
   const { data, error } = await supabase
     .from("nutricion_tips")
     .select(COLUMNAS)
-    .eq("seccion", seccion)
+    .eq("seccion", "objetivo")
+    .eq("objetivo_id", objetivoId)
+    .eq("estado", "publicada")
     .order("orden");
+  if (error) errorConsulta("los tips del objetivo", error);
+  return (data ?? []).map((fila) => mapear(fila as unknown as FilaTip));
+}
+
+/**
+ * Todos los tips de una sección (borrador y publicada) para el panel admin.
+ * En la sección "objetivo", sólo los del objetivo pedido.
+ */
+export async function listarTipsAdmin(seccion: SeccionTip, objetivoId: string | null = null): Promise<TipNutricion[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+
+  let consulta = supabase.from("nutricion_tips").select(COLUMNAS).eq("seccion", seccion);
+  if (seccion === "objetivo" && objetivoId) consulta = consulta.eq("objetivo_id", objetivoId);
+
+  const { data, error } = await consulta.order("orden");
   if (error) errorConsulta("los tips del administrador", error);
   return (data ?? []).map((fila) => mapear(fila as unknown as FilaTip));
 }

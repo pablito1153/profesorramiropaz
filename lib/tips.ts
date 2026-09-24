@@ -1,12 +1,17 @@
 import { normalizarTexto } from "./texto";
 
 /**
- * Las dos secciones de Nutrición que tienen tips propios. Vive acá y no en
+ * Las secciones de Nutrición que tienen tips propios: los generales de
+ * Contenido, los de Suplementación y los "Tips para tu objetivo" (cada uno
+ * atado a un objetivo por `objetivo_id`). Vive acá y no en
  * lib/nutricion-tips.ts para poder importarlo desde componentes cliente: ese
  * archivo es `server-only`. Los valores son exactamente los del check
  * constraint de la columna `nutricion_tips.seccion`.
  */
-export const SECCIONES_TIP = ["contenido", "suplementacion"] as const;
+export const SECCIONES_TIP = ["contenido", "suplementacion", "objetivo"] as const;
+
+/** Categoría fija de los tips de un objetivo: en esa sección no se agrupan, pero la columna no admite vacío. */
+export const CATEGORIA_TIPS_OBJETIVO = "Tips para tu objetivo";
 
 export type SeccionTip = (typeof SECCIONES_TIP)[number];
 
