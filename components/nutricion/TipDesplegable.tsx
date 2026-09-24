@@ -10,7 +10,16 @@ import { TextoTip } from "@/components/nutricion/TextoTip";
  * la card de Contenido (`TipsNutricion`) y la página de Suplementación
  * (`ListaTipsSuplementacion`).
  */
-export function TipDesplegable({ titulo, contenido }: { titulo: string; contenido: string }) {
+export function TipDesplegable({
+  titulo,
+  contenido,
+  ficha = false,
+}: {
+  titulo: string;
+  contenido: string;
+  /** Ver `ficha` en `TextoTip`. */
+  ficha?: boolean;
+}) {
   const [abierto, setAbierto] = useState(false);
   const contenidoId = useId();
   const contenidoRef = useAnimacionDespliegue(abierto);
@@ -32,7 +41,7 @@ export function TipDesplegable({ titulo, contenido }: { titulo: string; contenid
 
       {abierto && (
         <div ref={contenidoRef} id={contenidoId} className="overflow-hidden">
-          <TextoTip texto={contenido} className="pt-2" />
+          <TextoTip texto={contenido} ficha={ficha} className="pt-2" />
         </div>
       )}
     </section>

@@ -4,9 +4,22 @@ import { parsearTextoTip } from "@/lib/texto-tip";
  * Contenido de un tip con el formato liviano de `lib/texto-tip.ts`: párrafos,
  * subtítulos, listas con viñetas y etiquetas en negrita. Lo usan los tips
  * generales, los de cada objetivo y las fichas de Suplementación.
+ *
+ * `ficha`: para Suplementación, donde cada suplemento se escribe como "Qué es:
+ * …", "Cuándo: …", "Cuánto: …". Ahí la etiqueta va como rótulo arriba de su
+ * texto (igual que un subtítulo), así la ficha se escanea por campos.
  */
-export function TextoTip({ texto, className = "" }: { texto: string; className?: string }) {
+export function TextoTip({
+  texto,
+  className = "",
+  ficha = false,
+}: {
+  texto: string;
+  className?: string;
+  ficha?: boolean;
+}) {
   const bloques = parsearTextoTip(texto);
+  const rotulo = "text-[0.6875rem] font-bold uppercase tracking-wide";
 
   return (
     <div className={`flex flex-col gap-2 text-sm leading-relaxed text-body ${className}`}>
@@ -14,7 +27,7 @@ export function TextoTip({ texto, className = "" }: { texto: string; className?:
         // Índice como key: los bloques salen de partir un texto fijo, no se reordenan.
         if (bloque.tipo === "subtitulo") {
           return (
-            <p key={indice} className="pt-1 text-xs font-bold uppercase tracking-wide text-ink">
+            <p key={indice} className={`pt-1 ${ficha ? `${rotulo} text-verde-light` : "text-xs font-bold uppercase tracking-wide text-ink"}`}>
               {bloque.texto}
             </p>
           );
@@ -29,6 +42,14 @@ export function TextoTip({ texto, className = "" }: { texto: string; className?:
                 </li>
               ))}
             </ul>
+          );
+        }
+        if (ficha && bloque.etiqueta) {
+          return (
+            <div key={indice} className="flex flex-col gap-0.5 pt-1">
+              <p className={`${rotulo} text-verde-light`}>{bloque.etiqueta}</p>
+              <p>{bloque.texto}</p>
+            </div>
           );
         }
         return (

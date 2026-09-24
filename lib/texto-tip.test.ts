@@ -38,3 +38,32 @@ describe("parsearTextoTip", () => {
     expect(parsearTextoTip("- a\r\n- b")).toEqual([{ tipo: "lista", items: ["a", "b"] }]);
   });
 });
+
+describe("parsearTextoTip con las fichas de Suplementación", () => {
+  it("reconoce los campos de una ficha", () => {
+    const ficha = [
+      "Qué es: un compuesto que el cuerpo forma a partir de tres aminoácidos: arginina, glicina y metionina.",
+      "Función:",
+      "- Retrasa la fatiga",
+      "Cuánto: de 3 a 6 mg por kg de peso (aproximadamente, 1 pastilla de 200 mg).",
+      "Posibles efectos adversos: insomnio, irritabilidad.",
+    ].join("\n");
+    expect(parsearTextoTip(ficha)).toEqual([
+      {
+        tipo: "parrafo",
+        etiqueta: "Qué es",
+        texto: "un compuesto que el cuerpo forma a partir de tres aminoácidos: arginina, glicina y metionina.",
+      },
+      { tipo: "subtitulo", texto: "Función" },
+      { tipo: "lista", items: ["Retrasa la fatiga"] },
+      { tipo: "parrafo", etiqueta: "Cuánto", texto: "de 3 a 6 mg por kg de peso (aproximadamente, 1 pastilla de 200 mg)." },
+      { tipo: "parrafo", etiqueta: "Posibles efectos adversos", texto: "insomnio, irritabilidad." },
+    ]);
+  });
+
+  it("un subtítulo largo de hasta 40 caracteres sigue siendo subtítulo", () => {
+    expect(parsearTextoTip("Su uso puede estar justificado cuando:")).toEqual([
+      { tipo: "subtitulo", texto: "Su uso puede estar justificado cuando" },
+    ]);
+  });
+});
