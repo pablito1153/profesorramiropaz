@@ -35,7 +35,7 @@ export function GrupoAlternado({
   grupo: EjercicioPlanificado[];
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   valores: Record<string, ValorSerie>;
-  detalleEjercicio: Record<string, { rpe: number; comentario: string }>;
+  detalleEjercicio: Record<string, { rpe: number | null; comentario: string }>;
   comentariosAbiertos: Set<string>;
   onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
   onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario", valor: number | string) => void;

@@ -5,6 +5,7 @@ import { getAlumnoActual } from "@/lib/alumnos";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
+import { pesoDeFila } from "@/lib/progreso";
 import {
   filaResultado,
   leerResultadosBloques,
@@ -49,7 +50,8 @@ export type GuardarSesionState =
   | { ok: false; error: string }
   | undefined;
 
-type SerieForm = { numeroSerie: number; peso: number; repeticiones: number };
+/** `peso` null = el alumno no lo cargó (antes de 2026-09-24 se guardaba 0 y no se podía distinguir de un 0 real). */
+type SerieForm = { numeroSerie: number; peso: number | null; repeticiones: number };
 
 /**
  * Guarda el registro de un día de entrenamiento: crea la sesión y carga
@@ -128,10 +130,10 @@ export async function guardarSesionAction(
       const lista = seriesPorEjercicio.get(rutinaEjercicioId) ?? [];
       let entry = lista.find((s) => s.numeroSerie === numeroSerie);
       if (!entry) {
-        entry = { numeroSerie, peso: 0, repeticiones: 0 };
+        entry = { numeroSerie, peso: null, repeticiones: 0 };
         lista.push(entry);
       }
-      if (tipo === "peso") entry.peso = Number(value) || 0;
+      if (tipo === "peso") entry.peso = pesoDeFila(value);
       else entry.repeticiones = Number(value) || 0;
       seriesPorEjercicio.set(rutinaEjercicioId, lista);
       continue;
@@ -296,9 +298,7 @@ export async function guardarSesionAction(
           !Number.isInteger(serie.numeroSerie) ||
           serie.numeroSerie < 1 ||
           serie.numeroSerie > 100 ||
-          !Number.isFinite(serie.peso) ||
-          serie.peso < 0 ||
-          serie.peso > 2000 ||
+          (serie.peso !== null && (!Number.isFinite(serie.peso) || serie.peso < 0 || serie.peso > 2000)) ||
           !Number.isFinite(serie.repeticiones) ||
           !Number.isInteger(serie.repeticiones) ||
           serie.repeticiones < 1 ||

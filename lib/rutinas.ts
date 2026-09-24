@@ -3,6 +3,7 @@ import { createClient } from "./supabase/server";
 import type { Alumno } from "./alumnos";
 import { hoyArgentina, fechaISO, fechaISODesdeTimestamp, inicioDeDiaArgentinaISO, numeroSemanaActiva } from "./fecha";
 import type { TipoMedida, UnidadTiempo } from "./repeticiones";
+import { mejorPeso, pesoDeFila, recordsPorSesion } from "./progreso";
 import {
   COLUMNAS_SESION_BLOQUES,
   mapearSesionBloque,
@@ -50,7 +51,8 @@ export type BloquePlanificado = {
   ejercicios: EjercicioPlanificado[];
 };
 
-export type SerieRegistrada = { numeroSerie: number; peso: number; repeticiones: number };
+/** `peso` null = no lo cargó (desde 2026-09-24; antes un vacío quedaba como 0). */
+export type SerieRegistrada = { numeroSerie: number; peso: number | null; repeticiones: number };
 
 export type EjercicioRegistrado = {
   rutinaEjercicioId: string | null;
@@ -73,6 +75,8 @@ export type SesionRegistrada = {
   ejercicios: EjercicioRegistrado[];
   /** Resultados de los bloques AMRAP/EMOM del día (vacío si no tenía o no los registró). */
   bloques: BloqueRegistrado[];
+  /** Ids de ejercicio (catálogo) en los que ese día superó su mejor peso anterior. Ver lib/progreso.ts. */
+  records: string[];
 };
 
 export type EstadoSemana = "pasada" | "activa" | "futura";
@@ -106,6 +110,12 @@ export type PlanAlumno = {
   metaEsteMes: number | null;
   /** true si el alumno todavía no tiene `periodo_inicio` cargado: sin eso no hay semana activa que calcular, el plan no está operable. */
   requierePeriodoInicio: boolean;
+  /**
+   * Último resultado de cada AMRAP/EMOM que hizo, por firma (ver firmaBloque):
+   * para mostrar "La última vez" al volver a hacer el mismo bloque, aunque sea
+   * de otra semana o de un período anterior.
+   */
+  ultimosBloques: Record<string, { fecha: string; bloque: BloqueRegistrado }>;
 };
 
 function estadoDeSemana(numeroSemana: number, semanaActiva: number): EstadoSemana {
@@ -172,7 +182,7 @@ type SesionRow = {
     sin_peso: boolean;
     al_fallo: boolean;
     ejercicios: { nombre: string } | { nombre: string }[] | null;
-    sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
+    sesion_series: { numero_serie: number; peso: number | string | null; repeticiones: number }[] | null;
   }[];
   sesion_bloques: FilaSesionBloque[] | null;
 };
@@ -249,12 +259,23 @@ function agruparSesionesPorDia(filas: unknown[]): Map<string, SesionRegistrada> 
           sinPeso: se.sin_peso,
           alFallo: se.al_fallo,
           series: (se.sesion_series ?? [])
-            .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
+            .map((ss) => ({ numeroSerie: ss.numero_serie, peso: pesoDeFila(ss.peso), repeticiones: ss.repeticiones }))
             .sort((a, b) => a.numeroSerie - b.numeroSerie),
         };
       }),
       bloques: (row.sesion_bloques ?? []).map(mapearSesionBloque).sort((a, b) => a.orden - b.orden),
+      records: [],
     });
+  }
+
+  // Récords: las filas vienen de la más vieja a la más nueva (ver las
+  // consultas), que es el orden que necesita recordsPorSesion.
+  const records = recordsPorSesion(
+    [...porDia.entries()].map(([clave, sesion]) => ({ clave, ejercicios: sesion.ejercicios })),
+  );
+  for (const [clave, ids] of records) {
+    const sesion = porDia.get(clave);
+    if (sesion) sesion.records = [...ids];
   }
   return porDia;
 }
@@ -302,7 +323,13 @@ function armarSemanas(
  * que está en curso hoy.
  */
 export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> {
-  const vacio: PlanAlumno = { semanas: [], sesionesEsteMes: 0, metaEsteMes: null, requierePeriodoInicio: false };
+  const vacio: PlanAlumno = {
+    semanas: [],
+    sesionesEsteMes: 0,
+    metaEsteMes: null,
+    requierePeriodoInicio: false,
+    ultimosBloques: {},
+  };
   const supabase = alumno ? await createClient() : null;
   if (!alumno || !supabase) return vacio;
 
@@ -352,7 +379,15 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
     alumno.entrenamientosPorSemana ?? (semanas.length > 0 ? Math.max(...semanas.map((s) => s.dias.length)) : 0);
   const metaEsteMes = porSemana > 0 ? Math.round((porSemana * diasEnElMes(hoyArgentina())) / 7) : null;
 
-  return { semanas, sesionesEsteMes, metaEsteMes, requierePeriodoInicio: false };
+  // Vienen de la más vieja a la más nueva: la última escritura por firma gana.
+  const ultimosBloques: PlanAlumno["ultimosBloques"] = {};
+  for (const row of (sesionRows ?? []) as SesionRow[]) {
+    for (const fila of row.sesion_bloques ?? []) {
+      ultimosBloques[fila.firma] = { fecha: fechaISODesdeTimestamp(row.created_at), bloque: mapearSesionBloque(fila) };
+    }
+  }
+
+  return { semanas, sesionesEsteMes, metaEsteMes, requierePeriodoInicio: false, ultimosBloques };
 }
 
 export type PeriodoArchivadoAlumno = {
@@ -409,7 +444,7 @@ export async function getPeriodosArchivadosAlumno(alumnoId: string): Promise<Per
       .eq("alumno_id", alumnoId)
       .order("orden", { ascending: true })
       .order("orden", { referencedTable: "rutina_ejercicios", ascending: true }),
-    supabase.from("sesiones").select(SELECT_SESIONES).eq("alumno_id", alumnoId),
+    supabase.from("sesiones").select(SELECT_SESIONES).eq("alumno_id", alumnoId).order("created_at", { ascending: true }),
   ]);
 
   const bloquesPorDia = agruparBloquesPorDia(bloqueRows ?? [], supabase);
@@ -491,7 +526,12 @@ export async function getCalendarioActividad(alumnoId: string): Promise<Calendar
   return { hoyISO, dias };
 }
 
-export type UltimoRegistroEjercicio = { fecha: string; series: SerieHistorial[] };
+export type UltimoRegistroEjercicio = {
+  fecha: string;
+  series: SerieHistorial[];
+  /** Mejor peso que cargó alguna vez en este ejercicio (para avisar récord mientras entrena), o null. */
+  mejorPeso: number | null;
+};
 
 /**
  * Para cada ejercicio de `ejercicioIds`, el registro más reciente que el
@@ -519,27 +559,36 @@ export async function getUltimosRegistros(
     created_at: string;
     sesion_ejercicios: {
       ejercicio_id: string;
-      sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
+      sesion_series: { numero_serie: number; peso: number | string | null; repeticiones: number }[] | null;
     }[];
   };
 
+  // Se recorren todas las sesiones (no se corta en la primera): además del
+  // último registro hace falta el mejor peso histórico de cada ejercicio.
   const idsBuscados = new Set(ejercicioIds);
+  const mejores = new Map<string, number>();
   for (const row of (data ?? []) as Row[]) {
     for (const se of row.sesion_ejercicios ?? []) {
-      if (!idsBuscados.has(se.ejercicio_id) || resultado[se.ejercicio_id]) continue;
+      if (!idsBuscados.has(se.ejercicio_id)) continue;
       const series = (se.sesion_series ?? [])
-        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
+        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: pesoDeFila(ss.peso), repeticiones: ss.repeticiones }))
         .sort((a, b) => a.numeroSerie - b.numeroSerie);
       if (series.length === 0) continue;
-      resultado[se.ejercicio_id] = { fecha: fechaISODesdeTimestamp(row.created_at), series };
+      const mejorDelDia = mejorPeso(series);
+      if (mejorDelDia !== null) mejores.set(se.ejercicio_id, Math.max(mejorDelDia, mejores.get(se.ejercicio_id) ?? 0));
+      if (!resultado[se.ejercicio_id]) {
+        resultado[se.ejercicio_id] = { fecha: fechaISODesdeTimestamp(row.created_at), series, mejorPeso: null };
+      }
     }
-    if (Object.keys(resultado).length === idsBuscados.size) break;
+  }
+  for (const [ejercicioId, registro] of Object.entries(resultado)) {
+    registro.mejorPeso = mejores.get(ejercicioId) ?? null;
   }
 
   return resultado;
 }
 
-export type SerieHistorial = { numeroSerie: number; peso: number; repeticiones: number };
+export type SerieHistorial = { numeroSerie: number; peso: number | null; repeticiones: number };
 export type SesionHistorial = {
   fecha: string;
   series: SerieHistorial[];
@@ -552,7 +601,8 @@ export type SesionHistorial = {
 export type HistorialEjercicio = {
   ejercicioId: string;
   nombre: string;
-  mejorPeso: number;
+  /** null si nunca cargó un peso en este ejercicio. */
+  mejorPeso: number | null;
   sesiones: SesionHistorial[];
 };
 
@@ -583,7 +633,7 @@ export async function getHistorialEjercicios(alumnoId: string): Promise<Historia
       sin_peso: boolean;
       al_fallo: boolean;
       ejercicios: { nombre: string } | { nombre: string }[] | null;
-      sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
+      sesion_series: { numero_serie: number; peso: number | string | null; repeticiones: number }[] | null;
     }[];
   };
 
@@ -593,13 +643,13 @@ export async function getHistorialEjercicios(alumnoId: string): Promise<Historia
     const fecha = fechaISODesdeTimestamp(row.created_at);
     for (const se of row.sesion_ejercicios ?? []) {
       const series = (se.sesion_series ?? [])
-        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
+        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: pesoDeFila(ss.peso), repeticiones: ss.repeticiones }))
         .sort((a, b) => a.numeroSerie - b.numeroSerie);
       if (series.length === 0) continue;
 
       const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
       const nombre = ejercicio?.nombre ?? "Ejercicio";
-      const maxSerie = Math.max(...series.map((s) => s.peso));
+      const maxSerie = mejorPeso(series);
 
       const entrada = porEjercicio.get(se.ejercicio_id);
       if (entrada) {
@@ -612,7 +662,7 @@ export async function getHistorialEjercicios(alumnoId: string): Promise<Historia
           sinPeso: se.sin_peso,
           alFallo: se.al_fallo,
         });
-        entrada.mejorPeso = Math.max(entrada.mejorPeso, maxSerie);
+        if (maxSerie !== null) entrada.mejorPeso = Math.max(entrada.mejorPeso ?? 0, maxSerie);
       } else {
         porEjercicio.set(se.ejercicio_id, {
           ejercicioId: se.ejercicio_id,

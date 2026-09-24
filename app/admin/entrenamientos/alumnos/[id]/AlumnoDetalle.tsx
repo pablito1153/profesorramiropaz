@@ -935,7 +935,7 @@ function Records({ historial }: { historial: HistorialEjercicio[] }) {
               <span className="text-ink">{h.nombre}</span>
               <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-xs font-bold text-blue-light">
                 <Trophy className="h-3.5 w-3.5" />
-                {h.mejorPeso} kg máx
+                {h.mejorPeso === null ? "Sin kilos cargados" : `${h.mejorPeso} kg máx`}
               </span>
             </li>
           ))}

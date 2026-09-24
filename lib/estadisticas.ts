@@ -61,6 +61,10 @@ function contarPorMes(fechas: string[], meses: string[]): PuntoMensual[] {
  * Estadísticas del panel de admin: todo calculado a partir de datos reales
  * (alumnos, turnos, sesiones), nada mockeado. Devuelve null si Supabase no
  * está configurado.
+ *
+ * Las cuentas de prueba del equipo (`alumnos.es_prueba`) no cuentan: se
+ * filtran en memoria a partir de sus ids (son dos o tres), así los números
+ * reflejan sólo a los alumnos reales.
  */
 export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
   if (!supabaseAdmin) return null;
@@ -83,8 +87,8 @@ export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
     { count: turnosDisponiblesProximos },
     { data: sesionEjercicios },
   ] = await Promise.all([
-    supabaseAdmin.from("alumnos").select("*", { count: "exact", head: true }),
-    supabaseAdmin.from("alumnos").select("created_at"),
+    supabaseAdmin.from("alumnos").select("*", { count: "exact", head: true }).eq("es_prueba", false),
+    supabaseAdmin.from("alumnos").select("id, created_at, es_prueba"),
     supabaseAdmin
       .from("sesiones")
       .select("alumno_id, created_at, alumnos(nombre)")
@@ -95,19 +99,24 @@ export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
       .eq("estado", "reservado")
       .gte("fecha", desde6MesesISO)
       .lte("fecha", hoyISO),
-    supabaseAdmin.from("sesiones").select("created_at").gte("created_at", inicioDeDiaArgentinaISO(desde6Meses)),
+    supabaseAdmin.from("sesiones").select("alumno_id, created_at").gte("created_at", inicioDeDiaArgentinaISO(desde6Meses)),
     supabaseAdmin
       .from("turnos_antropometria")
       .select("*", { count: "exact", head: true })
       .eq("estado", "disponible")
       .gte("fecha", hoyISO),
-    supabaseAdmin.from("sesion_ejercicios").select("ejercicio_id, ejercicios(nombre)"),
+    supabaseAdmin.from("sesion_ejercicios").select("ejercicio_id, ejercicios(nombre), sesiones(alumno_id)"),
   ]);
 
-  const alumnosActivos = new Set((sesionesRecientes ?? []).map((s: { alumno_id: string }) => s.alumno_id))
-    .size;
-  const alumnosNuevosEsteMes = (alumnos ?? []).filter(
-    (a: { created_at: string }) => a.created_at >= inicioMesISO,
+  const deprueba = new Set(
+    ((alumnos ?? []) as { id: string; es_prueba: boolean }[]).filter((a) => a.es_prueba).map((a) => a.id),
+  );
+  const esReal = (alumnoId: string | undefined) => !alumnoId || !deprueba.has(alumnoId);
+  const sesionesRecientesReales = ((sesionesRecientes ?? []) as { alumno_id: string }[]).filter((s) => esReal(s.alumno_id));
+
+  const alumnosActivos = new Set(sesionesRecientesReales.map((s) => s.alumno_id)).size;
+  const alumnosNuevosEsteMes = ((alumnos ?? []) as { created_at: string; es_prueba: boolean }[]).filter(
+    (a) => !a.es_prueba && a.created_at >= inicioMesISO,
   ).length;
 
   const antropometriasPorMes = contarPorMes(
@@ -115,7 +124,9 @@ export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
     meses,
   );
   const entrenamientosPorMes = contarPorMes(
-    (sesionesHistorial ?? []).map((s: { created_at: string }) => fechaISODesdeTimestamp(s.created_at)),
+    ((sesionesHistorial ?? []) as { alumno_id: string; created_at: string }[])
+      .filter((s) => esReal(s.alumno_id))
+      .map((s) => fechaISODesdeTimestamp(s.created_at)),
     meses,
   );
 
@@ -123,7 +134,7 @@ export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
   const entrenamientosEsteMes = entrenamientosPorMes.at(-1)?.cantidad ?? 0;
 
   const conteoAlumno = new Map<string, { nombre: string; cantidad: number }>();
-  for (const row of sesionesRecientes ?? []) {
+  for (const row of sesionesRecientesReales) {
     const s = row as { alumno_id: string; alumnos: { nombre: string } | { nombre: string }[] | null };
     const alumno = Array.isArray(s.alumnos) ? s.alumnos[0] : s.alumnos;
     const nombre = alumno?.nombre ?? "Alumno";
@@ -137,7 +148,13 @@ export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
 
   const conteoEjercicio = new Map<string, number>();
   for (const row of sesionEjercicios ?? []) {
-    const se = row as { ejercicio_id: string; ejercicios: { nombre: string } | { nombre: string }[] | null };
+    const se = row as {
+      ejercicio_id: string;
+      ejercicios: { nombre: string } | { nombre: string }[] | null;
+      sesiones: { alumno_id: string } | { alumno_id: string }[] | null;
+    };
+    const sesion = Array.isArray(se.sesiones) ? se.sesiones[0] : se.sesiones;
+    if (!esReal(sesion?.alumno_id)) continue;
     const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
     const nombre = ejercicio?.nombre ?? "Ejercicio";
     conteoEjercicio.set(nombre, (conteoEjercicio.get(nombre) ?? 0) + 1);

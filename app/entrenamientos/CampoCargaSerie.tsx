@@ -12,6 +12,7 @@ import {
 } from "@/lib/repeticiones";
 import { objetivoDeLaSerieEnSegundos } from "@/lib/cronometro";
 import { ModalCronometro } from "./ModalCronometro";
+import { prepararSonido } from "@/lib/sonido";
 
 /**
  * Lo tecleado en una serie. Por repeticiones se usa `repeticiones`; por tiempo,
@@ -138,7 +139,10 @@ export function CampoCargaSerie({
           vista previa del profe queda deshabilitado solo, por el fieldset. */}
       <button
         type="button"
-        onClick={() => setCronometroAbierto(true)}
+        onClick={() => {
+          prepararSonido(); // el toque habilita el audio de la alarma en Safari
+          setCronometroAbierto(true);
+        }}
         aria-label={`Tomar el tiempo con el cronómetro, ${donde}`}
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-high text-blue-light transition-colors hover:text-ink disabled:opacity-40"
       >

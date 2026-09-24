@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { CheckCircle2, Pencil, Play, RotateCcw, Timer } from "lucide-react";
+import { CheckCircle2, History, Pencil, Play, RotateCcw, Timer } from "lucide-react";
 import type { BloquePlanificado, EjercicioPlanificado, MediaEjercicio } from "@/lib/rutinas";
 import { agruparEnCorridas } from "@/lib/agrupamiento";
 import {
@@ -15,11 +15,14 @@ import {
   formatearResultadoEmom,
   minutosDelCiclo,
   prescripcion,
+  resumenResultado,
   transcurridoMs,
+  type BloqueRegistrado,
   type EjecucionEnCurso,
   type ResultadoBloque,
 } from "@/lib/bloques-cronometrados";
 import { useAhora } from "@/hooks/useAhora";
+import { fechaCorta } from "@/lib/fecha";
 import { BloqueRpe } from "@/components/BloqueRpe";
 import { ModoCronometrado, type ValoresResultado } from "./ModoCronometrado";
 
@@ -41,6 +44,7 @@ export function BloqueCronometrado({
   bloque,
   ejecucion,
   resultado,
+  anterior = null,
   comentarioAbierto,
   onCambiarEjecucion,
   onGuardarResultado,
@@ -52,6 +56,8 @@ export function BloqueCronometrado({
   bloque: BloquePlanificado;
   ejecucion: EjecucionEnCurso | null;
   resultado: ResultadoBloque | null;
+  /** El resultado de la última vez que hizo este mismo bloque (misma firma), para tener una marca que superar. */
+  anterior?: { fecha: string; bloque: BloqueRegistrado } | null;
   comentarioAbierto: boolean;
   onCambiarEjecucion: (ejecucion: EjecucionEnCurso | null) => void;
   onGuardarResultado: (valores: ValoresResultado) => void;
@@ -106,6 +112,16 @@ export function BloqueCronometrado({
         </div>
       )}
 
+      {anterior && (
+        <p className="flex items-center gap-2 rounded-md bg-surface px-3 py-2 text-sm text-body">
+          <History className="h-4 w-4 shrink-0 text-blue-light" />
+          <span>
+            La última vez ({fechaCorta(anterior.fecha)}):{" "}
+            <span className="font-bold text-ink">{resumenResultado(anterior.bloque)}</span>
+          </span>
+        </p>
+      )}
+
       {/* 3. Estado: por hacer, en curso o hecho */}
       {resultado ? (
         <div className="flex flex-col gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3.5">
@@ -158,7 +174,7 @@ export function BloqueCronometrado({
           )}
           <BloqueRpe
             ejercicioId={bloque.id}
-            rpe={resultado.rpe ?? 5}
+            rpe={resultado.rpe}
             comentario={resultado.comentario ?? ""}
             comentarioAbierto={comentarioAbierto}
             onCambiarRpe={(rpe) => onCambiarDetalle({ rpe })}

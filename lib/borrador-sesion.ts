@@ -3,7 +3,7 @@ import type { EjecucionEnCurso, ResultadoBloque } from "@/lib/bloques-cronometra
 
 export type BorradorSesion = {
   valores: Record<string, ValorSerie>;
-  detalleEjercicio: Record<string, { rpe: number; comentario: string }>;
+  detalleEjercicio: Record<string, { rpe: number | null; comentario: string }>;
   comentarioSesion: string;
   /**
    * AMRAP/EMOM, por id de bloque: el reloj en curso (sobrevive a recargar la

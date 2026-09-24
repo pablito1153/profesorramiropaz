@@ -185,16 +185,24 @@ export function EntrenamientoDashboard({
                   {semanaActual.dias.map((dia) => {
                     const completado = Boolean(dia.sesion);
                     const seleccionado = dia.id === diaSeleccionadoId;
+                    // El primer día pendiente del plan: el que le toca hacer ahora.
+                    const teToca = dia.id === inicial?.diaId && !completado;
                     return (
                       <button
                         key={dia.id}
                         type="button"
                         onClick={() => elegirDia(dia)}
                         aria-pressed={seleccionado}
-                        className={`hover-select flex flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-4 text-center transition-colors ${
+                        aria-label={`Día ${dia.numeroDia}${dia.nombre ? `, ${dia.nombre}` : ""}${completado ? ", completado" : teToca ? ", te toca" : ""}`}
+                        className={`hover-select relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-4 text-center transition-colors ${
                           completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"
                         } ${seleccionado ? "dia-seleccionado" : ""}`}
                       >
+                        {teToca && (
+                          <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-blue px-2 py-0.5 text-[0.6rem] font-extrabold uppercase tracking-wide text-ink shadow-[0_4px_12px_-4px_rgb(201_23_37_/_70%)]">
+                            Te toca
+                          </span>
+                        )}
                         <span className="text-sm font-extrabold">Día {dia.numeroDia}</span>
                         {dia.nombre && <span className="truncate text-[0.65rem] opacity-80">{dia.nombre}</span>}
                       </button>
@@ -247,6 +255,7 @@ export function EntrenamientoDashboard({
                     diaId={diaSeleccionado.id}
                     plan={diaSeleccionado.bloques}
                     ultimosRegistros={ultimosRegistros}
+                    ultimosBloques={plan.ultimosBloques}
                   />
                 )}
               </motion.div>

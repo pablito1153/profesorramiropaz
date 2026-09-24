@@ -29,7 +29,7 @@ export default async function NutricionPage() {
         </h1>
         {/* En un solo renglón también en celulares chicos: el tamaño baja con el ancho en vez de partir la frase. */}
         <p className="whitespace-nowrap text-[clamp(0.8125rem,3.6vw,1rem)] text-body">
-          Índice de masa corporal y recetas para tus días.
+          Recetas, nutrientes, tips y tu IMC.
         </p>
       </header>
 

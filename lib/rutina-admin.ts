@@ -9,6 +9,7 @@ import type {
   SesionRegistrada,
 } from "./rutinas";
 import type { TipoMedida, UnidadTiempo } from "./repeticiones";
+import { mejorPeso, pesoDeFila, recordsPorSesion } from "./progreso";
 import {
   COLUMNAS_SESION_BLOQUES,
   mapearSesionBloque,
@@ -755,7 +756,9 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
     .select(
       `dia_id, comentario, created_at, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones)), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`,
     )
-    .eq("alumno_id", alumnoId));
+    .eq("alumno_id", alumnoId)
+    // De la más vieja a la más nueva: el orden que necesitan los récords.
+    .order("created_at", { ascending: true }));
 
   type Row = {
     dia_id: string;
@@ -772,7 +775,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
       sin_peso: boolean;
       al_fallo: boolean;
       ejercicios: { nombre: string } | { nombre: string }[] | null;
-      sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
+      sesion_series: { numero_serie: number; peso: number | string | null; repeticiones: number }[] | null;
     }[];
     sesion_bloques: FilaSesionBloque[] | null;
   };
@@ -798,15 +801,21 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
           series: (se.sesion_series ?? [])
             .map((ss) => ({
               numeroSerie: ss.numero_serie,
-              peso: Number(ss.peso),
+              peso: pesoDeFila(ss.peso),
               repeticiones: ss.repeticiones,
             }))
             .sort((a, b) => a.numeroSerie - b.numeroSerie),
         };
       }),
       bloques: (row.sesion_bloques ?? []).map(mapearSesionBloque).sort((a, b) => a.orden - b.orden),
+      records: [],
     };
   }
+
+  const records = recordsPorSesion(
+    Object.entries(porDia).map(([clave, sesion]) => ({ clave, ejercicios: sesion.ejercicios })),
+  );
+  for (const [clave, ids] of records) porDia[clave].records = [...ids];
 
   return porDia;
 }
@@ -1015,7 +1024,7 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
       sin_peso: boolean;
       al_fallo: boolean;
       ejercicios: { nombre: string } | { nombre: string }[] | null;
-      sesion_series: { numero_serie: number; peso: number; repeticiones: number }[] | null;
+      sesion_series: { numero_serie: number; peso: number | string | null; repeticiones: number }[] | null;
     }[];
   };
 
@@ -1025,13 +1034,13 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
     const fecha = fechaISODesdeTimestamp(row.created_at);
     for (const se of row.sesion_ejercicios ?? []) {
       const series = (se.sesion_series ?? [])
-        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: Number(ss.peso), repeticiones: ss.repeticiones }))
+        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: pesoDeFila(ss.peso), repeticiones: ss.repeticiones }))
         .sort((a, b) => a.numeroSerie - b.numeroSerie);
       if (series.length === 0) continue;
 
       const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
       const nombre = ejercicio?.nombre ?? "Ejercicio";
-      const maxSerie = Math.max(...series.map((s) => s.peso));
+      const maxSerie = mejorPeso(series);
 
       const entrada = porEjercicio.get(se.ejercicio_id);
       if (entrada) {
@@ -1044,7 +1053,7 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
           sinPeso: se.sin_peso,
           alFallo: se.al_fallo,
         });
-        entrada.mejorPeso = Math.max(entrada.mejorPeso, maxSerie);
+        if (maxSerie !== null) entrada.mejorPeso = Math.max(entrada.mejorPeso ?? 0, maxSerie);
       } else {
         porEjercicio.set(se.ejercicio_id, {
           ejercicioId: se.ejercicio_id,

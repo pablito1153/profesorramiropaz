@@ -45,7 +45,8 @@ export function SliderEsfuerzo({
   onChange,
 }: {
   id: string;
-  valor: number;
+  /** null = sin marcar: la barra se ve sin bolita hasta el primer toque. */
+  valor: number | null;
   onChange: (valor: number) => void;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -75,12 +76,14 @@ export function SliderEsfuerzo({
   }
 
   function alTeclear(e: React.KeyboardEvent) {
+    // Sin marcar, la primera flecha arranca desde el medio.
+    const actual = valor ?? VALOR_MEDIO;
     if (e.key === "ArrowRight" || e.key === "ArrowUp") {
       e.preventDefault();
-      onChange(Math.min(VALOR_MAXIMO, valor + 1));
+      onChange(valor === null ? VALOR_MEDIO : Math.min(VALOR_MAXIMO, actual + 1));
     } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
       e.preventDefault();
-      onChange(Math.max(VALOR_MINIMO, valor - 1));
+      onChange(valor === null ? VALOR_MEDIO : Math.max(VALOR_MINIMO, actual - 1));
     } else if (e.key === "Home") {
       e.preventDefault();
       onChange(VALOR_MINIMO);
@@ -90,7 +93,7 @@ export function SliderEsfuerzo({
     }
   }
 
-  const posicion = posicionDesdeValor(valor);
+  const posicion = posicionDesdeValor(valor ?? VALOR_MEDIO);
 
   return (
     <div
@@ -112,8 +115,8 @@ export function SliderEsfuerzo({
         tabIndex={0}
         aria-valuemin={VALOR_MINIMO}
         aria-valuemax={VALOR_MAXIMO}
-        aria-valuenow={valor}
-        aria-valuetext={`${valor}, ${DESCRIPCION_RPE[valor]}`}
+        aria-valuenow={valor ?? undefined}
+        aria-valuetext={valor === null ? "Sin marcar" : `${valor}, ${DESCRIPCION_RPE[valor]}`}
         aria-label="Esfuerzo percibido"
         onKeyDown={alTeclear}
         // `cqw` mide el ancho del track (el contenedor de consulta de arriba),
@@ -122,7 +125,7 @@ export function SliderEsfuerzo({
         style={{ transform: `translate3d(calc(${posicion}cqw - 50%), -50%, 0)` }}
         // Borde oscuro para despegarla de la barra blanca y un halo del mismo
         // azul, que crece mientras se arrastra.
-        className={`absolute left-0 top-1/2 h-6 w-6 rounded-full border-[3px] border-surface bg-[#096efe] outline-none focus-visible:ring-2 focus-visible:ring-[#096efe] focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+        className={`absolute left-0 top-1/2 h-6 w-6 rounded-full border-[3px] border-surface bg-[#096efe] outline-none ${valor === null ? "opacity-0 focus-visible:opacity-60" : ""} focus-visible:ring-2 focus-visible:ring-[#096efe] focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
           arrastrando
             ? "shadow-[0_0_0_7px_rgb(9_110_254_/_30%)]"
             : "shadow-[0_0_0_4px_rgb(9_110_254_/_22%)] transition-[transform,box-shadow] duration-150"

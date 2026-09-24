@@ -14,53 +14,13 @@ import {
   type Cronometro,
 } from "@/lib/cronometro";
 import { vibrar } from "@/lib/haptics";
-import { sonarAlarma } from "@/lib/alarma";
+import { sonarAlarma } from "@/lib/sonido";
+import { useWakeLock } from "@/hooks/useWakeLock";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 const MS_ENTRE_TICKS = 200;
 const RADIO = 52;
 const PERIMETRO = 2 * Math.PI * RADIO;
-
-/**
- * Mantiene la pantalla encendida mientras el cronómetro corre. Una serie de
- * plancha de dos minutos apaga la pantalla sola a la mitad, y con la pantalla
- * apagada el aviso del final no llega: el navegador congela los timers.
- *
- * Es puro extra — donde la API no existe (iOS viejo, Firefox) no pasa nada, la
- * cuenta sigue siendo correcta igual porque se mide contra `Date.now()`. El
- * lock también se suelta solo al cambiar de app, así que se vuelve a pedir al
- * volver a primer plano.
- */
-function useMantenerPantallaEncendida(activo: boolean) {
-  useEffect(() => {
-    if (!activo || typeof navigator === "undefined" || !navigator.wakeLock) return;
-
-    let vigente: WakeLockSentinel | null = null;
-    let cancelado = false;
-
-    async function pedir() {
-      try {
-        const lock = await navigator.wakeLock.request("screen");
-        if (cancelado) void lock.release();
-        else vigente = lock;
-      } catch {
-        // Denegado o no disponible: el cronómetro funciona igual.
-      }
-    }
-
-    function alVolver() {
-      if (document.visibilityState === "visible") void pedir();
-    }
-
-    void pedir();
-    document.addEventListener("visibilitychange", alVolver);
-    return () => {
-      cancelado = true;
-      document.removeEventListener("visibilitychange", alVolver);
-      vigente?.release().catch(() => {});
-    };
-  }, [activo]);
-}
 
 /**
  * El cronómetro de una serie por tiempo, en un modal.
@@ -102,7 +62,8 @@ export function ModalCronometro({
   const terminado = restante === 0;
   const corriendo = cronometro.arranqueMs !== null && !terminado;
 
-  useMantenerPantallaEncendida(corriendo);
+  // Una plancha de dos minutos apaga la pantalla sola a la mitad y el aviso del final no llegaría.
+  useWakeLock(corriendo);
 
   // El intervalo sólo redibuja: el número que se muestra sale siempre de
   // comparar contra `Date.now()`, nunca de sumar ticks. Por eso un tick que no

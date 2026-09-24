@@ -1,0 +1,166 @@
+/**
+ * Progreso del alumno a partir de lo que registró: mejores marcas, récords
+ * logrados en cada sesión y el resumen de un día. Módulo puro (sin React ni
+ * Supabase): lo usan la pantalla de entrenamiento, el día completado y el
+ * historial, y es lo que tiene tests.
+ *
+ * Desde el 2026-09-24 un kilo vacío es `null` ("no cargado"), no 0: ver la
+ * migración `20260924180000_peso_serie_opcional.sql`. Todo acá ignora los
+ * `null` en vez de tratarlos como cero, para que un kilo sin cargar no
+ * aparezca como un peso levantado.
+ */
+
+export type SerieConPeso = { numeroSerie: number; peso: number | null; repeticiones: number };
+
+/** El peso que viene de la base (numeric → string en PostgREST) o de un input. Vacío o inválido es `null`. */
+export function pesoDeFila(valor: unknown): number | null {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const n = Number(valor);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** El peso más alto cargado en estas series, o `null` si no cargó ninguno (o sólo ceros). */
+export function mejorPeso(series: SerieConPeso[]): number | null {
+  const pesos = series.map((s) => s.peso).filter((p): p is number => p !== null && p > 0);
+  return pesos.length > 0 ? Math.max(...pesos) : null;
+}
+
+/** "62,5 kg", o "—" si no hay peso cargado. */
+export function formatearPeso(peso: number | null): string {
+  if (peso === null) return "—";
+  return `${String(peso).replace(".", ",")} kg`;
+}
+
+type EjercicioDeSesion = { ejercicioId: string; series: SerieConPeso[] };
+type SesionParaRecords<K> = { clave: K; ejercicios: EjercicioDeSesion[] };
+
+/**
+ * Qué ejercicios fueron récord personal en cada sesión. `sesiones` tiene que
+ * venir ordenada de la más vieja a la más nueva. Es récord cuando el mejor
+ * peso de ese día supera al mejor peso de TODAS las sesiones anteriores de
+ * ese ejercicio. La primera vez que se hace un ejercicio no cuenta: si no,
+ * cada alumno nuevo tendría todo lleno de "récords".
+ */
+export function recordsPorSesion<K>(sesiones: SesionParaRecords<K>[]): Map<K, Set<string>> {
+  const mejorHastaAhora = new Map<string, number>();
+  const records = new Map<K, Set<string>>();
+
+  for (const sesion of sesiones) {
+    const delDia = new Set<string>();
+    // Primero se decide con el mejor ANTERIOR y recién después se actualiza,
+    // así dos filas del mismo ejercicio en una sesión no se comparan entre sí.
+    const mejoresDelDia = new Map<string, number>();
+    for (const ejercicio of sesion.ejercicios) {
+      const mejor = mejorPeso(ejercicio.series);
+      if (mejor === null) continue;
+      mejoresDelDia.set(ejercicio.ejercicioId, Math.max(mejor, mejoresDelDia.get(ejercicio.ejercicioId) ?? 0));
+    }
+    for (const [ejercicioId, mejor] of mejoresDelDia) {
+      const anterior = mejorHastaAhora.get(ejercicioId);
+      if (anterior !== undefined && mejor > anterior) delDia.add(ejercicioId);
+      mejorHastaAhora.set(ejercicioId, Math.max(mejor, anterior ?? 0));
+    }
+    records.set(sesion.clave, delDia);
+  }
+
+  return records;
+}
+
+type EjercicioParaResumen = EjercicioDeSesion & {
+  nombre: string;
+  rpe: number | null;
+  /** Por tiempo, las "repeticiones" son segundos: no suman al volumen. */
+  tipoMedida: "repeticiones" | "tiempo";
+};
+
+export type ResumenSesion = {
+  series: number;
+  ejercicios: number;
+  /** Suma de kilos × repeticiones de las series con peso cargado. 0 si no cargó ningún kilo. */
+  volumenKg: number;
+  /** Cuántas series tienen el peso cargado (para no mostrar un volumen engañoso). */
+  seriesConPeso: number;
+  /** Nombres de los ejercicios que fueron récord ese día. */
+  records: string[];
+  /** Promedio de los esfuerzos que el alumno SÍ marcó, redondeado a 1 decimal; null si no marcó ninguno. */
+  rpePromedio: number | null;
+};
+
+export function resumenSesion(ejercicios: EjercicioParaResumen[], records: Set<string>): ResumenSesion {
+  let series = 0;
+  let seriesConPeso = 0;
+  let volumenKg = 0;
+  for (const ejercicio of ejercicios) {
+    for (const serie of ejercicio.series) {
+      series += 1;
+      if (serie.peso !== null && serie.peso > 0) {
+        seriesConPeso += 1;
+        if (ejercicio.tipoMedida === "repeticiones") volumenKg += serie.peso * serie.repeticiones;
+      }
+    }
+  }
+
+  const rpes = ejercicios.map((e) => e.rpe).filter((r): r is number => r !== null);
+  const nombresRecord = [...new Set(ejercicios.filter((e) => records.has(e.ejercicioId)).map((e) => e.nombre))];
+
+  return {
+    series,
+    ejercicios: ejercicios.length,
+    volumenKg: Math.round(volumenKg),
+    seriesConPeso,
+    records: nombresRecord,
+    rpePromedio: rpes.length > 0 ? Math.round((rpes.reduce((a, b) => a + b, 0) / rpes.length) * 10) / 10 : null,
+  };
+}
+
+/** "1.250 kg", con separador de miles. */
+export function formatearVolumen(kg: number): string {
+  return `${kg.toLocaleString("es-AR")} kg`;
+}
+
+type SesionDeHistorial = { fecha: string; series: SerieConPeso[] };
+type EjercicioDeHistorial = { ejercicioId: string; nombre: string; sesiones: SesionDeHistorial[] };
+
+export type MarcaEjercicio = {
+  ejercicioId: string;
+  nombre: string;
+  mejorPeso: number;
+  /** Primer día en que llegó a su mejor peso. */
+  fechaMejor: string;
+  /** Última vez que lo entrenó con kilos cargados, y su mejor peso ese día. */
+  ultimaFecha: string;
+  ultimoPeso: number;
+  /** Cuántas veces lo entrenó con kilos cargados. */
+  veces: number;
+};
+
+/**
+ * "Mis récords": la mejor marca de cada ejercicio en el que alguna vez cargó
+ * kilos, cuándo la logró y cómo le fue la última vez. Los ejercicios sin
+ * ningún kilo cargado no aparecen (no hay marca que mostrar). Ordenados por
+ * lo último que entrenó.
+ */
+export function marcasPorEjercicio(historial: EjercicioDeHistorial[]): MarcaEjercicio[] {
+  const marcas: MarcaEjercicio[] = [];
+  for (const ejercicio of historial) {
+    const conPeso = ejercicio.sesiones
+      .map((sesion) => ({ fecha: sesion.fecha, mejor: mejorPeso(sesion.series) }))
+      .filter((s): s is { fecha: string; mejor: number } => s.mejor !== null)
+      .sort((a, b) => a.fecha.localeCompare(b.fecha));
+    if (conPeso.length === 0) continue;
+
+    const mejor = Math.max(...conPeso.map((s) => s.mejor));
+    const primeraVezMejor = conPeso.find((s) => s.mejor === mejor)!;
+    const ultima = conPeso[conPeso.length - 1];
+    marcas.push({
+      ejercicioId: ejercicio.ejercicioId,
+      nombre: ejercicio.nombre,
+      mejorPeso: mejor,
+      fechaMejor: primeraVezMejor.fecha,
+      ultimaFecha: ultima.fecha,
+      ultimoPeso: ultima.mejor,
+      veces: conPeso.length,
+    });
+  }
+  return marcas.sort((a, b) => b.ultimaFecha.localeCompare(a.ultimaFecha) || a.nombre.localeCompare(b.nombre));
+}

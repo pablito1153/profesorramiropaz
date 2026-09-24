@@ -2,22 +2,30 @@ import { redirect } from "next/navigation";
 import { History } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { obtenerUltimoResultadoAntropometria } from "@/lib/antropometria";
-import { getCalendarioActividad } from "@/lib/rutinas";
+import { getCalendarioActividad, getHistorialEjercicios, getPeriodosArchivadosAlumno } from "@/lib/rutinas";
+import { obtenerUltimaMedicionImc } from "@/lib/nutricion-imc";
+import { marcasPorEjercicio } from "@/lib/progreso";
 import { fotosProgresoCompartidas, listarFotosProgreso } from "@/lib/fotos-progreso-server";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { CalendarioActividad } from "./CalendarioActividad";
 import { UltimaAntropometria } from "./UltimaAntropometria";
 import { FotosProgreso } from "./FotosProgreso";
+import { MisRecords } from "./MisRecords";
+import { PeriodosAnteriores } from "./PeriodosAnteriores";
+import { UltimoImc } from "./UltimoImc";
 
 export default async function HistorialPage() {
   const alumno = await getAlumnoActual();
   if (!alumno || !alumno.activo) redirect("/entrenamientos");
 
-  const [calendario, ultimaAntropometria, fotosProgreso, compartidas] = await Promise.all([
+  const [calendario, ultimaAntropometria, fotosProgreso, compartidas, historial, periodos, ultimoImc] = await Promise.all([
     getCalendarioActividad(alumno.id),
     obtenerUltimoResultadoAntropometria(alumno.id),
     listarFotosProgreso(alumno.id),
     fotosProgresoCompartidas(alumno.id),
+    getHistorialEjercicios(alumno.id),
+    getPeriodosArchivadosAlumno(alumno.id),
+    obtenerUltimaMedicionImc(),
   ]);
 
   return (
@@ -27,12 +35,15 @@ export default async function HistorialPage() {
           <History className="h-8 w-8 text-celeste-light" />
           Historial
         </h1>
-        <p className="text-body">Revisá tu actividad, tus fotos de progreso y tu última antropometría.</p>
+        <p className="text-body">Tu actividad, tus récords y cómo viene cambiando tu cuerpo.</p>
       </header>
 
       <CalendarioActividad hoyISO={calendario.hoyISO} dias={calendario.dias} />
-      <FotosProgreso fotosIniciales={fotosProgreso} compartidasInicial={compartidas} hoy={fechaISO(hoyArgentina())} />
+      <MisRecords marcas={marcasPorEjercicio(historial)} />
       <UltimaAntropometria resultado={ultimaAntropometria} />
+      <UltimoImc medicion={ultimoImc} />
+      <FotosProgreso fotosIniciales={fotosProgreso} compartidasInicial={compartidas} hoy={fechaISO(hoyArgentina())} />
+      <PeriodosAnteriores periodos={periodos} />
     </main>
   );
 }

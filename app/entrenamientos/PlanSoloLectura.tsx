@@ -9,6 +9,7 @@ import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
 import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 import { esCronometrada, etiquetaBloque } from "@/lib/bloques-cronometrados";
 import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
+import { ResumenDia } from "@/components/ResumenDia";
 
 /**
  * Vista de solo lectura del plan de un día que no es hoy (ayer o mañana,
@@ -38,6 +39,8 @@ export function PlanSoloLectura({
         <Eye className="h-3.5 w-3.5" />
         Completado, solo lectura
       </p>
+
+      {sesion && <ResumenDia sesion={sesion} acento={acento} fondo={celeste ? "bg-celeste/25" : "bg-blue/15"} />}
 
       <AcordeonBloques>
         {plan
@@ -97,7 +100,9 @@ export function PlanSoloLectura({
                                   </span>
                                 ) : (
                                   <>
-                                    <span className="text-lg font-extrabold text-ink">{s.peso}kg</span>
+                                    <span className={`text-lg font-extrabold ${s.peso === null ? "text-muted" : "text-ink"}`}>
+                                      {s.peso === null ? "Sin kg" : `${s.peso}kg`}
+                                    </span>
                                     <span className="text-xs text-muted">
                                       × {formatearValorRegistrado(s.repeticiones, previa)}
                                     </span>

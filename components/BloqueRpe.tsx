@@ -26,7 +26,8 @@ export function BloqueRpe({
 }: {
   ejercicioId: string;
   etiqueta?: string;
-  rpe: number;
+  /** null = todavía no lo marcó: no se manda nada (antes arrancaba en 5 y se guardaba igual, ver lib/progreso.ts). */
+  rpe: number | null;
   comentario: string;
   comentarioAbierto: boolean;
   onCambiarRpe: (valor: number) => void;
@@ -40,10 +41,16 @@ export function BloqueRpe({
     <>
       <div className="flex flex-col gap-3 rounded-lg bg-surface p-3.5">
         <div className="flex items-center gap-3">
-          {/* El número va en su celeste de siempre; al lado, qué significa. */}
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-cyan-400 font-display text-3xl leading-none text-night shadow-[0_8px_20px_-8px_rgb(34_211_238_/_60%)]">
-            {rpe}
-          </span>
+          {/* El número va en su celeste de siempre; al lado, qué significa. Sin marcar, un recuadro vacío. */}
+          {rpe === null ? (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border-2 border-dashed border-cyan-400/40 font-display text-3xl leading-none text-cyan-400/50">
+              ?
+            </span>
+          ) : (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-cyan-400 font-display text-3xl leading-none text-night shadow-[0_8px_20px_-8px_rgb(34_211_238_/_60%)]">
+              {rpe}
+            </span>
+          )}
           <span className="flex min-w-0 flex-1 flex-col">
             <label
               htmlFor={`rpe-${ejercicioId}`}
@@ -51,11 +58,14 @@ export function BloqueRpe({
             >
               {etiqueta}
             </label>
-            <span className="text-sm font-bold text-ink">{DESCRIPCION_RPE[rpe]}</span>
+            <span className={`text-sm font-bold ${rpe === null ? "text-muted" : "text-ink"}`}>
+              {rpe === null ? "Opcional · tocá la barra" : DESCRIPCION_RPE[rpe]}
+            </span>
           </span>
-          <CaraRpe valor={rpe} className="h-9 w-9 shrink-0" />
+          {rpe !== null && <CaraRpe valor={rpe} className="h-9 w-9 shrink-0" />}
         </div>
-        <input type="hidden" name={nombreCampoRpe ?? `rpe-${ejercicioId}`} value={rpe} />
+        {/* Sólo viaja si lo marcó: sin marcar, el servidor guarda null en vez de un 5 inventado. */}
+        {rpe !== null && <input type="hidden" name={nombreCampoRpe ?? `rpe-${ejercicioId}`} value={rpe} />}
         <div className="flex flex-col gap-1 px-1">
           <SliderEsfuerzo id={`rpe-${ejercicioId}`} valor={rpe} onChange={onCambiarRpe} />
           <div aria-hidden="true" className="flex justify-between text-[0.625rem] font-bold text-muted">

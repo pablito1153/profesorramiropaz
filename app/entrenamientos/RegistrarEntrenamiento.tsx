@@ -20,9 +20,13 @@ import { CarruselDemo } from "@/components/CarruselDemo";
 import { BloqueRpe } from "@/components/BloqueRpe";
 import { GrupoAlternado } from "./GrupoAlternado";
 import { BloqueCronometrado } from "./BloqueCronometrado";
+import { DESCANSO_MAX, DESCANSO_MIN, DESCANSO_POR_DEFECTO, TemporizadorDescanso } from "./TemporizadorDescanso";
+import { prepararSonido } from "@/lib/sonido";
 import {
   esCronometrada,
   etiquetaBloque,
+  firmaBloque,
+  type BloqueRegistrado,
   type EjecucionEnCurso,
   type ResultadoBloque,
 } from "@/lib/bloques-cronometrados";
@@ -33,11 +37,14 @@ export function RegistrarEntrenamiento({
   diaId,
   plan,
   ultimosRegistros,
+  ultimosBloques = {},
   vistaPrevia = false,
 }: {
   diaId: string;
   plan: BloquePlanificado[];
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
+  /** Último resultado de cada AMRAP/EMOM por firma, para mostrar "La última vez" (ver PlanAlumno). */
+  ultimosBloques?: Record<string, { fecha: string; bloque: BloqueRegistrado }>;
   /**
    * Modo mirador: el profe viendo desde el admin cómo le queda el día al
    * alumno. Se renderiza exactamente lo mismo (por eso el preview no se puede
@@ -89,12 +96,12 @@ export function RegistrarEntrenamiento({
     return iniciales;
   });
 
-  const [detalleEjercicio, setDetalleEjercicio] = useState<Record<string, { rpe: number; comentario: string }>>(
+  const [detalleEjercicio, setDetalleEjercicio] = useState<Record<string, { rpe: number | null; comentario: string }>>(
     () => {
-      const iniciales: Record<string, { rpe: number; comentario: string }> = {};
+      const iniciales: Record<string, { rpe: number | null; comentario: string }> = {};
       for (const bloque of plan) {
         for (const ej of bloque.ejercicios) {
-          iniciales[ej.id] = { rpe: 5, comentario: "" };
+          iniciales[ej.id] = { rpe: null, comentario: "" };
         }
       }
       return iniciales;
@@ -123,12 +130,12 @@ export function RegistrarEntrenamiento({
         delete next[bloqueId];
         return next;
       }
-      // El esfuerzo arranca en 5, como el de cada ejercicio.
+      // El esfuerzo arranca sin marcar, como el de cada ejercicio: sólo se guarda si el alumno lo elige.
       const actual: ResultadoBloque = prev[bloqueId] ?? {
         rondas: null,
         repsExtra: null,
         minutosCompletados: null,
-        rpe: 5,
+        rpe: null,
         comentario: null,
       };
       next[bloqueId] = { ...actual, ...cambios };
@@ -167,6 +174,25 @@ export function RegistrarEntrenamiento({
       ...prev,
       [clave]: { ...prev[clave], [campo]: valor },
     }));
+    // Marcar una serie como hecha arranca el descanso (no en la vista previa del profe).
+    if (campo === "completa" && valor === "1" && !vistaPrevia) {
+      prepararSonido(); // el toque habilita el audio en Safari
+      const segundos = leerDuracionDescanso();
+      setDescanso({ fin: instanteDentroDe(segundos), duracion: segundos });
+    }
+  }
+
+  // Descanso entre series en curso, o null. La duración se recuerda en el
+  // celular (preferencia del que entrena, no un dato del plan).
+  const [descanso, setDescanso] = useState<{ fin: number; duracion: number } | null>(null);
+
+  function cambiarDuracionDescanso(segundos: number) {
+    setDescanso((actual) => (actual ? { ...actual, duracion: segundos } : actual));
+    try {
+      window.localStorage.setItem(CLAVE_DURACION_DESCANSO, String(segundos));
+    } catch {
+      // Sin storage: vale para este descanso, la próxima vuelve al default.
+    }
   }
 
   function actualizarDetalle(ejercicioId: string, campo: "rpe" | "comentario", valor: number | string) {
@@ -254,6 +280,7 @@ export function RegistrarEntrenamiento({
                   bloque={bloque}
                   ejecucion={ejecuciones[bloque.id] ?? null}
                   resultado={resultadosBloque[bloque.id] ?? null}
+                  anterior={ultimosBloques[firmaBloque(bloque, bloque.ejercicios)] ?? null}
                   comentarioAbierto={comentariosAbiertos.has(bloque.id)}
                   onCambiarEjecucion={(ejecucion) => cambiarEjecucion(bloque.id, ejecucion)}
                   onGuardarResultado={(valores) => cambiarResultado(bloque.id, valores)}
@@ -291,7 +318,7 @@ export function RegistrarEntrenamiento({
 
                 const ej = corrida[0];
                 const ultimoRegistro = ultimosRegistros[ej.ejercicioId];
-                const detalle = detalleEjercicio[ej.id] ?? { rpe: 5, comentario: "" };
+                const detalle = detalleEjercicio[ej.id] ?? { rpe: null, comentario: "" };
 
                 return (
                   <fieldset
@@ -405,6 +432,18 @@ export function RegistrarEntrenamiento({
         que desplaza cualquier `fixed` (el video salía corrido a la derecha). */}
     <PortalCuerpo>
     <AnimatePresence>
+      {descanso && (
+        <TemporizadorDescanso
+          key={descanso.fin}
+          fin={descanso.fin}
+          duracion={descanso.duracion}
+          onCambiarFin={(fin) => setDescanso((actual) => (actual ? { ...actual, fin } : actual))}
+          onCambiarDuracion={cambiarDuracionDescanso}
+          onCerrar={() => setDescanso(null)}
+        />
+      )}
+    </AnimatePresence>
+    <AnimatePresence>
       {mostrarToast && (
         <SuccessToast
           titulo="¡Entrenamiento terminado!"
@@ -466,4 +505,22 @@ export function RegistrarEntrenamiento({
     </PortalCuerpo>
     </>
   );
+}
+
+const CLAVE_DURACION_DESCANSO = "entrenamiento-descanso-segundos";
+
+/** Última duración de descanso que eligió el alumno en este celular, o el default. */
+function leerDuracionDescanso(): number {
+  try {
+    const guardado = Number(window.localStorage.getItem(CLAVE_DURACION_DESCANSO));
+    if (Number.isFinite(guardado) && guardado >= DESCANSO_MIN && guardado <= DESCANSO_MAX) return guardado;
+  } catch {
+    // Storage bloqueado: default.
+  }
+  return DESCANSO_POR_DEFECTO;
+}
+
+/** El instante (ms) dentro de `segundos`. Se llama desde el manejador del toque, nunca durante el render. */
+function instanteDentroDe(segundos: number): number {
+  return Date.now() + segundos * 1000;
 }

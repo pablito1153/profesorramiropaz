@@ -31,7 +31,7 @@ function PanelEjercicio({
   ejercicio: EjercicioPlanificado;
   ultimoRegistro: UltimoRegistroEjercicio | undefined;
   valores: Record<string, ValorSerie>;
-  detalle: { rpe: number; comentario: string };
+  detalle: { rpe: number | null; comentario: string };
   comentarioAbierto: boolean;
   onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
   onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario", valor: number | string) => void;
@@ -106,7 +106,7 @@ export function SelectorEjercicioGrupo({
   grupo: EjercicioPlanificado[];
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   valores: Record<string, ValorSerie>;
-  detalleEjercicio: Record<string, { rpe: number; comentario: string }>;
+  detalleEjercicio: Record<string, { rpe: number | null; comentario: string }>;
   comentariosAbiertos: Set<string>;
   onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
   onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario", valor: number | string) => void;
@@ -171,7 +171,7 @@ export function SelectorEjercicioGrupo({
             ejercicio={ej}
             ultimoRegistro={ultimosRegistros[ej.ejercicioId]}
             valores={valores}
-            detalle={detalleEjercicio[ej.id] ?? { rpe: 5, comentario: "" }}
+            detalle={detalleEjercicio[ej.id] ?? { rpe: null, comentario: "" }}
             comentarioAbierto={comentariosAbiertos.has(ej.id)}
             onCambiarValor={onCambiarValor}
             onCambiarDetalle={onCambiarDetalle}
