@@ -91,7 +91,7 @@ export function TemporizadorDescanso({
     >
       <AnilloProgreso
         progreso={terminado ? 1 : fraccionRestante(restante, duracion * 1000)}
-        tema="coral"
+       
         tono={tonoDelReloj({ fase: terminado ? "terminado" : "corriendo", pausado: false, segundosRestantes: segundos })}
         grosor={16}
         className="h-12 w-12 shrink-0"

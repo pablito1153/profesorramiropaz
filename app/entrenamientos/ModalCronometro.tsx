@@ -200,7 +200,7 @@ export function ModalCronometro({
 
         <p className="relative max-w-[80%] text-center text-[0.6875rem] font-bold uppercase tracking-[0.18em] text-muted">{titulo}</p>
 
-        <AnilloProgreso progreso={progreso} tema="coral" tono={tono} grosor={10} className="h-56 w-56">
+        <AnilloProgreso progreso={progreso} tono={tono} grosor={10} className="h-56 w-56">
           <span className="text-[0.6875rem] font-bold uppercase tracking-[0.22em] text-muted">
             {terminado ? "Completado" : objetivoSegundos === null ? "Transcurrido" : "Restante"}
           </span>
@@ -287,7 +287,7 @@ export function ModalCronometro({
               type="button"
               onClick={alternarPausa}
               aria-label={corriendo ? "Pausar" : "Seguir"}
-              className="glow-blue flex h-[4.75rem] w-[4.75rem] items-center justify-center rounded-full bg-gradient-to-b from-[#e0303e] to-blue text-ink shadow-[inset_0_1px_0_rgb(255_255_255_/_25%)] outline-none transition-transform focus-visible:ring-2 focus-visible:ring-blue-light focus-visible:ring-offset-4 focus-visible:ring-offset-surface active:scale-95"
+              className="boton-rojo flex h-[4.75rem] w-[4.75rem] items-center justify-center rounded-full outline-none transition-transform focus-visible:ring-2 focus-visible:ring-blue-light focus-visible:ring-offset-4 focus-visible:ring-offset-surface active:scale-95"
             >
               {corriendo ? <Pause className="h-7 w-7" fill="currentColor" /> : <Play className="ml-1 h-7 w-7" fill="currentColor" />}
             </button>

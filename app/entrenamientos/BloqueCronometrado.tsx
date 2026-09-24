@@ -83,9 +83,10 @@ export function BloqueCronometrado({
     : estadoEmom(transcurrido, minutosCiclo, bloque.vueltas ?? 0).restanteTotalMs;
 
   return (
-    <div className="fondo-bloque-cronometrado flex flex-col gap-4 rounded-2xl border border-yellow-400/20 p-4 shadow-[inset_0_1px_0_rgb(255_255_255_/_5%)]">
+    <div className="fondo-bloque-cronometrado flex flex-col gap-4 rounded-2xl border border-blue-light/20 p-4 shadow-[inset_0_1px_0_rgb(255_255_255_/_5%)]">
       {/* 1. Qué es */}
       <div className="flex items-center gap-3">
+        {/* El ícono ámbar es la marca de "bloque cronometrado" de toda la app; lo demás va en el rojo del entrenamiento. */}
         <span className="glow-ambar flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-yellow-300 to-orange-500 text-night shadow-[inset_0_1px_0_rgb(255_255_255_/_45%)]">
           <Timer className="h-6 w-6" strokeWidth={2.4} />
         </span>
@@ -108,8 +109,8 @@ export function BloqueCronometrado({
         <div className="flex flex-col gap-3">
           {agruparEnCorridas(bloque.ejercicios).map((corrida, i) => (
             <div key={corrida[0].id} className="flex flex-col gap-1.5">
-              <p className="flex items-center gap-2 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.16em] text-yellow-300">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full border border-yellow-400/40 font-display text-sm tracking-normal">{i + 1}</span>
+              <p className="flex items-center gap-2 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.16em] text-blue-light">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full border border-blue-light/40 font-display text-sm tracking-normal">{i + 1}</span>
                 Minuto {i + 1}
               </p>
               <FilasEjercicios ejercicios={corrida} onAmpliarMedia={onAmpliarMedia} />
@@ -120,7 +121,7 @@ export function BloqueCronometrado({
 
       {anterior && (
         <p className="flex items-center gap-2 rounded-xl border border-white/5 bg-night/40 px-3 py-2.5 text-sm text-body">
-          <History className="h-4 w-4 shrink-0 text-yellow-300" />
+          <History className="h-4 w-4 shrink-0 text-blue-light" />
           <span>
             La última vez ({fechaCorta(anterior.fecha)}):{" "}
             <span className="font-bold text-ink">{resumenResultado(anterior.bloque)}</span>
@@ -158,7 +159,6 @@ export function BloqueCronometrado({
           <span className="rounded-full bg-night p-1">
             <AnilloProgreso
               progreso={fraccionRestante(restante, totalMinutos * 60_000)}
-              tema="ambar"
               tono={pausadoEnCurso ? "pausa" : "base"}
               grosor={24}
               className="h-8 w-8"
@@ -229,7 +229,7 @@ function FilasEjercicios({
         const demo = e.media[0];
         return (
           <li key={e.id} className="flex items-center gap-3 rounded-xl border border-white/5 bg-night/40 px-3 py-2.5">
-            <span className="min-w-12 shrink-0 rounded-lg bg-gradient-to-b from-yellow-300/20 to-orange-500/10 px-1.5 py-1 text-center font-display text-xl leading-none text-yellow-300 ring-1 ring-inset ring-yellow-400/25">
+            <span className="min-w-12 shrink-0 rounded-lg bg-gradient-to-b from-blue-light/20 to-blue/10 px-1.5 py-1 text-center font-display text-xl leading-none text-blue-light ring-1 ring-inset ring-blue-light/25">
               {prescripcion(e)}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
@@ -261,7 +261,7 @@ function FilasEjercicios({
 
 /** Botón que sigue andando adentro de un `<fieldset disabled>` (ver el comentario del componente). */
 const VARIANTES_ACCION = {
-  primaria: "boton-ambar min-h-16 rounded-full px-5 font-display text-2xl uppercase tracking-tight",
+  primaria: "boton-rojo min-h-16 rounded-full px-5 font-display text-2xl uppercase tracking-tight",
   secundaria: "rounded-full border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-bold text-body hover:border-white/20 hover:text-ink",
 };
 

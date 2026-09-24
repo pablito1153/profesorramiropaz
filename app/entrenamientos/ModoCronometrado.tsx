@@ -220,11 +220,10 @@ export function ModoCronometrado({
         <ZonaReloj tono="base">
           <AnilloProgreso
             progreso={fraccionRestante(-transcurrido, CUENTA_REGRESIVA_MS)}
-            tema="ambar"
             tono="base"
             className={TAMANO_ANILLO}
           >
-            <span className="text-[0.6875rem] font-bold uppercase tracking-[0.24em] text-yellow-300">Preparate</span>
+            <span className="text-[0.6875rem] font-bold uppercase tracking-[0.24em] text-blue-light">Preparate</span>
             <motion.span
               key={estado.cuentaRegresiva}
               initial={reducirMovimiento ? { opacity: 0 } : { opacity: 0, scale: 1.6, filter: "blur(6px)" }}
@@ -251,8 +250,7 @@ export function ModoCronometrado({
           <ZonaReloj tono={tono}>
             <AnilloProgreso
               progreso={fraccionRestante(amrap.restanteTotalMs, totalSegundos * 1000)}
-              tema="ambar"
-              tono={tono}
+                tono={tono}
               className={TAMANO_ANILLO}
             >
               <span className="text-[0.6875rem] font-bold uppercase tracking-[0.24em] text-muted">Restante</span>
@@ -270,7 +268,7 @@ export function ModoCronometrado({
                   initial={reducirMovimiento ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.9 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ duration: 0.3, ease: EASE_OUT }}
-                  className="block bg-gradient-to-b from-yellow-200 to-orange-400 bg-clip-text font-display text-6xl leading-[0.9] text-transparent"
+                  className="block bg-gradient-to-b from-[#ffd1d4] to-blue-light bg-clip-text font-display text-6xl leading-[0.9] text-transparent"
                 >
                   {ejecucion.rondas + 1}
                 </motion.span>
@@ -302,7 +300,7 @@ export function ModoCronometrado({
             <button
               type="button"
               onClick={() => sumarRonda(1)}
-              className={`boton-ambar relative flex min-h-[4.75rem] flex-1 items-center justify-center gap-2 overflow-hidden rounded-full font-display text-3xl uppercase tracking-tight transition-[transform,opacity] active:scale-[0.97] ${pausado ? "opacity-45" : ""}`}
+              className={`boton-rojo relative flex min-h-[4.75rem] flex-1 items-center justify-center gap-2 overflow-hidden rounded-full font-display text-3xl uppercase tracking-tight transition-[transform,opacity] active:scale-[0.97] ${pausado ? "opacity-45" : ""}`}
             >
               {/* Onda de confirmación en cada ronda sumada. */}
               {!reducirMovimiento && ejecucion.rondas > 0 && (
@@ -330,7 +328,7 @@ export function ModoCronometrado({
       <>
         <div className="relative flex flex-1 flex-col items-center gap-5 overflow-y-auto px-5 pb-6 pt-1 text-center">
           <div className="flex items-center gap-2">
-            <span className="rounded-full border border-yellow-400/30 bg-yellow-400/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-yellow-300">
+            <span className="rounded-full border border-blue-light/30 bg-blue/15 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-blue-light">
               Minuto <span className="tabular-nums">{emom.intervalo + 1}</span> / {emom.totalIntervalos}
             </span>
             {(bloque.vueltas ?? 1) > 1 && (
@@ -349,13 +347,12 @@ export function ModoCronometrado({
                 initial={{ opacity: 0.7, scale: 0.92 }}
                 animate={{ opacity: 0, scale: 1.3 }}
                 transition={{ duration: 1.1, ease: EASE_OUT }}
-                className="pointer-events-none absolute inset-0 rounded-full border-2 border-yellow-300"
+                className="pointer-events-none absolute inset-0 rounded-full border-2 border-blue-light"
               />
             )}
             <AnilloProgreso
               progreso={fraccionRestante(emom.restanteIntervaloMs, SEGUNDOS_POR_INTERVALO_EMOM * 1000)}
-              tema="ambar"
-              tono={tono}
+                tono={tono}
               marcas={{ total: emom.totalIntervalos, hechas: emom.intervalo }}
               className={TAMANO_ANILLO}
             >
@@ -374,7 +371,7 @@ export function ModoCronometrado({
             transition={{ duration: 0.35, ease: EASE_OUT }}
             className="flex w-full max-w-sm flex-col gap-2"
           >
-            <span className="px-1 text-left text-[0.6875rem] font-bold uppercase tracking-[0.18em] text-yellow-300">Ahora</span>
+            <span className="px-1 text-left text-[0.6875rem] font-bold uppercase tracking-[0.18em] text-blue-light">Ahora</span>
             <ListaEjercicios ejercicios={actuales} destacada />
           </motion.div>
 
@@ -401,10 +398,10 @@ export function ModoCronometrado({
       aria-label={`${titulo} · ${bloque.nombre}`}
       className="fixed inset-0 z-[80] flex flex-col overflow-hidden bg-night"
     >
-      {/* Fondo: una luz ámbar que baja desde arriba y el punteado de la app. */}
+      {/* Fondo: una luz roja que baja desde arriba y el punteado de la app. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_55%_at_50%_0%,rgb(250_204_21_/_9%),transparent_70%),radial-gradient(rgb(242_245_251_/_5%)_1px,transparent_1.2px)] bg-[length:100%_100%,22px_22px]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_55%_at_50%_0%,rgb(201_23_37_/_14%),transparent_70%),radial-gradient(rgb(242_245_251_/_5%)_1px,transparent_1.2px)] bg-[length:100%_100%,22px_22px]"
       />
 
       <header className="relative flex items-center justify-between gap-3 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
@@ -412,11 +409,12 @@ export function ModoCronometrado({
           type="button"
           onClick={onCerrar}
           aria-label={ejecucion && !mostrarResultado ? "Minimizar (el reloj sigue)" : "Cerrar"}
-          className="tarjeta-vidrio flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:text-yellow-300"
+          className="tarjeta-vidrio flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:text-blue-light"
         >
           {ejecucion && !mostrarResultado ? <ChevronDown className="h-5 w-5" /> : <X className="h-5 w-5" />}
         </button>
         <div className="flex min-w-0 flex-col items-center gap-1 text-center">
+          {/* El único toque ámbar: la marca de "bloque cronometrado", la misma que en el resto de la app. */}
           <span className="flex items-center gap-1.5 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-3 py-1 text-[0.6875rem] font-bold uppercase tracking-[0.16em] text-yellow-300">
             <Timer className="h-3.5 w-3.5" />
             {titulo}
@@ -429,7 +427,7 @@ export function ModoCronometrado({
       {pausado && !mostrarResultado && estado.fase !== "terminado" && (
         <div className="relative mb-1 flex justify-center">
           <span className="tarjeta-vidrio flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-body">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-yellow-300 motion-reduce:animate-none" />
+            <span className="h-2 w-2 animate-pulse rounded-full bg-blue-light motion-reduce:animate-none" />
             Pausado
           </span>
         </div>
@@ -452,8 +450,8 @@ const COLOR_NUMERO = {
 } as const;
 
 const COLOR_HALO = {
-  base: "bg-yellow-400/25",
-  urgente: "bg-red-500/30",
+  base: "bg-blue/30",
+  urgente: "bg-[#ff5c5c]/40",
   pausa: "bg-transparent",
   listo: "bg-emerald-500/25",
 } as const;
@@ -494,7 +492,7 @@ function primeraLinea(ejercicios: EjercicioPlanificado[]): string {
 }
 
 /**
- * Los ejercicios como filas de vidrio: la prescripción en una ficha ámbar y el
+ * Los ejercicios como filas de vidrio: la prescripción en una ficha coral y el
  * nombre al lado. `destacada` es el minuto actual de un EMOM: más grande y con
  * un borde de luz.
  */
@@ -505,11 +503,11 @@ function ListaEjercicios({ ejercicios, destacada = false }: { ejercicios: Ejerci
         <li
           key={e.id}
           className={`tarjeta-vidrio flex items-center gap-3 rounded-2xl text-left ${
-            destacada ? "border-yellow-400/35 px-4 py-4 shadow-[0_0_32px_-12px_rgb(250_204_21_/_45%)]" : "px-3.5 py-3"
+            destacada ? "border-blue-light/35 px-4 py-4 shadow-[0_0_32px_-12px_rgb(237_100_110_/_50%)]" : "px-3.5 py-3"
           }`}
         >
           <span
-            className={`shrink-0 rounded-xl bg-gradient-to-b from-yellow-300/20 to-orange-500/10 text-center font-display leading-none text-yellow-300 ring-1 ring-inset ring-yellow-400/25 ${
+            className={`shrink-0 rounded-xl bg-gradient-to-b from-blue-light/20 to-blue/10 text-center font-display leading-none text-blue-light ring-1 ring-inset ring-blue-light/25 ${
               destacada ? "min-w-[4.25rem] px-2 py-2 text-4xl" : "min-w-14 px-2 py-1.5 text-2xl"
             }`}
           >
@@ -543,7 +541,7 @@ function ControlesReloj({
         onClick={onPausa}
         className={`flex flex-[1.4] items-center justify-center gap-2 rounded-full font-bold transition-transform active:scale-[0.97] ${
           grande ? "min-h-16 text-lg" : "min-h-12"
-        } ${pausado ? "boton-ambar" : "tarjeta-vidrio text-ink"}`}
+        } ${pausado ? "boton-rojo" : "tarjeta-vidrio text-ink"}`}
       >
         {pausado ? <Play className="h-5 w-5" fill="currentColor" /> : <Pause className="h-5 w-5" fill="currentColor" />}
         {pausado ? "Seguir" : "Pausar"}
@@ -581,7 +579,7 @@ function PantallaInicio({
       <div className="flex flex-1 flex-col items-center gap-7 overflow-y-auto px-5 pb-6 pt-2">
         <div className="flex flex-col items-center text-center">
           <p className="flex items-baseline gap-2">
-            <span className="bg-gradient-to-b from-yellow-200 via-yellow-400 to-orange-500 bg-clip-text font-display text-[8.5rem] leading-[0.85] text-transparent drop-shadow-[0_8px_30px_rgb(250_204_21_/_25%)]">
+            <span className="bg-gradient-to-b from-[#ffd1d4] via-blue-light to-blue bg-clip-text font-display text-[8.5rem] leading-[0.85] text-transparent drop-shadow-[0_8px_30px_rgb(201_23_37_/_35%)]">
               {totalMinutos}
             </span>
             <span className="font-display text-4xl leading-none text-ink">min</span>
@@ -611,9 +609,9 @@ function PantallaInicio({
             {minutos.map((corrida, i) => (
               <li key={corrida[0].id} className="relative flex gap-3 pb-4 last:pb-0">
                 {i < minutos.length - 1 && (
-                  <span aria-hidden="true" className="absolute bottom-0 left-[1.0625rem] top-10 w-px bg-gradient-to-b from-yellow-400/40 to-yellow-400/5" />
+                  <span aria-hidden="true" className="absolute bottom-0 left-[1.0625rem] top-10 w-px bg-gradient-to-b from-blue-light/40 to-blue-light/5" />
                 )}
-                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-yellow-400/40 bg-night font-display text-xl leading-none text-yellow-300 shadow-[0_0_18px_-6px_rgb(250_204_21_/_60%)]">
+                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-blue-light/40 bg-night font-display text-xl leading-none text-blue-light shadow-[0_0_18px_-6px_rgb(237_100_110_/_60%)]">
                   {i + 1}
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -630,7 +628,7 @@ function PantallaInicio({
         <button
           type="button"
           onClick={onEmpezar}
-          className="boton-ambar flex min-h-[4.75rem] items-center justify-center gap-2.5 rounded-full font-display text-3xl uppercase tracking-tight transition-transform active:scale-[0.97]"
+          className="boton-rojo flex min-h-[4.75rem] items-center justify-center gap-2.5 rounded-full font-display text-3xl uppercase tracking-tight transition-transform active:scale-[0.97]"
         >
           <Play className="h-7 w-7" fill="currentColor" />
           Empezar
@@ -688,7 +686,7 @@ function PantallaResultado({
         <div className="flex flex-col items-center gap-3 text-center">
           {tiempoCumplido && (
             <ZonaReloj tono="listo">
-              <AnilloProgreso progreso={1} tema="ambar" tono="listo" grosor={14} className="h-28 w-28">
+              <AnilloProgreso progreso={1} tono="listo" grosor={14} className="h-28 w-28">
                 <Check className="h-10 w-10 text-emerald-400" strokeWidth={3} />
               </AnilloProgreso>
             </ZonaReloj>
@@ -782,7 +780,7 @@ function Contador({
           value={valor}
           onChange={(e) => onCambiar(acotar(Number(e.target.value) || 0))}
           aria-label={etiqueta}
-          className="h-16 min-w-0 flex-1 rounded-xl bg-transparent text-center font-display text-6xl text-ink outline-none [appearance:textfield] focus:ring-2 focus:ring-yellow-400/70 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="h-16 min-w-0 flex-1 rounded-xl bg-transparent text-center font-display text-6xl text-ink outline-none [appearance:textfield] focus:ring-2 focus:ring-blue-light/70 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <button
           type="button"

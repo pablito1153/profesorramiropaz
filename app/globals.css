@@ -221,20 +221,21 @@ h3 {
   }
 
   /*
-   * Relojes (AMRAP/EMOM, cronómetro de una serie). Los bloques cronometrados
-   * tienen su propio tema ámbar —el mismo amarillo que los marca en toda la
-   * app—, igual que Nutrición tiene el verde y el Historial el celeste.
+   * Relojes (AMRAP/EMOM, cronómetro de una serie): van en los rojos del
+   * entrenamiento. El ámbar queda sólo como marca chica de "bloque
+   * cronometrado" (el ícono de la tarjeta, el chip del encabezado), la misma
+   * que ya lo identifica en el resto de la app.
    */
   .glow-ambar {
     box-shadow: 0 10px 30px -10px rgb(250 204 21 / 55%);
   }
-  /* CTA del tema: degradé ámbar → naranja, con texto oscuro (contraste > 7:1). */
-  .boton-ambar {
-    background: linear-gradient(135deg, #fde047 0%, #facc15 40%, #f97316 100%);
-    color: var(--color-night);
+  /* CTA de los relojes: el crimson del entrenamiento, con volumen (degradé y filo de luz). */
+  .boton-rojo {
+    background: linear-gradient(to bottom, #e0303e, var(--color-blue));
+    color: var(--color-ink);
     box-shadow:
-      0 12px 32px -12px rgb(249 115 22 / 70%),
-      inset 0 1px 0 rgb(255 255 255 / 45%);
+      0 12px 32px -12px rgb(201 23 37 / 75%),
+      inset 0 1px 0 rgb(255 255 255 / 25%);
   }
   /* Panel de controles de abajo: vidrio sobre el fondo del reloj. */
   .panel-vidrio {
@@ -258,11 +259,11 @@ h3 {
       animation: none;
     }
   }
-  /* Tarjeta del bloque cronometrado en el día: un velo ámbar que nace arriba a la izquierda. */
+  /* Tarjeta del bloque cronometrado en el día: un velo rojo que nace arriba a la izquierda. */
   .fondo-bloque-cronometrado {
     background:
-      radial-gradient(120% 70% at 0% 0%, rgb(250 204 21 / 13%), transparent 60%),
-      radial-gradient(90% 60% at 100% 100%, rgb(249 115 22 / 8%), transparent 65%),
+      radial-gradient(120% 70% at 0% 0%, rgb(201 23 37 / 20%), transparent 60%),
+      radial-gradient(90% 60% at 100% 100%, rgb(237 100 110 / 7%), transparent 65%),
       var(--color-surface-high);
   }
 

@@ -3,27 +3,12 @@
 import { useId, useState } from "react";
 import type { TonoReloj } from "@/lib/reloj-visual";
 
-/**
- * Tema de color del anillo: `ambar` en los bloques cronometrados (AMRAP/EMOM,
- * el mismo amarillo que los marca en toda la app) y `coral` en el
- * entrenamiento de siempre (cronómetro de una serie, descanso).
- */
-export type TemaReloj = "ambar" | "coral";
-
-/** Degradé (inicio → fin) y color del brillo de cada tono. */
-const COLORES: Record<TemaReloj, Record<TonoReloj, { desde: string; hasta: string; brillo: string }>> = {
-  ambar: {
-    base: { desde: "#fde047", hasta: "#f97316", brillo: "rgb(250 204 21 / 55%)" },
-    urgente: { desde: "#ff8a80", hasta: "#e11d2e", brillo: "rgb(255 92 92 / 60%)" },
-    pausa: { desde: "#6b7686", hasta: "#3a4455", brillo: "transparent" },
-    listo: { desde: "#6ee7b7", hasta: "#059669", brillo: "rgb(16 185 129 / 55%)" },
-  },
-  coral: {
-    base: { desde: "#f59aa1", hasta: "#c91725", brillo: "rgb(237 100 110 / 55%)" },
-    urgente: { desde: "#ffb4a8", hasta: "#ff5c5c", brillo: "rgb(255 92 92 / 60%)" },
-    pausa: { desde: "#6b7686", hasta: "#3a4455", brillo: "transparent" },
-    listo: { desde: "#6ee7b7", hasta: "#059669", brillo: "rgb(16 185 129 / 55%)" },
-  },
+/** Degradé (inicio → fin) y color del brillo de cada tono: los rojos del entrenamiento. */
+const COLORES: Record<TonoReloj, { desde: string; hasta: string; brillo: string }> = {
+  base: { desde: "#f59aa1", hasta: "#c91725", brillo: "rgb(237 100 110 / 55%)" },
+  urgente: { desde: "#ffd1c9", hasta: "#ff5c5c", brillo: "rgb(255 92 92 / 70%)" },
+  pausa: { desde: "#6b7686", hasta: "#3a4455", brillo: "transparent" },
+  listo: { desde: "#6ee7b7", hasta: "#059669", brillo: "rgb(16 185 129 / 55%)" },
 };
 
 const CAJA = 200;
@@ -46,7 +31,6 @@ const CENTRO = CAJA / 2;
  */
 export function AnilloProgreso({
   progreso,
-  tema,
   tono,
   grosor = 11,
   marcas,
@@ -54,7 +38,6 @@ export function AnilloProgreso({
   children,
 }: {
   progreso: number;
-  tema: TemaReloj;
   tono: TonoReloj;
   /** Ancho del trazo en unidades de un anillo de 200. */
   grosor?: number;
@@ -65,7 +48,7 @@ export function AnilloProgreso({
   children?: React.ReactNode;
 }) {
   const id = useId().replace(/:/g, "");
-  const colores = COLORES[tema][tono];
+  const colores = COLORES[tono];
   const conMarcas = marcas !== undefined && marcas.total > 0;
   const radio = CENTRO - grosor / 2 - (conMarcas ? 14 : 4);
   const perimetro = 2 * Math.PI * radio;
