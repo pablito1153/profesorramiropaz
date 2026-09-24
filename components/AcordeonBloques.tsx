@@ -98,13 +98,19 @@ export function AcordeonBloques({ children }: { children: ReactNode }) {
 export function BloqueDesplegable({
   id,
   nombre,
+  detalle,
   acento = "text-blue-light",
+  fondoIcono = "bg-blue/20",
   style,
   children,
 }: {
   id: string;
   nombre: string;
+  /** Línea chica debajo del nombre, ej. "4 ejercicios". */
+  detalle?: string;
+  /** Color del ícono del bloque (clase de texto) y del recuadro que lo envuelve (clase de fondo). */
   acento?: string;
+  fondoIcono?: string;
   style?: CSSProperties;
   children: ReactNode;
 }) {
@@ -129,7 +135,7 @@ export function BloqueDesplegable({
   );
 
   return (
-    <section className="overflow-hidden rounded-lg bg-surface p-3" style={style}>
+    <section className="overflow-hidden rounded-lg border border-surface-high/70 bg-surface p-3" style={style}>
       <div
         ref={guardarEncabezado}
         id={encabezadoId}
@@ -145,20 +151,24 @@ export function BloqueDesplegable({
           evento.preventDefault();
           alternar(evento.currentTarget);
         }}
-        className="flex cursor-pointer items-center justify-between gap-2 rounded-sm px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+        className="group flex cursor-pointer items-center justify-between gap-3 rounded-md p-1 outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
       >
-        <span className="flex items-center gap-2">
-          <IconoBloque
-            nombre={nombre}
-            className={`h-8 w-8 shrink-0 transition-[transform,opacity] duration-200 ${acento} ${
-              abierto ? "scale-90 opacity-70" : ""
+        <span className="flex min-w-0 items-center gap-3">
+          <span
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-md transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${fondoIcono} ${
+              abierto ? "scale-95" : "group-hover:scale-105"
             }`}
-          />
-          <h3 className="text-xs font-bold uppercase tracking-wide text-body">{nombre}</h3>
+          >
+            <IconoBloque nombre={nombre} className={`h-7 w-7 shrink-0 ${acento}`} />
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <h3 className="truncate font-display text-2xl uppercase leading-[0.95] tracking-tight text-ink">{nombre}</h3>
+            {detalle && <span className="mt-0.5 text-xs font-semibold text-muted">{detalle}</span>}
+          </span>
         </span>
-        <ChevronDown
-          className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${abierto ? "rotate-180" : ""}`}
-        />
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high/80 text-muted transition-colors group-hover:text-ink">
+          <ChevronDown className={`h-5 w-5 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`} />
+        </span>
       </div>
 
       {abierto && (

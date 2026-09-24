@@ -3,15 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useActionState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, Dumbbell, History, Loader2, X } from "lucide-react";
+import { AlertCircle, Dumbbell, Loader2, MessageCircleHeart, X } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
 import { borrarBorradorSesion, guardarBorradorSesion, leerBorradorSesion } from "@/lib/borrador-sesion";
-import { aSegundos, formatearObjetivo, partirTiempo, repeticionesDeLaSerie } from "@/lib/repeticiones";
+import { aSegundos, partirTiempo, repeticionesDeLaSerie } from "@/lib/repeticiones";
 import { type ValorSerie } from "./CampoCargaSerie";
 import { TablaSeriesEjercicio } from "./TablaSeriesEjercicio";
-import { claseTamanioNombre } from "@/lib/texto";
-import { fechaCorta } from "@/lib/fecha";
 import { agruparEnCorridas } from "@/lib/agrupamiento";
 import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
@@ -20,6 +18,7 @@ import { SuccessToast } from "@/components/SuccessToast";
 import { CarruselDemo } from "@/components/CarruselDemo";
 import { BloqueRpe } from "@/components/BloqueRpe";
 import { GrupoAlternado } from "./GrupoAlternado";
+import { EncabezadoEjercicio } from "./EncabezadoEjercicio";
 import { guardarSesionAction, type GuardarSesionState } from "./actions";
 
 export function RegistrarEntrenamiento({
@@ -199,6 +198,7 @@ export function RegistrarEntrenamiento({
               key={bloque.id}
               id={bloque.id}
               nombre={bloque.nombre}
+              detalle={`${bloque.ejercicios.length} ${bloque.ejercicios.length === 1 ? "ejercicio" : "ejercicios"}`}
               style={estiloGradienteTarjeta(indice, bloques.length)}
             >
               {agruparEnCorridas(bloque.ejercicios).map((corrida) => {
@@ -227,7 +227,10 @@ export function RegistrarEntrenamiento({
                 const detalle = detalleEjercicio[ej.id] ?? { rpe: 5, comentario: "" };
 
                 return (
-                  <fieldset key={ej.id} className="flex flex-col gap-3 rounded-md bg-surface-high p-4">
+                  <fieldset
+                    key={ej.id}
+                    className="flex flex-col gap-4 rounded-lg border border-ink/5 bg-surface-high p-4 shadow-[inset_0_1px_0_rgb(255_255_255_/_4%)]"
+                  >
                     <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
                     <input type="hidden" name={`porLado-${ej.id}`} value={ej.porLado ? "1" : "0"} />
                     <input type="hidden" name={`tipoMedida-${ej.id}`} value={ej.tipoMedida} />
@@ -238,24 +241,14 @@ export function RegistrarEntrenamiento({
                     <input type="hidden" name={`alFallo-${ej.id}`} value={ej.alFallo ? "1" : "0"} />
                     <input type="hidden" name={`sinPeso-${ej.id}`} value={ej.sinPeso ? "1" : "0"} />
 
-                    {/* 1. Nombre + observaciones del profesor. Div normal, no <legend>: un
-                        <legend> se posiciona por fuera del flujo normal del fieldset (se
-                        "monta" sobre su borde), así que ignora el fondo redondeado y el
-                        texto que envuelve a dos líneas termina mitad adentro/mitad afuera
-                        de bg-surface-high. Un <legend> chico y oculto alcanza para la
+                    {/* 1. Nombre, objetivo, última vez y observaciones del profe. Div
+                        normal, no <legend>: un <legend> se posiciona por fuera del flujo
+                        normal del fieldset (se "monta" sobre su borde), así que ignora el
+                        fondo redondeado y el texto que envuelve a dos líneas termina mitad
+                        adentro/mitad afuera. Un <legend> chico y oculto alcanza para la
                         accesibilidad del fieldset (nombre del grupo). */}
                     <legend className="sr-only">{ej.nombre}</legend>
-                    <div className="flex items-start justify-between gap-2 px-1 font-bold text-ink">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
-                        <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
-                      </span>
-                      {ej.observaciones && (
-                        <span className="max-w-[65%] text-right text-xs font-normal italic text-emerald-500">
-                          {ej.observaciones}
-                        </span>
-                      )}
-                    </div>
+                    <EncabezadoEjercicio ejercicio={ej} ultimoRegistro={ultimoRegistro} />
 
                     {/* 2. Vista previa del video/foto de demostración */}
                     <CarruselDemo
@@ -267,33 +260,13 @@ export function RegistrarEntrenamiento({
                       }}
                     />
 
-                    {/* 3. Series: tabla con serie, repeticiones, kg de la última vez (referencia) y kg de hoy (editable) */}
-                    <div className="flex flex-col gap-2">
-                      <span className="flex items-center gap-1.5 px-1 text-xs font-normal uppercase tracking-wide text-muted">
-                        <span className="text-yellow-400">
-                          Objetivo:{" "}
-                          {formatearObjetivo(ej.series, ej.repeticiones, {
-                            porLado: ej.porLado,
-                            tipoMedida: ej.tipoMedida,
-                            unidadTiempo: ej.unidadTiempo,
-                            alFallo: ej.alFallo,
-                          })}
-                        </span>
-                        {ultimoRegistro && (
-                          <>
-                            <span className="text-surface-high">·</span>
-                            <History className="h-3 w-3 text-blue-light" />
-                            Última vez: {fechaCorta(ultimoRegistro.fecha)}
-                          </>
-                        )}
-                      </span>
-                      <TablaSeriesEjercicio
-                        ejercicio={ej}
-                        valores={valores}
-                        ultimoRegistro={ultimoRegistro}
-                        onCambiarValor={actualizarValor}
-                      />
-                    </div>
+                    {/* 3. Series: una fila por serie, con lo hecho, los kg de la última vez (referencia) y los de hoy */}
+                    <TablaSeriesEjercicio
+                      ejercicio={ej}
+                      valores={valores}
+                      ultimoRegistro={ultimoRegistro}
+                      onCambiarValor={actualizarValor}
+                    />
 
                     {/* 4. RPE y 5. Comentarios del alumno para este ejercicio */}
                     <BloqueRpe
@@ -312,8 +285,12 @@ export function RegistrarEntrenamiento({
           ))}
       </AcordeonBloques>
 
-      <div className="flex flex-col gap-2 rounded-lg border border-surface-high bg-transparent p-4">
-        <label htmlFor="comentarioSesion" className="text-xs font-bold uppercase tracking-wide text-muted">
+      <div className="flex flex-col gap-2.5 rounded-lg border border-surface-high bg-surface p-4">
+        <label
+          htmlFor="comentarioSesion"
+          className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted"
+        >
+          <MessageCircleHeart className="h-4 w-4 text-blue-light" />
           ¿Cómo te sentiste hoy?
         </label>
         <textarea

@@ -45,7 +45,7 @@ export function GrupoAlternado({
   const vueltas = cantidadDeVueltas(grupo);
 
   return (
-    <fieldset className="flex flex-col gap-3 rounded-md border border-blue-light/40 bg-surface-high p-4">
+    <fieldset className="flex flex-col gap-3 rounded-lg border border-blue-light/40 bg-surface-high p-4 shadow-[inset_0_1px_0_rgb(255_255_255_/_4%)]">
       <legend className="sr-only">{nombreDeGrupo(grupo.length)}: {grupo.map((e) => e.nombre).join(", ")}</legend>
 
       {grupo.map((ej) => (

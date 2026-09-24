@@ -33,19 +33,30 @@ export function BloqueRpe({
 }) {
   return (
     <>
-      <div className="flex flex-col gap-3 px-1">
-        <label
-          htmlFor={`rpe-${ejercicioId}`}
-          className="text-center text-xs font-bold uppercase tracking-wide text-muted"
-        >
-          {etiqueta}
-        </label>
+      <div className="flex flex-col gap-3 rounded-lg bg-surface p-3.5">
+        <div className="flex items-center gap-3">
+          {/* El número va en su celeste de siempre; al lado, qué significa. */}
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-cyan-400 font-display text-3xl leading-none text-night shadow-[0_8px_20px_-8px_rgb(34_211_238_/_60%)]">
+            {rpe}
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <label
+              htmlFor={`rpe-${ejercicioId}`}
+              className="text-[0.6875rem] font-bold uppercase tracking-wide text-muted"
+            >
+              {etiqueta}
+            </label>
+            <span className="text-sm font-bold text-ink">{DESCRIPCION_RPE[rpe]}</span>
+          </span>
+          <CaraRpe valor={rpe} className="h-9 w-9 shrink-0" />
+        </div>
         <input type="hidden" name={`rpe-${ejercicioId}`} value={rpe} />
-        <SliderEsfuerzo id={`rpe-${ejercicioId}`} valor={rpe} onChange={onCambiarRpe} />
-        <div className="grid grid-cols-3 items-center">
-          <span className="w-fit rounded-md bg-cyan-400 px-3 py-1 text-2xl font-extrabold text-night">{rpe}</span>
-          <span className="text-center text-sm text-muted">{DESCRIPCION_RPE[rpe]}</span>
-          <CaraRpe valor={rpe} className="h-9 w-9 shrink-0 justify-self-end" />
+        <div className="flex flex-col gap-1 px-1">
+          <SliderEsfuerzo id={`rpe-${ejercicioId}`} valor={rpe} onChange={onCambiarRpe} />
+          <div aria-hidden="true" className="flex justify-between text-[0.625rem] font-bold text-muted">
+            <span>1 · Muy fácil</span>
+            <span>10 · Máximo</span>
+          </div>
         </div>
       </div>
 
@@ -53,7 +64,7 @@ export function BloqueRpe({
         <button
           type="button"
           onClick={onToggleComentario}
-          className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:text-ink"
+          className="flex w-fit items-center gap-1.5 rounded-full border border-blue-light/30 px-3 py-1.5 text-xs font-bold text-blue-light transition-colors hover:border-blue-light hover:bg-blue-light/10"
         >
           <MessageSquare className="h-3.5 w-3.5" />
           {comentarioAbierto ? "Ocultar comentario" : comentario ? "Editar comentario" : "Dejar comentario"}
@@ -68,7 +79,7 @@ export function BloqueRpe({
           placeholder="¿Te costó particularmente? ¿Algún dolor o incomodidad?"
           rows={2}
           hidden={!comentarioAbierto}
-          className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+          className="hover-field w-full rounded-lg bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
         />
       </div>
     </>

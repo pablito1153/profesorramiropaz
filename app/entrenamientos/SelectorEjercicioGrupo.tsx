@@ -1,15 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Dumbbell, History } from "lucide-react";
 import type { EjercicioPlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
-import { fechaCorta } from "@/lib/fecha";
-import { formatearObjetivo } from "@/lib/repeticiones";
-import { claseTamanioNombre } from "@/lib/texto";
 import { CarruselDemo } from "@/components/CarruselDemo";
 import { BloqueRpe } from "@/components/BloqueRpe";
 import { type ValorSerie } from "./CampoCargaSerie";
 import { TablaSeriesEjercicio } from "./TablaSeriesEjercicio";
+import { EncabezadoEjercicio } from "./EncabezadoEjercicio";
 
 /**
  * Todo lo de UN ejercicio del grupo: la franja de presentación (nombre,
@@ -43,37 +40,8 @@ function PanelEjercicio({
 }) {
   return (
     <>
-      <div className="flex flex-col gap-2 rounded-md bg-surface p-3">
-        <div className="flex items-start justify-between gap-2 font-bold text-ink">
-          <span className="flex min-w-0 items-center gap-2">
-            <Dumbbell className="h-4 w-4 shrink-0 text-blue-light" />
-            <span className={claseTamanioNombre(ejercicio.nombre)}>{ejercicio.nombre}</span>
-          </span>
-          {ejercicio.observaciones && (
-            <span className="max-w-[65%] text-right text-xs font-normal italic text-emerald-500">
-              {ejercicio.observaciones}
-            </span>
-          )}
-        </div>
-
-        <span className="flex items-center gap-1.5 text-xs font-normal uppercase tracking-wide text-muted">
-          <span className="text-yellow-400">
-            Objetivo:{" "}
-            {formatearObjetivo(ejercicio.series, ejercicio.repeticiones, {
-              porLado: ejercicio.porLado,
-              tipoMedida: ejercicio.tipoMedida,
-              unidadTiempo: ejercicio.unidadTiempo,
-              alFallo: ejercicio.alFallo,
-            })}
-          </span>
-          {ultimoRegistro && (
-            <>
-              <span className="text-surface-high">·</span>
-              <History className="h-3 w-3 text-blue-light" />
-              Última vez: {fechaCorta(ultimoRegistro.fecha)}
-            </>
-          )}
-        </span>
+      <div className="flex flex-col gap-3 rounded-lg bg-surface p-3">
+        <EncabezadoEjercicio ejercicio={ejercicio} ultimoRegistro={ultimoRegistro} />
 
         <CarruselDemo
           media={ejercicio.media}
@@ -93,7 +61,7 @@ function PanelEjercicio({
       {/* La etiqueta no lleva el nombre del ejercicio (a diferencia de cuando
           los RPE del grupo se apilaban al pie): adentro de la pestaña no hay
           con quién confundirlo, el nombre está tres bloques más arriba. */}
-      <div className="flex flex-col gap-3 border-t border-surface pt-3">
+      <div className="flex flex-col gap-3">
         <BloqueRpe
           ejercicioId={ejercicio.id}
           rpe={detalle.rpe}

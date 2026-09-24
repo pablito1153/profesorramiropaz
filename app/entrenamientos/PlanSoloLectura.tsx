@@ -45,7 +45,9 @@ export function PlanSoloLectura({
               key={bloque.id}
               id={bloque.id}
               nombre={bloque.nombre}
+              detalle={`${bloque.ejercicios.length} ${bloque.ejercicios.length === 1 ? "ejercicio" : "ejercicios"}`}
               acento={acento}
+              fondoIcono={celeste ? "bg-celeste/25" : "bg-blue/20"}
               style={estiloGradienteTarjeta(indice, bloques.length, celeste ? RGB_CELESTE : undefined)}
             >
               {agruparEnCorridas(bloque.ejercicios).map((corrida) => {
