@@ -285,7 +285,7 @@ export function RegistrarEntrenamiento({
           ))}
       </AcordeonBloques>
 
-      <div className="flex flex-col gap-2.5 rounded-lg border border-surface-high bg-surface p-4">
+      <div className="flex flex-col gap-2.5 rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_0%_0%,rgb(201_23_37_/_18%),transparent_55%)] p-4">
         <label
           htmlFor="comentarioSesion"
           className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted"

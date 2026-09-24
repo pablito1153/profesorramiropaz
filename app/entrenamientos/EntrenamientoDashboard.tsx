@@ -147,7 +147,8 @@ export function EntrenamientoDashboard({
                   transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionSemana * -18}px, 0, 0)`,
                 }}
                 transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
-                className="flex flex-col gap-3 rounded-lg border border-surface-high bg-transparent p-4"
+                // Brillo rojo de marca desde la esquina, el mismo recurso que las tarjetas de Nutrición.
+                className="flex flex-col gap-3 rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_0%_0%,rgb(201_23_37_/_22%),transparent_55%)] p-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <button
@@ -205,12 +206,13 @@ export function EntrenamientoDashboard({
             </AnimatePresence>
           )}
 
-          <section className="rounded-lg border border-surface-high bg-transparent p-5 text-center">
-            <p className="text-2xl font-bold text-blue-light">
+          {/* Brillo centrado arriba y el número en Bebas grande, como las cifras de los carruseles. */}
+          <section className="rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_50%_0%,rgb(201_23_37_/_24%),transparent_60%)] p-5 text-center">
+            <p className="font-display text-5xl leading-none tracking-tight text-blue-light">
               {sesionesEsteMes}
               {metaEsteMes !== null && <span className="text-muted">/{metaEsteMes}</span>}
             </p>
-            <p className="text-sm text-muted">Entrenamientos completados este mes</p>
+            <p className="mt-1.5 text-sm text-muted">Entrenamientos completados este mes</p>
           </section>
 
           {/* Ni la semana pasada ni la futura bloquean: cualquier día del período
