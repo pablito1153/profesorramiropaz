@@ -9,19 +9,24 @@ import {
   estadoAmrap,
   estadoEmom,
   etiquetaBloque,
+  filaResultado,
   firmaBloque,
   formatearReloj,
   formatearResultadoAmrap,
   formatearResultadoEmom,
   iniciarReloj,
+  leerResultadosBloques,
+  mapearSesionBloque,
   minutosDelCiclo,
   normalizarConfig,
   pausarReloj,
   prescripcion,
   reanudarReloj,
+  resumenResultado,
   transcurridoMs,
   validarModalidad,
   validarResultado,
+  type BloqueDelPlan,
   type ResultadoBloque,
 } from "./bloques-cronometrados";
 
@@ -304,5 +309,81 @@ describe("copia de lo ejecutado y firma", () => {
     const enSegundos = [ej("plancha", "60", { tipoMedida: "tiempo" })];
     const enMinutos = [ej("plancha", "1", { tipoMedida: "tiempo", unidadTiempo: "minutos" })];
     expect(firmaBloque(config, enSegundos)).toBe(firmaBloque(config, enMinutos));
+  });
+});
+
+describe("leerResultadosBloques", () => {
+  it("sólo toma los bloques marcados y parsea sus campos", () => {
+    const resultados = leerResultadosBloques([
+      ["bloque-b1", "1"],
+      ["bloqueRondas-b1", "4"],
+      ["bloqueRepsExtra-b1", "8"],
+      ["bloqueRpe-b1", "7"],
+      ["bloqueComentario-b1", "  Duro  "],
+      // Un bloque que el alumno no hizo: sin marca, no cuenta.
+      ["bloqueRondas-b2", "3"],
+      // Campos de ejercicios de siempre: no son de bloques.
+      ["rpe-e1", "5"],
+      ["comentario-e1", "bien"],
+    ]);
+    expect([...resultados.keys()]).toEqual(["b1"]);
+    expect(resultados.get("b1")).toEqual({ rondas: 4, repsExtra: 8, minutosCompletados: null, rpe: 7, comentario: "Duro" });
+  });
+
+  it("los campos vacíos quedan en null", () => {
+    const resultados = leerResultadosBloques([
+      ["bloque-b1", "1"],
+      ["bloqueMinutos-b1", "10"],
+      ["bloqueRpe-b1", ""],
+    ]);
+    expect(resultados.get("b1")).toMatchObject({ minutosCompletados: 10, rpe: null, comentario: null });
+  });
+});
+
+describe("filaResultado (lo que se guarda en sesion_bloques)", () => {
+  const circuito = [ej("burpees", "10"), ej("swings", "12"), ej("flexiones", "10")];
+  const amrap: BloqueDelPlan = { id: "b1", nombre: "Metcon", orden: 2, modalidad: "amrap", duracionSegundos: 720, vueltas: null, ejercicios: circuito };
+  const emom: BloqueDelPlan = { id: "b2", nombre: "EMOM", orden: 3, modalidad: "emom", duracionSegundos: null, vueltas: 4, ejercicios: circuito };
+  const normal: BloqueDelPlan = { id: "b3", nombre: "Fuerza", orden: 1, modalidad: "normal", duracionSegundos: null, vueltas: null, ejercicios: circuito };
+
+  it("AMRAP: guarda rondas, reps extra, la copia de lo ejecutado y la firma", () => {
+    const fila = filaResultado(amrap, { ...resultadoVacio, rondas: 4, repsExtra: 8, rpe: 8 });
+    expect(fila).toMatchObject({
+      rutina_bloque_id: "b1",
+      modalidad: "amrap",
+      duracion_segundos: 720,
+      vueltas: null,
+      rondas: 4,
+      reps_extra: 8,
+      minutos_completados: null,
+      rpe: 8,
+      firma: firmaBloque(amrap, circuito),
+    });
+    expect("configuracion" in fila && fila.configuracion.map((e) => e.ejercicioId)).toEqual(["burpees", "swings", "flexiones"]);
+  });
+
+  it("EMOM: la duración sale del plan (ciclo × vueltas), no del cliente", () => {
+    const fila = filaResultado(emom, { ...resultadoVacio, minutosCompletados: 12 });
+    expect(fila).toMatchObject({ modalidad: "emom", duracion_segundos: 720, vueltas: 4, minutos_completados: 12, rondas: null });
+  });
+
+  it("EMOM: más minutos completados que los del plan se rechaza", () => {
+    expect(filaResultado(emom, { ...resultadoVacio, minutosCompletados: 13 })).toEqual({ error: "Los minutos completados van de 0 a 12." });
+  });
+
+  it("un resultado para un bloque normal se rechaza", () => {
+    expect(filaResultado(normal, { ...resultadoVacio, rondas: 3, repsExtra: 0 })).toEqual({ error: "Ese bloque no es un AMRAP ni un EMOM." });
+  });
+
+  it("un AMRAP sin nada registrado se rechaza", () => {
+    expect(filaResultado(amrap, { ...resultadoVacio, rondas: 0, repsExtra: 0 })).toEqual({ error: "Registrá al menos una repetición." });
+  });
+
+  it("lo guardado se vuelve a leer igual para el historial", () => {
+    const fila = filaResultado(amrap, { ...resultadoVacio, rondas: 4, repsExtra: 8 });
+    if ("error" in fila) throw new Error(fila.error);
+    const leido = mapearSesionBloque({ ...fila, configuracion: JSON.parse(JSON.stringify(fila.configuracion)) });
+    expect(resumenResultado(leido)).toBe("4 rondas + 8 reps");
+    expect(leido.ejercicios.map((e) => e.nombre)).toEqual(["burpees", "swings", "flexiones"]);
   });
 });

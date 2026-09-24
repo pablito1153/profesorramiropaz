@@ -482,3 +482,125 @@ export function resumenResultado(bloque: BloqueRegistrado): string {
   if (bloque.modalidad === "amrap") return formatearResultadoAmrap(bloque.rondas ?? 0, bloque.repsExtra ?? 0);
   return formatearResultadoEmom(bloque.minutosCompletados ?? 0, Math.round(bloque.duracionSegundos / 60));
 }
+
+// ---------------------------------------------------------------------------
+// Ejecución en curso y guardado
+// ---------------------------------------------------------------------------
+
+/**
+ * Lo que va del bloque mientras el alumno lo está haciendo: el reloj y, en
+ * AMRAP, las rondas que ya marcó. Vive en el borrador local de la sesión
+ * (lib/borrador-sesion.ts), así una recarga de la página no lo pierde.
+ */
+export type EjecucionEnCurso = { reloj: Reloj; rondas: number };
+
+/**
+ * Nombres de los campos de un resultado en el formulario del día. Van con
+ * prefijo `bloque` para no chocar con los de los ejercicios (`rpe-<id>`,
+ * `comentario-<id>`) que ya lee guardarSesionAction.
+ */
+export const CAMPOS_RESULTADO = {
+  marca: "bloque",
+  rondas: "bloqueRondas",
+  repsExtra: "bloqueRepsExtra",
+  minutos: "bloqueMinutos",
+  rpe: "bloqueRpe",
+  comentario: "bloqueComentario",
+} as const;
+
+function numeroONulo(valor: string | undefined): number | null {
+  if (valor === undefined || valor.trim() === "") return null;
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Los resultados de bloques cronometrados que vienen en el formulario del día,
+ * por id de bloque. Sólo se tienen en cuenta los bloques con su marca
+ * (`bloque-<id>`): así un bloque que el alumno no llegó a hacer no manda nada.
+ * No valida contra el plan: eso lo hace `filaResultado` con los datos de la base.
+ */
+export function leerResultadosBloques(entradas: Iterable<[string, FormDataEntryValue]>): Map<string, ResultadoBloque> {
+  const crudo = new Map<string, Record<string, string>>();
+  for (const [clave, valor] of entradas) {
+    const match = clave.match(/^(bloque|bloqueRondas|bloqueRepsExtra|bloqueMinutos|bloqueRpe|bloqueComentario)-(.+)$/);
+    if (!match) continue;
+    const [, campo, bloqueId] = match;
+    const campos = crudo.get(bloqueId) ?? {};
+    campos[campo] = String(valor);
+    crudo.set(bloqueId, campos);
+  }
+
+  const resultados = new Map<string, ResultadoBloque>();
+  for (const [bloqueId, campos] of crudo) {
+    if (campos[CAMPOS_RESULTADO.marca] !== "1") continue;
+    resultados.set(bloqueId, {
+      rondas: numeroONulo(campos[CAMPOS_RESULTADO.rondas]),
+      repsExtra: numeroONulo(campos[CAMPOS_RESULTADO.repsExtra]),
+      minutosCompletados: numeroONulo(campos[CAMPOS_RESULTADO.minutos]),
+      rpe: numeroONulo(campos[CAMPOS_RESULTADO.rpe]),
+      comentario: campos[CAMPOS_RESULTADO.comentario]?.trim().slice(0, 1000) || null,
+    });
+  }
+  return resultados;
+}
+
+/** Un bloque del plan tal como lo lee el servidor de la base. */
+export type BloqueDelPlan = ConfigModalidad & {
+  id: string;
+  nombre: string;
+  orden: number;
+  ejercicios: EjercicioDelBloque[];
+};
+
+/** La fila de `sesion_bloques` que se inserta, menos `sesion_id`. */
+export type FilaResultadoNueva = {
+  rutina_bloque_id: string;
+  nombre: string;
+  orden: number;
+  modalidad: ModalidadCronometrada;
+  duracion_segundos: number;
+  vueltas: number | null;
+  configuracion: EjercicioEjecutado[];
+  firma: string;
+  rondas: number | null;
+  reps_extra: number | null;
+  minutos_completados: number | null;
+  rpe: number | null;
+  comentario: string | null;
+};
+
+/**
+ * Valida un resultado contra su bloque del plan y arma la fila a guardar. El
+ * bloque sale SIEMPRE de la base (nunca del cliente): de ahí salen la
+ * duración, la copia de los ejercicios y la firma. Devuelve un mensaje si el
+ * bloque no es cronometrado o el resultado no cierra.
+ */
+export function filaResultado(bloque: BloqueDelPlan, resultado: ResultadoBloque): FilaResultadoNueva | { error: string } {
+  if (!esCronometrada(bloque.modalidad)) return { error: "Ese bloque no es un AMRAP ni un EMOM." };
+  const config = normalizarConfig(bloque);
+  const duracion = duracionTotalSegundos(config, bloque.ejercicios) ?? 0;
+  if (validarModalidad(config, bloque.ejercicios) !== null || duracion <= 0) {
+    return { error: "El bloque cambió o no está bien armado. Recargá la página." };
+  }
+
+  const error = validarResultado(bloque.modalidad, resultado, Math.round(duracion / 60));
+  if (error) return { error };
+
+  const esAmrap = bloque.modalidad === "amrap";
+  return {
+    rutina_bloque_id: bloque.id,
+    nombre: bloque.nombre,
+    orden: bloque.orden,
+    modalidad: bloque.modalidad,
+    duracion_segundos: duracion,
+    vueltas: esAmrap ? null : config.vueltas,
+    configuracion: ejerciciosEjecutados(bloque.modalidad, bloque.ejercicios),
+    firma: firmaBloque(config, bloque.ejercicios),
+    rondas: esAmrap ? resultado.rondas : null,
+    reps_extra: esAmrap ? resultado.repsExtra : null,
+    minutos_completados: esAmrap ? null : resultado.minutosCompletados,
+    rpe: resultado.rpe,
+    comentario: resultado.comentario,
+  };
+}

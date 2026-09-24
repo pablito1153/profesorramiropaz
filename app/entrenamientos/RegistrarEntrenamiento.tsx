@@ -18,6 +18,13 @@ import { SuccessToast } from "@/components/SuccessToast";
 import { CarruselDemo } from "@/components/CarruselDemo";
 import { BloqueRpe } from "@/components/BloqueRpe";
 import { GrupoAlternado } from "./GrupoAlternado";
+import { BloqueCronometrado } from "./BloqueCronometrado";
+import {
+  esCronometrada,
+  etiquetaBloque,
+  type EjecucionEnCurso,
+  type ResultadoBloque,
+} from "@/lib/bloques-cronometrados";
 import { EncabezadoEjercicio } from "./EncabezadoEjercicio";
 import { guardarSesionAction, type GuardarSesionState } from "./actions";
 
@@ -95,6 +102,39 @@ export function RegistrarEntrenamiento({
 
   const [comentarioSesion, setComentarioSesion] = useState("");
 
+  // AMRAP/EMOM, por id de bloque: el reloj en curso y el resultado ya cargado.
+  const [ejecuciones, setEjecuciones] = useState<Record<string, EjecucionEnCurso>>({});
+  const [resultadosBloque, setResultadosBloque] = useState<Record<string, ResultadoBloque>>({});
+
+  function cambiarEjecucion(bloqueId: string, ejecucion: EjecucionEnCurso | null) {
+    setEjecuciones((prev) => {
+      const next = { ...prev };
+      if (ejecucion) next[bloqueId] = ejecucion;
+      else delete next[bloqueId];
+      return next;
+    });
+  }
+
+  function cambiarResultado(bloqueId: string, cambios: Partial<ResultadoBloque> | null) {
+    setResultadosBloque((prev) => {
+      const next = { ...prev };
+      if (cambios === null) {
+        delete next[bloqueId];
+        return next;
+      }
+      // El esfuerzo arranca en 5, como el de cada ejercicio.
+      const actual: ResultadoBloque = prev[bloqueId] ?? {
+        rondas: null,
+        repsExtra: null,
+        minutosCompletados: null,
+        rpe: 5,
+        comentario: null,
+      };
+      next[bloqueId] = { ...actual, ...cambios };
+      return next;
+    });
+  }
+
   // Se lee después del primer render, no antes: el server no tiene
   // localStorage, así que aplicar el borrador antes del primer paint
   // desincroniza la hidratación (mismo motivo que `useAnchoRedimensionable`).
@@ -110,14 +150,16 @@ export function RegistrarEntrenamiento({
     setValores((prev) => ({ ...prev, ...borrador.valores }));
     setDetalleEjercicio((prev) => ({ ...prev, ...borrador.detalleEjercicio }));
     if (borrador.comentarioSesion) setComentarioSesion(borrador.comentarioSesion);
+    if (borrador.ejecuciones) setEjecuciones(borrador.ejecuciones);
+    if (borrador.resultadosBloque) setResultadosBloque(borrador.resultadosBloque);
   }, [diaId, vistaPrevia]);
 
   // Cada tecleo queda guardado: si el alumno cierra el navegador o cambia de
   // pestaña a mitad de carga, al volver sigue todo tal cual lo dejó.
   useEffect(() => {
     if (vistaPrevia) return;
-    guardarBorradorSesion(diaId, { valores, detalleEjercicio, comentarioSesion });
-  }, [diaId, vistaPrevia, valores, detalleEjercicio, comentarioSesion]);
+    guardarBorradorSesion(diaId, { valores, detalleEjercicio, comentarioSesion, ejecuciones, resultadosBloque });
+  }, [diaId, vistaPrevia, valores, detalleEjercicio, comentarioSesion, ejecuciones, resultadosBloque]);
 
   function actualizarValor(clave: string, campo: keyof ValorSerie, valor: string) {
     setValores((prev) => ({
@@ -198,10 +240,34 @@ export function RegistrarEntrenamiento({
               key={bloque.id}
               id={bloque.id}
               nombre={bloque.nombre}
-              detalle={`${bloque.ejercicios.length} ${bloque.ejercicios.length === 1 ? "ejercicio" : "ejercicios"}`}
+              detalle={
+                esCronometrada(bloque.modalidad)
+                  ? etiquetaBloque(bloque, bloque.ejercicios)
+                  : `${bloque.ejercicios.length} ${bloque.ejercicios.length === 1 ? "ejercicio" : "ejercicios"}`
+              }
               style={estiloGradienteTarjeta(indice, bloques.length)}
             >
-              {agruparEnCorridas(bloque.ejercicios).map((corrida) => {
+              {/* AMRAP/EMOM: una tarjeta con reloj en vez de las series de cada ejercicio. */}
+              {esCronometrada(bloque.modalidad) ? (
+                <BloqueCronometrado
+                  bloque={bloque}
+                  ejecucion={ejecuciones[bloque.id] ?? null}
+                  resultado={resultadosBloque[bloque.id] ?? null}
+                  comentarioAbierto={comentariosAbiertos.has(bloque.id)}
+                  onCambiarEjecucion={(ejecucion) => cambiarEjecucion(bloque.id, ejecucion)}
+                  onGuardarResultado={(valores) => cambiarResultado(bloque.id, valores)}
+                  onCambiarDetalle={(cambios) => cambiarResultado(bloque.id, cambios)}
+                  onBorrarResultado={() => {
+                    cambiarResultado(bloque.id, null);
+                    cambiarEjecucion(bloque.id, null);
+                  }}
+                  onToggleComentario={() => toggleComentario(bloque.id)}
+                  onAmpliarMedia={(media, nombreEjercicio, disparador) => {
+                    focoPrevioRef.current = disparador;
+                    setMediaAmpliada({ media, nombreEjercicio });
+                  }}
+                />
+              ) : agruparEnCorridas(bloque.ejercicios).map((corrida) => {
                 if (corrida.length > 1) {
                   return (
                     <GrupoAlternado

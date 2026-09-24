@@ -5,6 +5,13 @@ import { getAlumnoActual } from "@/lib/alumnos";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
+import {
+  filaResultado,
+  leerResultadosBloques,
+  type BloqueDelPlan,
+  type FilaResultadoNueva,
+  type Modalidad,
+} from "@/lib/bloques-cronometrados";
 
 export type CambiarPasswordState = { ok: true } | { ok: false; error: string } | undefined;
 
@@ -53,6 +60,10 @@ type SerieForm = { numeroSerie: number; peso: number; repeticiones: number };
  * Un día ya completado no se puede volver a guardar: es un insert, no un
  * upsert. La unique constraint en sesiones.dia_id es la última línea de
  * defensa si dos pestañas mandan el mismo día a la vez.
+ *
+ * Los bloques AMRAP/EMOM llegan como `bloque-<rutinaBloqueId>` + sus campos
+ * de resultado (ver CAMPOS_RESULTADO en lib/bloques-cronometrados.ts) y se
+ * guardan en `sesion_bloques`, en la misma sesión.
  */
 export async function guardarSesionAction(
   _state: GuardarSesionState,
@@ -163,7 +174,9 @@ export async function guardarSesionAction(
     }))
     .filter((e) => e.ejercicioId && e.series.length > 0);
 
-  if (ejercicios.length === 0) {
+  const resultadosBloques = leerResultadosBloques(formData.entries());
+
+  if (ejercicios.length === 0 && resultadosBloques.size === 0) {
     return { ok: false, error: "No hay ejercicios para terminar." };
   }
 
@@ -208,21 +221,70 @@ export async function guardarSesionAction(
     sin_peso: boolean;
     al_fallo: boolean;
   };
-  type RutinaPlan = { rutina_ejercicios: EjercicioPlan[] | null };
+  type EjercicioPlanCompleto = EjercicioPlan & {
+    repeticiones: string;
+    orden: number;
+    agrupado_con_anterior: boolean;
+    ejercicios: { nombre: string } | { nombre: string }[] | null;
+  };
+  type BloquePlan = {
+    id: string;
+    nombre: string;
+    orden: number;
+    modalidad: Modalidad;
+    duracion_segundos: number | null;
+    vueltas: number | null;
+    rutina_ejercicios: EjercicioPlanCompleto[] | null;
+  };
 
-  const { data: rutinas, error: errorRutinas } = await supabase
-    .from("rutinas")
+  // El plan del día, de la base (RLS: sólo lo del propio alumno y dentro de su
+  // período). Contra esto se valida todo lo que llegó del formulario.
+  const { data: bloquesPlan, error: errorPlan } = await supabase
+    .from("rutina_bloques")
     .select(
-      "rutina_ejercicios(id, ejercicio_id, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo)",
+      "id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, ejercicio_id, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, repeticiones, orden, agrupado_con_anterior, ejercicios(nombre))",
     )
     .eq("dia_id", diaId);
-  if (errorRutinas) {
+  if (errorPlan) {
     return { ok: false, error: "No se pudo validar el plan de entrenamiento." };
   }
 
   const planPorId = new Map<string, EjercicioPlan>();
-  for (const rutina of (rutinas ?? []) as RutinaPlan[]) {
-    for (const ejercicio of rutina.rutina_ejercicios ?? []) planPorId.set(ejercicio.id, ejercicio);
+  const bloquePorId = new Map<string, BloqueDelPlan>();
+  for (const bloque of (bloquesPlan ?? []) as BloquePlan[]) {
+    const ejerciciosDelBloque = (bloque.rutina_ejercicios ?? []).slice().sort((a, b) => a.orden - b.orden);
+    for (const ejercicio of ejerciciosDelBloque) planPorId.set(ejercicio.id, ejercicio);
+    bloquePorId.set(bloque.id, {
+      id: bloque.id,
+      nombre: bloque.nombre,
+      orden: bloque.orden,
+      modalidad: bloque.modalidad ?? "normal",
+      duracionSegundos: bloque.duracion_segundos,
+      vueltas: bloque.vueltas,
+      ejercicios: ejerciciosDelBloque.map((e) => {
+        const catalogo = Array.isArray(e.ejercicios) ? e.ejercicios[0] : e.ejercicios;
+        return {
+          ejercicioId: e.ejercicio_id,
+          nombre: catalogo?.nombre ?? "Ejercicio",
+          repeticiones: e.repeticiones,
+          tipoMedida: e.tipo_medida,
+          unidadTiempo: e.unidad_tiempo,
+          porLado: e.por_lado,
+          agrupadoConAnterior: e.agrupado_con_anterior,
+        };
+      }),
+    });
+  }
+
+  // Resultados de AMRAP/EMOM: cada uno tiene que ser de un bloque cronometrado
+  // de ESTE día; la duración, la copia de ejercicios y la firma salen del plan.
+  const filasBloques: FilaResultadoNueva[] = [];
+  for (const [bloqueId, resultado] of resultadosBloques) {
+    const bloque = bloquePorId.get(bloqueId);
+    if (!bloque) return { ok: false, error: "El plan cambió o contiene datos inválidos. Recargá la página." };
+    const fila = filaResultado(bloque, resultado);
+    if ("error" in fila) return { ok: false, error: `${bloque.nombre}: ${fila.error}` };
+    filasBloques.push(fila);
   }
 
   const ejerciciosValidados = ejercicios.map((ejercicio) => {
@@ -317,6 +379,17 @@ export async function guardarSesionAction(
     if (errorSeries) {
       await supabase.from("sesiones").delete().eq("id", sesion.id);
       return { ok: false, error: "No se pudieron guardar las series." };
+    }
+  }
+
+  if (filasBloques.length > 0) {
+    const { error: errorBloques } = await supabase
+      .from("sesion_bloques")
+      .insert(filasBloques.map((fila) => ({ ...fila, sesion_id: sesion.id })));
+    if (errorBloques) {
+      // Mismo criterio que arriba: deshacer el lock del día para que el alumno pueda reintentar.
+      await supabase.from("sesiones").delete().eq("id", sesion.id);
+      return { ok: false, error: "No se pudo guardar el resultado del AMRAP/EMOM." };
     }
   }
 

@@ -15,6 +15,8 @@ import {
 } from "../../constructor/BotonesGuardarPlantilla";
 import type { Ejercicio } from "../../constructor/tipos";
 import type { DiaAdmin } from "@/lib/rutina-admin";
+import { esCronometrada, etiquetaBloque, normalizarConfig, prescripcion } from "@/lib/bloques-cronometrados";
+import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
 
 /**
  * Vista de solo lectura para un día puntual: lo planificado contra lo que
@@ -98,6 +100,11 @@ export function ControlDia({
                 <span className="flex items-center gap-2">
                   <IconoBloque nombre={bloque.nombre} className="h-8 w-8 shrink-0 text-blue-light group-open:hidden" />
                   <h4 className="text-xs font-bold uppercase tracking-wide text-blue-light">{bloque.nombre}</h4>
+                  {esCronometrada(bloque.modalidad) && (
+                    <span className="rounded-full bg-yellow-400/15 px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-yellow-400">
+                      {etiquetaBloque(bloque, bloque.ejercicios)}
+                    </span>
+                  )}
                 </span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
               </summary>
@@ -110,11 +117,25 @@ export function ControlDia({
                       <BotonGuardarBloqueComoPlantilla
                         nombreSugerido={bloque.nombre}
                         ejercicios={bloque.ejercicios}
+                        config={normalizarConfig(bloque)}
                       />
                     </div>
                   </div>
                 )}
-                {bloque.ejercicios.map((ej) => {
+                {/* AMRAP/EMOM: lo planificado en una línea y, si el día se completó, el resultado. */}
+                {esCronometrada(bloque.modalidad) ? (
+                  <>
+                    <p className="px-1 text-sm text-body">
+                      {bloque.ejercicios.map((ej) => `${prescripcion(ej)} ${ej.nombre}`).join(" · ")}
+                    </p>
+                    {sesion && (
+                      <ResultadoBloqueCronometrado
+                        registro={sesion.bloques.find((b) => b.rutinaBloqueId === bloque.id) ?? null}
+                        mensajeSinRegistro="No registró este bloque."
+                      />
+                    )}
+                  </>
+                ) : bloque.ejercicios.map((ej) => {
                   const registrado = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
                   const media = mediaPorEjercicio.get(ej.ejercicioId) ?? [];
 

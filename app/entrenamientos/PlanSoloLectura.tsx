@@ -7,6 +7,8 @@ import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticio
 import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
 import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
 import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
+import { esCronometrada, etiquetaBloque } from "@/lib/bloques-cronometrados";
+import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
 
 /**
  * Vista de solo lectura del plan de un día que no es hoy (ayer o mañana,
@@ -45,12 +47,21 @@ export function PlanSoloLectura({
               key={bloque.id}
               id={bloque.id}
               nombre={bloque.nombre}
-              detalle={`${bloque.ejercicios.length} ${bloque.ejercicios.length === 1 ? "ejercicio" : "ejercicios"}`}
+              detalle={
+                esCronometrada(bloque.modalidad)
+                  ? etiquetaBloque(bloque, bloque.ejercicios)
+                  : `${bloque.ejercicios.length} ${bloque.ejercicios.length === 1 ? "ejercicio" : "ejercicios"}`
+              }
               acento={acento}
               fondoIcono={celeste ? "bg-celeste/25" : "bg-blue/20"}
               style={estiloGradienteTarjeta(indice, bloques.length, celeste ? RGB_CELESTE : undefined)}
             >
-              {agruparEnCorridas(bloque.ejercicios).map((corrida) => {
+              {esCronometrada(bloque.modalidad) ? (
+                <ResultadoBloqueCronometrado
+                  registro={sesion?.bloques.find((b) => b.rutinaBloqueId === bloque.id) ?? null}
+                  acento={acento}
+                />
+              ) : agruparEnCorridas(bloque.ejercicios).map((corrida) => {
                 const tarjetas = corrida.map((ej) => {
                   const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
 

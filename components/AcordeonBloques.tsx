@@ -171,17 +171,21 @@ export function BloqueDesplegable({
         </span>
       </div>
 
-      {abierto && (
-        <div
-          ref={contenidoRef}
-          id={contenidoId}
-          role="region"
-          aria-labelledby={encabezadoId}
-          className="overflow-hidden"
-        >
-          <div className="flex flex-col gap-3 pt-3">{children}</div>
-        </div>
-      )}
+      {/* Cerrado se OCULTA, no se desmonta: el día del alumno se envía leyendo
+          el DOM (FormData), y con un solo bloque abierto a la vez, desmontar
+          los cerrados mandaba nada más que las series del bloque abierto y
+          perdía en silencio todo lo cargado en los demás. Mismo criterio que
+          las pestañas de SelectorEjercicioGrupo. */}
+      <div
+        ref={contenidoRef}
+        id={contenidoId}
+        role="region"
+        aria-labelledby={encabezadoId}
+        hidden={!abierto}
+        className="overflow-hidden"
+      >
+        <div className="flex flex-col gap-3 pt-3">{children}</div>
+      </div>
     </section>
   );
 }

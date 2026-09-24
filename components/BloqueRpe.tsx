@@ -21,6 +21,8 @@ export function BloqueRpe({
   onCambiarRpe,
   onCambiarComentario,
   onToggleComentario,
+  nombreCampoRpe,
+  nombreCampoComentario,
 }: {
   ejercicioId: string;
   etiqueta?: string;
@@ -30,6 +32,9 @@ export function BloqueRpe({
   onCambiarRpe: (valor: number) => void;
   onCambiarComentario: (valor: string) => void;
   onToggleComentario: () => void;
+  /** Nombres de los campos en el FormData; por defecto los de un ejercicio (`rpe-<id>`, `comentario-<id>`). Un bloque AMRAP/EMOM usa los suyos. */
+  nombreCampoRpe?: string;
+  nombreCampoComentario?: string;
 }) {
   return (
     <>
@@ -50,7 +55,7 @@ export function BloqueRpe({
           </span>
           <CaraRpe valor={rpe} className="h-9 w-9 shrink-0" />
         </div>
-        <input type="hidden" name={`rpe-${ejercicioId}`} value={rpe} />
+        <input type="hidden" name={nombreCampoRpe ?? `rpe-${ejercicioId}`} value={rpe} />
         <div className="flex flex-col gap-1 px-1">
           <SliderEsfuerzo id={`rpe-${ejercicioId}`} valor={rpe} onChange={onCambiarRpe} />
           <div aria-hidden="true" className="flex justify-between text-[0.625rem] font-bold text-muted">
@@ -73,7 +78,7 @@ export function BloqueRpe({
             valor viaja igual en el FormData y no se pierde un comentario
             cargado antes solo por haber cerrado el acordeón. */}
         <textarea
-          name={`comentario-${ejercicioId}`}
+          name={nombreCampoComentario ?? `comentario-${ejercicioId}`}
           value={comentario}
           onChange={(e) => onCambiarComentario(e.target.value)}
           placeholder="¿Te costó particularmente? ¿Algún dolor o incomodidad?"

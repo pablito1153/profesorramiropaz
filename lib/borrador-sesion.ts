@@ -1,9 +1,17 @@
 import type { ValorSerie } from "@/app/entrenamientos/CampoCargaSerie";
+import type { EjecucionEnCurso, ResultadoBloque } from "@/lib/bloques-cronometrados";
 
 export type BorradorSesion = {
   valores: Record<string, ValorSerie>;
   detalleEjercicio: Record<string, { rpe: number; comentario: string }>;
   comentarioSesion: string;
+  /**
+   * AMRAP/EMOM, por id de bloque: el reloj en curso (sobrevive a recargar la
+   * página a mitad del bloque) y el resultado ya cargado. Opcionales: un
+   * borrador de antes de esta función no los tiene.
+   */
+  ejecuciones?: Record<string, EjecucionEnCurso>;
+  resultadosBloque?: Record<string, ResultadoBloque>;
 };
 
 function claveBorrador(diaId: string): string {
