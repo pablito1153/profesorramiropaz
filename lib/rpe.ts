@@ -24,8 +24,8 @@ export type CaraNivel = {
 
 /**
  * Cara de cada nivel de RPE, de feliz/enérgico (1, fácil) a cansado (10,
- * máximo esfuerzo): la sonrisa se achata y los ojos se van cerrando hasta
- * terminar en una boca abierta jadeando.
+ * máximo esfuerzo): la sonrisa se achata, los ojos se van cerrando hasta
+ * quedar apretados y la boca termina abierta, jadeando.
  *
  * El color del trazo arranca en azul (1), llega a verde en el 5 y de ahí en
  * más hace el semáforo clásico verde → amarillo → rojo hasta el 10. La mitad
@@ -46,25 +46,28 @@ export const CARA_RPE: Record<number, CaraNivel> = {
   4: { color: "#30bd88", ojos: { tipo: "abierto", radio: 3.8 }, boca: "M 31 59 Q 50 68 69 59" },
   5: { color: "#22c55e", ojos: { tipo: "abierto", radio: 3.5 }, boca: "M 33 60 Q 50 65 67 60" },
   6: { color: "#6cc23c", ojos: { tipo: "abierto", radio: 3.2 }, boca: "M 34 62 L 66 62" },
+  // Del 7 en adelante la boca se abre (jadeo) y crece con el esfuerzo; los
+  // ojos pasan de entrecerrados a apretados (> <) en el 9 y el 10. Las bocas
+  // son óvalos cerrados (terminan en Z): CaraRpe las rellena.
   7: {
     color: "#a8bd26",
-    ojos: { tipo: "cansado", izquierdo: "M 30 40 Q 35 43 40 40", derecho: "M 60 40 Q 65 43 70 40" },
-    boca: "M 44 60 Q 50 56 56 60 Q 50 64 44 60 Z",
+    ojos: { tipo: "cansado", izquierdo: "M 28 41 L 42 41", derecho: "M 58 41 L 72 41" },
+    boca: "M 44 64 A 6 5 0 1 0 56 64 A 6 5 0 1 0 44 64 Z",
   },
   8: {
     color: "#eab308",
-    ojos: { tipo: "cansado", izquierdo: "M 30 41 Q 35 45 40 41", derecho: "M 60 41 Q 65 45 70 41" },
-    boca: "M 42 60 Q 50 53 58 60 Q 50 67 42 60 Z",
+    ojos: { tipo: "cansado", izquierdo: "M 28 42 L 42 42", derecho: "M 58 42 L 72 42" },
+    boca: "M 42 65 A 8 7 0 1 0 58 65 A 8 7 0 1 0 42 65 Z",
   },
   9: {
     color: "#ee8a25",
-    ojos: { tipo: "cansado", izquierdo: "M 30 42 Q 35 47 40 42", derecho: "M 60 42 Q 65 47 70 42" },
-    boca: "M 40 60 Q 50 50 60 60 Q 50 70 40 60 Z",
+    ojos: { tipo: "cansado", izquierdo: "M 30 35 L 41 41 L 30 47", derecho: "M 70 35 L 59 41 L 70 47" },
+    boca: "M 40 66 A 10 9 0 1 0 60 66 A 10 9 0 1 0 40 66 Z",
   },
   10: {
     color: "#ef4444",
-    ojos: { tipo: "cansado", izquierdo: "M 30 43 Q 35 49 40 43", derecho: "M 60 43 Q 65 49 70 43" },
-    boca: "M 38 60 Q 50 47 62 60 Q 50 73 38 60 Z",
+    ojos: { tipo: "cansado", izquierdo: "M 29 34 L 42 41 L 29 48", derecho: "M 71 34 L 58 41 L 71 48" },
+    boca: "M 36 60 Q 50 56 64 60 Q 66 78 50 80 Q 34 78 36 60 Z",
   },
 };
 
