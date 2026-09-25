@@ -18,50 +18,52 @@ const RASGOS = "#0b1320";
  * perdía en los tamaños chicos. Colores y gestos salen de `CARA_RPE`.
  * Decorativa: el valor ya se lee en texto al lado.
  *
- * Sin hooks (se usa también desde componentes de servidor): el id del
- * degradé sale del nivel, y dos caras del mismo nivel comparten uno idéntico.
+ * El relleno es un degradé CSS en el contenedor, no un `<radialGradient>` del
+ * SVG: un gradiente necesita un id, y con varias caras del mismo nivel en la
+ * página (una dentro de un bloque cerrado) el navegador tomaba el de la cara
+ * escondida y la visible quedaba sin relleno. Así no hay ids que puedan
+ * chocar, y sigue sin hooks (se usa también desde componentes de servidor).
  */
-export function CaraRpe({ valor, className }: { valor: number; className?: string }) {
+export function CaraRpe({ valor, className = "" }: { valor: number; className?: string }) {
   const cara = CARA_RPE[valor];
   if (!cara) return null;
-  const id = `cara-rpe-${valor}`;
   const claro = mezclar(cara.color, "#ffffff", 0.35);
   const oscuro = mezclar(cara.color, "#000000", 0.28);
   const bocaCerrada = cara.boca.trim().endsWith("Z");
 
   return (
-    <svg viewBox="0 0 100 100" aria-hidden="true" className={className} style={{ filter: `drop-shadow(0 0 6px ${cara.color}55)` }}>
-      <defs>
-        <radialGradient id={id} cx="38%" cy="30%" r="75%">
-          <stop offset="0%" stopColor={claro} />
-          <stop offset="60%" stopColor={cara.color} />
-          <stop offset="100%" stopColor={oscuro} />
-        </radialGradient>
-      </defs>
-      <circle cx="50" cy="50" r="46" fill={`url(#${id})`} />
-      {/* Brillo arriba a la izquierda y un filo claro en el borde. */}
-      <ellipse cx="36" cy="24" rx="15" ry="8" fill="#ffffff" opacity={0.28} transform="rotate(-20 36 24)" />
-      <circle cx="50" cy="50" r="45" fill="none" stroke="#ffffff" strokeOpacity={0.18} strokeWidth={2} />
+    <span
+      aria-hidden="true"
+      className={`relative inline-block rounded-full ${className}`}
+      style={{
+        background: `radial-gradient(circle at 38% 30%, ${claro} 0%, ${cara.color} 45%, ${oscuro} 100%)`,
+        boxShadow: `0 0 10px -2px ${cara.color}88, inset 0 0 0 1px rgb(255 255 255 / 18%)`,
+      }}
+    >
+      <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
+        {/* Brillo arriba a la izquierda. */}
+        <ellipse cx="36" cy="24" rx="15" ry="8" fill="#ffffff" opacity={0.28} transform="rotate(-20 36 24)" />
 
-      {cara.ojos.tipo === "abierto" ? (
-        <>
-          <circle cx="35" cy="40" r={cara.ojos.radio * 1.55} fill={RASGOS} />
-          <circle cx="65" cy="40" r={cara.ojos.radio * 1.55} fill={RASGOS} />
-        </>
-      ) : (
-        <>
-          <path d={cara.ojos.izquierdo} fill="none" stroke={RASGOS} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
-          <path d={cara.ojos.derecho} fill="none" stroke={RASGOS} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      )}
-      <path
-        d={cara.boca}
-        fill={bocaCerrada ? RASGOS : "none"}
-        stroke={RASGOS}
-        strokeWidth={bocaCerrada ? 3 : 7}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+        {cara.ojos.tipo === "abierto" ? (
+          <>
+            <circle cx="35" cy="40" r={cara.ojos.radio * 1.55} fill={RASGOS} />
+            <circle cx="65" cy="40" r={cara.ojos.radio * 1.55} fill={RASGOS} />
+          </>
+        ) : (
+          <>
+            <path d={cara.ojos.izquierdo} fill="none" stroke={RASGOS} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
+            <path d={cara.ojos.derecho} fill="none" stroke={RASGOS} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
+          </>
+        )}
+        <path
+          d={cara.boca}
+          fill={bocaCerrada ? RASGOS : "none"}
+          stroke={RASGOS}
+          strokeWidth={bocaCerrada ? 3 : 7}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
   );
 }
