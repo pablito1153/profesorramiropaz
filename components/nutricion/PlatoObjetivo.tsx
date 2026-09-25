@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { nutriente, NUTRIENTE_DE_GRUPO } from "@/lib/nutrientes";
@@ -91,7 +91,9 @@ function iconoDeGrupo(grupo: GrupoPlato) {
  * `enHoja` es para mostrarlo dentro de una hoja (ver `BotonPlatoObjetivo` en
  * Mis comidas): sin marco de tarjeta ni título propio, que ya los pone la
  * hoja, y con el plato siempre arriba de la leyenda porque no hay ancho para
- * ponerlos lado a lado.
+ * ponerlos lado a lado. Además, en la hoja los ejemplos se abren adentro de
+ * la fila tocada y las demás filas se achican a una línea, para que todo
+ * entre sin tener que bajar hasta el fondo.
  */
 export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPlato[]; enHoja?: boolean }) {
   const [indiceOpcion, setIndiceOpcion] = useState(0);
@@ -161,7 +163,9 @@ export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPl
           viewBox="0 0 200 200"
           role="group"
           aria-label={`Plato dividido en ${descripcion}`}
-          className={`w-full ${enHoja ? "max-w-[15rem]" : "max-w-[17rem]"} shrink-0 overflow-visible drop-shadow-[0_18px_28px_rgb(0_0_0_/_0.45)]`}
+          className={`w-full ${
+            enHoja ? `transition-[max-width] duration-300 ${grupoElegido ? "max-w-[10rem]" : "max-w-[15rem]"}` : "max-w-[17rem]"
+          } shrink-0 overflow-visible drop-shadow-[0_18px_28px_rgb(0_0_0_/_0.45)]`}
         >
           <defs>
             {/* Borde del plato: un poco más claro arriba, como si le diera la luz. */}
@@ -269,6 +273,7 @@ export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPl
         <ul className={`flex w-full flex-col gap-1.5 ${enHoja ? "" : "sm:w-auto sm:min-w-64"}`}>
           {porciones.map((porcion) => {
             const elegida = grupoElegido === porcion.grupo;
+            const compacta = enHoja && grupoElegido !== null && !elegida;
             const { icono: Icono, circulo } = iconoDeGrupo(porcion.grupo);
             return (
               <li key={porcion.grupo}>
@@ -276,39 +281,59 @@ export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPl
                   type="button"
                   aria-expanded={elegida}
                   onClick={() => alternar(porcion.grupo)}
-                  className={`flex w-full items-center gap-3 rounded-lg border px-2.5 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
+                  className={`flex w-full items-center gap-3 rounded-lg border px-2.5 text-left transition-[padding,background-color,border-color] duration-200 ${compacta ? "py-1" : "py-2"} outline-none focus-visible:ring-2 focus-visible:ring-verde-light ${
                     elegida
                       ? `border-surface-high ${fondoResaltado}`
                       : `border-transparent ${enHoja ? "hover:bg-surface/60" : "hover:bg-surface-high/60"}`
                   }`}
                 >
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${circulo}`}>
+                  <span
+                    className={`flex shrink-0 items-center justify-center rounded-full transition-[width,height] duration-200 ${circulo} ${
+                      compacta ? "h-7 w-7" : "h-9 w-9"
+                    }`}
+                  >
                     <Icono className="h-4 w-4" />
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-sm font-bold leading-none text-ink">{GRUPOS_PLATO[porcion.grupo].etiqueta}</span>
-                    <span className={`h-1.5 w-full overflow-hidden rounded-full ${enHoja ? "bg-surface" : "bg-surface-high"}`} aria-hidden="true">
-                      <span
-                        className="block h-full rounded-full"
-                        style={{ width: `${porcion.porcentaje}%`, backgroundColor: COLOR[porcion.grupo] }}
-                      />
+                    {/* La barra se pliega (grid 1fr → 0fr) cuando la fila se achica. */}
+                    <span
+                      className={`grid transition-[grid-template-rows,opacity] duration-200 ${
+                        compacta ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <span className="overflow-hidden">
+                        <span className={`mt-1.5 block h-1.5 w-full overflow-hidden rounded-full ${enHoja ? "bg-surface" : "bg-surface-high"}`}>
+                          <span
+                            className="block h-full rounded-full"
+                            style={{ width: `${porcion.porcentaje}%`, backgroundColor: COLOR[porcion.grupo] }}
+                          />
+                        </span>
+                      </span>
                     </span>
                   </span>
-                  <span className="font-display text-2xl leading-none tabular-nums" style={{ color: COLOR[porcion.grupo] }}>
+                  <span
+                    className={`font-display leading-none tabular-nums transition-[font-size] duration-200 ${compacta ? "text-lg" : "text-2xl"}`}
+                    style={{ color: COLOR[porcion.grupo] }}
+                  >
                     {porcion.porcentaje}%
                   </span>
                   <ChevronDown
                     className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${elegida ? "rotate-180" : ""}`}
                   />
                 </button>
+                {enHoja && elegida && <EjemplosEnFila grupo={porcion.grupo} />}
               </li>
             );
           })}
-          <li className="px-2.5 pt-1 text-xs text-muted">Tocá una porción para ver qué alimentos entran.</li>
+          {!(enHoja && grupoElegido) && (
+            <li className="px-2.5 pt-1 text-xs text-muted">Tocá una porción para ver qué alimentos entran.</li>
+          )}
         </ul>
       </div>
 
-      {grupoElegido && (
+      {!enHoja && grupoElegido && (
         <div ref={ejemplosRef} className="w-full overflow-hidden">
           <div className={`rounded-lg p-4 ${enHoja ? "bg-surface/70" : "bg-surface-high/60"}`}>
             <EjemplosNutriente nutriente={nutriente(NUTRIENTE_DE_GRUPO[grupoElegido])} />
@@ -318,5 +343,31 @@ export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPl
 
       <p className={`text-center text-xs text-muted ${enHoja ? "" : "lg:text-left"}`}>Es una referencia general.</p>
     </section>
+  );
+}
+
+/**
+ * Ejemplos abiertos adentro de la fila (sólo en la hoja). Se monta de nuevo en
+ * cada fila elegida, así el despliegue se anima también al pasar directo de
+ * una porción a otra.
+ */
+function EjemplosEnFila({ grupo }: { grupo: GrupoPlato }) {
+  const ref = useAnimacionDespliegue(true);
+  const reducirMovimiento = useReducedMotion();
+
+  // Terminado el despliegue (y el achique del plato), la hoja baja lo justo
+  // para que la lista entera —ejemplos incluidos— quede a la vista.
+  useEffect(() => {
+    const espera = window.setTimeout(() => {
+      ref.current?.closest("ul")?.scrollIntoView({ block: "nearest", behavior: reducirMovimiento ? "auto" : "smooth" });
+    }, reducirMovimiento ? 0 : 380);
+    return () => window.clearTimeout(espera);
+  }, [ref, reducirMovimiento]);
+  return (
+    <div ref={ref} className="overflow-hidden">
+      <div className="mt-1.5 rounded-lg bg-surface/70 p-4">
+        <EjemplosNutriente nutriente={nutriente(NUTRIENTE_DE_GRUPO[grupo])} />
+      </div>
+    </div>
   );
 }
