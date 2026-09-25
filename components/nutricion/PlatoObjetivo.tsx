@@ -87,8 +87,13 @@ function iconoDeGrupo(grupo: GrupoPlato) {
  * atenúan— y muestra abajo qué alimentos entran (ver `lib/nutrientes.ts`). Si
  * el objetivo tiene más de una forma de armar el plato, un selector arriba
  * cambia entre ellas.
+ *
+ * `enHoja` es para mostrarlo dentro de una hoja (ver `BotonPlatoObjetivo` en
+ * Mis comidas): sin marco de tarjeta ni título propio, que ya los pone la
+ * hoja, y con el plato siempre arriba de la leyenda porque no hay ancho para
+ * ponerlos lado a lado.
  */
-export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
+export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPlato[]; enHoja?: boolean }) {
   const [indiceOpcion, setIndiceOpcion] = useState(0);
   const [grupoElegido, setGrupoElegido] = useState<GrupoPlato | null>(null);
   const ejemplosRef = useAnimacionDespliegue(grupoElegido !== null);
@@ -99,24 +104,36 @@ export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
   const conAngulos = porcionesConAngulos(porciones);
   const descripcion = porciones.map((p) => `${GRUPOS_PLATO[p.grupo].etiqueta}: ${p.porcentaje}%`).join(", ");
 
+  // Resaltado de la fila elegida y del recuadro de ejemplos: en la hoja el fondo ya es surface-high.
+  const fondoResaltado = enHoja ? "bg-surface" : "bg-surface-high";
+
   function alternar(grupo: GrupoPlato) {
     setGrupoElegido((actual) => (actual === grupo ? null : grupo));
   }
 
   return (
     // Mismo brillo verde de esquina que las otras tarjetas de Nutrición (tips, guía, nutrientes).
-    <section className="flex flex-col items-center gap-4 rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_0%_0%,rgb(63_107_76_/_32%),transparent_55%)] p-5 lg:items-start">
-      <div className="flex flex-col gap-1 text-center lg:text-left">
-        <h2 className="text-lg font-extrabold text-ink">Cómo armar el plato</h2>
-        <p className="text-sm text-body">
-          {opciones.length > 1
-            ? "Dos formas de repartir el plato en las comidas principales. Podés elegir la que prefieras."
-            : "Una guía para repartir el plato en las comidas principales."}
-        </p>
-      </div>
+    <section
+      className={
+        enHoja
+          ? "flex flex-col items-center gap-4"
+          : "flex flex-col items-center gap-4 rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_0%_0%,rgb(63_107_76_/_32%),transparent_55%)] p-5 lg:items-start"
+      }
+    >
+      {!enHoja && (
+        <div className="flex flex-col gap-1 text-center lg:text-left">
+          <h2 className="text-lg font-extrabold text-ink">Cómo armar el plato</h2>
+          <p className="text-sm text-body">
+            {opciones.length > 1
+              ? "Dos formas de repartir el plato en las comidas principales. Podés elegir la que prefieras."
+              : "Una guía para repartir el plato en las comidas principales."}
+          </p>
+        </div>
+      )}
 
       {opciones.length > 1 && (
-        <div className="flex rounded-full bg-surface-high p-1" role="group" aria-label="Opción de plato">
+        // En la hoja el fondo ya es surface-high: el riel va un tono más oscuro para que se vea.
+        <div className={`flex rounded-full p-1 ${enHoja ? "bg-surface" : "bg-surface-high"}`} role="group" aria-label="Opción de plato">
           {opciones.map((opcion, indice) => (
             <button
               key={opcion.nombre}
@@ -137,12 +154,14 @@ export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
         </div>
       )}
 
-      <div className="flex w-full flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8">
+      <div
+        className={`flex w-full flex-col items-center gap-6 ${enHoja ? "" : "sm:flex-row sm:items-center sm:gap-8"}`}
+      >
         <svg
           viewBox="0 0 200 200"
           role="group"
           aria-label={`Plato dividido en ${descripcion}`}
-          className="w-full max-w-[17rem] shrink-0 overflow-visible drop-shadow-[0_18px_28px_rgb(0_0_0_/_0.45)]"
+          className={`w-full ${enHoja ? "max-w-[15rem]" : "max-w-[17rem]"} shrink-0 overflow-visible drop-shadow-[0_18px_28px_rgb(0_0_0_/_0.45)]`}
         >
           <defs>
             {/* Borde del plato: un poco más claro arriba, como si le diera la luz. */}
@@ -247,7 +266,7 @@ export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
           </motion.g>
         </svg>
 
-        <ul className="flex w-full flex-col gap-1.5 sm:w-auto sm:min-w-64">
+        <ul className={`flex w-full flex-col gap-1.5 ${enHoja ? "" : "sm:w-auto sm:min-w-64"}`}>
           {porciones.map((porcion) => {
             const elegida = grupoElegido === porcion.grupo;
             const { icono: Icono, circulo } = iconoDeGrupo(porcion.grupo);
@@ -258,7 +277,9 @@ export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
                   aria-expanded={elegida}
                   onClick={() => alternar(porcion.grupo)}
                   className={`flex w-full items-center gap-3 rounded-lg border px-2.5 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
-                    elegida ? "border-surface-high bg-surface-high" : "border-transparent hover:bg-surface-high/60"
+                    elegida
+                      ? `border-surface-high ${fondoResaltado}`
+                      : `border-transparent ${enHoja ? "hover:bg-surface/60" : "hover:bg-surface-high/60"}`
                   }`}
                 >
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${circulo}`}>
@@ -266,7 +287,7 @@ export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <span className="text-sm font-bold leading-none text-ink">{GRUPOS_PLATO[porcion.grupo].etiqueta}</span>
-                    <span className="h-1.5 w-full overflow-hidden rounded-full bg-surface-high" aria-hidden="true">
+                    <span className={`h-1.5 w-full overflow-hidden rounded-full ${enHoja ? "bg-surface" : "bg-surface-high"}`} aria-hidden="true">
                       <span
                         className="block h-full rounded-full"
                         style={{ width: `${porcion.porcentaje}%`, backgroundColor: COLOR[porcion.grupo] }}
@@ -289,13 +310,13 @@ export function PlatoObjetivo({ opciones }: { opciones: OpcionPlato[] }) {
 
       {grupoElegido && (
         <div ref={ejemplosRef} className="w-full overflow-hidden">
-          <div className="rounded-lg bg-surface-high/60 p-4">
+          <div className={`rounded-lg p-4 ${enHoja ? "bg-surface/70" : "bg-surface-high/60"}`}>
             <EjemplosNutriente nutriente={nutriente(NUTRIENTE_DE_GRUPO[grupoElegido])} />
           </div>
         </div>
       )}
 
-      <p className="text-center text-xs text-muted lg:text-left">Es una referencia general.</p>
+      <p className={`text-center text-xs text-muted ${enHoja ? "" : "lg:text-left"}`}>Es una referencia general.</p>
     </section>
   );
 }
