@@ -163,9 +163,7 @@ export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPl
           viewBox="0 0 200 200"
           role="group"
           aria-label={`Plato dividido en ${descripcion}`}
-          className={`w-full ${
-            enHoja ? `transition-[max-width] duration-300 ${grupoElegido ? "max-w-[10rem]" : "max-w-[15rem]"}` : "max-w-[17rem]"
-          } shrink-0 overflow-visible drop-shadow-[0_18px_28px_rgb(0_0_0_/_0.45)]`}
+          className={`w-full ${enHoja ? "max-w-[15rem]" : "max-w-[17rem]"} shrink-0 overflow-visible drop-shadow-[0_18px_28px_rgb(0_0_0_/_0.45)]`}
         >
           <defs>
             {/* Borde del plato: un poco más claro arriba, como si le diera la luz. */}
@@ -355,7 +353,7 @@ function EjemplosEnFila({ grupo }: { grupo: GrupoPlato }) {
   const ref = useAnimacionDespliegue(true);
   const reducirMovimiento = useReducedMotion();
 
-  // Terminado el despliegue (y el achique del plato), la hoja baja lo justo
+  // Terminado el despliegue, la hoja baja lo justo
   // para que la lista entera —ejemplos incluidos— quede a la vista.
   useEffect(() => {
     const espera = window.setTimeout(() => {
