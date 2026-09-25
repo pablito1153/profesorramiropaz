@@ -31,11 +31,20 @@ import {
  * una columna con el alta arriba, que es la vista que ya existía en mobile.
  * Ver el spec 2026-08-12-panel-alumnos-desktop-design.md.
  */
-export function AlumnosPanel({ admins, adminActualId }: { admins: Admin[]; adminActualId: string }) {
+export function AlumnosPanel({
+  admins,
+  adminActualId,
+  filtroInicial = "todos",
+}: {
+  admins: Admin[];
+  adminActualId: string;
+  /** Viene de `?filtro=` en la URL: el Inicio del panel linkea directo a "Vence pronto", "Vencidos", etc. */
+  filtroInicial?: Filtro;
+}) {
   const [alumnos, setAlumnos] = useState<Alumno[] | null>(null);
   const [ultimaActividad, setUltimaActividad] = useState<Record<string, string>>({});
   const [busqueda, setBusqueda] = useState("");
-  const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [filtro, setFiltro] = useState<Filtro>(filtroInicial);
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL);
 
   const recargar = useCallback(() => {
@@ -101,7 +110,7 @@ export function AlumnosPanel({ admins, adminActualId }: { admins: Admin[]; admin
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
       {/* El alta va primero en el DOM para que en mobile quede arriba, como
           estaba; en desktop la grilla la manda a la segunda columna. */}
-      <div className="lg:sticky lg:top-8 lg:order-2">
+      <div id="nuevo-alumno" className="scroll-mt-8 lg:sticky lg:top-8 lg:order-2">
         <FormAltaAlumno onAlumnoCreado={recargar} admins={admins} adminActualId={adminActualId} />
       </div>
 

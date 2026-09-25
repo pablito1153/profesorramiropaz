@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { ClipboardList, PlusCircle, ReceiptText, TrendingUp } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 import type { PuntoFinanciero, ResumenFinanciero } from "@/lib/finanzas";
 import { MESES } from "@/lib/fecha";
 import { formatearPesos } from "@/lib/formato";
@@ -146,7 +145,6 @@ function ProgresoCuotas({ resumen }: { resumen: ResumenFinanciero }) {
 
 export function ResumenMensual({ resumen, historial }: { resumen: ResumenFinanciero; historial: PuntoFinanciero[] }) {
   const nombreMes = MESES[resumen.mes - 1].toLowerCase();
-  const claveMesUrl = `${resumen.anio}-${String(resumen.mes).padStart(2, "0")}`;
 
   return (
     <div className="flex flex-col gap-8">
@@ -211,29 +209,6 @@ export function ResumenMensual({ resumen, historial }: { resumen: ResumenFinanci
         />
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <Link
-          href={`/admin/finanzas/pagos?mes=${claveMesUrl}`}
-          className="flex items-center gap-2 rounded-full border border-surface-high px-4 py-2 text-sm font-bold text-muted transition-colors hover:border-blue-light hover:text-blue-light"
-        >
-          <ClipboardList className="h-4 w-4" />
-          Estado de pagos
-        </Link>
-        <Link
-          href={`/admin/finanzas/ingresos?mes=${claveMesUrl}`}
-          className="flex items-center gap-2 rounded-full border border-surface-high px-4 py-2 text-sm font-bold text-muted transition-colors hover:border-blue-light hover:text-blue-light"
-        >
-          <ReceiptText className="h-4 w-4" />
-          Ingresos extra
-        </Link>
-        <Link
-          href="/admin/finanzas/registrar"
-          className="flex items-center gap-2 rounded-full bg-blue px-4 py-2 text-sm font-extrabold text-ink"
-        >
-          <PlusCircle className="h-4 w-4" />
-          Registrar ingreso
-        </Link>
-      </div>
     </div>
   );
 }

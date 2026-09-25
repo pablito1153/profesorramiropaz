@@ -8,28 +8,25 @@ import { ArrowLeft } from "lucide-react";
  * Ruta -> paso anterior. "/entrenamientos", "/antropometria" y "/admin" son
  * raíces de sus propias verticales, completamente separadas entre sí (ver
  * app/page.tsx), y no tienen padre, así que no se muestra nada ahí.
+ *
+ * En el admin las secciones del menú (Alumnos, Turnos, Finanzas…) tampoco
+ * tienen paso anterior: la navegación está siempre a la vista. Sólo lo tienen
+ * las subpáginas, que vuelven a su sección (salvo las de Finanzas, que tienen
+ * sus propias pestañas).
  */
 const PASO_ANTERIOR: Record<string, string> = {
   "/turnos": "/antropometria",
   "/turnos/mi-turno": "/antropometria",
-  "/admin/turnos": "/admin",
-  "/admin/entrenamientos": "/admin",
-  "/admin/entrenamientos/ejercicios": "/admin/entrenamientos",
-  "/admin/entrenamientos/alumnos": "/admin/entrenamientos",
-  "/admin/entrenamientos/admins": "/admin/entrenamientos",
-  "/admin/entrenamientos/plantillas": "/admin/entrenamientos",
-  "/admin/estadisticas": "/admin",
-  "/admin/nutricion": "/admin",
-  "/admin/nutricion/nueva": "/admin/nutricion",
+  "/admin/entrenamientos/plantillas/editor": "/admin/entrenamientos/plantillas",
   "/entrenamientos/historial": "/entrenamientos",
 };
 
 /**
- * Rutas que se dibujan con navegador lateral (ver
- * `app/admin/entrenamientos/layout.tsx` y `app/entrenamientos/layout.tsx`).
+ * Rutas que se dibujan con navegador lateral (ver `app/admin/layout.tsx`,
+ * `app/entrenamientos/layout.tsx` y `app/nutricion/layout.tsx`).
  * En esas, el botón lo pone el layout adentro de su columna de contenido.
  */
-const RUTAS_CON_NAV = ["/admin/entrenamientos", "/admin/nutricion", "/entrenamientos", "/nutricion"];
+const RUTAS_CON_NAV = ["/admin", "/entrenamientos", "/nutricion"];
 
 /**
  * Rutas que se llegan desde el footer, o sea desde CUALQUIER pantalla: no

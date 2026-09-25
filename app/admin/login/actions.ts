@@ -8,7 +8,7 @@ export type LoginState = { error: string } | undefined;
 
 /** Ruta a la que puede volver el login tras autenticarse; solo dentro de /admin. */
 function destinoSeguro(next: FormDataEntryValue | null): string {
-  return typeof next === "string" && next.startsWith("/admin") ? next : "/admin/entrenamientos";
+  return typeof next === "string" && next.startsWith("/admin") ? next : "/admin";
 }
 
 export async function login(_state: LoginState, formData: FormData): Promise<LoginState> {

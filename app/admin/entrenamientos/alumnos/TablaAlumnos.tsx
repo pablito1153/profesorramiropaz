@@ -54,7 +54,7 @@ export function TablaAlumnos({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="hidden gap-4 px-4 pb-1 lg:grid lg:grid-cols-[minmax(0,1fr)_8rem_10rem_9rem_2.5rem]">
+      <div className="hidden gap-4 px-4 pb-1 lg:grid lg:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem_2.5rem]">
         {COLUMNAS.map((col, i) => (
           <button
             key={col.valor}
@@ -83,7 +83,7 @@ export function TablaAlumnos({
           return (
             <li
               key={alumno.id}
-              className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-md bg-surface-high p-4 transition-colors hover:bg-surface-high/70 lg:grid-cols-[minmax(0,1fr)_8rem_10rem_9rem_2.5rem]"
+              className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-md bg-surface-high p-4 transition-colors hover:bg-surface-high/70 lg:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem_2.5rem]"
             >
               <Link
                 href={`/admin/entrenamientos/alumnos/${alumno.id}`}

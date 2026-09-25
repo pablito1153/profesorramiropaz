@@ -189,10 +189,11 @@ export function AlumnoDetalle({
     <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-5 lg:px-6">
       {dialog}
 
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1.5">
+      {/* Centrado en mobile y a la izquierda desde lg, como el resto de los encabezados del panel. */}
+      <header className="flex flex-col items-center gap-3 text-center lg:flex-row lg:flex-wrap lg:items-end lg:justify-between lg:text-left">
+        <div className="flex min-w-0 flex-col items-center gap-1.5 lg:items-start">
           <h1 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">{alumno.nombre}</h1>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
             <span className="text-sm text-muted">{alumno.email}</span>
             <span
               className={`rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide ${estado.className}`}
@@ -207,7 +208,7 @@ export function AlumnoDetalle({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           {periodosArchivados.length > 0 && (
             <SelectorPeriodo
               periodos={periodosArchivados}

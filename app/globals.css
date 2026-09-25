@@ -777,3 +777,11 @@ h3 {
     animation: none;
   }
 }
+
+/* Barra de navegación fija abajo del panel admin en mobile (NavegacionAdmin):
+   el body deja su alto libre al final para que no tape el contenido ni el footer. */
+@media (width < 64rem) {
+  body:has([data-nav-admin-movil]) {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
