@@ -5,7 +5,7 @@ import { ChevronRight, Copy, ImageOff, MoreVertical, Plus } from "lucide-react";
 import type { CategoriaNutricion } from "@/lib/nutricion";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
 import { diaLargo } from "@/lib/fecha";
-import { tramosCompletos } from "@/lib/linea-dia";
+import { colorDelMomento, mezclarColores, tramosCompletos } from "@/lib/linea-dia";
 import { ImagenReceta } from "@/components/nutricion/ImagenReceta";
 import { IconoCategoria } from "./IconoCategoria";
 
@@ -16,10 +16,11 @@ export function textoCobertura(cubiertas: number, total: number): string {
 
 /**
  * Detalle del día elegido en la vista Semana, como una línea del día: cada
- * momento (desayuno → cena) es un nodo con su ícono, unido al siguiente por un
- * tramo. El nodo se prende en verde cuando la comida está planificada y el
- * tramo entre dos comidas planificadas también, así el día se ve "armarse".
- * Arriba, un anillo con un segmento por comida resume cuánto falta.
+ * momento (desayuno → cena) es un nodo con su ícono y su color, que siguen la
+ * hora del día (ver `colorDelMomento`), unido al siguiente por un tramo en
+ * degradé entre los dos colores. El nodo se llena cuando la comida está
+ * planificada, y el tramo entre dos comidas planificadas se enciende del todo,
+ * así el día se ve "armarse".
  *
  * La fila entera es el botón — abre las acciones de esa comida (ver
  * `AccionesComida`) o, si está vacía, directo el selector de recetas.
@@ -53,17 +54,15 @@ export function DetalleDiaSemana({
     return comidas.map((comida, indice) => ({ categoria, comida: comida as ComidaAgenda | null, primera: indice === 0 }));
   });
   const tramos = tramosCompletos(filas.map((f) => f.comida !== null));
+  const colores = filas.map((f) => colorDelMomento(f.categoria.slug));
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3 px-1">
-        <div className="flex items-center gap-3">
-          <AnilloDia cubiertas={cubiertas} total={categorias.length} />
-          <div className="flex flex-col gap-0.5">
-            <h2 className="text-lg font-extrabold leading-tight text-ink">{diaLargo(fecha)}</h2>
-            <p className="text-sm text-muted">{textoCobertura(cubiertas, categorias.length)}</p>
-          </div>
-        </div>
+        <h2 className="text-lg font-extrabold leading-tight text-ink">
+          {diaLargo(fecha)}
+          <span className="sr-only"> · {textoCobertura(cubiertas, categorias.length)}</span>
+        </h2>
         {onCopiar && <MenuDia onCopiar={onCopiar} />}
       </div>
 
@@ -74,13 +73,15 @@ export function DetalleDiaSemana({
             <li key={comida?.id ?? fila.categoria.id} className="flex items-stretch gap-3">
               <Riel
                 slug={fila.primera ? fila.categoria.slug : null}
+                color={colores[i]}
                 planificada={comida !== null}
-                tramoArriba={i > 0 ? tramos[i - 1] : null}
-                tramoAbajo={i < filas.length - 1 ? tramos[i] : null}
+                tramoArriba={i > 0 ? { completo: tramos[i - 1], desde: mezclarColores(colores[i - 1], colores[i]) } : null}
+                tramoAbajo={i < filas.length - 1 ? { completo: tramos[i], hasta: mezclarColores(colores[i], colores[i + 1]) } : null}
               />
               {comida ? (
                 <FilaComida
                   planificada
+                  color={colores[i]}
                   etiqueta={fila.primera ? fila.categoria.nombre : null}
                   onClick={() => onAbrirComida(fila.categoria, comida)}
                 >
@@ -88,12 +89,16 @@ export function DetalleDiaSemana({
                 </FilaComida>
               ) : (
                 <FilaComida
+                  color={colores[i]}
                   etiqueta={fila.categoria.nombre}
                   ariaLabel={`Agregar ${fila.categoria.nombre.toLowerCase()}`}
                   onClick={() => onAgregar(fila.categoria)}
                 >
                   <span className="flex-1 text-sm font-bold text-body">Agregar {fila.categoria.nombre.toLowerCase()}</span>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-verde-light/40 text-verde-light">
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border"
+                    style={{ borderColor: `${colores[i]}66`, color: colores[i] }}
+                  >
                     <Plus className="h-4 w-4" />
                   </span>
                 </FilaComida>
@@ -110,42 +115,51 @@ export function DetalleDiaSemana({
  * La columna de la línea del día: el nodo del momento (o nada, en la segunda
  * receta de un mismo momento) y los medios tramos de arriba y abajo. Cada fila
  * dibuja su mitad del tramo, así se unen aunque las filas tengan alturas
- * distintas (una vacía es más baja que una con foto).
+ * distintas; las dos mitades se encuentran en el color intermedio, y el tramo
+ * entero queda como un degradé entre las dos comidas que une.
  */
 function Riel({
   slug,
+  color,
   planificada,
   tramoArriba,
   tramoAbajo,
 }: {
   slug: string | null;
+  color: string;
   planificada: boolean;
-  /** null = no hay tramo (primera o última fila); true = tramo completo (verde). */
-  tramoArriba: boolean | null;
-  tramoAbajo: boolean | null;
+  /** null = no hay tramo (primera o última fila). `completo` = las dos comidas que une están planificadas. */
+  tramoArriba: { completo: boolean; desde: string } | null;
+  tramoAbajo: { completo: boolean; hasta: string } | null;
 }) {
-  const colorTramo = (completo: boolean) => (completo ? "bg-verde-light/70" : "bg-surface-high");
+  const medioTramo = "absolute left-1/2 w-[3px] -translate-x-1/2 rounded-full transition-opacity duration-500";
   return (
     <span className="relative flex w-11 shrink-0 items-center justify-center" aria-hidden="true">
-      {tramoArriba !== null && (
+      {tramoArriba && (
         <span
-          className={`absolute left-1/2 top-[-0.25rem] h-[calc(50%+0.25rem)] w-0.5 -translate-x-1/2 rounded-full transition-colors duration-500 ${colorTramo(tramoArriba)}`}
+          className={`${medioTramo} top-[-0.25rem] h-[calc(50%+0.25rem)]`}
+          style={{ background: `linear-gradient(to bottom, ${tramoArriba.desde}, ${color})`, opacity: tramoArriba.completo ? 0.9 : 0.25 }}
         />
       )}
-      {tramoAbajo !== null && (
+      {tramoAbajo && (
         <span
-          className={`absolute left-1/2 top-1/2 h-[calc(50%+0.25rem)] w-0.5 -translate-x-1/2 rounded-full transition-colors duration-500 ${colorTramo(tramoAbajo)}`}
+          className={`${medioTramo} top-1/2 h-[calc(50%+0.25rem)]`}
+          style={{ background: `linear-gradient(to bottom, ${color}, ${tramoAbajo.hasta})`, opacity: tramoAbajo.completo ? 0.9 : 0.25 }}
         />
       )}
       {slug !== null && (
         <span
           // La key cambia al planificar: el nodo se vuelve a montar y hace su "pop".
           key={planificada ? "lleno" : "vacio"}
-          className={`relative flex h-11 w-11 items-center justify-center rounded-full ${
+          className={`relative flex h-11 w-11 items-center justify-center rounded-full ${planificada ? "nodo-pop text-night" : "bg-night"}`}
+          style={
             planificada
-              ? "nodo-pop glow-verde bg-gradient-to-b from-verde-light to-[#6fb384] text-night shadow-[inset_0_1px_0_rgb(255_255_255_/_45%)]"
-              : "border border-surface-high bg-night text-muted"
-          }`}
+              ? {
+                  background: `linear-gradient(to bottom, ${color}, color-mix(in srgb, ${color} 70%, #0b1320))`,
+                  boxShadow: `0 8px 22px -8px ${color}aa, inset 0 1px 0 rgb(255 255 255 / 45%)`,
+                }
+              : { border: `1.5px solid ${color}73`, color }
+          }
         >
           <IconoCategoria slug={slug} className="h-5 w-5" />
         </span>
@@ -156,6 +170,7 @@ function Riel({
 
 function FilaComida({
   etiqueta,
+  color,
   planificada = false,
   ariaLabel,
   onClick,
@@ -163,6 +178,8 @@ function FilaComida({
 }: {
   /** El nombre del momento ("Desayuno"), o null en la segunda receta del mismo momento. */
   etiqueta: string | null;
+  /** Color del momento (ver `colorDelMomento`), para la etiqueta. */
+  color: string;
   planificada?: boolean;
   ariaLabel?: string;
   onClick: () => void;
@@ -178,7 +195,7 @@ function FilaComida({
       }`}
     >
       {etiqueta && (
-        <span className={`text-[0.6875rem] font-bold uppercase tracking-[0.08em] ${planificada ? "text-verde-light" : "text-muted"}`}>
+        <span className="text-[0.6875rem] font-bold uppercase tracking-[0.08em]" style={{ color, opacity: planificada ? 1 : 0.75 }}>
           {etiqueta}
         </span>
       )}
@@ -214,43 +231,6 @@ function ContenidoPlanificado({ comida }: { comida: ComidaAgenda }) {
       <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
       <span className="sr-only">Planificada</span>
     </>
-  );
-}
-
-/**
- * Anillo de avance del día: un segmento por comida, los planificados en
- * verde. Mismo lenguaje que los relojes del entrenamiento, en el verde de
- * Nutrición.
- */
-function AnilloDia({ cubiertas, total }: { cubiertas: number; total: number }) {
-  const radio = 19;
-  const perimetro = 2 * Math.PI * radio;
-  const hueco = total > 1 ? 5 : 0;
-  const largo = total > 0 ? perimetro / total - hueco : 0;
-  return (
-    <span className="relative flex h-12 w-12 shrink-0 items-center justify-center" aria-hidden="true">
-      <svg viewBox="0 0 48 48" className="absolute inset-0 h-full w-full -rotate-90">
-        {Array.from({ length: total }, (_, i) => (
-          <circle
-            key={i}
-            cx="24"
-            cy="24"
-            r={radio}
-            fill="none"
-            strokeWidth="4.5"
-            strokeLinecap="round"
-            strokeDasharray={`${largo} ${perimetro - largo}`}
-            strokeDashoffset={-(i * (largo + hueco)) - hueco / 2}
-            className={`transition-colors duration-500 ${i < cubiertas ? "stroke-verde-light" : "stroke-surface-high"}`}
-            style={i < cubiertas ? { filter: "drop-shadow(0 0 3px rgb(157 220 173 / 55%))" } : undefined}
-          />
-        ))}
-      </svg>
-      <span className="font-display text-lg leading-none text-ink">
-        {cubiertas}
-        <span className="text-muted">/{total}</span>
-      </span>
-    </span>
   );
 }
 
