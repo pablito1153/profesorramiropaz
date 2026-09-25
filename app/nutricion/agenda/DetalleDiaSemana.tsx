@@ -84,6 +84,7 @@ export function DetalleDiaSemana({
                   color={colores[i]}
                   etiqueta={fila.primera ? fila.categoria.nombre : null}
                   onClick={() => onAbrirComida(fila.categoria, comida)}
+                  accion={<ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />}
                 >
                   <ContenidoPlanificado comida={comida} />
                 </FilaComida>
@@ -93,14 +94,16 @@ export function DetalleDiaSemana({
                   etiqueta={fila.categoria.nombre}
                   ariaLabel={`Agregar ${fila.categoria.nombre.toLowerCase()}`}
                   onClick={() => onAgregar(fila.categoria)}
+                  accion={
+                    <span
+                      className="flex h-8 w-8 items-center justify-center rounded-full border"
+                      style={{ borderColor: `${colores[i]}66`, color: colores[i] }}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </span>
+                  }
                 >
                   <span className="flex-1 text-sm font-bold text-body">Agregar {fila.categoria.nombre.toLowerCase()}</span>
-                  <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border"
-                    style={{ borderColor: `${colores[i]}66`, color: colores[i] }}
-                  >
-                    <Plus className="h-4 w-4" />
-                  </span>
                 </FilaComida>
               )}
             </li>
@@ -174,6 +177,7 @@ function FilaComida({
   planificada = false,
   ariaLabel,
   onClick,
+  accion,
   children,
 }: {
   /** El nombre del momento ("Desayuno"), o null en la segunda receta del mismo momento. */
@@ -183,6 +187,8 @@ function FilaComida({
   planificada?: boolean;
   ariaLabel?: string;
   onClick: () => void;
+  /** Lo de la derecha (el "+" o la flecha): va centrado en vertical en toda la tarjeta, no sólo en la línea de abajo de la etiqueta. */
+  accion: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -190,16 +196,19 @@ function FilaComida({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`flex min-w-0 flex-1 flex-col gap-1.5 rounded-xl border px-3 py-2.5 text-left outline-none transition-colors hover:border-verde/60 focus-visible:ring-2 focus-visible:ring-verde-light ${
+      className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl border px-3 py-2.5 text-left outline-none transition-colors hover:border-verde/60 focus-visible:ring-2 focus-visible:ring-verde-light ${
         planificada ? "fondo-fila-planificada border-verde/30" : "fondo-fila-vacia border-surface-high"
       }`}
     >
-      {etiqueta && (
-        <span className="text-[0.6875rem] font-bold uppercase tracking-[0.08em]" style={{ color, opacity: planificada ? 1 : 0.75 }}>
-          {etiqueta}
-        </span>
-      )}
-      <span className="flex w-full items-center gap-3">{children}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        {etiqueta && (
+          <span className="text-[0.6875rem] font-bold uppercase tracking-[0.08em]" style={{ color, opacity: planificada ? 1 : 0.75 }}>
+            {etiqueta}
+          </span>
+        )}
+        <span className="flex w-full items-center gap-3">{children}</span>
+      </span>
+      <span className="flex shrink-0 items-center justify-center">{accion}</span>
     </button>
   );
 }
@@ -228,7 +237,6 @@ function ContenidoPlanificado({ comida }: { comida: ComidaAgenda }) {
           </span>
         )}
       </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
       <span className="sr-only">Planificada</span>
     </>
   );
