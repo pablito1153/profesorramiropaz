@@ -119,3 +119,25 @@ export function nutriente(id: IdNutriente): Nutriente {
   if (!encontrado) throw new Error(`Nutriente desconocido: ${id}`);
   return encontrado;
 }
+
+/**
+ * Ejemplos que en el plato van sin el detalle entre paréntesis: ahí se leen
+ * de un vistazo y "Legumbres" alcanza. En "Conocé los nutrientes" se muestran
+ * completos. Se compara por el nombre antes del paréntesis.
+ */
+const SIN_DETALLE_EN_PLATO = ["Legumbres"];
+
+/** El nutriente de una porción del plato, con los ejemplos acortados según `SIN_DETALLE_EN_PLATO`. */
+export function nutrienteDelPlato(grupo: GrupoPlato): Nutriente {
+  const completo = nutriente(NUTRIENTE_DE_GRUPO[grupo]);
+  return {
+    ...completo,
+    ejemplos: completo.ejemplos.map((grupoEjemplos) => ({
+      ...grupoEjemplos,
+      items: grupoEjemplos.items.map((item) => {
+        const nombre = item.split(" (")[0];
+        return SIN_DETALLE_EN_PLATO.includes(nombre) ? nombre : item;
+      }),
+    })),
+  };
+}

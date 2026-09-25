@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
-import { nutriente, NUTRIENTE_DE_GRUPO } from "@/lib/nutrientes";
+import { nutrienteDelPlato, NUTRIENTE_DE_GRUPO } from "@/lib/nutrientes";
 import { GRUPOS_PLATO, porcionesConAngulos, type GrupoPlato, type OpcionPlato } from "@/lib/plato-objetivo";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
@@ -336,7 +336,7 @@ export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPl
       {!enHoja && grupoElegido && (
         <div ref={ejemplosRef} className="w-full overflow-hidden">
           <div className={`rounded-lg p-4 ${enHoja ? "bg-surface/70" : "bg-surface-high/60"}`}>
-            <EjemplosNutriente nutriente={nutriente(NUTRIENTE_DE_GRUPO[grupoElegido])} />
+            <EjemplosNutriente nutriente={nutrienteDelPlato(grupoElegido)} />
           </div>
         </div>
       )}
@@ -366,7 +366,7 @@ function EjemplosEnFila({ grupo }: { grupo: GrupoPlato }) {
   return (
     <div ref={ref} className="overflow-hidden">
       <div className="mt-1.5 rounded-lg bg-surface/70 p-4">
-        <EjemplosNutriente nutriente={nutriente(NUTRIENTE_DE_GRUPO[grupo])} />
+        <EjemplosNutriente nutriente={nutrienteDelPlato(grupo)} />
       </div>
     </div>
   );
