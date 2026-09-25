@@ -10,13 +10,10 @@ import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { useAhora } from "@/hooks/useAhora";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { fraccionRestante, tonoDelReloj } from "@/lib/reloj-visual";
+import { DESCANSO_MAX, DESCANSO_MIN, PASO_DESCANSO as PASO } from "@/lib/descanso";
 import { AnilloProgreso } from "@/components/reloj/AnilloProgreso";
 import { DigitosReloj } from "@/components/reloj/DigitosReloj";
 
-export const DESCANSO_POR_DEFECTO = 90;
-export const DESCANSO_MIN = 15;
-export const DESCANSO_MAX = 600;
-const PASO = 15;
 
 /**
  * Descanso entre series: una píldora flotante que arranca sola cuando el
@@ -26,8 +23,8 @@ const PASO = 15;
  * avisa con pitido y vibración al terminar. Todo eso es opcional: sin soporte,
  * el reloj igual marca bien.
  *
- * −15 / +15 ajustan el descanso EN CURSO y también el que se usa la próxima
- * vez (`onCambiarDuracion`, que el padre recuerda en el celular).
+ * −15 / +15 ajustan sólo el descanso EN CURSO (`onCambiarDuracion`): el de
+ * cada ejercicio lo define el profe (ver lib/descanso.ts).
  */
 export function TemporizadorDescanso({
   fin,

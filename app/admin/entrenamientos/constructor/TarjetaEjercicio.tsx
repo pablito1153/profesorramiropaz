@@ -28,6 +28,8 @@ import {
   type UnidadTiempo,
 } from "@/lib/repeticiones";
 import { prescripcion } from "@/lib/bloques-cronometrados";
+import { formatearReloj } from "@/lib/cronometro";
+import { DESCANSO_MAX, DESCANSO_MIN, DESCANSO_POR_DEFECTO, ajustarDescanso, descansoEfectivo } from "@/lib/descanso";
 import { InputNumeroSerie } from "./InputNumeroSerie";
 import { InputTiempoSerie } from "./InputTiempoSerie";
 import type { EjercicioBorrador } from "./tipos";
@@ -69,6 +71,8 @@ export function TarjetaEjercicio({
 }) {
   const [notaAbierta, setNotaAbierta] = useState(Boolean(ejercicio.observaciones));
   const [seriesAbierta, setSeriesAbierta] = useState(false);
+  const [descansoAbierto, setDescansoAbierto] = useState(false);
+  const descansoPropio = ejercicio.descansoSegundos !== null;
 
   return (
     <>
@@ -144,6 +148,19 @@ export function TarjetaEjercicio({
 
           {!flotante && (
             <>
+              {/* Descanso entre series: secundario a propósito, un ícono que abre una fila chica. */}
+              {!cronometrado && (
+                <button
+                  type="button"
+                  onClick={() => setDescansoAbierto((v) => !v)}
+                  aria-label={`Descanso de ${ejercicio.nombre}: ${formatearReloj(descansoEfectivo(ejercicio.descansoSegundos))}`}
+                  aria-pressed={descansoAbierto}
+                  title="Descanso entre series"
+                  className={`shrink-0 transition-colors hover:text-blue-light ${descansoPropio ? "text-blue-light" : "text-muted"}`}
+                >
+                  <Timer className="h-4 w-4" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setNotaAbierta((v) => !v)}
@@ -176,6 +193,12 @@ export function TarjetaEjercicio({
             className="hover-field ml-6 rounded-md bg-surface px-2.5 py-1.5 text-xs italic text-blue-light outline-none placeholder:not-italic placeholder:text-muted focus:ring-2 focus:ring-blue-light"
           />
         )}
+        {!flotante && !cronometrado && descansoAbierto && (
+          <FilaDescanso
+            descansoSegundos={ejercicio.descansoSegundos}
+            onCambiar={(descansoSegundos) => onCambiar?.({ descansoSegundos })}
+          />
+        )}
         {flotante && ejercicio.observaciones && (
           <p className="ml-6 truncate text-xs italic text-blue-light">{ejercicio.observaciones}</p>
         )}
@@ -199,6 +222,42 @@ export function TarjetaEjercicio({
         />
       )}
     </>
+  );
+}
+
+/**
+ * Fila chica del descanso entre series: − / + de a 15 s. Lo que ve el alumno
+ * es sólo el temporizador que arranca al marcar una serie; si el profe no lo
+ * toca, queda en 1:30 (null en la base).
+ */
+function FilaDescanso({
+  descansoSegundos,
+  onCambiar,
+}: {
+  descansoSegundos: number | null;
+  onCambiar: (descansoSegundos: number | null) => void;
+}) {
+  const efectivo = descansoEfectivo(descansoSegundos);
+  const boton =
+    "flex h-7 w-7 items-center justify-center rounded-full bg-surface-high text-ink transition-colors hover:text-blue-light disabled:opacity-35";
+  return (
+    <div data-sin-arrastre className="ml-6 flex flex-wrap items-center gap-2 rounded-md bg-surface px-2.5 py-1.5 text-xs">
+      <span className="font-bold text-muted">Descanso entre series</span>
+      <span className="flex items-center gap-1.5">
+        <button type="button" onClick={() => onCambiar(ajustarDescanso(descansoSegundos, -1))} disabled={efectivo <= DESCANSO_MIN} aria-label="Restar 15 segundos de descanso" className={boton}>
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <span className="w-10 text-center font-bold tabular-nums text-ink">{formatearReloj(efectivo)}</span>
+        <button type="button" onClick={() => onCambiar(ajustarDescanso(descansoSegundos, 1))} disabled={efectivo >= DESCANSO_MAX} aria-label="Sumar 15 segundos de descanso" className={boton}>
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+      </span>
+      {descansoSegundos !== null && (
+        <button type="button" onClick={() => onCambiar(null)} className="font-bold text-blue-light underline-offset-2 hover:underline">
+          Volver a {formatearReloj(DESCANSO_POR_DEFECTO)}
+        </button>
+      )}
+    </div>
   );
 }
 

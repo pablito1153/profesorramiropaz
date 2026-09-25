@@ -55,6 +55,23 @@ describe("parsearBorrador", () => {
     expect(bloques?.[0]).toMatchObject({ modalidad: "amrap", duracionSegundos: 720, vueltas: null });
   });
 
+  it("sin la clave de descanso no la manda (el guardado conserva lo que había)", () => {
+    const bloques = parsearBorrador(JSON.stringify([{ id: null, nombre: "Fuerza", ejercicios: [ejercicio] }]));
+    const enviado = JSON.parse(JSON.stringify(bloques));
+    expect("descansoSegundos" in enviado[0].ejercicios[0]).toBe(false);
+  });
+
+  it("el descanso viaja: null es el de siempre y un valor en rango se respeta", () => {
+    const conNull = parsearBorrador(JSON.stringify([{ id: null, nombre: "F", ejercicios: [{ ...ejercicio, descansoSegundos: null }] }]));
+    expect(conNull?.[0].ejercicios[0].descansoSegundos).toBeNull();
+    const conValor = parsearBorrador(JSON.stringify([{ id: null, nombre: "F", ejercicios: [{ ...ejercicio, descansoSegundos: 180 }] }]));
+    expect(conValor?.[0].ejercicios[0].descansoSegundos).toBe(180);
+  });
+
+  it("un descanso fuera de rango invalida el borrador", () => {
+    expect(parsearBorrador(JSON.stringify([{ id: null, nombre: "F", ejercicios: [{ ...ejercicio, descansoSegundos: 5 }] }]))).toBeNull();
+  });
+
   it("una modalidad inválida invalida el borrador entero", () => {
     expect(parsearBorrador(JSON.stringify([{ id: null, nombre: "X", modalidad: "fortime", ejercicios: [] }]))).toBeNull();
   });

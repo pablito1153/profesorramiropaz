@@ -18,6 +18,7 @@ export type EjercicioPlantillaDia = {
   sinPeso: boolean;
   alFallo: boolean;
   agrupadoConAnterior: boolean;
+  descansoSegundos: number | null;
 };
 
 export type BloquePlantillaDia = {
@@ -38,7 +39,7 @@ export type PlantillaDia = {
 };
 
 const SELECT_PLANTILLA_DIA =
-  "id, nombre, plantilla_dia_bloques(id, nombre, orden, modalidad, duracion_segundos, vueltas, plantilla_dia_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre)))";
+  "id, nombre, plantilla_dia_bloques(id, nombre, orden, modalidad, duracion_segundos, vueltas, plantilla_dia_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, ejercicio_id, ejercicios(nombre)))";
 
 type EjercicioRow = {
   id: string;
@@ -52,6 +53,7 @@ type EjercicioRow = {
   sin_peso: boolean;
   al_fallo: boolean;
   agrupado_con_anterior: boolean;
+  descanso_segundos: number | null;
   ejercicio_id: string;
   ejercicios: { nombre: string } | { nombre: string }[] | null;
 };
@@ -92,6 +94,7 @@ function mapearFilaPlantillaDia(row: { id: string; nombre: string; plantilla_dia
             sinPeso: pe.sin_peso,
             alFallo: pe.al_fallo,
             agrupadoConAnterior: pe.agrupado_con_anterior,
+            descansoSegundos: pe.descanso_segundos ?? null,
           };
         })
         .sort((a, c) => a.orden - c.orden),
@@ -141,6 +144,7 @@ export type BloquePlantillaDiaPayload = {
     sinPeso: boolean;
     alFallo: boolean;
     agrupadoConAnterior: boolean;
+    descansoSegundos: number | null;
   }[];
 };
 
@@ -184,6 +188,7 @@ async function insertarBloquesPlantillaDia(
       sin_peso: e.sinPeso,
       al_fallo: e.alFallo,
       agrupado_con_anterior: e.agrupadoConAnterior,
+      descanso_segundos: e.descansoSegundos ?? null,
     }));
   });
 

@@ -18,6 +18,7 @@ export type EjercicioPlantilla = {
   sinPeso: boolean;
   alFallo: boolean;
   agrupadoConAnterior: boolean;
+  descansoSegundos: number | null;
 };
 
 export type Plantilla = {
@@ -31,7 +32,7 @@ export type Plantilla = {
 };
 
 const SELECT_PLANTILLA =
-  "id, nombre, modalidad, duracion_segundos, vueltas, plantilla_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre))";
+  "id, nombre, modalidad, duracion_segundos, vueltas, plantilla_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, ejercicio_id, ejercicios(nombre))";
 
 type EjercicioRow = {
   id: string;
@@ -45,6 +46,7 @@ type EjercicioRow = {
   sin_peso: boolean;
   al_fallo: boolean;
   agrupado_con_anterior: boolean;
+  descanso_segundos: number | null;
   ejercicio_id: string;
   ejercicios: { nombre: string } | { nombre: string }[] | null;
 };
@@ -74,6 +76,7 @@ function mapearFilaPlantilla(row: {
         sinPeso: pe.sin_peso,
         alFallo: pe.al_fallo,
         agrupadoConAnterior: pe.agrupado_con_anterior,
+        descansoSegundos: pe.descanso_segundos ?? null,
       };
     })
     .sort((a, b) => a.orden - b.orden);
@@ -125,6 +128,7 @@ export type EjercicioPlantillaPayload = {
   sinPeso: boolean;
   alFallo: boolean;
   agrupadoConAnterior: boolean;
+  descansoSegundos: number | null;
 };
 
 /** Inserta los ejercicios de una plantilla numerando el orden por posición. Lo comparten crear y reemplazar. */
@@ -145,6 +149,7 @@ async function insertarEjerciciosPlantilla(
     sin_peso: e.sinPeso,
     al_fallo: e.alFallo,
     agrupado_con_anterior: e.agrupadoConAnterior,
+    descanso_segundos: e.descansoSegundos ?? null,
   }));
 
   const { error } = await supabaseAdmin!.from("plantilla_ejercicios").insert(filas);

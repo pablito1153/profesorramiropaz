@@ -20,7 +20,8 @@ import { CarruselDemo } from "@/components/CarruselDemo";
 import { BloqueRpe } from "@/components/BloqueRpe";
 import { GrupoAlternado } from "./GrupoAlternado";
 import { BloqueCronometrado } from "./BloqueCronometrado";
-import { DESCANSO_MAX, DESCANSO_MIN, DESCANSO_POR_DEFECTO, TemporizadorDescanso } from "./TemporizadorDescanso";
+import { TemporizadorDescanso } from "./TemporizadorDescanso";
+import { descansoEfectivo } from "@/lib/descanso";
 import { prepararSonido } from "@/lib/sonido";
 import {
   esCronometrada,
@@ -174,25 +175,25 @@ export function RegistrarEntrenamiento({
       ...prev,
       [clave]: { ...prev[clave], [campo]: valor },
     }));
-    // Marcar una serie como hecha arranca el descanso (no en la vista previa del profe).
+    // Marcar una serie como hecha arranca el descanso de ESE ejercicio (el que
+    // puso el profe, o 1:30). No en la vista previa del profe. La clave es
+    // `<id del ejercicio>-<número de serie>`, y el id es un uuid con guiones.
     if (campo === "completa" && valor === "1" && !vistaPrevia) {
       prepararSonido(); // el toque habilita el audio en Safari
-      const segundos = leerDuracionDescanso();
+      const segundos = descansoEfectivo(descansoPorEjercicio.get(clave.slice(0, clave.lastIndexOf("-"))));
       setDescanso({ fin: instanteDentroDe(segundos), duracion: segundos });
     }
   }
 
-  // Descanso entre series en curso, o null. La duración se recuerda en el
-  // celular (preferencia del que entrena, no un dato del plan).
+  // El descanso de cada ejercicio del día; sólo lo usa el temporizador.
+  const descansoPorEjercicio = new Map(plan.flatMap((b) => b.ejercicios.map((e) => [e.id, e.descansoSegundos] as const)));
+
+  // Descanso entre series en curso, o null. Los − / + de la píldora ajustan
+  // sólo este descanso: el de cada ejercicio lo define el profe.
   const [descanso, setDescanso] = useState<{ fin: number; duracion: number } | null>(null);
 
   function cambiarDuracionDescanso(segundos: number) {
     setDescanso((actual) => (actual ? { ...actual, duracion: segundos } : actual));
-    try {
-      window.localStorage.setItem(CLAVE_DURACION_DESCANSO, String(segundos));
-    } catch {
-      // Sin storage: vale para este descanso, la próxima vuelve al default.
-    }
   }
 
   function actualizarDetalle(ejercicioId: string, campo: "rpe" | "comentario", valor: number | string) {
@@ -505,19 +506,6 @@ export function RegistrarEntrenamiento({
     </PortalCuerpo>
     </>
   );
-}
-
-const CLAVE_DURACION_DESCANSO = "entrenamiento-descanso-segundos";
-
-/** Última duración de descanso que eligió el alumno en este celular, o el default. */
-function leerDuracionDescanso(): number {
-  try {
-    const guardado = Number(window.localStorage.getItem(CLAVE_DURACION_DESCANSO));
-    if (Number.isFinite(guardado) && guardado >= DESCANSO_MIN && guardado <= DESCANSO_MAX) return guardado;
-  } catch {
-    // Storage bloqueado: default.
-  }
-  return DESCANSO_POR_DEFECTO;
 }
 
 /** El instante (ms) dentro de `segundos`. Se llama desde el manejador del toque, nunca durante el render. */

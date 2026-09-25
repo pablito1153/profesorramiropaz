@@ -36,6 +36,8 @@ export type EjercicioPlanificado = {
   alFallo: boolean;
   /** true si este ejercicio se hace alternado con el anterior del bloque (biserie/triserie). Ver lib/agrupamiento.ts. */
   agrupadoConAnterior: boolean;
+  /** Descanso entre series en segundos, o null = el de siempre (1:30). Sólo lo usa el temporizador al marcar una serie. */
+  descansoSegundos: number | null;
 };
 
 export type BloquePlanificado = {
@@ -133,7 +135,7 @@ function diasEnElMes(fecha: Date): number {
 type ClienteSupabase = Awaited<ReturnType<typeof createClient>>;
 
 const SELECT_BLOQUES =
-  "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))";
+  "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))";
 
 const SELECT_SESIONES = `dia_id, comentario, created_at, sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones)), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`;
 
@@ -149,6 +151,7 @@ type EjercicioRow = {
   sin_peso: boolean;
   al_fallo: boolean;
   agrupado_con_anterior: boolean;
+  descanso_segundos: number | null;
   ejercicio_id: string;
   ejercicios:
     | { nombre: string; ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string }[] | null }
@@ -211,6 +214,7 @@ function agruparBloquesPorDia(filas: unknown[], supabase: ClienteSupabase): Map<
           sinPeso: re.sin_peso,
           alFallo: re.al_fallo,
           agrupadoConAnterior: re.agrupado_con_anterior,
+          descansoSegundos: re.descanso_segundos ?? null,
           media: (ejercicio?.ejercicio_media ?? []).map((m) => ({
             id: m.id,
             tipo: m.tipo,

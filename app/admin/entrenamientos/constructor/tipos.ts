@@ -55,6 +55,8 @@ export type EjercicioBorrador = {
   alFallo: boolean;
   /** true si va alternado con el ejercicio anterior del bloque (biserie/triserie). Ver lib/agrupamiento.ts. */
   agrupadoConAnterior: boolean;
+  /** Descanso entre series en segundos; null = el de siempre (1:30). Ver lib/descanso.ts. */
+  descansoSegundos: number | null;
 };
 
 export type BloqueBorrador = {
@@ -84,6 +86,7 @@ export function ejercicioParaModalidad<T extends EjercicioBorrador>(ejercicio: T
     repeticiones: String(primero > 0 ? primero : REPETICIONES_POR_DEFECTO),
     alFallo: false,
     agrupadoConAnterior: modalidad === "amrap" ? false : ejercicio.agrupadoConAnterior,
+    descansoSegundos: null,
   };
 }
 
@@ -158,6 +161,7 @@ export function bloquesDesdePlan(bloques: BloquePlanificado[]): BloqueBorrador[]
           sinPeso: e.sinPeso,
           alFallo: e.alFallo,
           agrupadoConAnterior: e.agrupadoConAnterior,
+          descansoSegundos: e.descansoSegundos,
         })),
     }));
 }
@@ -185,6 +189,7 @@ function ejercicioDesdePlantilla(e: EjercicioPlantilla | EjercicioPlantillaDia):
     sinPeso: e.sinPeso,
     alFallo: e.alFallo,
     agrupadoConAnterior: e.agrupadoConAnterior,
+    descansoSegundos: e.descansoSegundos,
   };
 }
 
@@ -266,6 +271,7 @@ export function bloquesParaVistaPrevia(bloques: BloqueBorrador[]): BloquePlanifi
       // anterior): mismo saneo que hace el RPC al guardar, para que la vista
       // previa no muestre una biserie que el guardado va a deshacer.
       agrupadoConAnterior: indice === 0 ? false : e.agrupadoConAnterior,
+      descansoSegundos: e.descansoSegundos,
     })),
   }));
 }
@@ -288,6 +294,7 @@ export function serializarBorrador(bloques: BloqueBorrador[]) {
       sinPeso: e.sinPeso,
       alFallo: e.alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
+      descansoSegundos: e.descansoSegundos,
     })),
   }));
 }

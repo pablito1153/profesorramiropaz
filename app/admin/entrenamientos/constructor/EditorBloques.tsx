@@ -280,6 +280,7 @@ export function EditorBloques({
       sinPeso: SIN_PESO_POR_DEFECTO,
       alFallo: AL_FALLO_POR_DEFECTO,
       agrupadoConAnterior: AGRUPADO_POR_DEFECTO,
+      descansoSegundos: null,
     };
   }
 

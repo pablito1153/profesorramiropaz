@@ -1,0 +1,282 @@
+-- Descanso entre series por ejercicio (ver docs/superpowers/specs/2026-09-25-descanso-por-ejercicio-design.md).
+-- null = el default de la app (1:30). Aditiva y compatible con el código anterior:
+-- guardar_rutina_dia conserva el descanso si el cliente no manda la clave.
+
+alter table public.rutina_ejercicios
+  add column if not exists descanso_segundos smallint
+  constraint rutina_ejercicios_descanso_rango check (descanso_segundos between 15 and 600);
+
+alter table public.plantilla_ejercicios
+  add column if not exists descanso_segundos smallint
+  constraint plantilla_ejercicios_descanso_rango check (descanso_segundos between 15 and 600);
+
+alter table public.plantilla_dia_ejercicios
+  add column if not exists descanso_segundos smallint
+  constraint plantilla_dia_ejercicios_descanso_rango check (descanso_segundos between 15 and 600);
+
+create or replace function public.guardar_rutina_dia(p_alumno_id uuid, p_dia_id uuid, p_bloques jsonb)
+ returns jsonb
+ language plpgsql
+ set search_path to 'public'
+as $function$
+declare
+  v_bloque            jsonb;
+  v_ejercicio         jsonb;
+  v_bloque_id         uuid;
+  v_rutina_ejercicio  uuid;
+  v_orden_bloque      smallint := 0;
+  v_orden_ejercicio   smallint := 0;
+  v_bloques_vivos     uuid[] := '{}';
+  v_ejercicios_vivos  uuid[] := '{}';
+  v_nombre            text;
+  v_modalidad         text;
+  v_duracion          integer;
+  v_vueltas           smallint;
+  v_minutos_ciclo     integer;
+  v_series            smallint;
+  v_repeticiones      text;
+  v_observaciones     text;
+  v_por_lado          boolean;
+  v_tipo_medida       text;
+  v_unidad_tiempo     text;
+  v_sin_peso          boolean;
+  v_al_fallo          boolean;
+  v_agrupado          boolean;
+  v_descanso          smallint;
+  v_resultado         jsonb;
+begin
+  if p_alumno_id is null or p_dia_id is null then
+    raise exception 'Faltan alumno o día.';
+  end if;
+  if jsonb_typeof(p_bloques) <> 'array' then
+    raise exception 'El borrador tiene que ser un array de bloques.';
+  end if;
+
+  if not exists (select 1 from entrenamiento_dias where id = p_dia_id and alumno_id = p_alumno_id) then
+    raise exception 'Ese día no pertenece a este alumno.';
+  end if;
+  if exists (select 1 from sesiones where dia_id = p_dia_id) then
+    raise exception 'Este día ya fue completado y no se puede editar.';
+  end if;
+
+  for v_bloque in select value from jsonb_array_elements(p_bloques)
+  loop
+    v_orden_bloque := v_orden_bloque + 1;
+    v_nombre := coalesce(nullif(btrim(v_bloque->>'nombre'), ''), 'Bloque ' || v_orden_bloque);
+
+    if v_bloque ? 'modalidad' then
+      v_modalidad := coalesce(nullif(v_bloque->>'modalidad', ''), 'normal');
+      v_duracion  := nullif(v_bloque->>'duracionSegundos', '')::integer;
+      v_vueltas   := nullif(v_bloque->>'vueltas', '')::smallint;
+    elsif v_bloque->>'id' is not null then
+      select rb.modalidad, rb.duracion_segundos, rb.vueltas
+        into v_modalidad, v_duracion, v_vueltas
+        from rutina_bloques rb
+       where rb.id = (v_bloque->>'id')::uuid and rb.alumno_id = p_alumno_id and rb.dia_id = p_dia_id;
+      v_modalidad := coalesce(v_modalidad, 'normal');
+    else
+      v_modalidad := 'normal';
+      v_duracion  := null;
+      v_vueltas   := null;
+    end if;
+
+    if v_modalidad not in ('normal', 'amrap', 'emom') then
+      raise exception 'Modalidad de bloque inválida.';
+    end if;
+    if v_modalidad = 'normal' then
+      v_duracion := null;
+      v_vueltas  := null;
+    elsif v_modalidad = 'amrap' then
+      v_vueltas := null;
+      if v_duracion is null or v_duracion < 60 or v_duracion > 5400 then
+        raise exception 'La duración del AMRAP tiene que estar entre 1 y 90 minutos.';
+      end if;
+    else
+      v_duracion := null;
+      if v_vueltas is null or v_vueltas < 1 or v_vueltas > 60 then
+        raise exception 'Las vueltas del EMOM tienen que estar entre 1 y 60.';
+      end if;
+    end if;
+
+    if v_bloque->>'id' is null then
+      insert into rutina_bloques (alumno_id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas)
+      values (p_alumno_id, p_dia_id, v_nombre, v_orden_bloque, v_modalidad, v_duracion, v_vueltas)
+      returning id into v_bloque_id;
+    else
+      v_bloque_id := (v_bloque->>'id')::uuid;
+      update rutina_bloques
+         set nombre            = v_nombre,
+             orden             = v_orden_bloque,
+             modalidad         = v_modalidad,
+             duracion_segundos = v_duracion,
+             vueltas           = v_vueltas
+       where id = v_bloque_id
+         and alumno_id = p_alumno_id
+         and dia_id = p_dia_id;
+      if not found then
+        raise exception 'El bloque % no pertenece a este alumno en este día.', v_bloque_id;
+      end if;
+    end if;
+
+    v_bloques_vivos := v_bloques_vivos || v_bloque_id;
+
+    v_orden_ejercicio := 0;
+    v_minutos_ciclo := 0;
+    for v_ejercicio in
+      select value from jsonb_array_elements(coalesce(v_bloque->'ejercicios', '[]'::jsonb))
+    loop
+      v_orden_ejercicio := v_orden_ejercicio + 1;
+
+      v_series       := (v_ejercicio->>'series')::smallint;
+      v_repeticiones := v_ejercicio->>'repeticiones';
+      v_observaciones := nullif(btrim(coalesce(v_ejercicio->>'observaciones', '')), '');
+      v_por_lado     := coalesce((v_ejercicio->>'porLado')::boolean, false);
+      v_tipo_medida  := coalesce(nullif(v_ejercicio->>'tipoMedida', ''), 'repeticiones');
+      v_unidad_tiempo := coalesce(nullif(v_ejercicio->>'unidadTiempo', ''), 'segundos');
+      v_sin_peso     := coalesce((v_ejercicio->>'sinPeso')::boolean, false);
+      v_al_fallo     := coalesce((v_ejercicio->>'alFallo')::boolean, false);
+      v_agrupado     := coalesce((v_ejercicio->>'agrupadoConAnterior')::boolean, false);
+
+      -- Descanso: la clave manda (null = default); sin la clave, un ejercicio
+      -- existente conserva el suyo (cliente viejo) y uno nuevo queda en default.
+      if v_ejercicio ? 'descansoSegundos' then
+        v_descanso := nullif(v_ejercicio->>'descansoSegundos', '')::smallint;
+      elsif v_ejercicio->>'id' is not null then
+        v_descanso := null;
+        select re.descanso_segundos into v_descanso
+          from rutina_ejercicios re
+         where re.id = (v_ejercicio->>'id')::uuid and re.alumno_id = p_alumno_id;
+      else
+        v_descanso := null;
+      end if;
+
+      if v_orden_ejercicio = 1 then
+        v_agrupado := false;
+      end if;
+
+      if v_series is null or v_series <= 0 or v_repeticiones is null or v_repeticiones !~ '^[0-9]+(-[0-9]+)*$' then
+        raise exception 'Series y repeticiones tienen que ser válidas.';
+      end if;
+
+      if v_modalidad <> 'normal' then
+        v_series       := 1;
+        v_repeticiones := split_part(v_repeticiones, '-', 1);
+        v_al_fallo     := false;
+        v_descanso     := null;
+        if v_modalidad = 'amrap' then
+          v_agrupado := false;
+        end if;
+      end if;
+      if not v_agrupado then
+        v_minutos_ciclo := v_minutos_ciclo + 1;
+      end if;
+
+      if v_descanso is not null and (v_descanso < 15 or v_descanso > 600) then
+        raise exception 'El descanso tiene que estar entre 15 segundos y 10 minutos.';
+      end if;
+      if v_repeticiones like '%-%' and array_length(string_to_array(v_repeticiones, '-'), 1) <> v_series then
+        raise exception 'La cantidad de repeticiones por serie tiene que coincidir con las series.';
+      end if;
+      if v_tipo_medida not in ('repeticiones', 'tiempo') then
+        raise exception 'Tipo de medida inválido.';
+      end if;
+      if v_unidad_tiempo not in ('segundos', 'minutos') then
+        raise exception 'Unidad de tiempo inválida.';
+      end if;
+      if v_ejercicio->>'ejercicioId' is null then
+        raise exception 'Falta el ejercicio en una de las tarjetas.';
+      end if;
+
+      if v_ejercicio->>'id' is null then
+        insert into rutina_ejercicios
+          (alumno_id, bloque_id, ejercicio_id, series, repeticiones, observaciones, orden, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos)
+        values
+          (p_alumno_id, v_bloque_id, (v_ejercicio->>'ejercicioId')::uuid,
+           v_series, v_repeticiones, v_observaciones, v_orden_ejercicio, v_por_lado, v_tipo_medida, v_unidad_tiempo, v_sin_peso, v_al_fallo, v_agrupado, v_descanso)
+        returning id into v_rutina_ejercicio;
+      else
+        v_rutina_ejercicio := (v_ejercicio->>'id')::uuid;
+        update rutina_ejercicios
+           set bloque_id     = v_bloque_id,
+               ejercicio_id  = (v_ejercicio->>'ejercicioId')::uuid,
+               series        = v_series,
+               repeticiones  = v_repeticiones,
+               observaciones = v_observaciones,
+               orden         = v_orden_ejercicio,
+               por_lado      = v_por_lado,
+               tipo_medida   = v_tipo_medida,
+               unidad_tiempo = v_unidad_tiempo,
+               sin_peso      = v_sin_peso,
+               al_fallo      = v_al_fallo,
+               agrupado_con_anterior = v_agrupado,
+               descanso_segundos = v_descanso,
+               alumno_id     = p_alumno_id
+         where id = v_rutina_ejercicio
+           and alumno_id = p_alumno_id
+           and bloque_id in (select id from rutina_bloques where dia_id = p_dia_id);
+        if not found then
+          raise exception 'El ejercicio % no pertenece a este alumno en este día.', v_rutina_ejercicio;
+        end if;
+      end if;
+
+      v_ejercicios_vivos := v_ejercicios_vivos || v_rutina_ejercicio;
+    end loop;
+
+    if v_modalidad <> 'normal' and v_orden_ejercicio = 0 then
+      raise exception 'Un % necesita al menos un ejercicio.', upper(v_modalidad);
+    end if;
+    if v_modalidad = 'emom' and v_minutos_ciclo * v_vueltas * 60 > 5400 then
+      raise exception 'El EMOM no puede durar más de 90 minutos.';
+    end if;
+  end loop;
+
+  delete from rutina_ejercicios
+   where alumno_id = p_alumno_id
+     and bloque_id in (select id from rutina_bloques where dia_id = p_dia_id)
+     and not (id = any(v_ejercicios_vivos));
+
+  delete from rutina_bloques
+   where alumno_id = p_alumno_id
+     and dia_id = p_dia_id
+     and not (id = any(v_bloques_vivos));
+
+  select coalesce(jsonb_agg(b order by b.orden), '[]'::jsonb)
+    into v_resultado
+  from (
+    select rb.id,
+           rb.nombre,
+           rb.orden,
+           rb.modalidad,
+           rb.duracion_segundos as "duracionSegundos",
+           rb.vueltas,
+           coalesce((
+             select jsonb_agg(
+                      jsonb_build_object(
+                        'id', re.id,
+                        'ejercicioId', re.ejercicio_id,
+                        'nombre', e.nombre,
+                        'series', re.series,
+                        'repeticiones', re.repeticiones,
+                        'orden', re.orden,
+                        'observaciones', re.observaciones,
+                        'porLado', re.por_lado,
+                        'tipoMedida', re.tipo_medida,
+                        'unidadTiempo', re.unidad_tiempo,
+                        'sinPeso', re.sin_peso,
+                        'alFallo', re.al_fallo,
+                        'agrupadoConAnterior', re.agrupado_con_anterior,
+                        'descansoSegundos', re.descanso_segundos
+                      ) order by re.orden
+                    )
+             from rutina_ejercicios re
+             join ejercicios e on e.id = re.ejercicio_id
+             where re.bloque_id = rb.id
+           ), '[]'::jsonb) as ejercicios
+    from rutina_bloques rb
+    where rb.alumno_id = p_alumno_id
+      and rb.dia_id = p_dia_id
+  ) b;
+
+  return v_resultado;
+end;
+$function$;

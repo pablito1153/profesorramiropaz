@@ -32,6 +32,7 @@ function ejercicio(nombre: string, orden: number, extra: Partial<EjercicioPlanti
     sinPeso: false,
     alFallo: false,
     agrupadoConAnterior: false,
+    descansoSegundos: null,
     ...extra,
   };
 }
@@ -165,6 +166,7 @@ function tarjeta(nombre: string, extra: Partial<EjercicioBorrador> = {}): Ejerci
     sinPeso: false,
     alFallo: false,
     agrupadoConAnterior: false,
+    descansoSegundos: null,
     ...extra,
   };
 }
@@ -277,6 +279,7 @@ describe("conMediaDelCatalogo", () => {
           sinPeso: false,
           alFallo: false,
           agrupadoConAnterior: false,
+          descansoSegundos: null,
           media: [],
         })),
       },
