@@ -3,11 +3,10 @@
 import { useMemo, useState } from "react";
 import { Check, Loader2, Search, Utensils } from "lucide-react";
 import type { CategoriaNutricion, RecetaNutricion } from "@/lib/nutricion";
-import { normalizarTexto } from "@/lib/texto";
+import { etiquetaVigente, filtrarRecetas, opcionesDeFiltro, TODOS } from "@/lib/filtro-recetas";
 import { ImagenReceta } from "@/components/nutricion/ImagenReceta";
 import { HojaInferior } from "@/components/HojaInferior";
 
-const TODAS = "todas";
 /** Chips de etiqueta visibles antes de "+N más" — más de esto y la mayoría queda escondida detrás de un scroll horizontal sin ninguna señal de que existen. */
 const LIMITE_ETIQUETAS = 4;
 
@@ -15,8 +14,10 @@ const LIMITE_ETIQUETAS = 4;
  * Bottom sheet para elegir qué receta va en una categoría de comida
  * (desayuno/almuerzo/etc.) de un día de la Agenda. Filtra client-side el
  * catálogo que ya se trajo para toda la sección — no dispara una consulta
- * nueva por categoría. Los chips de etiqueta salen de las etiquetas que
- * realmente aparecen entre las recetas compatibles, no de una lista fija.
+ * nueva por categoría. Se filtra en dos pasos: primero el objetivo, después
+ * una etiqueta (alta proteína, bajas calorías...). Los chips salen de lo que
+ * realmente aparece entre las recetas compatibles, no de una lista fija (ver
+ * lib/filtro-recetas.ts).
  */
 export function SelectorReceta({
   abierto,
@@ -37,7 +38,8 @@ export function SelectorReceta({
   onCerrar: () => void;
 }) {
   const [busqueda, setBusqueda] = useState("");
-  const [etiquetaFiltro, setEtiquetaFiltro] = useState(TODAS);
+  const [objetivoFiltro, setObjetivoFiltro] = useState(TODOS);
+  const [etiquetaFiltro, setEtiquetaFiltro] = useState(TODOS);
   const [verTodasEtiquetas, setVerTodasEtiquetas] = useState(false);
 
   const compatibles = useMemo(
@@ -45,28 +47,28 @@ export function SelectorReceta({
     [recetas, categoria],
   );
 
-  const etiquetasDisponibles = useMemo(() => {
-    const vistas = new Map<string, { id: string; nombre: string; orden: number }>();
-    for (const receta of compatibles) {
-      for (const etiqueta of receta.etiquetas) vistas.set(etiqueta.id, etiqueta);
-    }
-    return [...vistas.values()].sort((a, b) => a.orden - b.orden);
-  }, [compatibles]);
+  const { objetivos: objetivosDisponibles, etiquetas: etiquetasDisponibles } = useMemo(
+    () => opcionesDeFiltro(compatibles, objetivoFiltro),
+    [compatibles, objetivoFiltro],
+  );
+  // Si al cambiar de objetivo la etiqueta marcada ya no existe, se muestra "Todas".
+  const etiquetaActiva = etiquetaVigente(etiquetaFiltro, etiquetasDisponibles);
 
-  const visibles = useMemo(() => {
-    const termino = normalizarTexto(busqueda.trim());
-    return compatibles.filter((receta) => {
-      if (etiquetaFiltro !== TODAS && !receta.etiquetas.some((e) => e.id === etiquetaFiltro)) return false;
-      if (!termino) return true;
-      return normalizarTexto(`${receta.nombre} ${receta.etiquetas.map((e) => e.nombre).join(" ")}`).includes(
-        termino,
-      );
-    });
-  }, [compatibles, busqueda, etiquetaFiltro]);
+  const visibles = useMemo(
+    () => filtrarRecetas(compatibles, { objetivo: objetivoFiltro, etiqueta: etiquetaFiltro, busqueda }),
+    [compatibles, objetivoFiltro, etiquetaFiltro, busqueda],
+  );
+
+  /** Al cambiar de objetivo, si la etiqueta marcada no tiene recetas ahí, vuelve a "Todas" (y no reaparece sola al volver). */
+  function elegirObjetivo(id: string) {
+    setObjetivoFiltro(id);
+    setEtiquetaFiltro((actual) => etiquetaVigente(actual, opcionesDeFiltro(compatibles, id).etiquetas));
+  }
 
   function cerrar() {
     setBusqueda("");
-    setEtiquetaFiltro(TODAS);
+    setObjetivoFiltro(TODOS);
+    setEtiquetaFiltro(TODOS);
     setVerTodasEtiquetas(false);
     onCerrar();
   }
@@ -99,16 +101,33 @@ export function SelectorReceta({
               />
             </div>
 
+            {objetivosDisponibles.length > 0 && (
+              <FilaFiltro titulo="Objetivo" envolver>
+                <Chip activo={objetivoFiltro === TODOS} onClick={() => elegirObjetivo(TODOS)}>
+                  Todos
+                </Chip>
+                {objetivosDisponibles.map((objetivo) => (
+                  <Chip
+                    key={objetivo.id}
+                    activo={objetivoFiltro === objetivo.id}
+                    onClick={() => elegirObjetivo(objetivo.id)}
+                  >
+                    {objetivo.nombre}
+                  </Chip>
+                ))}
+              </FilaFiltro>
+            )}
+
             {etiquetasDisponibles.length > 0 && (
-              <div className="scroll-verde -mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Filtrar por etiqueta">
-                <Chip activo={etiquetaFiltro === TODAS} onClick={() => setEtiquetaFiltro(TODAS)}>
+              <FilaFiltro titulo="Filtro">
+                <Chip activo={etiquetaActiva === TODOS} onClick={() => setEtiquetaFiltro(TODOS)}>
                   Todas
                 </Chip>
                 {(verTodasEtiquetas ? etiquetasDisponibles : etiquetasDisponibles.slice(0, LIMITE_ETIQUETAS)).map(
                   (etiqueta) => (
                     <Chip
                       key={etiqueta.id}
-                      activo={etiquetaFiltro === etiqueta.id}
+                      activo={etiquetaActiva === etiqueta.id}
                       onClick={() => setEtiquetaFiltro(etiqueta.id)}
                     >
                       {etiqueta.nombre}
@@ -120,7 +139,7 @@ export function SelectorReceta({
                     +{etiquetasDisponibles.length - LIMITE_ETIQUETAS} más
                   </Chip>
                 )}
-              </div>
+              </FilaFiltro>
             )}
           </>
         )}
@@ -135,7 +154,7 @@ export function SelectorReceta({
           <div className="flex flex-col items-center gap-2 rounded-lg bg-surface p-8 text-center">
             <Search className="h-6 w-6 text-verde-light" />
             <p className="font-bold text-ink">No encontramos ninguna receta</p>
-            <p className="text-sm text-muted">Probá con otro nombre, o con otra etiqueta.</p>
+            <p className="text-sm text-muted">Probá con otro nombre, otro objetivo u otro filtro.</p>
           </div>
         ) : (
           <div className="flex flex-col gap-2 pb-1">
@@ -189,6 +208,26 @@ export function SelectorReceta({
         )}
       </div>
     </HojaInferior>
+  );
+}
+
+/**
+ * Una fila de chips con su título ("Objetivo", "Filtro"), para que se lea el
+ * orden: primero uno, después el otro. `envolver` para los objetivos: son
+ * pocos, y en varias líneas se ven todos sin tener que descubrir un scroll.
+ */
+function FilaFiltro({ titulo, envolver = false, children }: { titulo: string; envolver?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-muted">{titulo}</p>
+      <div
+        className={envolver ? "flex flex-wrap gap-2" : "scroll-verde -mx-5 flex gap-2 overflow-x-auto px-5 pb-1"}
+        role="group"
+        aria-label={`Filtrar por ${titulo.toLowerCase()}`}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
 
