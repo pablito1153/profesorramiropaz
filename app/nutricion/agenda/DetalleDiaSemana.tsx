@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Copy, ImageOff, MoreVertical, Plus } from "lucide-react";
+import { ChevronRight, Copy, ImageOff, MoreVertical, Plus } from "lucide-react";
 import type { CategoriaNutricion } from "@/lib/nutricion";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
 import { diaLargo } from "@/lib/fecha";
+import { tramosCompletos } from "@/lib/linea-dia";
 import { ImagenReceta } from "@/components/nutricion/ImagenReceta";
 import { IconoCategoria } from "./IconoCategoria";
 
@@ -14,14 +15,18 @@ export function textoCobertura(cubiertas: number, total: number): string {
 }
 
 /**
- * Detalle del día elegido en la vista Semana: una fila por momento del día
- * (desayuno → cena) con su ícono, la foto y el nombre de lo planificado. La
- * fila entera es el botón — abre las acciones de esa comida (ver
+ * Detalle del día elegido en la vista Semana, como una línea del día: cada
+ * momento (desayuno → cena) es un nodo con su ícono, unido al siguiente por un
+ * tramo. El nodo se prende en verde cuando la comida está planificada y el
+ * tramo entre dos comidas planificadas también, así el día se ve "armarse".
+ * Arriba, un anillo con un segmento por comida resume cuánto falta.
+ *
+ * La fila entera es el botón — abre las acciones de esa comida (ver
  * `AccionesComida`) o, si está vacía, directo el selector de recetas.
  *
- * Si un momento tiene más de una receta, cada una es su propia fila y el
- * nombre de la categoría se muestra sólo en la primera: repetirlo se leía
- * como dos desayunos distintos y no como un desayuno con dos cosas.
+ * Si un momento tiene más de una receta, cada una es su propia fila y el nodo
+ * y el nombre del momento van sólo en la primera: repetirlos se leía como dos
+ * desayunos distintos y no como un desayuno con dos cosas.
  */
 export function DetalleDiaSemana({
   fecha,
@@ -41,86 +46,125 @@ export function DetalleDiaSemana({
 }) {
   const cubiertas = categorias.filter((c) => (comidasPorCategoria.get(c.id)?.length ?? 0) > 0).length;
 
+  // Una entrada por fila dibujada (una comida vacía o cada receta planificada).
+  const filas = categorias.flatMap((categoria) => {
+    const comidas = comidasPorCategoria.get(categoria.id) ?? [];
+    if (comidas.length === 0) return [{ categoria, comida: null as ComidaAgenda | null, primera: true }];
+    return comidas.map((comida, indice) => ({ categoria, comida: comida as ComidaAgenda | null, primera: indice === 0 }));
+  });
+  const tramos = tramosCompletos(filas.map((f) => f.comida !== null));
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3 px-1">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-lg font-extrabold leading-tight text-ink">{diaLargo(fecha)}</h2>
-          <p className="text-sm text-muted">{textoCobertura(cubiertas, categorias.length)}</p>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-3">
+          <AnilloDia cubiertas={cubiertas} total={categorias.length} />
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-lg font-extrabold leading-tight text-ink">{diaLargo(fecha)}</h2>
+            <p className="text-sm text-muted">{textoCobertura(cubiertas, categorias.length)}</p>
+          </div>
         </div>
         {onCopiar && <MenuDia onCopiar={onCopiar} />}
       </div>
 
-      <div className="flex flex-col gap-2">
-        {categorias.map((categoria) => {
-          const comidas = comidasPorCategoria.get(categoria.id) ?? [];
-          if (comidas.length === 0) {
-            return (
-              <FilaComida key={categoria.id} categoria={categoria} mostrarCategoria onClick={() => onAgregar(categoria)}>
-                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-muted/40 text-muted">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full border border-muted/60">
+      <ol className="flex flex-col gap-2">
+        {filas.map((fila, i) => {
+          const comida = fila.comida;
+          return (
+            <li key={comida?.id ?? fila.categoria.id} className="flex items-stretch gap-3">
+              <Riel
+                slug={fila.primera ? fila.categoria.slug : null}
+                planificada={comida !== null}
+                tramoArriba={i > 0 ? tramos[i - 1] : null}
+                tramoAbajo={i < filas.length - 1 ? tramos[i] : null}
+              />
+              {comida ? (
+                <FilaComida
+                  planificada
+                  etiqueta={fila.primera ? fila.categoria.nombre : null}
+                  onClick={() => onAbrirComida(fila.categoria, comida)}
+                >
+                  <ContenidoPlanificado comida={comida} />
+                </FilaComida>
+              ) : (
+                <FilaComida
+                  etiqueta={fila.categoria.nombre}
+                  ariaLabel={`Agregar ${fila.categoria.nombre.toLowerCase()}`}
+                  onClick={() => onAgregar(fila.categoria)}
+                >
+                  <span className="flex-1 text-sm font-bold text-body">Agregar {fila.categoria.nombre.toLowerCase()}</span>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-verde-light/40 text-verde-light">
                     <Plus className="h-4 w-4" />
                   </span>
-                </span>
-                <span className="flex-1 text-sm font-bold text-body">Agregar una comida</span>
-              </FilaComida>
-            );
-          }
-          return comidas.map((comida, indice) => (
-            <FilaComida
-              key={comida.id}
-              categoria={categoria}
-              mostrarCategoria={indice === 0}
-              planificada
-              onClick={() => onAbrirComida(categoria, comida)}
-            >
-              {comida.receta ? (
-                <ImagenReceta
-                  src={comida.receta.imagenUrl}
-                  alt=""
-                  sizes="64px"
-                  className="h-16 w-16 shrink-0 rounded-lg"
-                />
-              ) : (
-                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-surface-high text-muted">
-                  <ImageOff className="h-5 w-5" />
-                </span>
+                </FilaComida>
               )}
-              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <span className="line-clamp-2 text-sm font-semibold leading-snug text-ink">
-                  {comida.receta?.nombre ?? "Receta ya no disponible"}
-                </span>
-                {comida.receta && comida.receta.etiquetas.length > 0 && (
-                  <span className="flex flex-wrap gap-1">
-                    {comida.receta.etiquetas.slice(0, 2).map((etiqueta) => (
-                      <span
-                        key={etiqueta.id}
-                        className="rounded-full bg-surface-high px-2 py-0.5 text-[0.6875rem] font-semibold text-body"
-                      >
-                        {etiqueta.nombre}
-                      </span>
-                    ))}
-                  </span>
-                )}
-              </span>
-            </FilaComida>
-          ));
+            </li>
+          );
         })}
-      </div>
+      </ol>
     </div>
   );
 }
 
+/**
+ * La columna de la línea del día: el nodo del momento (o nada, en la segunda
+ * receta de un mismo momento) y los medios tramos de arriba y abajo. Cada fila
+ * dibuja su mitad del tramo, así se unen aunque las filas tengan alturas
+ * distintas (una vacía es más baja que una con foto).
+ */
+function Riel({
+  slug,
+  planificada,
+  tramoArriba,
+  tramoAbajo,
+}: {
+  slug: string | null;
+  planificada: boolean;
+  /** null = no hay tramo (primera o última fila); true = tramo completo (verde). */
+  tramoArriba: boolean | null;
+  tramoAbajo: boolean | null;
+}) {
+  const colorTramo = (completo: boolean) => (completo ? "bg-verde-light/70" : "bg-surface-high");
+  return (
+    <span className="relative flex w-11 shrink-0 items-center justify-center" aria-hidden="true">
+      {tramoArriba !== null && (
+        <span
+          className={`absolute left-1/2 top-[-0.25rem] h-[calc(50%+0.25rem)] w-0.5 -translate-x-1/2 rounded-full transition-colors duration-500 ${colorTramo(tramoArriba)}`}
+        />
+      )}
+      {tramoAbajo !== null && (
+        <span
+          className={`absolute left-1/2 top-1/2 h-[calc(50%+0.25rem)] w-0.5 -translate-x-1/2 rounded-full transition-colors duration-500 ${colorTramo(tramoAbajo)}`}
+        />
+      )}
+      {slug !== null && (
+        <span
+          // La key cambia al planificar: el nodo se vuelve a montar y hace su "pop".
+          key={planificada ? "lleno" : "vacio"}
+          className={`relative flex h-11 w-11 items-center justify-center rounded-full ${
+            planificada
+              ? "nodo-pop glow-verde bg-gradient-to-b from-verde-light to-[#6fb384] text-night shadow-[inset_0_1px_0_rgb(255_255_255_/_45%)]"
+              : "border border-surface-high bg-night text-muted"
+          }`}
+        >
+          <IconoCategoria slug={slug} className="h-5 w-5" />
+        </span>
+      )}
+    </span>
+  );
+}
+
 function FilaComida({
-  categoria,
-  mostrarCategoria,
+  etiqueta,
   planificada = false,
+  ariaLabel,
   onClick,
   children,
 }: {
-  categoria: CategoriaNutricion;
-  mostrarCategoria: boolean;
+  /** El nombre del momento ("Desayuno"), o null en la segunda receta del mismo momento. */
+  etiqueta: string | null;
   planificada?: boolean;
+  ariaLabel?: string;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -128,30 +172,85 @@ function FilaComida({
     <button
       type="button"
       onClick={onClick}
-      aria-label={planificada ? undefined : `Agregar ${categoria.nombre.toLowerCase()}`}
-      className={`relative flex items-center gap-2.5 rounded-xl border p-2 text-left ${planificada ? "fondo-fila-planificada border-verde/30" : "fondo-fila-vacia border-surface-high"} outline-none transition-colors hover:border-verde/60 focus-visible:ring-2 focus-visible:ring-verde-light`}
+      aria-label={ariaLabel}
+      className={`flex min-w-0 flex-1 flex-col gap-1.5 rounded-xl border px-3 py-2.5 text-left outline-none transition-colors hover:border-verde/60 focus-visible:ring-2 focus-visible:ring-verde-light ${
+        planificada ? "fondo-fila-planificada border-verde/30" : "fondo-fila-vacia border-surface-high"
+      }`}
     >
-      <span className="flex w-14 shrink-0 flex-col items-center gap-1.5 text-center">
-        {mostrarCategoria && (
-          <>
-            <IconoCategoria slug={categoria.slug} className="h-5 w-5 text-body" />
-            <span className="w-full truncate text-[0.6875rem] font-semibold text-body">{categoria.nombre}</span>
-          </>
-        )}
-      </span>
-      {children}
-      {/* La flecha va centrada en vertical; el tilde de "planificada" vive en
-          la esquina, así no la empuja. */}
-      <span className="flex w-5 shrink-0 items-center justify-center self-stretch">
-        <ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />
-      </span>
-      {planificada && (
-        <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-verde-light text-night">
-          <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
-          <span className="sr-only">Planificada</span>
+      {etiqueta && (
+        <span className={`text-[0.6875rem] font-bold uppercase tracking-[0.08em] ${planificada ? "text-verde-light" : "text-muted"}`}>
+          {etiqueta}
         </span>
       )}
+      <span className="flex w-full items-center gap-3">{children}</span>
     </button>
+  );
+}
+
+function ContenidoPlanificado({ comida }: { comida: ComidaAgenda }) {
+  return (
+    <>
+      {comida.receta ? (
+        <ImagenReceta src={comida.receta.imagenUrl} alt="" sizes="56px" className="h-14 w-14 shrink-0 rounded-lg" />
+      ) : (
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-surface-high text-muted">
+          <ImageOff className="h-5 w-5" />
+        </span>
+      )}
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="line-clamp-2 text-sm font-semibold leading-snug text-ink">
+          {comida.receta?.nombre ?? "Receta ya no disponible"}
+        </span>
+        {comida.receta && comida.receta.etiquetas.length > 0 && (
+          <span className="flex flex-wrap gap-1">
+            {comida.receta.etiquetas.slice(0, 2).map((etiqueta) => (
+              <span key={etiqueta.id} className="rounded-full bg-surface-high px-2 py-0.5 text-[0.6875rem] font-semibold text-body">
+                {etiqueta.nombre}
+              </span>
+            ))}
+          </span>
+        )}
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+      <span className="sr-only">Planificada</span>
+    </>
+  );
+}
+
+/**
+ * Anillo de avance del día: un segmento por comida, los planificados en
+ * verde. Mismo lenguaje que los relojes del entrenamiento, en el verde de
+ * Nutrición.
+ */
+function AnilloDia({ cubiertas, total }: { cubiertas: number; total: number }) {
+  const radio = 19;
+  const perimetro = 2 * Math.PI * radio;
+  const hueco = total > 1 ? 5 : 0;
+  const largo = total > 0 ? perimetro / total - hueco : 0;
+  return (
+    <span className="relative flex h-12 w-12 shrink-0 items-center justify-center" aria-hidden="true">
+      <svg viewBox="0 0 48 48" className="absolute inset-0 h-full w-full -rotate-90">
+        {Array.from({ length: total }, (_, i) => (
+          <circle
+            key={i}
+            cx="24"
+            cy="24"
+            r={radio}
+            fill="none"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            strokeDasharray={`${largo} ${perimetro - largo}`}
+            strokeDashoffset={-(i * (largo + hueco)) - hueco / 2}
+            className={`transition-colors duration-500 ${i < cubiertas ? "stroke-verde-light" : "stroke-surface-high"}`}
+            style={i < cubiertas ? { filter: "drop-shadow(0 0 3px rgb(157 220 173 / 55%))" } : undefined}
+          />
+        ))}
+      </svg>
+      <span className="font-display text-lg leading-none text-ink">
+        {cubiertas}
+        <span className="text-muted">/{total}</span>
+      </span>
+    </span>
   );
 }
 
