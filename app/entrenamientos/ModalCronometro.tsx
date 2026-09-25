@@ -19,6 +19,7 @@ import { useWakeLock } from "@/hooks/useWakeLock";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { AnilloProgreso } from "@/components/reloj/AnilloProgreso";
 import { DigitosReloj } from "@/components/reloj/DigitosReloj";
+import { PortalCuerpo } from "@/components/PortalCuerpo";
 
 const MS_ENTRE_TICKS = 200;
 
@@ -153,7 +154,12 @@ export function ModalCronometro({
       ? (transcurrido % 60) / 60
       : (restante ?? 0) / objetivoSegundos;
 
+  // Por portal: la serie vive adentro del día, que se anima con `transform`, y
+  // un ancestro con transform pasa a ser la referencia del `fixed` — el modal
+  // quedaba centrado en ese contenedor (a veces fuera de la pantalla) en vez de
+  // en la pantalla. Mismo motivo que TemporizadorDescanso y ModoCronometrado.
   return (
+    <PortalCuerpo>
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -303,5 +309,6 @@ export function ModalCronometro({
         )}
       </motion.div>
     </motion.div>
+    </PortalCuerpo>
   );
 }
