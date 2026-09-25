@@ -39,10 +39,10 @@ export default async function HistorialPage() {
       </header>
 
       <CalendarioActividad hoyISO={calendario.hoyISO} dias={calendario.dias} />
-      <MisRecords marcas={marcasPorEjercicio(historial)} />
-      <UltimaAntropometria resultado={ultimaAntropometria} />
       <UltimoImc medicion={ultimoImc} />
       <FotosProgreso fotosIniciales={fotosProgreso} compartidasInicial={compartidas} hoy={fechaISO(hoyArgentina())} />
+      <MisRecords marcas={marcasPorEjercicio(historial)} />
+      <UltimaAntropometria resultado={ultimaAntropometria} />
       <PeriodosAnteriores periodos={periodos} />
     </main>
   );

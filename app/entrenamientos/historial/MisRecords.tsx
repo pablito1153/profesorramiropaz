@@ -20,7 +20,7 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
   const visibles = todos ? marcas : marcas.slice(0, VISIBLES);
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5" style={estiloGradienteTarjeta(1, 3, RGB_CELESTE)}>
+    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5" style={estiloGradienteTarjeta(0, 3, RGB_CELESTE)}>
       <div className="flex items-center gap-2">
         <Trophy className="h-5 w-5 text-celeste-light" />
         <h2 className="text-lg font-bold text-ink">Mis récords</h2>
