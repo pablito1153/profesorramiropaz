@@ -62,7 +62,15 @@ function celdasDelMes(dias: DiaCalendario[], anio: number, mes: number) {
  * usa el rojo de marca como acento "positivo") porque acá la convención
  * universal pesa más que la marca.
  */
-export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
+export function CalendarioActividad({
+  hoyISO,
+  dias,
+  fechasExtra = [],
+}: CalendarioActividadData & {
+  /** Días con actividad extra declarada por el alumno: llevan un puntito ámbar, aparte del color de estado. */
+  fechasExtra?: string[];
+}) {
+  const conExtra = new Set(fechasExtra);
   const porMes = new Map<string, DiaCalendario[]>();
   for (const dia of dias) {
     const fecha = parsearFecha(dia.fecha);
@@ -142,13 +150,16 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
                 <span
                   key={dia.fecha}
                   role="gridcell"
-                  aria-label={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
-                  title={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}`}
-                  className={`flex h-11 items-center justify-center rounded-md text-xs font-bold text-ink sm:h-12 ${CLASE_POR_ESTADO[dia.estado]} ${
+                  aria-label={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}${conExtra.has(dia.fecha) ? " · Actividad extra" : ""}`}
+                  title={`${fechaLegible(dia.fecha)} — ${dia.fecha === hoyISO ? "Hoy" : ETIQUETA_POR_ESTADO[dia.estado]}${conExtra.has(dia.fecha) ? " · Actividad extra" : ""}`}
+                  className={`relative flex h-11 items-center justify-center rounded-md text-xs font-bold text-ink sm:h-12 ${CLASE_POR_ESTADO[dia.estado]} ${
                     dia.fecha === hoyISO ? "ring-2 ring-inset ring-ink" : ""
                   }`}
                 >
                   {parsearFecha(dia.fecha).getDate()}
+                  {conExtra.has(dia.fecha) && (
+                    <span aria-hidden="true" className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-ambar-light ring-1 ring-night/40" />
+                  )}
                 </span>
               ) : (
                 <span key={`hueco-${i}`} className="h-11 sm:h-12" aria-hidden="true" />
@@ -170,6 +181,10 @@ export function CalendarioActividad({ hoyISO, dias }: CalendarioActividadData) {
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-sm bg-surface-high ring-1 ring-inset ring-ink" />
           Hoy
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-ambar-light" />
+          Actividad extra
         </span>
       </div>
     </section>
