@@ -12,7 +12,7 @@ import type { ResumenSemana } from "@/lib/resumen-semanal";
  */
 export function EstaSemana({ resumen, hoyISO }: { resumen: ResumenSemana; hoyISO: string }) {
   const cifras = [
-    { valor: String(resumen.entrenamientos), etiqueta: resumen.entrenamientos === 1 ? "Entrenamiento" : "Entrenamientos", clase: "text-blue-light" },
+    { valor: String(resumen.entrenamientos), etiqueta: resumen.entrenamientos === 1 ? "Rutina" : "Rutinas", clase: "text-blue-light" },
     { valor: String(resumen.actividades), etiqueta: resumen.actividades === 1 ? "Actividad extra" : "Actividades extra", clase: "text-ambar-light" },
     {
       valor: resumen.minutosActividad > 0 ? formatearDuracion(resumen.minutosActividad) : "—",
@@ -37,7 +37,7 @@ export function EstaSemana({ resumen, hoyISO }: { resumen: ResumenSemana; hoyISO
         {cifras.map((c) => (
           // `dt` antes que `dd` en el DOM (así se asocian) y dado vuelta en pantalla: la cifra arriba.
           <div key={c.etiqueta} className="flex flex-col-reverse justify-end gap-1 rounded-lg bg-surface-high/60 px-3 py-3">
-            <dt className="text-[0.6875rem] font-bold uppercase leading-tight tracking-wide text-muted">{c.etiqueta}</dt>
+            <dt className="text-[0.6875rem] font-bold uppercase leading-tight tracking-wide text-muted [overflow-wrap:anywhere]">{c.etiqueta}</dt>
             <dd className={`font-display text-3xl leading-none tabular-nums ${c.clase}`}>{c.valor}</dd>
           </div>
         ))}
