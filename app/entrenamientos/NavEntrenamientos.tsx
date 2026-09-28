@@ -300,8 +300,13 @@ function ContenidoNav({
   return (
     <>
       {/* El logo real (public/logorptransparente.webp) usado como máscara, así
-          toma el color del tema (ver `TEMAS`). */}
-      <div className="flex items-center gap-3 pb-2 pl-5 pr-12 pt-6 lg:pr-5">
+          toma el color del tema (ver `TEMAS`). Todo el bloque lleva al inicio. */}
+      <Link
+        href="/"
+        onClick={onNavegar}
+        aria-label="Ir al inicio"
+        className={`mx-2 mt-4 flex items-center gap-3 rounded-md pb-2 pl-3 pr-10 pt-2 outline-none focus-visible:ring-2 lg:pr-3 ${t.anillo}`}
+      >
         <span
           aria-hidden="true"
           className={`h-9 w-[2.625rem] shrink-0 ${t.logo}`}
@@ -320,7 +325,7 @@ function ContenidoNav({
             Área del alumno
           </span>
         </span>
-      </div>
+      </Link>
 
       <div className="flex flex-col gap-1 px-3">
         <ItemsNav

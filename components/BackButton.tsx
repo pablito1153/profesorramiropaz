@@ -6,8 +6,8 @@ import { ArrowLeft } from "lucide-react";
 
 /**
  * Ruta -> paso anterior. "/entrenamientos", "/antropometria" y "/admin" son
- * raíces de sus propias verticales, completamente separadas entre sí (ver
- * app/page.tsx), y no tienen padre, así que no se muestra nada ahí.
+ * raíces de sus propias verticales y no tienen padre, así que no se muestra
+ * nada ahí (al inicio del alumno, `/`, se vuelve desde el logo del menú).
  *
  * En el admin las secciones del menú (Alumnos, Turnos, Finanzas…) tampoco
  * tienen paso anterior: la navegación está siempre a la vista. Sólo lo tienen
@@ -15,6 +15,7 @@ import { ArrowLeft } from "lucide-react";
  * sus propias pestañas).
  */
 const PASO_ANTERIOR: Record<string, string> = {
+  "/login": "/",
   "/turnos": "/antropometria",
   "/turnos/mi-turno": "/antropometria",
   "/admin/entrenamientos/plantillas/editor": "/admin/entrenamientos/plantillas",
