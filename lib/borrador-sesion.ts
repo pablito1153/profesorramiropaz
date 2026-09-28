@@ -12,6 +12,8 @@ export type BorradorSesion = {
    */
   ejecuciones?: Record<string, EjecucionEnCurso>;
   resultadosBloque?: Record<string, ResultadoBloque>;
+  /** Instante (epoch ms) en que el alumno tocó "Empezar"; sobrevive a recargar. Opcional por los borradores viejos. */
+  inicioMs?: number | null;
 };
 
 function claveBorrador(diaId: string): string {

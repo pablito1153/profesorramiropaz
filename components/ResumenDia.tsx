@@ -1,4 +1,5 @@
-import { Dumbbell, Gauge, Layers, Timer, Trophy } from "lucide-react";
+import { Clock, Dumbbell, Gauge, Layers, Timer, Trophy } from "lucide-react";
+import { formatearDuracion } from "@/lib/cronometro-sesion";
 import type { SesionRegistrada } from "@/lib/rutinas";
 import { formatearVolumen, resumenSesion } from "@/lib/progreso";
 import { resumenResultado } from "@/lib/bloques-cronometrados";
@@ -34,7 +35,19 @@ export function ResumenDia({
 
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-surface-high bg-surface p-4">
-      <h3 className="text-xs font-bold uppercase tracking-wide text-muted">Resumen del día</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-muted">Resumen del día</h3>
+        {/* Sólo si el alumno usó el cronómetro: sin dato no se muestra un "0:00" engañoso. */}
+        {sesion.duracionSegundos !== null && (
+          <span
+            title="Lo que tardó en entrenar"
+            className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums text-ink ${fondo}`}
+          >
+            <Clock className={`h-3.5 w-3.5 ${acento}`} />
+            {formatearDuracion(sesion.duracionSegundos)}
+          </span>
+        )}
+      </div>
 
       <div className="grid grid-cols-3 gap-2">
         {datos.map(({ icono: Icono, valor, etiqueta }) => (

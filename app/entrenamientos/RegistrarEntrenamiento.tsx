@@ -21,6 +21,7 @@ import { BloqueRpe } from "@/components/BloqueRpe";
 import { GrupoAlternado } from "./GrupoAlternado";
 import { BloqueCronometrado } from "./BloqueCronometrado";
 import { TemporizadorDescanso } from "./TemporizadorDescanso";
+import { CronometroSesion } from "./CronometroSesion";
 import { descansoEfectivo } from "@/lib/descanso";
 import { prepararSonido } from "@/lib/sonido";
 import {
@@ -111,6 +112,9 @@ export function RegistrarEntrenamiento({
 
   const [comentarioSesion, setComentarioSesion] = useState("");
 
+  // Instante en que el alumno tocó "Empezar" (null = todavía no).
+  const [inicioMs, setInicioMs] = useState<number | null>(null);
+
   // AMRAP/EMOM, por id de bloque: el reloj en curso y el resultado ya cargado.
   const [ejecuciones, setEjecuciones] = useState<Record<string, EjecucionEnCurso>>({});
   const [resultadosBloque, setResultadosBloque] = useState<Record<string, ResultadoBloque>>({});
@@ -161,14 +165,15 @@ export function RegistrarEntrenamiento({
     if (borrador.comentarioSesion) setComentarioSesion(borrador.comentarioSesion);
     if (borrador.ejecuciones) setEjecuciones(borrador.ejecuciones);
     if (borrador.resultadosBloque) setResultadosBloque(borrador.resultadosBloque);
+    if (typeof borrador.inicioMs === "number") setInicioMs(borrador.inicioMs);
   }, [diaId, vistaPrevia]);
 
   // Cada tecleo queda guardado: si el alumno cierra el navegador o cambia de
   // pestaña a mitad de carga, al volver sigue todo tal cual lo dejó.
   useEffect(() => {
     if (vistaPrevia) return;
-    guardarBorradorSesion(diaId, { valores, detalleEjercicio, comentarioSesion, ejecuciones, resultadosBloque });
-  }, [diaId, vistaPrevia, valores, detalleEjercicio, comentarioSesion, ejecuciones, resultadosBloque]);
+    guardarBorradorSesion(diaId, { valores, detalleEjercicio, comentarioSesion, ejecuciones, resultadosBloque, inicioMs });
+  }, [diaId, vistaPrevia, valores, detalleEjercicio, comentarioSesion, ejecuciones, resultadosBloque, inicioMs]);
 
   function actualizarValor(clave: string, campo: keyof ValorSerie, valor: string) {
     setValores((prev) => ({
@@ -259,6 +264,8 @@ export function RegistrarEntrenamiento({
   const contenido = (
     <>
       <input type="hidden" name="diaId" value={diaId} />
+
+      {!vistaPrevia && <CronometroSesion inicioMs={inicioMs} onEmpezar={setInicioMs} />}
 
       <AcordeonBloques>
         {plan

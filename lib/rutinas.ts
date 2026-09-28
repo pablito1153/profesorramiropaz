@@ -74,6 +74,8 @@ export type EjercicioRegistrado = {
 export type SesionRegistrada = {
   fecha: string;
   comentario: string | null;
+  /** Lo que tardó el alumno, según su cronómetro. null: no lo usó, o la sesión es de antes de que existiera. */
+  duracionSegundos: number | null;
   ejercicios: EjercicioRegistrado[];
   /** Resultados de los bloques AMRAP/EMOM del día (vacío si no tenía o no los registró). */
   bloques: BloqueRegistrado[];
@@ -137,7 +139,7 @@ type ClienteSupabase = Awaited<ReturnType<typeof createClient>>;
 const SELECT_BLOQUES =
   "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))";
 
-const SELECT_SESIONES = `dia_id, comentario, created_at, sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones)), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`;
+const SELECT_SESIONES = `dia_id, comentario, duracion_segundos, created_at,sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones)), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`;
 
 type EjercicioRow = {
   id: string;
@@ -173,6 +175,7 @@ type BloqueRow = {
 type SesionRow = {
   dia_id: string;
   comentario: string | null;
+  duracion_segundos: number | null;
   created_at: string;
   sesion_ejercicios: {
     ejercicio_id: string;
@@ -249,6 +252,7 @@ function agruparSesionesPorDia(filas: unknown[]): Map<string, SesionRegistrada> 
     porDia.set(row.dia_id, {
       fecha: fechaISODesdeTimestamp(row.created_at),
       comentario: row.comentario,
+      duracionSegundos: row.duracion_segundos,
       ejercicios: (row.sesion_ejercicios ?? []).map((se) => {
         const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
         return {

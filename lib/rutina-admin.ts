@@ -756,7 +756,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
   const data = avisar("obtenerSesionesAlumno", await supabaseAdmin
     .from("sesiones")
     .select(
-      `dia_id, comentario, created_at, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones)), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`,
+      `dia_id, comentario, duracion_segundos, created_at, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones)), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`,
     )
     .eq("alumno_id", alumnoId)
     // De la más vieja a la más nueva: el orden que necesitan los récords.
@@ -765,6 +765,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
   type Row = {
     dia_id: string;
     comentario: string | null;
+    duracion_segundos: number | null;
     created_at: string;
     sesion_ejercicios: {
       ejercicio_id: string;
@@ -787,6 +788,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
     porDia[row.dia_id] = {
       fecha: fechaISODesdeTimestamp(row.created_at),
       comentario: row.comentario,
+      duracionSegundos: row.duracion_segundos,
       ejercicios: (row.sesion_ejercicios ?? []).map((se) => {
         const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;
         return {

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
 import { pesoDeFila } from "@/lib/progreso";
+import { parsearDuracionSesion } from "@/lib/cronometro-sesion";
 import {
   filaResultado,
   leerResultadosBloques,
@@ -153,6 +154,8 @@ export async function guardarSesionAction(
   }
 
   const comentarioSesion = String(formData.get("comentarioSesion") ?? "").trim().slice(0, 2000) || null;
+  const duracionCruda = formData.get("duracionSegundos");
+  const duracionSegundos = parsearDuracionSesion(typeof duracionCruda === "string" ? duracionCruda : null);
 
   const ejercicios = Array.from(seriesPorEjercicio.entries())
     .map(([rutinaEjercicioId, series]) => ({
@@ -328,7 +331,7 @@ export async function guardarSesionAction(
   // mismo día a la vez.
   const { data: sesion, error: errorSesion } = await supabase
     .from("sesiones")
-    .insert({ alumno_id: user.id, dia_id: diaId, comentario: comentarioSesion })
+    .insert({ alumno_id: user.id, dia_id: diaId, comentario: comentarioSesion, duracion_segundos: duracionSegundos })
     .select("id")
     .single();
   if (errorSesion) {
