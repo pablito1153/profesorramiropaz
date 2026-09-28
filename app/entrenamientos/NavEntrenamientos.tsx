@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Dumbbell,
   History,
+  House,
   LogOut,
   Menu,
   MessageSquare,
@@ -400,6 +401,15 @@ function ItemsNav({
           )}
         </button>
       )}
+      {/* Vuelta a la portada (`/`). Va también en el drawer de mobile: el dock
+          de abajo sólo tiene las tres secciones, así que sin esto el inicio
+          quedaría escondido detrás del logo. Nunca está activo: el inicio no
+          se dibuja con este nav. */}
+      <Link href="/" onClick={onNavegar} className={`${ITEM_CLASE(false, tema)} mt-3`}>
+        <ContenidoItem icono={House} activo={false} tema={tema}>
+          Inicio
+        </ContenidoItem>
+      </Link>
       {mostrarNavPrincipal && (
         <>
           <RotuloGrupo>Secciones</RotuloGrupo>
