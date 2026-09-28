@@ -3,6 +3,7 @@ import { getAlumnoActual } from "@/lib/alumnos";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { getPlanAlumno, getUltimosRegistros } from "@/lib/rutinas";
 import { logout } from "@/app/login/actions";
+import { BotonRegistrarActividad } from "@/components/actividades/BotonRegistrarActividad";
 import { EntrenamientoDashboard } from "./EntrenamientoDashboard";
 
 export default async function EntrenamientosPage() {
@@ -56,6 +57,13 @@ export default async function EntrenamientosPage() {
         periodoFin={alumno?.periodoFin ?? null}
         hoyISO={fechaISO(hoyArgentina())}
       />
+
+      {/* Atajo a la misma hoja de Historial: el alumno entra acá todos los días. */}
+      {alumno && (
+        <div className="flex justify-center lg:justify-start">
+          <BotonRegistrarActividad hoyISO={fechaISO(hoyArgentina())} variante="discreto" />
+        </div>
+      )}
     </main>
   );
 }
