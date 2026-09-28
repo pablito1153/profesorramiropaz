@@ -6,6 +6,7 @@ import { listarTipsPublicados } from "@/lib/nutricion-tips";
 import { ModuloImc } from "@/components/nutricion/ModuloImc";
 import { NutrientesNutricion } from "@/components/nutricion/NutrientesNutricion";
 import { TipsNutricion } from "@/components/nutricion/TipsNutricion";
+import { VideoGuiaNutricion } from "@/components/nutricion/VideoGuiaNutricion";
 import { BibliotecaNutricion } from "./BibliotecaNutricion";
 import { TabsNutricion } from "./TabsNutricion";
 
@@ -31,6 +32,7 @@ export default async function NutricionPage() {
         <p className="whitespace-nowrap text-[clamp(0.8125rem,3.6vw,1rem)] text-body">
           Recetas, nutrientes, tips y tu IMC.
         </p>
+        <VideoGuiaNutricion />
       </header>
 
       <TabsNutricion activo="contenido" />
