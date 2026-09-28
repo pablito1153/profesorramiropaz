@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Lock, LogIn, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { logout } from "@/app/login/actions";
+import { InstalarApp } from "@/components/inicio/InstalarApp";
 import { CAJA_SECCION, CAJA_TARJETA, TarjetaSeccion } from "@/components/inicio/TarjetaInicio";
 import { primerNombre, resolverEstadoInicio, seccionesInicio, type EstadoInicio } from "@/lib/inicio";
 import { createClient } from "@/lib/supabase/server";
@@ -39,6 +40,8 @@ export default async function Inicio() {
           </div>
         </div>
       )}
+
+      {estado.tipo !== "admin" && <InstalarApp />}
 
       {estado.tipo !== "invitado" && (
         <div className="flex justify-center lg:justify-start">
