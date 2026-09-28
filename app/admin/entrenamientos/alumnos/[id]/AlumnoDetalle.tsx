@@ -42,6 +42,9 @@ import { esMontoAtipico } from "@/lib/finanzas-montos";
 import { formatearPesos } from "@/lib/formato";
 import { AntropometriaResultados } from "@/components/admin/AntropometriaResultados";
 import { FotosProgresoAdmin } from "@/components/progreso/FotosProgresoAdmin";
+import { ActividadExtraAdmin } from "@/components/actividades/ActividadExtraAdmin";
+import type { ActividadExtra } from "@/lib/actividades-extra";
+import type { ResumenSemana } from "@/lib/resumen-semanal";
 import type { FotoProgreso } from "@/lib/fotos-progreso";
 import {
   actualizarAlumnoAction,
@@ -85,6 +88,7 @@ export function AlumnoDetalle({
   periodosArchivados,
   montoSugerido,
   admins,
+  actividadExtra,
 }: {
   alumnoInicial: AlumnoResumen;
   catalogo: EjercicioCatalogo[];
@@ -105,6 +109,8 @@ export function AlumnoDetalle({
   /** Última cuota con monto del alumno: se precarga al crear el período nuevo. */
   montoSugerido: number | null;
   admins: Admin[];
+  /** Actividad extra declarada por el alumno: resumen de la semana y últimos 30 días. Sólo lectura. */
+  actividadExtra: { resumen: ResumenSemana; actividades: ActividadExtra[]; hoyISO: string };
 }) {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
@@ -305,6 +311,7 @@ export function AlumnoDetalle({
             />
           </section>
           <FotosProgresoAdmin fotos={fotosProgreso.fotos} compartidas={fotosProgreso.compartidas} />
+          <ActividadExtraAdmin {...actividadExtra} />
         </motion.div>
         )}
       </AnimatePresence>

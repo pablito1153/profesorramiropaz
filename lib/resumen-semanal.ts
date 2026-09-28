@@ -57,3 +57,13 @@ export function mezclarPorDia<S extends { fecha: string }, A extends { fecha: st
   for (const a of actividades) dia(a.fecha).actividades.push(a);
   return [...dias.values()].sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
 }
+
+/** "Hoy", "Ayer" o "Lun 28 sep", leyendo la fecha como día calendario (sin huso). */
+export function nombreDiaRelativo(fecha: string, hoyISO: string): string {
+  const d = parsear(fecha);
+  const dias = Math.round((parsear(hoyISO).getTime() - d.getTime()) / 86_400_000);
+  if (dias === 0) return "Hoy";
+  if (dias === 1) return "Ayer";
+  const texto = d.toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}

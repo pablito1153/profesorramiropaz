@@ -19,6 +19,9 @@ import { listarPlantillasDia } from "@/lib/plantillas-dia-admin";
 import { getPerfilAlumnoAdmin } from "@/lib/perfil-alumno";
 import { listarResultadosAntropometria } from "@/lib/antropometria";
 import { listarFotosProgresoParaProfe } from "@/lib/fotos-progreso-server";
+import { listarActividadesParaProfe, listarSesionesRecientes } from "@/lib/actividades-extra-server";
+import { fechaISO, hoyArgentina } from "@/lib/fecha";
+import { resumenSemana } from "@/lib/resumen-semanal";
 import { AlumnoDetalle } from "./AlumnoDetalle";
 
 export default async function AdminAlumnoDetallePage({ params }: { params: Promise<{ id: string }> }) {
@@ -28,6 +31,11 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
   const { id } = await params;
   const alumno = await obtenerAlumnoPorId(id);
   if (!alumno) redirect("/admin/entrenamientos/alumnos");
+
+  // Actividad extra de los últimos 30 días (la declara el alumno; acá sólo se ve).
+  const hoy = hoyArgentina();
+  const hoyISO = fechaISO(hoy);
+  const hace30 = fechaISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 29));
 
   // Todo lo que necesita el constructor se carga acá, en el servidor, y baja
   // como props. El cliente no vuelve a pedir nada: filtra y arma sobre estos
@@ -50,6 +58,8 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     fotosProgreso,
     ultimaCuota,
     admins,
+    actividadesExtra,
+    sesionesRecientes,
   ] = await Promise.all([
     listarEjercicios(),
     listarEjerciciosRecientes(),
@@ -68,7 +78,18 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     listarFotosProgresoParaProfe(id),
     ultimoMontoAlumno(id),
     listarAdmins(),
+    listarActividadesParaProfe(id, hace30),
+    listarSesionesRecientes(id, hace30, true),
   ]);
+
+  const actividadExtra = {
+    hoyISO,
+    actividades: actividadesExtra,
+    resumen: resumenSemana(
+      { fechasSesiones: sesionesRecientes.map((s) => s.fecha), actividades: actividadesExtra },
+      hoyISO,
+    ),
+  };
 
   return (
     <main className="flex w-full flex-1 flex-col">
@@ -91,6 +112,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
         periodosArchivados={periodosArchivados}
         montoSugerido={ultimaCuota.ok ? ultimaCuota.data : null}
         admins={admins}
+        actividadExtra={actividadExtra}
       />
     </main>
   );

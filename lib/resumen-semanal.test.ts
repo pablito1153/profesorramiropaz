@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inicioDeSemana, mezclarPorDia, resumenSemana } from "./resumen-semanal";
+import { inicioDeSemana, mezclarPorDia, nombreDiaRelativo, resumenSemana } from "./resumen-semanal";
 
 describe("inicioDeSemana", () => {
   it("es el lunes, también para el domingo y a través de meses", () => {
@@ -46,5 +46,16 @@ describe("mezclarPorDia", () => {
       ["2026-09-27", [], ["a2"]],
       ["2026-09-26", ["s1"], []],
     ]);
+  });
+});
+
+describe("nombreDiaRelativo", () => {
+  it("hoy, ayer y si no el día de la semana con fecha", () => {
+    expect(nombreDiaRelativo("2026-09-28", "2026-09-28")).toBe("Hoy");
+    expect(nombreDiaRelativo("2026-09-27", "2026-09-28")).toBe("Ayer");
+    const otro = nombreDiaRelativo("2026-09-25", "2026-09-28");
+    expect(otro).toMatch(/^[A-ZÁÉÍÓÚ]/);
+    expect(otro).toContain("25");
+    expect(otro).not.toContain(".");
   });
 });

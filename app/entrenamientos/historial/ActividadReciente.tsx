@@ -5,19 +5,7 @@ import { ChevronRight, Dumbbell, ListChecks } from "lucide-react";
 import { HojaActividad, iconoActividad } from "@/components/actividades/HojaActividad";
 import { etiquetaIntensidad, formatearDuracion, nombreActividad, type ActividadExtra } from "@/lib/actividades-extra";
 import type { SesionReciente } from "@/lib/actividades-extra-server";
-import type { DiaMezclado } from "@/lib/resumen-semanal";
-
-/** "Hoy", "Ayer" o "Lun 28 sep", leyendo la fecha como día calendario (sin huso). */
-function nombreDia(fecha: string, hoyISO: string): string {
-  const [anio, mes, dia] = fecha.split("-").map(Number);
-  const d = new Date(anio, mes - 1, dia);
-  const [ah, mh, dh] = hoyISO.split("-").map(Number);
-  const dias = Math.round((new Date(ah, mh - 1, dh).getTime() - d.getTime()) / 86_400_000);
-  if (dias === 0) return "Hoy";
-  if (dias === 1) return "Ayer";
-  const texto = d.toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
+import { nombreDiaRelativo, type DiaMezclado } from "@/lib/resumen-semanal";
 
 /**
  * Los últimos 30 días, día por día: las rutinas del profe (rojo, con la pesa)
@@ -52,7 +40,7 @@ export function ActividadReciente({
         <ol className="flex flex-col gap-4">
           {dias.map((dia) => (
             <li key={dia.fecha} className="flex flex-col gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-muted">{nombreDia(dia.fecha, hoyISO)}</h3>
+              <h3 className="text-xs font-bold uppercase tracking-wide text-muted">{nombreDiaRelativo(dia.fecha, hoyISO)}</h3>
               <ul className="flex flex-col gap-2">
                 {dia.sesiones.map((s) => (
                   <li key={s.id} className="flex items-center gap-3 rounded-lg bg-surface-high/60 p-3">
