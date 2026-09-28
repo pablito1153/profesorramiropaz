@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etiquetaSesion, formatearDuracion, leerActividadFormulario, nombreActividad } from "./actividades-extra";
+import { etiquetaSesion, formatearDuracion, leerActividadFormulario, minutosPersonalizados, nombreActividad } from "./actividades-extra";
 
 const HOY = "2026-09-28";
 function form(campos: Record<string, string>) {
@@ -85,5 +85,20 @@ describe("etiquetaSesion", () => {
     expect(etiquetaSesion({ numeroSemana: 3, numeroDia: 2, nombre: "Piernas" })).toBe("Piernas");
     expect(etiquetaSesion({ numeroSemana: 3, numeroDia: 2, nombre: null })).toBe("Semana 3 · Día 2");
     expect(etiquetaSesion(null)).toBe("Rutina");
+  });
+});
+
+describe("minutosPersonalizados", () => {
+  it("suma horas y minutos enteros; vacío cuenta como cero", () => {
+    expect(minutosPersonalizados("1", "15")).toBe(75);
+    expect(minutosPersonalizados("", "40")).toBe(40);
+    expect(minutosPersonalizados("2", "")).toBe(120);
+  });
+
+  it("no inventa una duración con valores negativos, decimales o fuera de rango", () => {
+    expect(minutosPersonalizados("-1", "90")).toBeNull();
+    expect(minutosPersonalizados("1.5", "0")).toBeNull();
+    expect(minutosPersonalizados("1", "60")).toBeNull();
+    expect(minutosPersonalizados("25", "0")).toBeNull();
   });
 });

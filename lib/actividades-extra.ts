@@ -126,3 +126,21 @@ export function etiquetaSesion(dia: { numeroSemana: number; numeroDia: number; n
   if (!dia) return "Rutina";
   return dia.nombre?.trim() || `Semana ${dia.numeroSemana} · Día ${dia.numeroDia}`;
 }
+
+/**
+ * Duración "Otra" de la hoja: horas (0–24) y minutos (0–59) enteros, vacío
+ * cuenta como cero. Cualquier otra cosa (negativos, decimales, 60 minutos)
+ * devuelve null para no guardar un número distinto al que el alumno escribió.
+ */
+export function minutosPersonalizados(horas: string, minutos: string): number | null {
+  const entero = (valor: string, maximo: number) => {
+    const limpio = valor.trim();
+    if (limpio === "") return 0;
+    if (!/^\d+$/.test(limpio)) return null;
+    const n = Number(limpio);
+    return n <= maximo ? n : null;
+  };
+  const h = entero(horas, 24);
+  const m = entero(minutos, 59);
+  return h === null || m === null ? null : h * 60 + m;
+}

@@ -29,6 +29,7 @@ import {
   MAX_NOTAS_ACTIVIDAD,
   TIPOS_ACTIVIDAD,
   formatearDuracion,
+  minutosPersonalizados,
   type ActividadExtra,
 } from "@/lib/actividades-extra";
 import { borrarActividadAction, guardarActividadAction } from "@/app/entrenamientos/historial/actividades-actions";
@@ -129,7 +130,8 @@ function Formulario({
   const [error, setError] = useState<string | null>(null);
   const [guardando, startTransition] = useTransition();
 
-  const minutosTotales = otraDuracion ? (Number(horas) || 0) * 60 + (Number(minutos) || 0) : duracion;
+  // null = duración "Otra" mal escrita: se manda vacía y el servidor avisa, en vez de guardar otro número.
+  const minutosTotales = otraDuracion ? minutosPersonalizados(horas, minutos) : duracion;
 
   function guardar() {
     if (!tipo) return;
@@ -138,7 +140,7 @@ function Formulario({
     formData.set("tipo", tipo);
     formData.set("nombre", nombre);
     formData.set("fecha", fecha);
-    formData.set("duracion", String(minutosTotales));
+    formData.set("duracion", minutosTotales === null ? "" : String(minutosTotales));
     formData.set("intensidad", String(intensidad));
     formData.set("notas", notas);
     setError(null);
