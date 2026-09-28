@@ -160,6 +160,11 @@ function TarjetaPerfil({ nombre }: { nombre: string }) {
         aria-hidden="true"
         className="absolute inset-0 -z-10 bg-[radial-gradient(120%_85%_at_0%_0%,rgb(255_255_255_/_6%),transparent_62%)]"
       />
+      {/* Marca de agua como las de las secciones: un busto (cabeza y hombros), en el neutro de esta tarjeta. */}
+      <UserRound
+        aria-hidden="true"
+        className="absolute -bottom-8 -right-8 -z-10 h-40 w-40 -rotate-12 text-ink opacity-[0.06] transition-transform duration-500 ease-[var(--ease-out-app)] group-hover:-rotate-6 group-hover:scale-105"
+      />
       <span className="flex items-start justify-between gap-3">
         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/10 text-sm font-extrabold text-ink ring-1 ring-ink/15">
           {iniciales}
