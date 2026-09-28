@@ -47,7 +47,7 @@ create index actividades_extra_alumno_fecha_idx on public.actividades_extra (alu
 
 ## Seguridad (RLS)
 
-`enable row level security`, `revoke all ... from anon`, y cuatro políticas `to authenticated`, todas con `(select auth.uid()) = alumno_id` y alumno activo (helper `public.nutricion_es_alumno_activo()`, que ya existe y es `security definer`):
+`enable row level security`, `revoke all ... from anon`, y cuatro políticas `to authenticated`, todas con `(select auth.uid()) = alumno_id` y alumno activo (helper `public.nutricion_es_alumno_activo()`, que ya existe; es `security invoker` y funciona porque el alumno puede leer su propia fila de `alumnos`):
 
 - `select`: el alumno lee lo suyo.
 - `insert` / `update`: además `fecha <= hoy Argentina` en el `with check`.
