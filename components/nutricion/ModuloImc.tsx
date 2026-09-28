@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { ArrowRight, GlassWater, Info, Scale } from "lucide-react";
+import { ArrowRight, ChevronDown, GlassWater, Info, Scale } from "lucide-react";
 import Link from "next/link";
+import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
 import { SuccessToast } from "@/components/SuccessToast";
 import { BarraImc } from "@/components/nutricion/BarraImc";
 import { FormularioMedicionImc } from "@/components/nutricion/FormularioMedicionImc";
@@ -40,6 +41,10 @@ export function ModuloImc({
   const [historialAbierto, setHistorialAbierto] = useState(false);
   const [infoAbierto, setInfoAbierto] = useState(false);
   const [toast, setToast] = useState(false);
+  // Arranca abierto; el alumno lo puede plegar para ganar lugar en la pantalla.
+  const [abierto, setAbierto] = useState(true);
+  const contenidoId = useId();
+  const contenidoRef = useAnimacionDespliegue(abierto);
 
   function alGuardar(nueva: MedicionImc) {
     setMedicion(nueva);
@@ -56,10 +61,21 @@ export function ModuloImc({
       />
       <div className="relative flex flex-col gap-4">
         <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Seguimiento</p>
-            <h2 className="mt-1 text-lg font-extrabold text-ink">Índice de masa corporal (IMC)</h2>
-          </div>
+          <button
+            type="button"
+            onClick={() => setAbierto((v) => !v)}
+            aria-expanded={abierto}
+            aria-controls={contenidoId}
+            className="group flex min-w-0 flex-1 items-start justify-between gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
+          >
+            <span>
+              <span className="block text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Seguimiento</span>
+              <span className="mt-1 block text-lg font-extrabold text-ink">Índice de masa corporal (IMC)</span>
+            </span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high/80 text-muted transition-colors group-hover:text-ink">
+              <ChevronDown className={`h-5 w-5 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`} />
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => setInfoAbierto(true)}
@@ -70,6 +86,8 @@ export function ModuloImc({
           </button>
         </div>
 
+        {/* Cerrado se oculta, no se desmonta. Los modales y el toast quedan afuera para que sigan apareciendo. */}
+        <div ref={contenidoRef} id={contenidoId} hidden={!abierto} className="overflow-hidden">
         {medicion ? (
           <ResultadoImc
             medicion={medicion}
@@ -94,6 +112,7 @@ export function ModuloImc({
             </button>
           </div>
         )}
+        </div>
 
         <FormularioMedicionImc
           abierto={formularioAbierto}
