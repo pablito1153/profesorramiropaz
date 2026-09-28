@@ -30,7 +30,7 @@ const SECCIONES: Record<
     texto: "text-blue-light",
     mosaico: "glow-blue bg-blue",
     velo: "bg-[radial-gradient(120%_85%_at_0%_0%,rgb(201_23_37_/_30%),transparent_62%)]",
-    marca: "text-blue-light/[0.07]",
+    marca: "text-blue-light opacity-[0.08]",
     borde: "hover:border-blue-light/45",
     anillo: "focus-visible:ring-blue-light",
   },
@@ -42,7 +42,7 @@ const SECCIONES: Record<
     texto: "text-verde-light",
     mosaico: "glow-verde bg-verde",
     velo: "bg-[radial-gradient(120%_85%_at_0%_0%,rgb(63_107_76_/_42%),transparent_62%)]",
-    marca: "text-verde-light/[0.07]",
+    marca: "text-verde-light opacity-[0.08]",
     borde: "hover:border-verde-light/45",
     anillo: "focus-visible:ring-verde-light",
   },
@@ -54,7 +54,7 @@ const SECCIONES: Record<
     texto: "text-celeste-light",
     mosaico: "bg-celeste shadow-[0_8px_24px_-8px_rgb(58_124_165_/_45%)]",
     velo: "bg-[radial-gradient(120%_85%_at_0%_0%,rgb(58_124_165_/_34%),transparent_62%)]",
-    marca: "text-celeste-light/[0.07]",
+    marca: "text-celeste-light opacity-[0.08]",
     borde: "hover:border-celeste-light/45",
     anillo: "focus-visible:ring-celeste-light",
   },
@@ -88,7 +88,7 @@ export function TarjetaSeccion({ seccion, retraso }: { seccion: SeccionInicio; r
   if (seccion.bloqueada) {
     const contenido = (
       <>
-        <Icono aria-hidden="true" className="absolute -bottom-8 -right-8 -z-10 h-40 w-40 -rotate-12 text-ink/[0.04]" />
+        <Icono aria-hidden="true" className="absolute -bottom-8 -right-8 -z-10 h-40 w-40 -rotate-12 text-ink opacity-[0.04]" />
         <span className="flex h-11 w-11 items-center justify-center rounded-md bg-surface-high text-muted">
           <Lock className="h-5 w-5" />
         </span>
