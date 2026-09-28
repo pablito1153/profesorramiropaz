@@ -121,6 +121,7 @@ export async function cambiarPrivacidadFotosAction(
   }
 
   revalidatePath("/entrenamientos/historial");
+  revalidatePath("/entrenamientos/perfil");
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
   return { ok: true };
 }

@@ -5,15 +5,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  ClipboardList,
   Dumbbell,
   History,
-  KeyRound,
   LogOut,
   Menu,
   MessageSquare,
   Salad,
   User,
+  UserRound,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -21,9 +20,8 @@ import { logout } from "@/app/login/actions";
 import { glassButtonVariants } from "@/components/ui/glass-button";
 import { EASE_DRAWER, EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { marcarMensajeVistoAction } from "./actions";
-import { CambiarPassword } from "./CambiarPassword";
 
-type ModalAbierto = "mensaje" | "password" | null;
+type ModalAbierto = "mensaje" | null;
 
 /** La ruta del dashboard: el único lugar donde el mensaje del profe se abre solo. */
 const RUTA_DASHBOARD = "/entrenamientos";
@@ -178,7 +176,7 @@ export function NavEntrenamientos({
   }
 
   // El nav vive en el layout compartido, así que sobrevive a la navegación
-  // entre /entrenamientos, /historial y /cuestionario (no se remonta). Sin
+  // entre /entrenamientos, /historial y /perfil (no se remonta). Sin
   // esto, un drawer o modal abierto quedaría abierto encima de la página de
   // destino si se navega por atrás/adelante del navegador en vez de por los
   // propios botones de cerrar. Ajustado durante el render (no en un efecto,
@@ -192,7 +190,7 @@ export function NavEntrenamientos({
   }
 
   // Apertura automática del mensaje del profe, sólo en el dashboard (en
-  // Historial y Mis datos la nota es irrelevante y no tiene por qué
+  // Historial y el Perfil la nota es irrelevante y no tiene por qué
   // interrumpir). No alcanza con inicializar `modal` en el useState: como el
   // nav no se remonta al navegar, alguien que entra directo a Historial y
   // después va al dashboard no vería nada hasta la próxima carga real. Por eso
@@ -262,7 +260,6 @@ export function NavEntrenamientos({
         mensaje={mensajePeriodo ?? ""}
         onCerrar={cerrarMensaje}
       />
-      <ModalCambiarPassword abierto={modal === "password"} onCerrar={() => setModal(null)} />
     </>
   );
 }
@@ -274,7 +271,7 @@ export function NavEntrenamientos({
  * mantener. Solo difieren en `mostrarNavPrincipal`: en mobile las tres
  * secciones principales (Entrenamiento/Historial/Nutrición) ya están en el
  * dock inferior, así que el drawer del hamburguesa se achica a lo que no
- * está ahí (Mensaje del profe, Mis datos, Cambiar contraseña) en vez de
+ * está ahí (Mensaje del profe y Perfil) en vez de
  * duplicarlas; en desktop, sin dock, la sidebar las sigue mostrando todas.
  */
 function ContenidoNav({
@@ -440,20 +437,15 @@ function ItemsNav({
       )}
       <RotuloGrupo>Cuenta</RotuloGrupo>
       <Link
-        href="/entrenamientos/cuestionario"
+        href="/entrenamientos/perfil"
         onClick={onNavegar}
-        aria-current={pathname === "/entrenamientos/cuestionario" ? "page" : undefined}
-        className={ITEM_CLASE(pathname === "/entrenamientos/cuestionario", tema)}
+        aria-current={pathname === "/entrenamientos/perfil" ? "page" : undefined}
+        className={ITEM_CLASE(pathname === "/entrenamientos/perfil", tema)}
       >
-        <ContenidoItem icono={ClipboardList} activo={pathname === "/entrenamientos/cuestionario"} tema={tema}>
-          Mis datos
+        <ContenidoItem icono={UserRound} activo={pathname === "/entrenamientos/perfil"} tema={tema}>
+          Perfil
         </ContenidoItem>
       </Link>
-      <button type="button" onClick={() => onAbrirModal("password")} className={ITEM_CLASE(false, tema)}>
-        <ContenidoItem icono={KeyRound} activo={false} tema={tema}>
-          Cambiar contraseña
-        </ContenidoItem>
-      </button>
     </>
   );
 }
@@ -673,11 +665,10 @@ function DrawerMobile({
 }
 
 /**
- * El envoltorio común de los modales del nav: backdrop, X arriba a la derecha,
- * cierre con Escape / click afuera, y la caja animada del ancho estándar. Los
- * los modales (mensaje y contraseña) comparten el mismo bloque visual; lo
- * único que cambia entre ellos es qué va adentro, así que eso queda en
- * `children` y el resto vive una sola vez acá.
+ * El envoltorio de los modales del nav (hoy, el mensaje del profe; la
+ * contraseña se mudó a la página de Perfil): backdrop, X arriba a la derecha,
+ * cierre con Escape / click afuera, y la caja animada del ancho estándar. Lo
+ * que va adentro queda en `children`.
  */
 function ModalNav({
   abierto,
@@ -777,15 +768,6 @@ function ModalMensajeDelProfe({
           Entendido
         </button>
       </div>
-    </ModalNav>
-  );
-}
-
-function ModalCambiarPassword({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
-  return (
-    <ModalNav abierto={abierto} etiqueta="Cambiar contraseña" onCerrar={onCerrar}>
-      {/* Sin `TARJETA_MODAL`: `CambiarPassword` ya trae su propia caja. */}
-      <CambiarPassword abiertoPorDefecto />
     </ModalNav>
   );
 }

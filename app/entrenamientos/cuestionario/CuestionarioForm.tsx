@@ -166,7 +166,8 @@ function SelectorSlider({
   );
 }
 
-export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
+/** `desdePerfil`: al guardar vuelve al perfil en vez de al entrenamiento. */
+export function CuestionarioForm({ perfil, desdePerfil = false }: { perfil: PerfilAlumno | null; desdePerfil?: boolean }) {
   const [state, action, pending] = useActionState<GuardarPerfilState, FormData>(
     guardarPerfilAction,
     undefined,
@@ -207,6 +208,7 @@ export function CuestionarioForm({ perfil }: { perfil: PerfilAlumno | null }) {
 
   return (
     <form action={action} className="flex flex-col gap-4">
+      {desdePerfil && <input type="hidden" name="volver" value="perfil" />}
       <Pregunta numero={1} texto="¿Cuál es tu fecha de nacimiento?">
         {/* Tres campos y no un `<input type="date">`: en el celular el
             calendario nativo arranca en hoy y hay que retroceder décadas para

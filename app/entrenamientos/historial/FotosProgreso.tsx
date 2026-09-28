@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { AlertCircle, Camera, Check, Images, Loader2, Lock, Upload, Users } from "lucide-react";
+import { AlertCircle, Camera, Check, Images, Loader2, Upload } from "lucide-react";
 import { POSES, agruparTomas, fechaTomaLegible, type FotoProgreso, type Pose } from "@/lib/fotos-progreso";
 import { comprimirImagen } from "@/lib/media-client";
 import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
@@ -12,7 +12,8 @@ import { HojaInferior } from "@/components/HojaInferior";
 import { SiluetaPose } from "@/components/progreso/SiluetaPose";
 import { GaleriaTomas } from "@/components/progreso/GaleriaTomas";
 import { ComparadorTomas } from "@/components/progreso/ComparadorTomas";
-import { cambiarPrivacidadFotosAction, eliminarFotoProgresoAction, subirFotoProgresoAction } from "./actions";
+import { InterruptorFotosCompartidas } from "@/components/progreso/InterruptorFotosCompartidas";
+import { eliminarFotoProgresoAction, subirFotoProgresoAction } from "./actions";
 import { GuiaFotos } from "./GuiaFotos";
 
 /**
@@ -37,9 +38,6 @@ export function FotosProgreso({
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ titulo: string; descripcion: string } | null>(null);
   const [galeriaAbierta, setGaleriaAbierta] = useState(false);
-  const [compartidas, setCompartidas] = useState(compartidasInicial);
-  const [guardandoPrivacidad, startTransition] = useTransition();
-  const etiquetaPrivacidadId = useId();
   const inputs = useRef<Partial<Record<Pose, HTMLInputElement | null>>>({});
   const { confirm, dialog } = useConfirm();
 
@@ -106,19 +104,6 @@ export function FotosProgreso({
     setToast({ titulo: "Foto borrada", descripcion: "Se quitó de tus tomas." });
   }
 
-  function cambiarPrivacidad() {
-    const nuevo = !compartidas;
-    setCompartidas(nuevo);
-    setError(null);
-    startTransition(async () => {
-      const res = await cambiarPrivacidadFotosAction(nuevo);
-      if (!res.ok) {
-        setCompartidas(!nuevo);
-        setError(res.error);
-      }
-    });
-  }
-
   return (
     <section className="flex flex-col gap-5 rounded-lg bg-surface p-5" style={estiloGradienteTarjeta(1, 1, RGB_CELESTE)}>
       <div className="flex flex-col gap-3">
@@ -130,45 +115,7 @@ export function FotosProgreso({
           <GuiaFotos />
         </div>
 
-        {/* Con el interruptor apagado el profe no las ve (el servidor ni se las
-            manda): la sección queda como registro personal. */}
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-high/60 px-3 py-2.5">
-          <div className="flex min-w-0 items-start gap-2">
-            {compartidas ? (
-              <Users className="mt-0.5 h-4 w-4 shrink-0 text-celeste-light" />
-            ) : (
-              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
-            )}
-            <div className="flex flex-col">
-              <span id={etiquetaPrivacidadId} className="text-sm font-bold text-ink">
-                Compartir con mi profe
-              </span>
-              <span className="text-xs text-muted">
-                {compartidas
-                  ? "Tus fotos las ven vos y tu profe."
-                  : "Solo las ves vos: tu profe no tiene acceso."}{" "}
-                Las podés borrar cuando quieras.
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={compartidas}
-            aria-labelledby={etiquetaPrivacidadId}
-            onClick={cambiarPrivacidad}
-            disabled={guardandoPrivacidad}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-celeste-light disabled:opacity-60 ${
-              compartidas ? "bg-celeste" : "bg-surface-high ring-1 ring-inset ring-muted/40"
-            }`}
-          >
-            <span
-              className={`inline-block h-5 w-5 rounded-full bg-ink shadow transition-transform duration-200 ${
-                compartidas ? "translate-x-6" : "translate-x-1"
-              }`}
-            />
-          </button>
-        </div>
+        <InterruptorFotosCompartidas compartidasInicial={compartidasInicial} />
       </div>
 
       <div className="flex flex-col gap-3">

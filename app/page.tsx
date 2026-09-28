@@ -41,13 +41,7 @@ export default async function Inicio() {
       )}
 
       {estado.tipo !== "invitado" && (
-        <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
-          {estado.tipo === "alumno" && estado.esAdmin && (
-            <Link href="/admin" className={BOTON_SECUNDARIO}>
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Panel de admin
-            </Link>
-          )}
+        <div className="flex justify-center lg:justify-start">
           <form action={logout}>
             <button type="submit" className={BOTON_SECUNDARIO}>
               <LogOut className="h-3.5 w-3.5" />
@@ -147,7 +141,7 @@ function TarjetaIniciarSesion() {
   );
 }
 
-/** Con sesión, el perfil cierra la grilla: iniciales, nombre y un acceso a Mis datos. */
+/** Con sesión, el perfil cierra la grilla: iniciales, nombre y el acceso a la página de perfil. */
 function TarjetaPerfil({ nombre }: { nombre: string }) {
   const iniciales = nombre
     .trim()
@@ -158,7 +152,7 @@ function TarjetaPerfil({ nombre }: { nombre: string }) {
 
   return (
     <Link
-      href="/entrenamientos/cuestionario"
+      href="/entrenamientos/perfil"
       style={{ animationDelay: "240ms" }}
       className={`${CAJA_SECCION} hover:-translate-y-0.5 hover:border-ink/20 active:translate-y-0 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-ink/60`}
     >
@@ -175,7 +169,7 @@ function TarjetaPerfil({ nombre }: { nombre: string }) {
       <span className="flex flex-col gap-1.5">
         <span className="text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-muted">Tu cuenta</span>
         <span className="font-display text-3xl uppercase leading-none tracking-tight text-ink">Perfil</span>
-        <span className="truncate text-sm text-body">{nombre} · Mis datos</span>
+        <span className="truncate text-sm text-body">{nombre} · Datos, plan y cuenta</span>
       </span>
     </Link>
   );

@@ -5,7 +5,7 @@
 
 export type EstadoInicio =
   | { tipo: "invitado" }
-  | { tipo: "alumno"; nombre: string; esAdmin: boolean }
+  | { tipo: "alumno"; nombre: string }
   | { tipo: "baja"; nombre: string }
   | { tipo: "admin"; nombre: string };
 
@@ -25,9 +25,9 @@ const RUTAS: { clave: ClaveSeccion; ruta: string }[] = [
 ];
 
 /**
- * El alumno manda sobre el admin: alguien que es las dos cosas usa la app
- * como alumno y ve además el acceso al panel. Una sesión sin fila de alumno
- * ni de admin no puede usar nada, así que se trata como invitado.
+ * El alumno manda sobre el admin: alguien que es las dos cosas ve el inicio
+ * de alumno (al panel entra por /admin). Una sesión sin fila de alumno ni de
+ * admin no puede usar nada, así que se trata como invitado.
  */
 export function resolverEstadoInicio(datos: {
   haySesion: boolean;
@@ -37,7 +37,7 @@ export function resolverEstadoInicio(datos: {
   if (!datos.haySesion) return { tipo: "invitado" };
   if (datos.alumno) {
     return datos.alumno.activo
-      ? { tipo: "alumno", nombre: datos.alumno.nombre, esAdmin: datos.admin !== null }
+      ? { tipo: "alumno", nombre: datos.alumno.nombre }
       : { tipo: "baja", nombre: datos.alumno.nombre };
   }
   if (datos.admin) return { tipo: "admin", nombre: datos.admin.nombre };

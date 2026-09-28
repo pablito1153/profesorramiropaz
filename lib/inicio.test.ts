@@ -6,17 +6,17 @@ describe("resolverEstadoInicio", () => {
     expect(resolverEstadoInicio({ haySesion: false, alumno: null, admin: null })).toEqual({ tipo: "invitado" });
   });
 
-  it("un alumno activo entra a todo, y avisa si además es admin", () => {
+  it("un alumno activo entra a todo, aunque además sea admin", () => {
     expect(
       resolverEstadoInicio({ haySesion: true, alumno: { nombre: "Ana Pérez", activo: true }, admin: null }),
-    ).toEqual({ tipo: "alumno", nombre: "Ana Pérez", esAdmin: false });
+    ).toEqual({ tipo: "alumno", nombre: "Ana Pérez" });
     expect(
       resolverEstadoInicio({
         haySesion: true,
         alumno: { nombre: "Ana Pérez", activo: true },
         admin: { nombre: "Ana" },
       }),
-    ).toEqual({ tipo: "alumno", nombre: "Ana Pérez", esAdmin: true });
+    ).toEqual({ tipo: "alumno", nombre: "Ana Pérez" });
   });
 
   it("un alumno dado de baja queda afuera aunque tenga sesión", () => {
@@ -39,7 +39,7 @@ describe("resolverEstadoInicio", () => {
 
 describe("seccionesInicio", () => {
   it("con alumno, las tres secciones están abiertas y van directo", () => {
-    const secciones = seccionesInicio({ tipo: "alumno", nombre: "Ana", esAdmin: false });
+    const secciones = seccionesInicio({ tipo: "alumno", nombre: "Ana" });
     expect(secciones.map((s) => [s.clave, s.bloqueada, s.href])).toEqual([
       ["entrenamiento", false, "/entrenamientos"],
       ["nutricion", false, "/nutricion"],

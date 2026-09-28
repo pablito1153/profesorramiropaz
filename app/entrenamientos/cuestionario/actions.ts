@@ -153,8 +153,11 @@ export async function guardarPerfilAction(
   await crearImcInicialSiFalta(supabase, alumno.id, peso, altura);
 
   revalidatePath("/entrenamientos");
+  revalidatePath("/entrenamientos/perfil");
   revalidatePath("/nutricion");
-  redirect("/entrenamientos");
+  // Desde el perfil se vuelve al perfil, con el aviso de guardado; el primer
+  // ingreso (y cualquier otro valor) sigue yendo al entrenamiento.
+  redirect(texto(formData, "volver") === "perfil" ? "/entrenamientos/perfil?guardado=cuestionario" : "/entrenamientos");
 }
 
 /**
