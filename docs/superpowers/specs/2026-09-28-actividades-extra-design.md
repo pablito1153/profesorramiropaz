@@ -61,14 +61,14 @@ Sin políticas para admins: el panel lee con la service role tras `getAdminActua
 - `TIPOS_ACTIVIDAD`: catálogo ordenado (`rugby`, `padel`, `futbol`, `running`, `ciclismo`, `natacion`, `caminata`, `gimnasio`, `otro`) con etiqueta e ícono.
 - `INTENSIDADES`: 1–4 con etiqueta y el valor de `CaraRpe` a mostrar (2, 5, 7, 9).
 - `DURACIONES_RAPIDAS`: 30, 45, 60, 90, 120.
-- `leerActividadFormulario(formData, hoyISO)` → `{ ok: true, datos } | { ok: false, error }`: valida tipo (formato), nombre obligatorio con "otro" (y descartado si no), duración 1–1440, intensidad 1–4, fecha `YYYY-MM-DD` real y no futura, notas ≤ 280 (vacías → null).
+- `leerActividadFormulario(formData, hoyISO)` → `{ ok: true, datos } | { ok: false, error }`: valida tipo (formato), nombre obligatorio con "otro" (y descartado si no), duración 1–1440, intensidad 1–4, fecha `YYYY-MM-DD` real, no futura y de hasta un año atrás, notas ≤ 280 (vacías → null).
 - `formatearDuracion(minutos)`: "45 min", "1 h", "1 h 30 min".
 - `nombreActividad(tipo, nombre)`: etiqueta del catálogo o el nombre de "otro".
 
 `lib/resumen-semanal.ts`:
 - `inicioDeSemana(fechaISO)`: lunes de esa semana.
 - `resumenSemana({ fechasSesiones, actividades }, hoyISO)`: `{ desde, hasta, entrenamientos, actividades, minutosActividad }` para la semana de lunes a domingo que contiene hoy.
-- `actividadPorDia({ sesiones, actividades })`: lista de días (más reciente primero) con sus rutinas y actividades mezcladas, para "Actividad reciente".
+- `mezclarPorDia(sesiones, actividades)`: lista de días (más reciente primero) con sus rutinas y actividades mezcladas, para "Actividad reciente".
 
 ## Servidor
 
@@ -104,7 +104,7 @@ Duración de las rutinas, carga semanal, gráficos, calorías, recomendaciones, 
 
 ## Pruebas
 
-- Unit: `leerActividadFormulario` (casos válidos e inválidos), `formatearDuracion`, `nombreActividad`, `inicioDeSemana`, `resumenSemana`, `actividadPorDia`.
+- Unit: `leerActividadFormulario` (casos válidos e inválidos), `formatearDuracion`, `nombreActividad`, `inicioDeSemana`, `resumenSemana`, `mezclarPorDia`.
 - Typecheck, lint y la suite completa.
 - Navegador con "Alumno de Prueba": registrar, editar y borrar una actividad; ver Historial, el atajo en Entrenamiento y la tarjeta del admin; celular y compu. Las pruebas de escritura usan sólo esa cuenta de prueba y se limpian al final.
 
