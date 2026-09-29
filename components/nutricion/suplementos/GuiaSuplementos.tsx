@@ -14,14 +14,15 @@ export function GuiaSuplementos({ suplementos }: { suplementos: SuplementoResumi
   const visibles = familia ? suplementos.filter((s) => s.categoria === familia) : suplementos;
 
   const chip = (activo: boolean) =>
-    `shrink-0 rounded-full px-3.5 py-2 text-xs font-bold transition-colors ${
+    `rounded-full px-3.5 py-2 text-xs font-bold transition-colors ${
       activo ? "bg-verde text-ink" : "border border-surface-high text-body hover:border-verde-light hover:text-ink"
     }`;
 
   return (
     <section className="flex flex-col gap-4" aria-label="Suplementos">
       {familias.length > 1 && (
-        <div role="group" aria-label="Filtrar por familia" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        // En varias filas y no con scroll horizontal: son pocas familias y así se ven todas.
+        <div role="group" aria-label="Filtrar por familia" className="flex flex-wrap justify-center gap-2 lg:justify-start">
           <button type="button" aria-pressed={familia === null} onClick={() => setFamilia(null)} className={chip(familia === null)}>
             Todos
           </button>
