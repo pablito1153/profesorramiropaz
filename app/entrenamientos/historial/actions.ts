@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
-import { esPose, esWebp, validarFechaToma, type FotoProgreso } from "@/lib/fotos-progreso";
+import { esPose, formatoFoto, validarFechaToma, type FotoProgreso } from "@/lib/fotos-progreso";
 import { BUCKET_PROGRESO } from "@/lib/fotos-progreso-server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -43,9 +43,9 @@ export async function subirFotoProgresoAction(formData: FormData): Promise<Resul
   if (errorFecha) return { ok: false, error: errorFecha };
   if (!(archivo instanceof Blob) || archivo.size === 0) return { ok: false, error: "Elegí una foto." };
   if (archivo.size > MAX_BYTES) return { ok: false, error: "La foto es demasiado pesada. Probá con otra." };
-  if (!esWebp(new Uint8Array(await archivo.slice(0, 12).arrayBuffer()))) {
-    return { ok: false, error: "No pudimos leer esa imagen. Probá con otra." };
-  }
+  // El navegador manda WebP, o JPEG si no puede codificar WebP (Safari en iPhone).
+  const formato = formatoFoto(new Uint8Array(await archivo.slice(0, 12).arrayBuffer()));
+  if (!formato) return { ok: false, error: "No pudimos leer esa imagen. Probá con otra." };
 
   const { data: anterior } = await supabaseAdmin
     .from("progreso_fotos")
@@ -55,10 +55,10 @@ export async function subirFotoProgresoAction(formData: FormData): Promise<Resul
     .eq("pose", pose)
     .maybeSingle();
 
-  const path = `${alumnoId}/${fecha}-${pose}-${crypto.randomUUID()}.webp`;
+  const path = `${alumnoId}/${fecha}-${pose}-${crypto.randomUUID()}.${formato === "jpeg" ? "jpg" : "webp"}`;
   const { error: errorSubida } = await supabaseAdmin.storage
     .from(BUCKET_PROGRESO)
-    .upload(path, archivo, { contentType: "image/webp", upsert: false });
+    .upload(path, archivo, { contentType: `image/${formato}`, upsert: false });
   if (errorSubida) {
     console.error("[progreso] subir foto:", errorSubida.message);
     return { ok: false, error: "No se pudo subir la foto. Probá de nuevo." };

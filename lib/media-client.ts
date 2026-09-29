@@ -3,8 +3,8 @@
  * nativo). Prioridad: ahorrar espacio en Supabase Storage.
  */
 
-/** Redimensiona (máx. 1280px de lado) y comprime una imagen a WebP. */
-export async function comprimirImagen(file: File, maxDimension = 1280, calidad = 0.82): Promise<Blob> {
+/** Dibuja la imagen en un canvas de a lo sumo `maxDimension` px de lado. */
+async function aCanvas(file: File, maxDimension: number): Promise<HTMLCanvasElement> {
   const bitmap = await createImageBitmap(file);
   const escala = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
   const ancho = Math.round(bitmap.width * escala);
@@ -17,12 +17,36 @@ export async function comprimirImagen(file: File, maxDimension = 1280, calidad =
   if (!ctx) throw new Error("No se pudo procesar la imagen.");
   ctx.drawImage(bitmap, 0, 0, ancho, alto);
   bitmap.close();
+  return canvas;
+}
 
+/**
+ * Codifica el canvas. Ojo: si el navegador no sabe el formato pedido no falla,
+ * devuelve otro (Safari cae a PNG con WebP), así que el tipo real es `blob.type`.
+ */
+function codificar(canvas: HTMLCanvasElement, tipo: string, calidad: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("No se pudo comprimir la imagen."))),
-      "image/webp",
+      tipo,
       calidad,
     );
   });
+}
+
+/** Redimensiona (máx. 1280px de lado) y comprime una imagen a WebP. */
+export async function comprimirImagen(file: File, maxDimension = 1280, calidad = 0.82): Promise<Blob> {
+  return codificar(await aCanvas(file, maxDimension), "image/webp", calidad);
+}
+
+/**
+ * Como `comprimirImagen`, pero nunca devuelve un PNG pesado: si el navegador
+ * no puede codificar WebP (Safari en iPhone), comprime a JPEG con la misma
+ * calidad. El resultado es siempre `image/webp` o `image/jpeg`.
+ */
+export async function comprimirFoto(file: File, maxDimension = 1280, calidad = 0.82): Promise<Blob> {
+  const canvas = await aCanvas(file, maxDimension);
+  const webp = await codificar(canvas, "image/webp", calidad);
+  if (webp.type === "image/webp") return webp;
+  return codificar(canvas, "image/jpeg", calidad);
 }

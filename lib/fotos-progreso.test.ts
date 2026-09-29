@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparTomas, esPose, esWebp, fechaTomaCorta, fechaTomaLegible, validarFechaToma, type FotoProgreso } from "./fotos-progreso";
+import { agruparTomas, esPose, esWebp, fechaTomaCorta, formatoFoto, fechaTomaLegible, validarFechaToma, type FotoProgreso } from "./fotos-progreso";
 
 const foto = (id: string, fecha: string, pose: FotoProgreso["pose"]): FotoProgreso => ({ id, fecha, pose, url: `u-${id}` });
 
@@ -42,6 +42,21 @@ describe("esWebp", () => {
   it("rechaza otros formatos y archivos cortos", () => {
     expect(esWebp(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]))).toBe(false);
     expect(esWebp(webp.slice(0, 8))).toBe(false);
+  });
+});
+
+describe("formatoFoto", () => {
+  const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50]);
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  it("reconoce WebP y JPEG por su firma", () => {
+    expect(formatoFoto(webp)).toBe("webp");
+    expect(formatoFoto(jpeg)).toBe("jpeg");
+  });
+  it("rechaza PNG, archivos cortos y vacíos", () => {
+    expect(formatoFoto(png)).toBeNull();
+    expect(formatoFoto(jpeg.slice(0, 2))).toBeNull();
+    expect(formatoFoto(new Uint8Array())).toBeNull();
   });
 });
 

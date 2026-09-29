@@ -65,6 +65,18 @@ export function esWebp(bytes: Uint8Array): boolean {
   return texto(0, 4) === "RIFF" && texto(8, 12) === "WEBP";
 }
 
+/** Firma binaria de JPEG: empieza con FF D8 FF. */
+export function esJpeg(bytes: Uint8Array): boolean {
+  return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
+
+/** Los formatos que aceptamos para una foto de progreso, según su firma binaria (o null si no es ninguno). */
+export function formatoFoto(bytes: Uint8Array): "webp" | "jpeg" | null {
+  if (esWebp(bytes)) return "webp";
+  if (esJpeg(bytes)) return "jpeg";
+  return null;
+}
+
 /** "1 de septiembre de 2026". Se parsea a mano para no correrse un día por el huso horario. */
 export function fechaTomaLegible(fecha: string): string {
   const [anio, mes, dia] = fecha.split("-").map(Number);

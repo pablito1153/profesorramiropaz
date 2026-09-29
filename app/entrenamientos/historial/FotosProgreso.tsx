@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { AlertCircle, Camera, Check, Images, Loader2, Upload } from "lucide-react";
 import { POSES, agruparTomas, fechaTomaLegible, type FotoProgreso, type Pose } from "@/lib/fotos-progreso";
-import { comprimirImagen } from "@/lib/media-client";
+import { comprimirFoto } from "@/lib/media-client";
 import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 import { useConfirm } from "@/components/useConfirm";
 import { SuccessToast } from "@/components/SuccessToast";
@@ -59,11 +59,11 @@ export function FotosProgreso({
 
     setSubiendo(pose);
     try {
-      const comprimida = await comprimirImagen(archivo, 1200, 0.8);
+      const comprimida = await comprimirFoto(archivo, 1200, 0.8);
       const datos = new FormData();
       datos.set("pose", pose);
       datos.set("fecha", fecha);
-      datos.set("imagen", comprimida, `${pose}.webp`);
+      datos.set("imagen", comprimida, `${pose}.${comprimida.type === "image/jpeg" ? "jpg" : "webp"}`);
       const res = await subirFotoProgresoAction(datos);
       if (!res.ok) {
         setError(res.error);
