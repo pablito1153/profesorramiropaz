@@ -3,15 +3,16 @@
 import { useState, useSyncExternalStore } from "react";
 import { HojaInferior } from "@/components/HojaInferior";
 import { PortalCuerpo } from "@/components/PortalCuerpo";
-import { Download, Laptop, Monitor, Smartphone, type LucideIcon } from "lucide-react";
+import { Download, Laptop, Monitor, PlayCircle, Smartphone, type LucideIcon } from "lucide-react";
 
 type Plataforma = "iphone" | "android" | "windows" | "mac";
 
-const PLATAFORMAS: { valor: Plataforma; etiqueta: string; icono: LucideIcon; navegador: string; pasos: string[] }[] = [
+const PLATAFORMAS: { valor: Plataforma; etiqueta: string; icono: LucideIcon; navegador: string; pasos: string[]; video?: string }[] = [
   {
     valor: "iphone",
     etiqueta: "iPhone",
     icono: Smartphone,
+    video: "g3b22MFH7FM",
     navegador: "Abrí esta página desde Safari.",
     pasos: [
       "Tocá el botón Compartir (el cuadrado con la flecha hacia arriba), abajo en el centro de la pantalla.",
@@ -24,6 +25,7 @@ const PLATAFORMAS: { valor: Plataforma; etiqueta: string; icono: LucideIcon; nav
     valor: "android",
     etiqueta: "Android",
     icono: Smartphone,
+    video: "fTCvrm1Lwb4",
     navegador: "Abrí esta página desde Chrome.",
     pasos: [
       "Tocá el menú de tres puntos (⋮), arriba a la derecha.",
@@ -73,7 +75,10 @@ function yaInstalada(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
-const sinSuscripcion = () => () => {};
+const BOTON_VIDEO =
+  "flex items-center justify-center gap-2 rounded-full border border-surface-high px-4 py-2.5 text-xs font-bold uppercase tracking-wide text-body transition-colors hover:border-blue-light hover:text-blue-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light";
+
+const sinSuscripcion =() => () => {};
 
 /**
  * Guía paso a paso para instalar la app (PWA) en iPhone, Android, Windows y
@@ -85,6 +90,8 @@ export function InstalarApp() {
   const instalada = useSyncExternalStore(sinSuscripcion, yaInstalada, () => false);
   const [elegida, setElegida] = useState<Plataforma | null>(null);
   const [abierto, setAbierto] = useState(false);
+  // La plataforma cuyo video está desplegado: el reproductor se monta recién al tocar, para no descargar nada de YouTube antes.
+  const [videoVisible, setVideoVisible] = useState<Plataforma | null>(null);
 
   if (instalada) return null;
 
@@ -103,7 +110,10 @@ export function InstalarApp() {
       </button>
 
       <PortalCuerpo>
-        <HojaInferior abierto={abierto} etiqueta="Cómo instalar la app" onCerrar={() => setAbierto(false)}>
+        <HojaInferior abierto={abierto} etiqueta="Cómo instalar la app" onCerrar={() => {
+            setAbierto(false);
+            setVideoVisible(null);
+          }}>
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1 pr-10">
               <h2 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">Instalá la app</h2>
@@ -146,6 +156,22 @@ export function InstalarApp() {
                   </li>
                 ))}
               </ol>
+              {actual.video &&
+                (videoVisible === actual.valor ? (
+                  // Vertical 9:16, con el alto limitado para que entre entero en la hoja también en celulares chicos.
+                  <iframe
+                    src={`https://www.youtube-nocookie.com/embed/${actual.video}?autoplay=1&rel=0&playsinline=1`}
+                    title={`Video: instalar la app en ${actual.etiqueta}`}
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    className="mx-auto aspect-[9/16] h-[min(60vh,32rem)] max-w-full rounded-lg bg-night"
+                  />
+                ) : (
+                  <button type="button" onClick={() => setVideoVisible(actual.valor)} className={BOTON_VIDEO}>
+                    <PlayCircle className="h-4 w-4" />
+                    Ver el paso a paso en video
+                  </button>
+                ))}
             </div>
           </div>
         </HojaInferior>

@@ -3,6 +3,7 @@ import { getAlumnoActual } from "@/lib/alumnos";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { getPlanAlumno, getUltimosRegistros } from "@/lib/rutinas";
 import { logout } from "@/app/login/actions";
+import { VideoGuia } from "@/components/VideoGuia";
 import { BotonRegistrarActividad } from "@/components/actividades/BotonRegistrarActividad";
 import { EntrenamientoDashboard } from "./EntrenamientoDashboard";
 
@@ -48,6 +49,9 @@ export default async function EntrenamientosPage() {
           Entrenamientos
         </h1>
         {alumno && <p className="text-body">Hola, {alumno.nombre}.</p>}
+        <div className="flex justify-center lg:justify-start">
+          <VideoGuia idVideo="9Oejt3lvvNg" titulo="Cómo funciona Entrenamientos" tono="rojo" />
+        </div>
       </header>
 
       <EntrenamientoDashboard
