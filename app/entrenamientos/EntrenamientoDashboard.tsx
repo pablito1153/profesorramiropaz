@@ -34,7 +34,11 @@ export function EntrenamientoDashboard({
   periodoFin: string | null;
   hoyISO: string;
 }) {
-  const { semanas, sesionesEsteMes, metaEsteMes, requierePeriodoInicio } = plan;
+  const { semanas, requierePeriodoInicio } = plan;
+
+  // El avance del período: los días del plan vigente (los mismos botones de arriba) y cuántos ya tienen sesión.
+  const diasDelPeriodo = semanas.flatMap((s) => s.dias);
+  const finalizados = diasDelPeriodo.filter((d) => d.sesion).length;
 
   function primerPendienteDeSemana(semana: EntrenamientoSemana): string | null {
     return (semana.dias.find((d) => !d.sesion) ?? semana.dias[0])?.id ?? null;
@@ -215,13 +219,15 @@ export function EntrenamientoDashboard({
           )}
 
           {/* Brillo centrado arriba y el número en Bebas grande, como las cifras de los carruseles. */}
-          <section className="rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_50%_0%,rgb(201_23_37_/_24%),transparent_60%)] p-5 text-center">
-            <p className="font-display text-5xl leading-none tracking-tight text-blue-light">
-              {sesionesEsteMes}
-              {metaEsteMes !== null && <span className="text-muted">/{metaEsteMes}</span>}
-            </p>
-            <p className="mt-1.5 text-sm text-muted">Entrenamientos completados este mes</p>
-          </section>
+          {diasDelPeriodo.length > 0 && (
+            <section className="rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_50%_0%,rgb(201_23_37_/_24%),transparent_60%)] p-5 text-center">
+              <p className="font-display text-5xl leading-none tracking-tight text-blue-light">
+                {finalizados}
+                <span className="text-muted">/{diasDelPeriodo.length}</span>
+              </p>
+              <p className="mt-1.5 text-sm text-muted">Entrenamientos finalizados en este período</p>
+            </section>
+          )}
 
           {/* Ni la semana pasada ni la futura bloquean: cualquier día del período
               se puede completar cuando el alumno pueda. Lo único que sigue

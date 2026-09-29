@@ -102,16 +102,6 @@ export type EntrenamientoSemana = {
 
 export type PlanAlumno = {
   semanas: EntrenamientoSemana[];
-  sesionesEsteMes: number;
-  /**
-   * Meta de entrenamientos para el mes calendario actual, a partir de
-   * `entrenamientosPorSemana` que carga el profe (ver `lib/alumnos.ts`) o, si
-   * no lo cargó, de los días por semana que tenga el plan; `null` solo si
-   * todavía no hay plan. Reemplaza a la vieja "racha de semanas": con el
-   * modelo semana/día (sin fecha calendario asignada) una racha por fecha no
-   * tiene sentido, pero una meta mensual sí.
-   */
-  metaEsteMes: number | null;
   /** true si el alumno todavía no tiene `periodo_inicio` cargado: sin eso no hay semana activa que calcular, el plan no está operable. */
   requierePeriodoInicio: boolean;
   /**
@@ -126,11 +116,6 @@ function estadoDeSemana(numeroSemana: number, semanaActiva: number): EstadoSeman
   if (numeroSemana < semanaActiva) return "pasada";
   if (numeroSemana === semanaActiva) return "activa";
   return "futura";
-}
-
-/** Días del mes calendario que contiene `fecha` (28-31). */
-function diasEnElMes(fecha: Date): number {
-  return new Date(fecha.getFullYear(), fecha.getMonth() + 1, 0).getDate();
 }
 
 /** Cliente de Supabase, sólo para resolver URLs públicas de las imágenes. */
@@ -333,8 +318,6 @@ function armarSemanas(
 export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> {
   const vacio: PlanAlumno = {
     semanas: [],
-    sesionesEsteMes: 0,
-    metaEsteMes: null,
     requierePeriodoInicio: false,
     ultimosBloques: {},
   };
@@ -368,24 +351,7 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
   const bloquesPorDia = agruparBloquesPorDia(bloqueRows ?? [], supabase);
   const sesionPorDia = agruparSesionesPorDia(sesionRows ?? []);
 
-  // El contador del mes cuenta TODAS las sesiones del mes calendario, incluso
-  // las de días que quedaron en un período ya archivado: el alumno entrenó igual.
-  const inicioMesISO = (() => {
-    const hoy = hoyArgentina();
-    return hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0") + "-01";
-  })();
-  const sesionesEsteMes = ((sesionRows ?? []) as SesionRow[]).filter(
-    (row) => fechaISODesdeTimestamp(row.created_at) >= inicioMesISO,
-  ).length;
-
   const semanas = armarSemanas((diaRows ?? []) as DiaRow[], bloquesPorDia, sesionPorDia, semanaActivaNum);
-
-  // Si el profe no cargó `entrenamientos_por_semana`, la deducimos del plan que
-  // ya armó: la semana más cargada dice cuántos días por semana entrena. Así el
-  // contador mensual aparece igual, sin depender de que cargue un dato extra.
-  const porSemana =
-    alumno.entrenamientosPorSemana ?? (semanas.length > 0 ? Math.max(...semanas.map((s) => s.dias.length)) : 0);
-  const metaEsteMes = porSemana > 0 ? Math.round((porSemana * diasEnElMes(hoyArgentina())) / 7) : null;
 
   // Vienen de la más vieja a la más nueva: la última escritura por firma gana.
   const ultimosBloques: PlanAlumno["ultimosBloques"] = {};
@@ -395,7 +361,7 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
     }
   }
 
-  return { semanas, sesionesEsteMes, metaEsteMes, requierePeriodoInicio: false, ultimosBloques };
+  return { semanas, requierePeriodoInicio: false, ultimosBloques };
 }
 
 export type PeriodoArchivadoAlumno = {
