@@ -19,6 +19,8 @@ import { AccionesComida } from "./AccionesComida";
 import { DetalleDiaSemana } from "./DetalleDiaSemana";
 import { LeyendaPuntos, ResumenDiaMes } from "./ResumenDiaMes";
 import { ListaIngredientes } from "./ListaIngredientes";
+import { SuplementosDelDia } from "./SuplementosDelDia";
+import type { SuplementoDisponible, SuplementoRutina } from "@/lib/suplementos-alumno";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 type Vista = "semana" | "mes";
@@ -47,12 +49,17 @@ export function AgendaNutricion({
   recetas,
   comidasInicialesPorMes,
   hoy,
+  suplementosDisponibles,
+  rutinaInicial,
 }: {
   categorias: CategoriaNutricion[];
   recetas: RecetaNutricion[];
   comidasInicialesPorMes: { clave: string; comidas: ComidaAgenda[] }[];
   hoy: string;
+  suplementosDisponibles: SuplementoDisponible[];
+  rutinaInicial: SuplementoRutina[];
 }) {
+  const [rutina, setRutina] = useState(rutinaInicial);
   const [vista, setVista] = useState<Vista>("semana");
   const [direccionVista, setDireccionVista] = useState(1);
   const [direccionDetalle, setDireccionDetalle] = useState(1);
@@ -470,6 +477,10 @@ export function AgendaNutricion({
         </motion.section>
         )}
       </AnimatePresence>
+
+      {fechaSeleccionada && (
+        <SuplementosDelDia disponibles={suplementosDisponibles} rutina={rutina} onCambioRutina={setRutina} />
+      )}
 
       {vista === "mes" && <LeyendaPuntos />}
 

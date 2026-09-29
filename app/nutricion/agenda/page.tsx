@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { listarCatalogosNutricion, listarRecetasPublicadas } from "@/lib/nutricion";
 import { listarAgendaRango } from "@/lib/nutricion-agenda";
+import { listarRutinaSuplementos, listarSuplementosDisponibles } from "@/lib/suplementos-alumno";
 import { hoyArgentina, fechaISO, diasDeLaSemana, rangoMes } from "@/lib/fecha";
 import { BotonInfoNutricion } from "@/components/nutricion/BotonInfoNutricion";
 import { BotonPlatoObjetivo, type ObjetivoConPlato } from "@/components/nutricion/BotonPlatoObjetivo";
@@ -32,10 +33,13 @@ export default async function AgendaNutricionPage() {
     }),
   );
 
-  const [catalogos, recetas, comidasInicialesPorMes] = await Promise.all([
+  const [catalogos, recetas, comidasInicialesPorMes, suplementosDisponibles, rutinaSuplementos] = await Promise.all([
     catalogosPromise,
     recetasPromise,
     comidasPromise,
+    listarSuplementosDisponibles(),
+    // Si la rutina no carga, Mis comidas sigue funcionando sin la fila de suplementos vacía.
+    listarRutinaSuplementos().catch(() => []),
   ]);
 
   // Sólo los objetivos con plato (Suplementación no tiene), en el orden del catálogo.
@@ -64,6 +68,8 @@ export default async function AgendaNutricionPage() {
         recetas={recetas}
         comidasInicialesPorMes={comidasInicialesPorMes}
         hoy={hoyISO}
+        suplementosDisponibles={suplementosDisponibles}
+        rutinaInicial={rutinaSuplementos}
       />
     </main>
   );
