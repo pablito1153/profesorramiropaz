@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Entrenamientos: Profesor Ramiro Paz",
-    short_name: "Entrenamientos",
+    name: "RP Entrenamiento",
+    short_name: "RP Entrena",
     description:
       "Registrá tus entrenamientos y seguí tu rutina del Profesor Ramiro Paz.",
     start_url: "/entrenamientos",

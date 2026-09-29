@@ -80,9 +80,9 @@ export async function enviarCredencialesAlumno({
   await resend.emails.send({
     from: `Profesor Ramiro Paz <${remitente}>`,
     to: email,
-    subject: "Tu acceso a Entrenamientos: Profesor Ramiro Paz",
+    subject: "Ya tenés acceso a la app de Entrenamientos de Ramiro Paz",
     html: plantillaBase(
-      "Ya tenés acceso a Entrenamientos",
+      "Ya tenés acceso a la app de Entrenamientos de Ramiro Paz!",
       `
         <p style="margin:0 0 20px;color:#27272a;font-size:15px;line-height:1.5;">
           Hola ${escaparHtml(nombre)}, ya podés entrar a la app con estos datos:
@@ -151,12 +151,12 @@ export async function enviarAvisoVencimiento({
   await resend.emails.send({
     from: `Profesor Ramiro Paz <${remitente}>`,
     to: email,
-    subject: "Tu acceso a Entrenamientos vence pronto",
+    subject: "Tu acceso a RP Entrenamiento vence pronto",
     html: plantillaBase(
       "Tu acceso vence pronto",
       `
         <p style="margin:0 0 20px;color:#27272a;font-size:15px;line-height:1.5;">
-          Hola ${escaparHtml(nombre)}, tu acceso a Entrenamientos vence el <strong>${escaparHtml(formatearFechaLarga(periodoFin))}</strong>.
+          Hola ${escaparHtml(nombre)}, tu acceso a RP Entrenamiento vence el <strong>${escaparHtml(formatearFechaLarga(periodoFin))}</strong>.
         </p>
         <p style="margin:0;color:#71717a;font-size:13px;line-height:1.5;">
           Escribile a Rami para renovarlo y no perder continuidad en tu rutina.

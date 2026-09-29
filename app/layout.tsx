@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     "Profesor de educación física y antropometrista. Antropometrías, rutinas de entrenamiento y seguimiento de tu progreso.",
   appleWebApp: {
     capable: true,
-    title: "Entrenamientos",
+    title: "RP Entrena",
     statusBarStyle: "black-translucent",
   },
 };
