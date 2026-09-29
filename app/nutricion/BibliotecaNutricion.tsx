@@ -31,7 +31,7 @@ const DESCRIPCIONES: Record<string, string> = {
   "descenso-de-peso": "Comidas livianas, saciantes y nutritivas.",
   "ganar-masa-muscular": "Más proteína, más energía, mejores resultados.",
   mantenimiento: "Salud, energía y buenos hábitos a largo plazo.",
-  suplementacion: "Qué es cada suplemento y recetas para aprovecharlos.",
+  suplementacion: "Qué es cada suplemento, para qué sirve, cuándo y cuánto.",
 };
 
 /** Fotos de fondo de cada tarjeta de objetivo — public/objetivos/, comprimidas a WebP. Fijas por slug, no vienen de la base: los 4 objetivos son datos de semilla, no algo que el admin cree/edite. */

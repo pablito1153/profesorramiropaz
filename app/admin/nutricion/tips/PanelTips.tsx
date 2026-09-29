@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { AlertCircle, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { AlertCircle, ImagePlus, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { comprimirImagen } from "@/lib/media-client";
 import { HojaInferior } from "@/components/HojaInferior";
 import { agruparTipsPorCategoria, CATEGORIA_TIPS_OBJETIVO } from "@/lib/tips";
 import type { SeccionTip } from "@/lib/tips";
@@ -19,9 +21,25 @@ type FormularioTip = {
   contenido: string;
   orden: string;
   estado: EstadoTip;
+  /** Sólo Suplementación: la imagen de la ficha. */
+  imagenUrl: string | null;
+  archivo: File | null;
+  preview: string | null;
+  quitarImagen: boolean;
 };
 
-const VACIO: FormularioTip = { id: null, categoria: "", titulo: "", contenido: "", orden: "0", estado: "borrador" };
+const VACIO: FormularioTip = {
+  id: null,
+  categoria: "",
+  titulo: "",
+  contenido: "",
+  orden: "0",
+  estado: "borrador",
+  imagenUrl: null,
+  archivo: null,
+  preview: null,
+  quitarImagen: false,
+};
 
 type ObjetivoTips = { id: string; slug: string; nombre: string };
 
@@ -39,6 +57,8 @@ export function PanelTips({
   objetivo: ObjetivoTips | null;
 }) {
   const esObjetivo = seccion === "objetivo";
+  const esFicha = seccion === "suplementacion";
+  const inputImagen = useRef<HTMLInputElement>(null);
   const [tips, setTips] = useState(tipsIniciales);
   const [formulario, setFormulario] = useState<FormularioTip | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +80,10 @@ export function PanelTips({
       contenido: tip.contenido,
       orden: String(tip.orden),
       estado: tip.estado,
+      imagenUrl: tip.imagenUrl,
+      archivo: null,
+      preview: tip.imagenUrl,
+      quitarImagen: false,
     });
   }
 
@@ -77,8 +101,18 @@ export function PanelTips({
     datos.set("estado", formulario.estado);
     datos.set("seccion", seccion);
     if (esObjetivo && objetivo) datos.set("objetivoId", objetivo.id);
+    if (esFicha) datos.set("quitarImagen", String(formulario.quitarImagen));
 
     empezarTransicion(async () => {
+      if (esFicha && formulario.archivo) {
+        try {
+          // Mismo tamaño y calidad que las fotos de las recetas.
+          datos.set("imagen", await comprimirImagen(formulario.archivo, 1600, 0.84), "ficha.webp");
+        } catch {
+          setError("No se pudo procesar la imagen.");
+          return;
+        }
+      }
       const resultado = await guardarTipAction(datos);
       if (!resultado.ok) {
         setError(resultado.error);
@@ -94,6 +128,9 @@ export function PanelTips({
         contenido: formulario.contenido.trim(),
         orden: Number(formulario.orden) || 0,
         estado: formulario.estado,
+        slug: resultado.slug ?? null,
+        imagenPath: resultado.imagenPath ?? null,
+        imagenUrl: resultado.imagenUrl ?? null,
         creadoEn: new Date().toISOString(),
         actualizadoEn: new Date().toISOString(),
       };
@@ -213,7 +250,16 @@ export function PanelTips({
                     key={tip.id}
                     className="flex items-start justify-between gap-3 rounded-lg border border-surface-high bg-surface p-4"
                   >
-                    <div className="min-w-0">
+                    {esFicha && (
+                      <div className="relative hidden aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-md bg-surface-high sm:block">
+                        {tip.imagenUrl ? (
+                          <Image src={tip.imagenUrl} alt="" fill sizes="80px" className="object-cover" />
+                        ) : (
+                          <ImagePlus className="absolute inset-0 m-auto h-5 w-5 text-muted" aria-hidden="true" />
+                        )}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <p className="font-extrabold text-ink">{tip.titulo}</p>
                         <span
@@ -318,6 +364,65 @@ export function PanelTips({
                 destacar el comienzo de un párrafo.
               </span>
             </label>
+
+            {esFicha && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold uppercase tracking-wide text-muted">Imagen</span>
+                <div className="flex items-center gap-3">
+                  <div className="relative aspect-[4/3] w-28 shrink-0 overflow-hidden rounded-md bg-surface-high">
+                    {formulario.preview ? (
+                      <Image
+                        src={formulario.preview}
+                        alt="Vista previa de la ficha"
+                        fill
+                        sizes="112px"
+                        unoptimized={formulario.preview.startsWith("blob:")}
+                        className="object-cover"
+                      />
+                    ) : (
+                      <ImagePlus className="absolute inset-0 m-auto h-6 w-6 text-muted" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="flex flex-col items-start gap-1.5">
+                    <input
+                      ref={inputImagen}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => {
+                        const archivo = e.target.files?.[0] ?? null;
+                        setFormulario({
+                          ...formulario,
+                          archivo,
+                          preview: archivo ? URL.createObjectURL(archivo) : formulario.imagenUrl,
+                          quitarImagen: false,
+                        });
+                      }}
+                      className="sr-only"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => inputImagen.current?.click()}
+                      className="flex min-h-10 items-center gap-2 rounded-full border border-surface-high px-4 text-sm font-bold text-body transition-colors hover:border-blue-light hover:text-blue-light"
+                    >
+                      <ImagePlus className="h-4 w-4" />
+                      {formulario.preview ? "Cambiar imagen" : "Elegir imagen"}
+                    </button>
+                    {formulario.preview && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (inputImagen.current) inputImagen.current.value = "";
+                          setFormulario({ ...formulario, archivo: null, preview: null, quitarImagen: true });
+                        }}
+                        className="min-h-8 text-xs font-bold text-danger hover:underline"
+                      >
+                        Quitar imagen
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
               Orden

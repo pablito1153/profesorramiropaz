@@ -5,13 +5,13 @@ import { getAdminActual } from "@/lib/admin-auth";
 import { BUCKET_NUTRICION, type EstadoReceta } from "@/lib/nutricion";
 import { createClient } from "@/lib/supabase/server";
 import { leerIngredientesFormulario } from "@/lib/ingredientes";
+import { esWebp, MAX_IMAGEN_NUTRICION_BYTES } from "@/lib/imagen-webp";
 
 export type ResultadoReceta =
   | { ok: true; id?: string; aviso?: string }
   | { ok: false; error: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MAX_IMAGEN_BYTES = 3 * 1024 * 1024;
 
 function leerLista(formData: FormData, clave: string): string[] {
   try {
@@ -31,15 +31,6 @@ function crearSlug(texto: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 72) || "receta";
-}
-
-async function esWebp(archivo: Blob): Promise<boolean> {
-  const bytes = new Uint8Array(await archivo.slice(0, 12).arrayBuffer());
-  return (
-    bytes.length === 12 &&
-    String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
-    String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
-  );
 }
 
 function revalidarNutricion() {
@@ -117,7 +108,7 @@ export async function guardarRecetaAction(formData: FormData): Promise<Resultado
   let imagenNueva: string | null = null;
 
   if (archivo instanceof Blob && archivo.size > 0) {
-    if (archivo.size > MAX_IMAGEN_BYTES) {
+    if (archivo.size > MAX_IMAGEN_NUTRICION_BYTES) {
       return { ok: false, error: "La imagen supera el límite de 3 MB." };
     }
     if (archivo.type !== "image/webp" || !(await esWebp(archivo))) {

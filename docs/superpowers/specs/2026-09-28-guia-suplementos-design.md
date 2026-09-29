@@ -113,8 +113,14 @@ Migración `supabase/migrations/20260928190000_slug_imagen_tips.sql`:
   (Carnitina, "Que es la creatina" → `que-es-la-creatina`), que no chocan con
   ninguna publicada. Las otras secciones quedan con `slug` null.
 - `nutricion_tips.imagen_path text null` — ruta en el bucket existente
-  `nutricion-recetas` (privado, URLs firmadas como las recetas), bajo
-  `suplementos/`.
+  `nutricion-recetas` (privado, URLs firmadas como las recetas). Desde el
+  admin: `<admin id>/suplementos/<tip id>/<uuid>.webp`; las 17 iniciales:
+  `suplementos/<tip id>/<uuid>.webp`.
+- La policy de lectura del bucket (`usuarios autorizados leen imagenes
+  nutricion`) sólo dejaba leer archivos referenciados por una receta: se
+  recrea (misma rol `authenticated`) para aceptar también los referenciados
+  por una ficha. Corre con la RLS del que lee, así la imagen de una ficha en
+  borrador no la ve un alumno.
 - Aditiva: el código actual no lee ni escribe estas columnas.
 - Se aplica en producción **antes** del push (como siempre).
 
