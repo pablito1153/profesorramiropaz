@@ -7,6 +7,10 @@ const remitente = process.env.RESEND_FROM_EMAIL ?? "onboarding@resend.dev";
 
 const resend = apiKey ? new Resend(apiKey) : null;
 
+const URL_SITIO = "https://ramiropaz.com.ar";
+const VIDEO_INSTALAR_IPHONE = "https://youtube.com/shorts/g3b22MFH7FM";
+const VIDEO_INSTALAR_ANDROID = "https://youtube.com/shorts/fTCvrm1Lwb4";
+
 function formatearFechaLarga(fechaISO: string): string {
   const [anio, mes, dia] = fechaISO.split("-").map(Number);
   return new Date(anio, mes - 1, dia).toLocaleDateString("es-AR", {
@@ -81,7 +85,7 @@ export async function enviarCredencialesAlumno({
       "Ya tenés acceso a Entrenamientos",
       `
         <p style="margin:0 0 20px;color:#27272a;font-size:15px;line-height:1.5;">
-          Hola ${escaparHtml(nombre)}, con estos datos entrás en la web para ver tu rutina:
+          Hola ${escaparHtml(nombre)}, ya podés entrar a la app con estos datos:
         </p>
         <table style="width:100%;border-collapse:collapse;margin-bottom:20px;">
           <tr>
@@ -93,14 +97,36 @@ export async function enviarCredencialesAlumno({
           <tr><td style="height:8px;"></td></tr>
           <tr>
             <td style="padding:12px 16px;background:#f4f4f5;border-radius:12px;">
-              <p style="margin:0;color:#71717a;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;">Contraseña</p>
+              <p style="margin:0;color:#71717a;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;">Contraseña temporal</p>
               <p style="margin:2px 0 0;color:#18181b;font-size:16px;font-weight:bold;">${escaparHtml(password)}</p>
             </td>
           </tr>
         </table>
-        <p style="margin:0;color:#71717a;font-size:13px;line-height:1.5;">
-          Entrá en la web, tocá "Entrenamientos" y usá estos datos para loguearte.
+        <p style="margin:0 0 28px;text-align:center;">
+          <a href="${URL_SITIO}" style="display:inline-block;background:#c91725;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;padding:14px 28px;border-radius:999px;">
+            Entrar a ramiropaz.com.ar
+          </a>
         </p>
+        <p style="margin:0 0 12px;color:#27272a;font-size:15px;line-height:1.5;font-weight:bold;">
+          Instalá la app en tu celu
+        </p>
+        <p style="margin:0 0 16px;color:#71717a;font-size:13px;line-height:1.5;">
+          Así la tenés como una app más, sin pasar por la tienda. Mirá el paso a paso (dura menos de un minuto):
+        </p>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:8px;">
+          <tr>
+            <td style="width:50%;padding-right:4px;">
+              <a href="${VIDEO_INSTALAR_IPHONE}" style="display:block;text-align:center;background:#f4f4f5;color:#18181b;font-size:14px;font-weight:bold;text-decoration:none;padding:12px 8px;border-radius:12px;">
+                ▶ iPhone
+              </a>
+            </td>
+            <td style="width:50%;padding-left:4px;">
+              <a href="${VIDEO_INSTALAR_ANDROID}" style="display:block;text-align:center;background:#f4f4f5;color:#18181b;font-size:14px;font-weight:bold;text-decoration:none;padding:12px 8px;border-radius:12px;">
+                ▶ Android
+              </a>
+            </td>
+          </tr>
+        </table>
       `,
     ),
   });
