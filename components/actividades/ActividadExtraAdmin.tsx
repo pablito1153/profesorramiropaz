@@ -19,7 +19,7 @@ export function ActividadExtraAdmin({
   hoyISO: string;
 }) {
   const cifras = [
-    { valor: String(resumen.entrenamientos), etiqueta: "Rutinas completadas" },
+    { valor: String(resumen.entrenamientos), etiqueta: resumen.entrenamientos === 1 ? "Día entrenado" : "Días entrenados" },
     { valor: String(resumen.actividades), etiqueta: "Actividades extra" },
     { valor: resumen.minutosActividad > 0 ? formatearDuracion(resumen.minutosActividad) : "—", etiqueta: "Tiempo extra" },
   ];
