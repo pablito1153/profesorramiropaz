@@ -8,6 +8,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
 import { pesoDeFila } from "@/lib/progreso";
 import { parsearDuracionSesion } from "@/lib/cronometro-sesion";
+import { obtenerErrorPassword } from "@/lib/password";
 import {
   filaResultado,
   leerResultadosBloques,
@@ -25,9 +26,8 @@ export async function cambiarPassword(
   const password = String(formData.get("password") ?? "");
   const confirmar = String(formData.get("confirmar") ?? "");
 
-  if (password.length < 8) {
-    return { ok: false, error: "La contraseña tiene que tener al menos 8 caracteres." };
-  }
+  const errorPassword = obtenerErrorPassword(password);
+  if (errorPassword) return { ok: false, error: errorPassword };
   if (password !== confirmar) {
     return { ok: false, error: "Las contraseñas no coinciden." };
   }

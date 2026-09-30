@@ -50,6 +50,7 @@ export function CambiarPassword({ abiertoPorDefecto = false }: { abiertoPorDefec
           autoComplete="new-password"
           className="hover-field rounded-md bg-surface-high px-4 py-3 text-base text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
         />
+        <span className="text-xs text-muted">Mínimo 8 caracteres, con al menos una letra y un número.</span>
       </label>
 
       <label className="flex flex-col gap-1.5">

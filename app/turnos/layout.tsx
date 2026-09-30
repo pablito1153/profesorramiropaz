@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MotionProvider } from "@/components/MotionProvider";
 
 /**
  * Sólo para el título de la pestaña: `turnos/page.tsx` es un componente de
@@ -10,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function TurnosLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <MotionProvider>{children}</MotionProvider>;
 }

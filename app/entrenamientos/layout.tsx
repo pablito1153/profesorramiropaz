@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { novedadesPendientes } from "@/lib/novedades";
 import { BackButton } from "@/components/BackButton";
+import { MotionProvider } from "@/components/MotionProvider";
 import { NavEntrenamientos } from "./NavEntrenamientos";
 
 /** Va en el layout y no en cada página para que lo hereden las subrutas. */
@@ -43,25 +44,27 @@ export default async function EntrenamientosLayout({ children }: { children: Rea
   }
 
   return (
-    <div className="flex w-full flex-1 flex-col lg:flex-row">
-      <NavEntrenamientos
-        alumno={{ nombre: alumno.nombre, email: alumno.email }}
-        mensajePeriodo={alumno.mensajePeriodo}
-        // Sin ver = hay nota y no coincide con la última que el alumno cerró.
-        // Se calcula acá, en el server, para que el nav no tenga que decidirlo
-        // en la hidratación (y no haya un parpadeo del modal).
-        mensajeSinVer={alumno.mensajePeriodo !== null && alumno.mensajePeriodo !== alumno.mensajePeriodoVisto}
-        // Mismo criterio: se decide en el server, así la presentación no parpadea al hidratar.
-        novedadesSinVer={novedadesPendientes(alumno.novedadesVistas)}
-      />
-      {/* El botón de volver va acá adentro, al fondo de la columna de
-          contenido: así el nav baja a la par en vez de cortarse arriba de él,
-          y el footer del layout raíz cruza abajo de los dos. */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {children}
-        <BackButton conNavLateral />
-        <div className="h-20 lg:hidden" aria-hidden="true" />
+    <MotionProvider>
+      <div className="flex w-full flex-1 flex-col lg:flex-row">
+        <NavEntrenamientos
+          alumno={{ nombre: alumno.nombre, email: alumno.email }}
+          mensajePeriodo={alumno.mensajePeriodo}
+          // Sin ver = hay nota y no coincide con la última que el alumno cerró.
+          // Se calcula acá, en el server, para que el nav no tenga que decidirlo
+          // en la hidratación (y no haya un parpadeo del modal).
+          mensajeSinVer={alumno.mensajePeriodo !== null && alumno.mensajePeriodo !== alumno.mensajePeriodoVisto}
+          // Mismo criterio: se decide en el server, así la presentación no parpadea al hidratar.
+          novedadesSinVer={novedadesPendientes(alumno.novedadesVistas)}
+        />
+        {/* El botón de volver va acá adentro, al fondo de la columna de
+            contenido: así el nav baja a la par en vez de cortarse arriba de él,
+            y el footer del layout raíz cruza abajo de los dos. */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {children}
+          <BackButton conNavLateral />
+          <div className="h-20 lg:hidden" aria-hidden="true" />
+        </div>
       </div>
-    </div>
+    </MotionProvider>
   );
 }
