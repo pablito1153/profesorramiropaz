@@ -4,7 +4,7 @@ import { NOVEDADES, VERSION_NOVEDADES, etiquetaVersion, novedadesPendientes } fr
 describe("novedadesPendientes", () => {
   it("pendiente si nunca vio ninguna o vio otra versión", () => {
     expect(novedadesPendientes(null)).toBe(true);
-    expect(novedadesPendientes("2025.01")).toBe(true);
+    expect(novedadesPendientes("1.0")).toBe(true);
   });
 
   it("no pendiente si ya vio la versión vigente", () => {
@@ -13,19 +13,14 @@ describe("novedadesPendientes", () => {
 });
 
 describe("etiquetaVersion", () => {
-  it("nombra el mes del lanzamiento", () => {
-    expect(etiquetaVersion("2026.10")).toBe("Octubre 2026");
-    expect(etiquetaVersion("2027.01")).toBe("Enero 2027");
-  });
-
-  it("si no tiene el formato esperado, la deja como está", () => {
-    expect(etiquetaVersion("beta")).toBe("beta");
+  it("la muestra como versión de la app", () => {
+    expect(etiquetaVersion("2.0")).toBe("Versión 2.0");
   });
 });
 
 describe("configuración de novedades", () => {
-  it("la versión tiene formato AAAA.MM", () => {
-    expect(VERSION_NOVEDADES).toMatch(/^\d{4}\.\d{2}$/);
+  it("es una versión mayor (2.0, 3.0…)", () => {
+    expect(VERSION_NOVEDADES).toMatch(/^\d+\.0$/);
   });
 
   it("hay al menos una slide y los ids no se repiten", () => {

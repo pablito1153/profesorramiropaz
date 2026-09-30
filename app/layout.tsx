@@ -8,6 +8,7 @@ import { MotionProvider } from "@/components/MotionProvider";
 import { PageTransitionLoader } from "@/components/PageTransitionLoader";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { anioActual } from "@/lib/fecha";
+import { VERSION_APP } from "@/lib/version";
 import "./globals.css";
 
 const bebasNeue = Bebas_Neue({
@@ -91,7 +92,10 @@ export default function RootLayout({
               sí está centrado en la pantalla. Con `grid-cols-3` la columna del
               medio cae en el centro real. */}
           <div className="flex flex-col items-center gap-3 text-center sm:grid sm:grid-cols-3 sm:items-center sm:gap-4 sm:text-left">
-            <p>© {anioActual()} Ramiro Paz. Todos los derechos reservados.</p>
+            <p>
+              © {anioActual()} Ramiro Paz. Todos los derechos reservados.
+              <span className="whitespace-nowrap text-muted/70"> · Versión {VERSION_APP}</span>
+            </p>
             <nav className="flex items-center gap-4 sm:justify-self-center">
               <Link
                 href="/terminos"

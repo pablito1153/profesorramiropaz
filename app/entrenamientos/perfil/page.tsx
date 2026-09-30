@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { BotonNovedades } from "@/components/novedades/BotonNovedades";
+import { VERSION_APP } from "@/lib/version";
 import { InterruptorFotosCompartidas } from "@/components/progreso/InterruptorFotosCompartidas";
 import { fechaCortaConAnio, fechaISODesdeTimestamp, hoyArgentina } from "@/lib/fecha";
 import { getPerfilAlumno } from "@/lib/perfil-alumno";
@@ -123,7 +124,9 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
       </Seccion>
 
       <Seccion icono={Sparkles} eyebrow="Qué hay de nuevo" titulo="Novedades">
-        <p className="text-sm text-body">Volvé a ver lo nuevo de la última actualización de la app.</p>
+        <p className="text-sm text-body">
+          Estás usando la versión {VERSION_APP} de la app. Volvé a ver lo nuevo de la última actualización.
+        </p>
         <BotonNovedades />
       </Seccion>
 
