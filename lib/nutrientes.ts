@@ -1,3 +1,4 @@
+import { ejemplosDelPlato } from "./ejemplos-plato";
 import type { GrupoPlato } from "./plato-objetivo";
 
 /**
@@ -34,6 +35,7 @@ export const NUTRIENTES: Nutriente[] = [
           "Pan",
           "Arroz",
           "Fideos",
+          "Quinoa",
           "Legumbres (lentejas, garbanzos, porotos, arvejas, soja)",
           "Papa",
           "Batata",
@@ -127,9 +129,15 @@ export function nutriente(id: IdNutriente): Nutriente {
  */
 const SIN_DETALLE_EN_PLATO = ["Legumbres"];
 
-/** El nutriente de una porción del plato, con los ejemplos acortados según `SIN_DETALLE_EN_PLATO`. */
-export function nutrienteDelPlato(grupo: GrupoPlato): Nutriente {
+/**
+ * El nutriente de una porción del plato. Si el objetivo tiene ejemplos propios
+ * por comida (`lib/ejemplos-plato.ts`), van esos; si no, los generales
+ * acortados según `SIN_DETALLE_EN_PLATO`.
+ */
+export function nutrienteDelPlato(grupo: GrupoPlato, objetivo?: string): Nutriente {
   const completo = nutriente(NUTRIENTE_DE_GRUPO[grupo]);
+  const porComida = objetivo ? ejemplosDelPlato(objetivo, grupo) : null;
+  if (porComida) return { ...completo, ejemplos: porComida };
   return {
     ...completo,
     ejemplos: completo.ejemplos.map((grupoEjemplos) => ({

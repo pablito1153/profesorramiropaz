@@ -95,7 +95,16 @@ function iconoDeGrupo(grupo: GrupoPlato) {
  * la fila tocada y las demás filas se achican a una línea, para que todo
  * entre sin tener que bajar hasta el fondo.
  */
-export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPlato[]; enHoja?: boolean }) {
+export function PlatoObjetivo({
+  opciones,
+  objetivo,
+  enHoja = false,
+}: {
+  opciones: OpcionPlato[];
+  /** Slug del objetivo: si tiene ejemplos por comida (`lib/ejemplos-plato.ts`), se muestran esos. */
+  objetivo?: string;
+  enHoja?: boolean;
+}) {
   const [indiceOpcion, setIndiceOpcion] = useState(0);
   const [grupoElegido, setGrupoElegido] = useState<GrupoPlato | null>(null);
   const ejemplosRef = useAnimacionDespliegue(grupoElegido !== null);
@@ -321,7 +330,7 @@ export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPl
                     className={`h-4 w-4 shrink-0 text-muted transition-transform duration-200 ${elegida ? "rotate-180" : ""}`}
                   />
                 </button>
-                {enHoja && elegida && <EjemplosEnFila grupo={porcion.grupo} />}
+                {enHoja && elegida && <EjemplosEnFila grupo={porcion.grupo} objetivo={objetivo} />}
               </li>
             );
           })}
@@ -334,7 +343,7 @@ export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPl
       {!enHoja && grupoElegido && (
         <div ref={ejemplosRef} className="w-full overflow-hidden">
           <div className={`rounded-lg p-4 ${enHoja ? "bg-surface/70" : "bg-surface-high/60"}`}>
-            <EjemplosNutriente nutriente={nutrienteDelPlato(grupoElegido)} />
+            <EjemplosNutriente nutriente={nutrienteDelPlato(grupoElegido, objetivo)} />
           </div>
         </div>
       )}
@@ -349,7 +358,7 @@ export function PlatoObjetivo({ opciones, enHoja = false }: { opciones: OpcionPl
  * cada fila elegida, así el despliegue se anima también al pasar directo de
  * una porción a otra.
  */
-function EjemplosEnFila({ grupo }: { grupo: GrupoPlato }) {
+function EjemplosEnFila({ grupo, objetivo }: { grupo: GrupoPlato; objetivo?: string }) {
   const ref = useAnimacionDespliegue(true);
   const reducirMovimiento = useReducedMotion();
 
@@ -364,7 +373,7 @@ function EjemplosEnFila({ grupo }: { grupo: GrupoPlato }) {
   return (
     <div ref={ref} className="overflow-hidden">
       <div className="mt-1.5 rounded-lg bg-surface/70 p-4">
-        <EjemplosNutriente nutriente={nutrienteDelPlato(grupo)} />
+        <EjemplosNutriente nutriente={nutrienteDelPlato(grupo, objetivo)} />
       </div>
     </div>
   );

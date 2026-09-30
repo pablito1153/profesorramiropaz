@@ -103,7 +103,7 @@ export function BotonPlatoObjetivo({
           </div>
 
           {/* La key reinicia la opción y la porción elegidas al cambiar de objetivo. */}
-          <PlatoObjetivo key={elegido.slug} opciones={elegido.opciones} enHoja />
+          <PlatoObjetivo key={elegido.slug} opciones={elegido.opciones} objetivo={elegido.slug} enHoja />
         </div>
       </HojaInferior>
     </>

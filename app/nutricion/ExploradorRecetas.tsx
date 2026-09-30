@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Search, Utensils } from "lucide-react";
 import type { CategoriaNutricion, RecetaNutricion } from "@/lib/nutricion";
+import { introDeRecetas } from "@/lib/intro-recetas";
 import { normalizarTexto } from "@/lib/texto";
 import { RecetaCard } from "@/components/nutricion/RecetaCard";
 import { SugerirReceta } from "./SugerirReceta";
@@ -13,13 +14,18 @@ export function ExploradorRecetas({
   recetas,
   categorias,
   conBusqueda = false,
+  objetivo,
 }: {
   recetas: RecetaNutricion[];
   categorias: CategoriaNutricion[];
   conBusqueda?: boolean;
+  /** Slug del objetivo de la página, para elegir la intro de la categoría (`lib/intro-recetas.ts`). */
+  objetivo?: string;
 }) {
   const [categoria, setCategoria] = useState(TODAS);
   const [busqueda, setBusqueda] = useState("");
+  const categoriaElegida = categorias.find((item) => item.id === categoria);
+  const intro = categoriaElegida ? introDeRecetas(categoriaElegida.slug, objetivo) : null;
 
   const visibles = useMemo(() => {
     const termino = normalizarTexto(busqueda.trim());
@@ -59,10 +65,21 @@ export function ExploradorRecetas({
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-bold text-ink">
-          {categoria === TODAS ? "Todas las categorías" : categorias.find((item) => item.id === categoria)?.nombre}
+          {categoriaElegida ? categoriaElegida.nombre : "Todas las categorías"}
         </p>
         <span className="text-xs text-muted">{visibles.length} {visibles.length === 1 ? "receta" : "recetas"}</span>
       </div>
+
+      {intro && (
+        <div className="flex flex-col gap-3 rounded-lg bg-surface p-4 text-sm text-body">
+          {intro.parrafos.map((parrafo) => <p key={parrafo}>{parrafo}</p>)}
+          {intro.destacado && (
+            <p className="rounded-md border-l-2 border-verde-light bg-surface-high/60 px-3 py-2">
+              <span className="font-bold text-ink">{intro.destacado.titulo}</span> {intro.destacado.texto}
+            </p>
+          )}
+        </div>
+      )}
 
       {visibles.length > 0 ? (
         <div className="flex flex-col gap-2">
