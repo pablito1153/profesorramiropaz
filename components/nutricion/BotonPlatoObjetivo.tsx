@@ -65,9 +65,12 @@ export function BotonPlatoObjetivo({
         onClick={abrir}
         aria-label="Cómo armar el plato"
         title="Cómo armar el plato"
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-muted transition-[color,transform] hover:text-verde-light active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light ${className}`}
+        // Verde de la sección (no gris como la "i") para que se note que hay algo para abrir.
+        // Desde lg hay lugar al lado del título y suma el texto; en mobile queda redondo.
+        className={`flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full border border-verde-light/50 bg-verde/30 text-verde-light shadow-[0_0_16px_-6px_var(--color-verde-light)] transition-[color,background-color,transform] hover:bg-verde/50 hover:text-ink active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light lg:w-auto lg:px-3.5 ${className}`}
       >
         <ChartPie className="h-4 w-4" />
+        <span className="hidden text-xs font-bold lg:inline">Armá tu plato</span>
       </button>
 
       <HojaInferior abierto={abierto} etiqueta="Cómo armar el plato" onCerrar={() => setAbierto(false)}>
