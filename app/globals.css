@@ -792,6 +792,37 @@ h3 {
 .inicio-entrar {
   animation: inicio-entrar 520ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
 }
+
+/* Piezas de los dibujos de Novedades (components/novedades): suben y se
+   aclaran de a una, con el retraso que pone cada una en `animation-delay`.
+   Anima `transform`, que se suma a las propiedades `translate`/`scale` de
+   Tailwind v4 sin pisarlas. */
+@keyframes novedad-aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.novedad-aparecer {
+  animation: novedad-aparecer 560ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .novedad-aparecer {
+    animation: none;
+  }
+}
+/* En pantallas bajas (celulares chicos) la lista de puntos de cada novedad se
+   esconde para que el dibujo siga siendo lo principal. Clase propia y no una
+   variante arbitraria de Tailwind: esa no llegaba a generarse. */
+@media (max-height: 44rem) {
+  .novedad-puntos {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .nodo-pop {
     animation: none;

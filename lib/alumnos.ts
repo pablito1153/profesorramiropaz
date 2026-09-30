@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
 import { generarPassword } from "./password";
+import { VERSION_NOVEDADES } from "./novedades";
 
 export type Alumno = {
   id: string;
@@ -21,6 +22,8 @@ export type Alumno = {
    * la marca al guardar el período ni al abrir uno nuevo.
    */
   mensajePeriodoVisto: string | null;
+  /** Última versión de novedades (lib/novedades.ts) que vio u omitió; null = ninguna. */
+  novedadesVistas: string | null;
 };
 
 /** El alumno logueado en la sesión actual, o null si no hay sesión o Supabase no está configurado. */
@@ -36,7 +39,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
   const { data } = await supabase
     .from("alumnos")
     .select(
-      "id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, mensaje_periodo, mensaje_periodo_visto",
+      "id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, mensaje_periodo, mensaje_periodo_visto, novedades_vistas",
     )
     .eq("id", user.id)
     .maybeSingle();
@@ -52,6 +55,8 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
       entrenamientosPorSemana: null,
       mensajePeriodo: null,
       mensajePeriodoVisto: null,
+      // Sin fila de alumno (un admin mirando el área): nada que presentarle.
+      novedadesVistas: VERSION_NOVEDADES,
     };
   }
 
@@ -65,6 +70,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
     entrenamientosPorSemana: data.entrenamientos_por_semana,
     mensajePeriodo: data.mensaje_periodo,
     mensajePeriodoVisto: data.mensaje_periodo_visto,
+    novedadesVistas: data.novedades_vistas,
   };
 }
 
@@ -98,7 +104,9 @@ export async function crearAlumno(
 
   const { error: errorPerfil } = await supabaseAdmin
     .from("alumnos")
-    .insert({ id: data.user.id, nombre, email, owner_admin_id: responsableId });
+    // Nace con las novedades vigentes ya vistas: para quien recién llega, la app
+    // entera es nueva, no una actualización (ver lib/novedades.ts).
+    .insert({ id: data.user.id, nombre, email, owner_admin_id: responsableId, novedades_vistas: VERSION_NOVEDADES });
   if (errorPerfil) {
     // El usuario de Auth ya se creó pero el perfil falló: deshacer para no dejar cuentas huérfanas.
     await supabaseAdmin.auth.admin.deleteUser(data.user.id);

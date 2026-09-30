@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Dumbbell,
@@ -12,6 +12,7 @@ import {
   Menu,
   MessageSquare,
   Salad,
+  Sparkles,
   User,
   UserRound,
   X,
@@ -19,10 +20,11 @@ import {
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { glassButtonVariants } from "@/components/ui/glass-button";
+import { PresentacionNovedades, type FinNovedades } from "@/components/novedades/PresentacionNovedades";
 import { EASE_DRAWER, EASE_OUT, MOTION_DURATION } from "@/lib/motion";
-import { marcarMensajeVistoAction } from "./actions";
+import { marcarMensajeVistoAction, marcarNovedadesVistasAction } from "./actions";
 
-type ModalAbierto = "mensaje" | null;
+type ModalAbierto = "mensaje" | "novedades" | null;
 
 /** La ruta del dashboard: el único lugar donde el mensaje del profe se abre solo. */
 const RUTA_DASHBOARD = "/entrenamientos";
@@ -158,15 +160,19 @@ export function NavEntrenamientos({
   alumno,
   mensajePeriodo,
   mensajeSinVer,
+  novedadesSinVer,
   verde = false,
 }: {
   alumno: { nombre: string; email: string };
   mensajePeriodo: string | null;
   mensajeSinVer: boolean;
+  /** Todavía no vio (ni omitió) la presentación de novedades vigente (lib/novedades.ts). Lo calcula el layout en el server. */
+  novedadesSinVer: boolean;
   /** Tema verde exclusivo del montaje en `/nutricion` — ver `app/nutricion/layout.tsx`. */
   verde?: boolean;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const tema: ClaveTema = verde ? "verde" : pathname === "/entrenamientos/historial" ? "celeste" : "rojo";
   const [mobileAbierto, setMobileAbierto] = useState(false);
   const [modal, setModal] = useState<ModalAbierto>(null);
@@ -199,9 +205,37 @@ export function NavEntrenamientos({
   // y va DESPUÉS a propósito: al navegar hacia el dashboard los dos corren en
   // el mismo render, y este tiene que pisar el `null` del otro.
   const [yaSeAutoAbrio, setYaSeAutoAbrio] = useState(false);
-  if (mensajeSinVer && pathname === RUTA_DASHBOARD && !yaSeAutoAbrio) {
+  // Novedades: `novedadesSinVer` viene del server y no se recalcula mientras
+  // el alumno sigue en la página, así que este flag evita volver a escribir
+  // (y a reabrirla sola) después de haberla cerrado.
+  const [novedadesMarcadas, setNovedadesMarcadas] = useState(false);
+  const novedadesPendientes = novedadesSinVer && !novedadesMarcadas;
+  // La nota del profe espera a que se cierren las novedades: nunca se abren las dos solas a la vez.
+  if (mensajeSinVer && pathname === RUTA_DASHBOARD && !yaSeAutoAbrio && !novedadesPendientes) {
     setYaSeAutoAbrio(true);
     setModal("mensaje");
+  }
+
+  // Apertura automática de las novedades: en cualquier página del alumno (la
+  // primera que abra después de la actualización), una sola vez. Mismo patrón
+  // que la nota, y después de ella para ganarle si coinciden.
+  const [novedadesAutoAbiertas, setNovedadesAutoAbiertas] = useState(false);
+  if (novedadesPendientes && !novedadesAutoAbiertas) {
+    setNovedadesAutoAbiertas(true);
+    setModal("novedades");
+  }
+
+  // Ver u omitir registran la versión (si todavía no estaba). Se espera la
+  // escritura antes de cerrar para que, al navegar, la pantalla siguiente ya
+  // la tenga guardada; si falla, igual se cierra y a lo sumo la ve otra vez.
+  // "Explorar la nueva app" lleva al inicio, donde están todas las secciones.
+  async function terminarNovedades(fin: FinNovedades) {
+    if (novedadesPendientes) {
+      setNovedadesMarcadas(true);
+      await marcarNovedadesVistasAction().catch(() => ({ ok: false }));
+    }
+    setModal(null);
+    if (fin === "explorar") router.push("/");
   }
 
   // `mensajeSinVer` viene del server y no se recalcula mientras el alumno
@@ -261,6 +295,8 @@ export function NavEntrenamientos({
         mensaje={mensajePeriodo ?? ""}
         onCerrar={cerrarMensaje}
       />
+
+      <PresentacionNovedades abierto={modal === "novedades"} onTerminar={terminarNovedades} />
     </>
   );
 }
@@ -456,6 +492,12 @@ function ItemsNav({
           Perfil
         </ContenidoItem>
       </Link>
+      {/* Vuelve a abrir la presentación de novedades vigente aunque ya se haya visto. */}
+      <button type="button" onClick={() => onAbrirModal("novedades")} className={ITEM_CLASE(false, tema)}>
+        <ContenidoItem icono={Sparkles} activo={false} tema={tema}>
+          Novedades
+        </ContenidoItem>
+      </button>
     </>
   );
 }

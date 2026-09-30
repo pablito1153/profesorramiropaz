@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getAlumnoActual } from "@/lib/alumnos";
+import { novedadesPendientes } from "@/lib/novedades";
 import { BackButton } from "@/components/BackButton";
 import { NavEntrenamientos } from "@/app/entrenamientos/NavEntrenamientos";
 
@@ -23,6 +24,7 @@ export default async function NutricionLayout({ children }: { children: React.Re
         alumno={{ nombre: alumno.nombre, email: alumno.email }}
         mensajePeriodo={alumno.mensajePeriodo}
         mensajeSinVer={false}
+        novedadesSinVer={novedadesPendientes(alumno.novedadesVistas)}
         verde
       />
       <div className="flex min-w-0 flex-1 flex-col">

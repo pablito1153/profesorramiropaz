@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getAlumnoActual } from "@/lib/alumnos";
+import { novedadesPendientes } from "@/lib/novedades";
 import { BackButton } from "@/components/BackButton";
 import { NavEntrenamientos } from "./NavEntrenamientos";
 
@@ -50,6 +51,8 @@ export default async function EntrenamientosLayout({ children }: { children: Rea
         // Se calcula acá, en el server, para que el nav no tenga que decidirlo
         // en la hidratación (y no haya un parpadeo del modal).
         mensajeSinVer={alumno.mensajePeriodo !== null && alumno.mensajePeriodo !== alumno.mensajePeriodoVisto}
+        // Mismo criterio: se decide en el server, así la presentación no parpadea al hidratar.
+        novedadesSinVer={novedadesPendientes(alumno.novedadesVistas)}
       />
       {/* El botón de volver va acá adentro, al fondo de la columna de
           contenido: así el nav baja a la par en vez de cortarse arriba de él,

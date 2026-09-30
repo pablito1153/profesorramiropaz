@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAlumnoActual } from "@/lib/alumnos";
+import { VERSION_NOVEDADES } from "@/lib/novedades";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
@@ -430,4 +431,35 @@ export async function marcarMensajeVistoAction(mensaje: string): Promise<void> {
     .from("alumnos")
     .update({ mensaje_periodo_visto: mensaje })
     .eq("id", alumno.id);
+}
+
+/**
+ * Registra que el alumno ya vio (o salteó) la presentación de novedades
+ * vigente, para que no se vuelva a abrir sola. Mismo criterio que
+ * `marcarMensajeVistoAction`: `supabaseAdmin` porque el alumno sólo tiene
+ * SELECT sobre `alumnos`, acotado a la fila de la sesión.
+ *
+ * La versión no viene del cliente: se guarda siempre la vigente del servidor,
+ * así un cliente viejo (PWA con la versión anterior en caché) no puede marcar
+ * como vista una versión que no es la que corresponde.
+ *
+ * Devuelve si se guardó: la presentación espera la respuesta antes de cerrar
+ * (y navegar), para que la próxima pantalla ya se renderice sabiendo que la
+ * vio. Si falla, igual se cierra: a lo sumo la vuelve a ver la próxima vez.
+ */
+export async function marcarNovedadesVistasAction(): Promise<{ ok: boolean }> {
+  if (!supabaseAdmin) return { ok: false };
+
+  const alumno = await getAlumnoActual();
+  if (!alumno) return { ok: false };
+
+  const { error } = await supabaseAdmin
+    .from("alumnos")
+    .update({ novedades_vistas: VERSION_NOVEDADES })
+    .eq("id", alumno.id);
+  if (error) {
+    console.error("[novedades] no se pudo marcar como vista:", error.message);
+    return { ok: false };
+  }
+  return { ok: true };
 }

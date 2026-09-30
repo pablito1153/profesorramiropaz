@@ -10,9 +10,11 @@ import {
   LogOut,
   MessageSquare,
   ShieldCheck,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
+import { BotonNovedades } from "@/components/novedades/BotonNovedades";
 import { InterruptorFotosCompartidas } from "@/components/progreso/InterruptorFotosCompartidas";
 import { fechaCortaConAnio, fechaISODesdeTimestamp, hoyArgentina } from "@/lib/fecha";
 import { getPerfilAlumno } from "@/lib/perfil-alumno";
@@ -118,6 +120,11 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
 
       <Seccion icono={ShieldCheck} eyebrow="Fotos de progreso" titulo="Privacidad" celeste>
         <InterruptorFotosCompartidas compartidasInicial={alumno.fotos_progreso_compartidas === true} />
+      </Seccion>
+
+      <Seccion icono={Sparkles} eyebrow="Qué hay de nuevo" titulo="Novedades">
+        <p className="text-sm text-body">Volvé a ver lo nuevo de la última actualización de la app.</p>
+        <BotonNovedades />
       </Seccion>
 
       <Seccion icono={KeyRound} eyebrow="Acceso" titulo="Contraseña">

@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { claveMes, construirGrillaMes, MESES } from "@/lib/fecha";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { CLASE_FRANJA_ENCABEZADO, DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
-import { useSwipeHorizontal } from "./useSwipeHorizontal";
+import { useSwipeHorizontal } from "@/hooks/useSwipeHorizontal";
 
 /**
  * Calendario mensual reutilizado tanto por la Agenda (vista "Mes") como por

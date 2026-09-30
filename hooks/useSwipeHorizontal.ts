@@ -9,7 +9,8 @@ const VELOCIDAD_FLICK = 0.45;
 const UMBRAL_EJE = 8;
 
 /**
- * Swipe horizontal para pasar de semana/mes en los calendarios de la Agenda.
+ * Swipe horizontal: pasar de semana/mes en los calendarios de Mis comidas y
+ * de slide en la presentación de Novedades.
  *
  * Con `touchstart`/`touchend` sueltos y no con el `drag` de framer-motion: la
  * grilla está hecha de botones: un contenedor arrastrable se queda con el

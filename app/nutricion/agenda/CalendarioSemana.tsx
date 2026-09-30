@@ -8,7 +8,7 @@ import { diasDeLaSemana, MESES } from "@/lib/fecha";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
 import { CLASE_FRANJA_ENCABEZADO, DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
-import { useSwipeHorizontal } from "./useSwipeHorizontal";
+import { useSwipeHorizontal } from "@/hooks/useSwipeHorizontal";
 
 /**
  * "21 – 27 septiembre", o "31 ago – 6 sep" si la semana pisa dos meses: el
