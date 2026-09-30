@@ -51,6 +51,12 @@ export function iconoActividad(tipo: string): LucideIcon {
   return ICONOS[tipo] ?? Activity;
 }
 
+/** El ícono de la actividad como componente, para listas que lo eligen por fila. */
+export function IconoActividad({ tipo, className }: { tipo: string; className?: string }) {
+  const Icono = ICONOS[tipo] ?? Activity;
+  return <Icono className={className} />;
+}
+
 /** Pastilla elegible (actividad, fecha, duración): el ámbar marca la actividad extra en toda la app. */
 function clasePastilla(activa: boolean) {
   return `flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ambar-light ${
@@ -77,12 +83,15 @@ export function HojaActividad({
   onCerrar,
   hoyISO,
   actividad,
+  fechaInicial,
 }: {
   abierto: boolean;
   onCerrar: () => void;
   hoyISO: string;
   /** null = actividad nueva. */
   actividad: ActividadExtra | null;
+  /** Para una actividad nueva: el día ya elegido (ej. desde el calendario de Historial). Sin esto, hoy. */
+  fechaInicial?: string;
 }) {
   // La confirmación de borrar se dibuja afuera de la hoja: la hoja se anima
   // con `transform`, y un `fixed` adentro quedaría encerrado en ella en vez de
@@ -92,7 +101,14 @@ export function HojaActividad({
     <>
       <HojaInferior abierto={abierto} etiqueta={actividad ? "Editar actividad" : "Registrar actividad"} onCerrar={onCerrar}>
         {abierto && (
-          <Formulario key={actividad?.id ?? "nueva"} hoyISO={hoyISO} actividad={actividad} onListo={onCerrar} confirm={confirm} />
+          <Formulario
+            key={actividad?.id ?? `nueva-${fechaInicial ?? hoyISO}`}
+            hoyISO={hoyISO}
+            actividad={actividad}
+            fechaInicial={fechaInicial}
+            onListo={onCerrar}
+            confirm={confirm}
+          />
         )}
       </HojaInferior>
       {dialog}
@@ -103,11 +119,13 @@ export function HojaActividad({
 function Formulario({
   hoyISO,
   actividad,
+  fechaInicial,
   onListo,
   confirm,
 }: {
   hoyISO: string;
   actividad: ActividadExtra | null;
+  fechaInicial?: string;
   onListo: () => void;
   confirm: ReturnType<typeof useConfirm>["confirm"];
 }) {
@@ -115,11 +133,12 @@ function Formulario({
   const minimoISO = sumarDias(hoyISO, -MAX_DIAS_ATRAS_ACTIVIDAD);
   const duracionInicial = actividad?.duracionMinutos ?? DURACION_POR_DEFECTO;
   const duracionEsRapida = DURACIONES_RAPIDAS.includes(duracionInicial);
+  const fechaDeArranque = actividad?.fecha ?? fechaInicial ?? hoyISO;
 
   const [tipo, setTipo] = useState<string | null>(actividad?.tipo ?? null);
   const [nombre, setNombre] = useState(actividad?.nombre ?? "");
-  const [fecha, setFecha] = useState(actividad?.fecha ?? hoyISO);
-  const [otraFecha, setOtraFecha] = useState(actividad ? actividad.fecha !== hoyISO && actividad.fecha !== ayerISO : false);
+  const [fecha, setFecha] = useState(fechaDeArranque);
+  const [otraFecha, setOtraFecha] = useState(fechaDeArranque !== hoyISO && fechaDeArranque !== ayerISO);
   const [duracion, setDuracion] = useState(duracionInicial);
   const [otraDuracion, setOtraDuracion] = useState(!duracionEsRapida);
   const [horas, setHoras] = useState(duracionEsRapida ? "" : String(Math.floor(duracionInicial / 60)));

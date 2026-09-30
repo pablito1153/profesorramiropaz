@@ -36,14 +36,10 @@ function aActividad(fila: FilaActividad): ActividadExtra {
   };
 }
 
-async function listar(cliente: SupabaseClient, alumnoId: string, desdeISO: string): Promise<ActividadExtra[]> {
-  const { data, error } = await cliente
-    .from("actividades_extra")
-    .select(COLUMNAS)
-    .eq("alumno_id", alumnoId)
-    .gte("fecha", desdeISO)
-    .order("fecha", { ascending: false })
-    .order("created_at", { ascending: false });
+async function listar(cliente: SupabaseClient, alumnoId: string, desdeISO: string | null): Promise<ActividadExtra[]> {
+  let consulta = cliente.from("actividades_extra").select(COLUMNAS).eq("alumno_id", alumnoId);
+  if (desdeISO) consulta = consulta.gte("fecha", desdeISO);
+  const { data, error } = await consulta.order("fecha", { ascending: false }).order("created_at", { ascending: false });
   if (error) {
     console.error("[actividades] listar:", error.message);
     return [];
@@ -51,8 +47,8 @@ async function listar(cliente: SupabaseClient, alumnoId: string, desdeISO: strin
   return ((data ?? []) as FilaActividad[]).map(aActividad);
 }
 
-/** Las actividades del alumno logueado desde `desdeISO` (inclusive), la más reciente primero. */
-export async function listarActividadesAlumno(desdeISO: string): Promise<ActividadExtra[]> {
+/** Las actividades del alumno logueado desde `desdeISO` (inclusive; null = todas), la más reciente primero. */
+export async function listarActividadesAlumno(desdeISO: string | null): Promise<ActividadExtra[]> {
   const supabase = await createClient();
   if (!supabase) return [];
   const {
@@ -68,44 +64,66 @@ export async function listarActividadesParaProfe(alumnoId: string, desdeISO: str
   return listar(supabaseAdmin, alumnoId, desdeISO);
 }
 
-export type SesionReciente = { id: string; fecha: string; etiqueta: string };
+export type SesionReciente = {
+  id: string;
+  fecha: string;
+  etiqueta: string;
+  /** Lo que marcó el cronómetro de la sesión; null si no lo usó. */
+  duracionSegundos: number | null;
+  /** Ejercicios que registró ese día, en el orden en que se guardaron. */
+  ejercicios: { nombre: string; series: number }[];
+};
 
+type Uno<T> = T | T[] | null;
 type FilaSesion = {
   id: string;
   created_at: string;
-  dia: { numero_semana: number; numero_dia: number; nombre: string | null } | { numero_semana: number; numero_dia: number; nombre: string | null }[] | null;
+  duracion_segundos: number | null;
+  dia: Uno<{ numero_semana: number; numero_dia: number; nombre: string | null }>;
+  sesion_ejercicios: { ejercicios: Uno<{ nombre: string }>; sesion_series: { count: number }[] | null }[] | null;
 };
 
+const primero = <T,>(valor: Uno<T>): T | null => (Array.isArray(valor) ? (valor[0] ?? null) : valor);
+
 /**
- * Rutinas completadas desde `desdeISO` (día argentino), con el nombre del día
- * para mostrarlas junto a las actividades extra. `comoProfe` usa la service
- * role; si no, el cliente de la sesión del alumno.
+ * Rutinas completadas desde `desdeISO` (día argentino; null = todo el
+ * historial), con el nombre del día, la duración y los ejercicios, para
+ * mostrarlas junto a las actividades extra. Es la única lectura de sesiones
+ * del calendario de Historial. `comoProfe` usa la service role; si no, el
+ * cliente de la sesión del alumno.
  */
 export async function listarSesionesRecientes(
   alumnoId: string,
-  desdeISO: string,
+  desdeISO: string | null,
   comoProfe: boolean,
 ): Promise<SesionReciente[]> {
   const cliente = comoProfe ? supabaseAdmin : await createClient();
   if (!cliente) return [];
-  const { data, error } = await cliente
+  let consulta = cliente
     .from("sesiones")
-    .select("id, created_at, dia:entrenamiento_dias(numero_semana, numero_dia, nombre)")
-    .eq("alumno_id", alumnoId)
-    .gte("created_at", `${desdeISO}T00:00:00-03:00`)
-    .order("created_at", { ascending: false });
+    .select(
+      "id, created_at, duracion_segundos, dia:entrenamiento_dias(numero_semana, numero_dia, nombre), sesion_ejercicios(ejercicios(nombre), sesion_series(count))",
+    )
+    .eq("alumno_id", alumnoId);
+  if (desdeISO) consulta = consulta.gte("created_at", `${desdeISO}T00:00:00-03:00`);
+  const { data, error } = await consulta.order("created_at", { ascending: false });
   if (error) {
     console.error("[actividades] sesiones:", error.message);
     return [];
   }
   return ((data ?? []) as FilaSesion[]).map((fila) => {
-    const dia = Array.isArray(fila.dia) ? (fila.dia[0] ?? null) : fila.dia;
+    const dia = primero(fila.dia);
     return {
       id: fila.id,
       fecha: fechaISODesdeTimestamp(fila.created_at),
       etiqueta: etiquetaSesion(
         dia ? { numeroSemana: dia.numero_semana, numeroDia: dia.numero_dia, nombre: dia.nombre } : null,
       ),
+      duracionSegundos: fila.duracion_segundos,
+      ejercicios: (fila.sesion_ejercicios ?? []).map((se) => ({
+        nombre: primero(se.ejercicios)?.nombre ?? "Ejercicio",
+        series: se.sesion_series?.[0]?.count ?? 0,
+      })),
     };
   });
 }

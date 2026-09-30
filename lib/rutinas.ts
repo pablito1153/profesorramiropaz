@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "./supabase/server";
 import type { Alumno } from "./alumnos";
-import { hoyArgentina, fechaISO, fechaISODesdeTimestamp, inicioDeDiaArgentinaISO, numeroSemanaActiva } from "./fecha";
+import { hoyArgentina, fechaISODesdeTimestamp, numeroSemanaActiva } from "./fecha";
 import type { TipoMedida, UnidadTiempo } from "./repeticiones";
 import { mejorPeso, pesoDeFila, recordsPorSesion } from "./progreso";
 import {
@@ -440,64 +440,6 @@ export async function getPeriodosArchivadosAlumno(alumnoId: string): Promise<Per
     // Semana activa 0: en un período cerrado ninguna semana está en curso.
     semanas: armarSemanas(diasPorPeriodo.get(p.id) ?? [], bloquesPorDia, sesionPorDia, 0),
   }));
-}
-
-export type EstadoDiaCalendario = "completado" | "descanso";
-
-export type DiaCalendario = {
-  fecha: string; // "YYYY-MM-DD"
-  estado: EstadoDiaCalendario;
-};
-
-export type CalendarioActividadData = {
-  hoyISO: string;
-  dias: DiaCalendario[];
-};
-
-/**
- * Calendario tipo "heatmap" de los últimos 3 meses calendario completos
- * (contando el actual, hasta su último día aunque todavía no haya llegado).
- * Ya no distingue "incompleto" (había plan, no se hizo): sin fecha
- * planificada por día, esa distinción no existe más — sólo si ese día real
- * el alumno completó algún entrenamiento o no.
- */
-export async function getCalendarioActividad(alumnoId: string): Promise<CalendarioActividadData> {
-  const hoy = hoyArgentina();
-  const hoyISO = fechaISO(hoy);
-
-  const supabase = await createClient();
-  if (!supabase) return { hoyISO, dias: [] };
-
-  const desde = new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1);
-  const finDeMesActual = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
-  const manana = new Date(hoy);
-  manana.setDate(manana.getDate() + 1);
-
-  // Límites como instantes reales del día calendario en Argentina (no
-  // `desde.toISOString()`/`hoy.getTime()`: esos tratarían la medianoche de
-  // `desde`/`hoy` como medianoche en el huso del servidor —UTC en Vercel—,
-  // corriendo el límite 3hs y excluyendo sesiones cargadas de noche "hoy"
-  // en Argentina). El límite superior es excluyente y es el inicio de
-  // mañana, así entra cualquier instante de hoy sin importar la hora.
-  const { data: sesionRows } = await supabase
-    .from("sesiones")
-    .select("created_at")
-    .eq("alumno_id", alumnoId)
-    .gte("created_at", inicioDeDiaArgentinaISO(desde))
-    .lt("created_at", inicioDeDiaArgentinaISO(manana));
-
-  const fechasConSesion = new Set<string>(
-    (sesionRows ?? []).map((r: { created_at: string }) => fechaISODesdeTimestamp(r.created_at)),
-  );
-
-  const dias: DiaCalendario[] = [];
-  const cursor = new Date(desde);
-  while (cursor <= finDeMesActual) {
-    const fecha = fechaISO(cursor);
-    dias.push({ fecha, estado: fechasConSesion.has(fecha) ? "completado" : "descanso" });
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return { hoyISO, dias };
 }
 
 export type UltimoRegistroEjercicio = {

@@ -2,15 +2,14 @@ import { redirect } from "next/navigation";
 import { History } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { obtenerUltimoResultadoAntropometria } from "@/lib/antropometria";
-import { getCalendarioActividad, getHistorialEjercicios, getPeriodosArchivadosAlumno } from "@/lib/rutinas";
+import { getHistorialEjercicios, getPeriodosArchivadosAlumno } from "@/lib/rutinas";
 import { obtenerUltimaMedicionImc } from "@/lib/nutricion-imc";
 import { marcasPorEjercicio } from "@/lib/progreso";
 import { fotosProgresoCompartidas, listarFotosProgreso } from "@/lib/fotos-progreso-server";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { listarActividadesAlumno, listarSesionesRecientes } from "@/lib/actividades-extra-server";
-import { mezclarPorDia, resumenSemana } from "@/lib/resumen-semanal";
-import { ActividadReciente } from "./ActividadReciente";
-import { CalendarioActividad } from "./CalendarioActividad";
+import { resumenSemana } from "@/lib/resumen-semanal";
+import { ActividadHistorial } from "./ActividadHistorial";
 import { EstaSemana } from "./EstaSemana";
 import { UltimaAntropometria } from "./UltimaAntropometria";
 import { FotosProgreso } from "./FotosProgreso";
@@ -22,40 +21,24 @@ export default async function HistorialPage() {
   const alumno = await getAlumnoActual();
   if (!alumno || !alumno.activo) redirect("/entrenamientos");
 
-  // Actividad extra: desde el primer día que muestra el calendario (3 meses),
-  // para sus puntitos; la lista y el resumen usan los últimos 30 días.
-  const hoy = hoyArgentina();
-  const hoyISO = fechaISO(hoy);
-  const desdeCalendario = fechaISO(new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1));
-  const hace30 = fechaISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 29));
+  const hoyISO = fechaISO(hoyArgentina());
 
-  const [
-    calendario,
-    ultimaAntropometria,
-    fotosProgreso,
-    compartidas,
-    historial,
-    periodos,
-    ultimoImc,
-    actividades,
-    sesionesRecientes,
-  ] = await Promise.all([
-    getCalendarioActividad(alumno.id),
-    obtenerUltimoResultadoAntropometria(alumno.id),
-    listarFotosProgreso(alumno.id),
-    fotosProgresoCompartidas(alumno.id),
-    getHistorialEjercicios(alumno.id),
-    getPeriodosArchivadosAlumno(alumno.id),
-    obtenerUltimaMedicionImc(),
-    listarActividadesAlumno(desdeCalendario),
-    listarSesionesRecientes(alumno.id, hace30, false),
-  ]);
+  // Rutinas y actividades extra de todo el historial, una lectura cada una:
+  // de ahí salen "Esta semana", el calendario (se navega hasta el primer
+  // registro) y las últimas actividades.
+  const [ultimaAntropometria, fotosProgreso, compartidas, historial, periodos, ultimoImc, actividades, sesiones] =
+    await Promise.all([
+      obtenerUltimoResultadoAntropometria(alumno.id),
+      listarFotosProgreso(alumno.id),
+      fotosProgresoCompartidas(alumno.id),
+      getHistorialEjercicios(alumno.id),
+      getPeriodosArchivadosAlumno(alumno.id),
+      obtenerUltimaMedicionImc(),
+      listarActividadesAlumno(null),
+      listarSesionesRecientes(alumno.id, null, false),
+    ]);
 
-  const actividadesRecientes = actividades.filter((a) => a.fecha >= hace30);
-  const resumen = resumenSemana(
-    { fechasSesiones: sesionesRecientes.map((s) => s.fecha), actividades: actividadesRecientes },
-    hoyISO,
-  );
+  const resumen = resumenSemana({ fechasSesiones: sesiones.map((s) => s.fecha), actividades }, hoyISO);
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 py-8 sm:py-12 lg:max-w-2xl">
@@ -68,12 +51,7 @@ export default async function HistorialPage() {
       </header>
 
       <EstaSemana resumen={resumen} hoyISO={hoyISO} />
-      <CalendarioActividad
-        hoyISO={calendario.hoyISO}
-        dias={calendario.dias}
-        fechasExtra={[...new Set(actividades.map((a) => a.fecha))]}
-      />
-      <ActividadReciente dias={mezclarPorDia(sesionesRecientes, actividadesRecientes)} hoyISO={hoyISO} />
+      <ActividadHistorial sesiones={sesiones} actividades={actividades} hoyISO={hoyISO} />
       <UltimoImc medicion={ultimoImc} />
       <FotosProgreso fotosIniciales={fotosProgreso} compartidasInicial={compartidas} hoy={hoyISO} />
       <MisRecords marcas={marcasPorEjercicio(historial)} />

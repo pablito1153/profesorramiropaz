@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inicioDeSemana, mezclarPorDia, nombreDiaRelativo, resumenSemana } from "./resumen-semanal";
+import { inicioDeSemana, nombreDiaRelativo, resumenSemana } from "./resumen-semanal";
 
 describe("inicioDeSemana", () => {
   it("es el lunes, también para el domingo y a través de meses", () => {
@@ -32,20 +32,6 @@ describe("resumenSemana", () => {
       actividades: 0,
       minutosActividad: 0,
     });
-  });
-});
-
-describe("mezclarPorDia", () => {
-  it("agrupa por fecha, más reciente primero, sólo días con algo", () => {
-    const dias = mezclarPorDia(
-      [{ fecha: "2026-09-26", id: "s1" }, { fecha: "2026-09-28", id: "s2" }],
-      [{ fecha: "2026-09-28", id: "a1" }, { fecha: "2026-09-27", id: "a2" }],
-    );
-    expect(dias.map((d) => [d.fecha, d.sesiones.map((s) => s.id), d.actividades.map((a) => a.id)])).toEqual([
-      ["2026-09-28", ["s2"], ["a1"]],
-      ["2026-09-27", [], ["a2"]],
-      ["2026-09-26", ["s1"], []],
-    ]);
   });
 });
 

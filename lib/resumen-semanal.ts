@@ -1,7 +1,7 @@
 /**
- * Semana del alumno: resumen de lunes a domingo y la lista de días que mezcla
- * rutinas completadas y actividades extra. Todo sobre fechas "YYYY-MM-DD" de
- * Argentina, para reusarlo el día que haya gráficos de carga semanal.
+ * Semana del alumno: resumen de lunes a domingo y el nombre relativo de un
+ * día ("Hoy", "Ayer"). Todo sobre fechas "YYYY-MM-DD" de Argentina. La mezcla
+ * de rutinas y actividades por día vive en lib/historial-actividad.ts.
  */
 import { fechaISO } from "./fecha";
 
@@ -42,20 +42,6 @@ export function resumenSemana(
     actividades: actividades.length,
     minutosActividad: actividades.reduce((total, a) => total + a.duracionMinutos, 0),
   };
-}
-
-export type DiaMezclado<S, A> = { fecha: string; sesiones: S[]; actividades: A[] };
-
-/** Días con alguna rutina o actividad, del más reciente al más viejo. */
-export function mezclarPorDia<S extends { fecha: string }, A extends { fecha: string }>(
-  sesiones: S[],
-  actividades: A[],
-): DiaMezclado<S, A>[] {
-  const dias = new Map<string, DiaMezclado<S, A>>();
-  const dia = (fecha: string) => dias.get(fecha) ?? dias.set(fecha, { fecha, sesiones: [], actividades: [] }).get(fecha)!;
-  for (const s of sesiones) dia(s.fecha).sesiones.push(s);
-  for (const a of actividades) dia(a.fecha).actividades.push(a);
-  return [...dias.values()].sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
 }
 
 /** "Hoy", "Ayer" o "Lun 28 sep", leyendo la fecha como día calendario (sin huso). */
