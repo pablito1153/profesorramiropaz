@@ -31,7 +31,7 @@ const BOTON_FLECHA =
 /**
  * Calendario de actividad, un mes a la vez: el día en que completó una rutina
  * se pinta entero de verde suave, y el que tiene actividad extra lleva un
- * punto celeste. Hoy lleva un aro celeste alrededor del número. El día
+ * punto celeste. Hoy lleva un borde celeste en todo el recuadro. El día
  * tocado no queda marcado (a pedido: con el verde, el punto y el aro de hoy,
  * un cuarto resaltado confundía): tocarlo avisa a `onElegirDia`, que abre su
  * detalle. Los días futuros no se tocan.
@@ -182,13 +182,19 @@ export function CalendarioActividad({
                       onClick={() => onElegirDia(fecha)}
                       aria-label={descripcion}
                       className={`relative flex h-12 flex-col items-center justify-start gap-1 rounded-lg pt-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light disabled:cursor-default ${
-                        marca?.entrenamiento ? `${RECUADRO_ENTRENAMIENTO} hover:bg-emerald-400/25` : "hover:bg-surface-high/60"
+                        // Hoy: borde celeste en todo el recuadro (pedido del profe). Si además
+                        // entrenó, conserva el relleno verde y el borde pasa a ser el celeste.
+                        esHoy
+                          ? `ring-2 ring-inset ring-celeste-light ${marca?.entrenamiento ? "bg-emerald-400/15" : "bg-celeste/10"}`
+                          : marca?.entrenamiento
+                            ? `${RECUADRO_ENTRENAMIENTO} hover:bg-emerald-400/25`
+                            : "hover:bg-surface-high/60"
                       }`}
                     >
                       <span
                         className={`flex h-7 w-7 items-center justify-center rounded-full text-sm tabular-nums ${
                           esHoy
-                            ? "font-extrabold text-celeste-light ring-[1.5px] ring-celeste-light"
+                            ? "font-extrabold text-celeste-light"
                             : futuro
                               ? "font-semibold text-muted/50"
                               : marca
@@ -220,7 +226,7 @@ export function CalendarioActividad({
           Actividad extra
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full ring-[1.5px] ring-inset ring-celeste-light" />
+          <span className="h-3 w-3 rounded-[3px] ring-[1.5px] ring-inset ring-celeste-light" />
           Hoy
         </span>
       </div>
