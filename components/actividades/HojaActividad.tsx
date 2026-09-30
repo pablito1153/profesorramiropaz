@@ -57,7 +57,7 @@ export function IconoActividad({ tipo, className }: { tipo: string; className?: 
   return <Icono className={className} />;
 }
 
-/** Pastilla elegible (actividad, fecha, duración): el ámbar marca la actividad extra en toda la app. */
+/** Pastilla elegible (actividad, fecha, duración): el ámbar marca el registro de actividad extra en toda la app. */
 function clasePastilla(activa: boolean) {
   return `flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ambar-light ${
     activa ? "border-ambar-light bg-ambar-light/15 text-ink" : "border-transparent bg-surface text-body hover:text-ink"

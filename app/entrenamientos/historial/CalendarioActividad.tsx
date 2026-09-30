@@ -16,19 +16,25 @@ const MESES = [
 // Lunes a domingo, como "Esta semana" y el calendario de Mis comidas.
 const INICIALES = ["L", "M", "X", "J", "V", "S", "D"];
 
-/** Verde = rutina del profe, ámbar = actividad extra (como en toda la sección). */
-export const COLOR_ENTRENAMIENTO = "bg-emerald-400";
-export const COLOR_EXTRA = "bg-ambar-light";
+/**
+ * Verde = rutina del profe (el recuadro del día entero), celeste = actividad
+ * extra (un punto). Pedido del profe: en el historial la actividad extra va
+ * en el celeste de la sección; el ámbar queda sólo para registrarla ("Esta
+ * semana", su botón y la hoja de registro).
+ */
+const RECUADRO_ENTRENAMIENTO = "bg-emerald-400/15 ring-1 ring-inset ring-emerald-400/45";
+const COLOR_EXTRA = "bg-celeste-light";
 
 const BOTON_FLECHA =
   "flex h-9 w-9 items-center justify-center rounded-full text-body transition-colors hover:bg-surface-high hover:text-ink disabled:pointer-events-none disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste-light";
 
 /**
- * Calendario de actividad, un mes a la vez: cada día es sólo el número con
- * un punto verde si completó una rutina y uno ámbar si cargó actividad extra.
- * Hoy lleva un aro celeste alrededor del número y el día elegido, un fondo:
- * son tres cosas distintas y se ven distintas. Tocar un día avisa a
- * `onElegirDia` (que abre su detalle); los días futuros no se tocan.
+ * Calendario de actividad, un mes a la vez: el día en que completó una rutina
+ * se pinta entero de verde suave, y el que tiene actividad extra lleva un
+ * punto celeste. Hoy lleva un aro celeste alrededor del número. El día
+ * tocado no queda marcado (a pedido: con el verde, el punto y el aro de hoy,
+ * un cuarto resaltado confundía): tocarlo avisa a `onElegirDia`, que abre su
+ * detalle. Los días futuros no se tocan.
  *
  * Se navega mes a mes por todo el historial (`rango`), o tocando el título
  * para saltar a otro mes/año. Arriba, el resumen del mes que se está viendo.
@@ -40,7 +46,6 @@ export function CalendarioActividad({
   resumen,
   marcas,
   hoyISO,
-  seleccionado,
   onElegirDia,
 }: {
   mes: Mes;
@@ -49,7 +54,6 @@ export function CalendarioActividad({
   resumen: ResumenMes;
   marcas: Map<string, { entrenamiento: boolean; extra: boolean }>;
   hoyISO: string;
-  seleccionado: string | null;
   onElegirDia: (fecha: string) => void;
 }) {
   const prefiereMenosMovimiento = useReducedMotion();
@@ -74,8 +78,8 @@ export function CalendarioActividad({
 
   const cifras = [
     { valor: String(resumen.entrenamientos), etiqueta: resumen.entrenamientos === 1 ? "Entrenamiento" : "Entrenamientos", clase: "text-emerald-400" },
-    { valor: String(resumen.actividades), etiqueta: resumen.actividades === 1 ? "Actividad extra" : "Actividades extra", clase: "text-ambar-light" },
-    { valor: resumen.minutosActividad > 0 ? formatearDuracion(resumen.minutosActividad) : "—", etiqueta: "Tiempo extra", clase: "text-ambar-light" },
+    { valor: String(resumen.actividades), etiqueta: resumen.actividades === 1 ? "Actividad extra" : "Actividades extra", clase: "text-celeste-light" },
+    { valor: resumen.minutosActividad > 0 ? formatearDuracion(resumen.minutosActividad) : "—", etiqueta: "Tiempo extra", clase: "text-celeste-light" },
   ];
 
   return (
@@ -160,7 +164,6 @@ export function CalendarioActividad({
                   const marca = marcas.get(fecha);
                   const esHoy = fecha === hoyISO;
                   const futuro = fecha > hoyISO;
-                  const elegido = fecha === seleccionado;
                   const descripcion = [
                     diaLargo(fecha),
                     esHoy ? "hoy" : null,
@@ -178,9 +181,8 @@ export function CalendarioActividad({
                       disabled={futuro}
                       onClick={() => onElegirDia(fecha)}
                       aria-label={descripcion}
-                      aria-selected={elegido}
                       className={`relative flex h-12 flex-col items-center justify-start gap-1 rounded-lg pt-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light disabled:cursor-default ${
-                        elegido ? "bg-celeste/25 ring-1 ring-inset ring-celeste-light/60" : "hover:bg-surface-high/60"
+                        marca?.entrenamiento ? `${RECUADRO_ENTRENAMIENTO} hover:bg-emerald-400/25` : "hover:bg-surface-high/60"
                       }`}
                     >
                       <span
@@ -197,7 +199,6 @@ export function CalendarioActividad({
                         {dia}
                       </span>
                       <span className="flex h-1.5 items-center gap-1" aria-hidden="true">
-                        {marca?.entrenamiento && <span className={`h-1.5 w-1.5 rounded-full ${COLOR_ENTRENAMIENTO}`} />}
                         {marca?.extra && <span className={`h-1.5 w-1.5 rounded-full ${COLOR_EXTRA}`} />}
                       </span>
                     </button>
@@ -211,7 +212,7 @@ export function CalendarioActividad({
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
         <span className="flex items-center gap-1.5">
-          <span className={`h-2 w-2 rounded-full ${COLOR_ENTRENAMIENTO}`} />
+          <span className={`h-3 w-3 rounded-[3px] ${RECUADRO_ENTRENAMIENTO}`} />
           Entrenamiento
         </span>
         <span className="flex items-center gap-1.5">

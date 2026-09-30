@@ -119,7 +119,7 @@ function FilaActividad({ item, hoyISO, onClick }: { item: Item; hoyISO: string; 
     >
       <span
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-          esEntrenamiento ? "bg-emerald-400/15 text-emerald-400" : "bg-ambar-light/15 text-ambar-light"
+          esEntrenamiento ? "bg-emerald-400/15 text-emerald-400" : "bg-celeste-light/15 text-celeste-light"
         }`}
       >
         {esEntrenamiento ? <Dumbbell className="h-4 w-4" /> : <IconoActividad tipo={item.actividad.tipo} className="h-4 w-4" />}

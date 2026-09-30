@@ -12,7 +12,7 @@ import type { ResumenSemana } from "@/lib/resumen-semanal";
  */
 export function EstaSemana({ resumen, hoyISO }: { resumen: ResumenSemana; hoyISO: string }) {
   const cifras = [
-    { valor: String(resumen.entrenamientos), etiqueta: resumen.entrenamientos === 1 ? "Día entrenado" : "Días entrenados", clase: "text-blue-light" },
+    { valor: String(resumen.entrenamientos), etiqueta: resumen.entrenamientos === 1 ? "Día entrenado" : "Días entrenados", clase: "text-emerald-400" },
     { valor: String(resumen.actividades), etiqueta: resumen.actividades === 1 ? "Actividad extra" : "Actividades extra", clase: "text-ambar-light" },
     {
       valor: resumen.minutosActividad > 0 ? formatearDuracion(resumen.minutosActividad) : "—",

@@ -24,7 +24,7 @@ function diasEntre(desde: string, hasta: string): number {
 
 /**
  * Todo lo que hizo el alumno en un día: las rutinas del profe (verde) y las
- * actividades extra que cargó (ámbar), en tarjetas separadas. La rutina
+ * actividades extra que cargó (celeste), en tarjetas separadas. La rutina
  * despliega los ejercicios que registró; la actividad extra abre su edición
  * (`onEditar`), que es la misma hoja de siempre con editar y borrar. Si el día
  * todavía admite carga (no es futuro ni de hace más de un año), ofrece sumar
@@ -83,7 +83,7 @@ export function HojaDiaActividad({
             <button
               type="button"
               onClick={() => onAgregar(fecha)}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-ambar-light/50 font-bold text-ambar-light transition-colors hover:bg-ambar-light/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ambar-light"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-celeste-light/50 font-bold text-celeste-light transition-colors hover:bg-celeste-light/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
             >
               <Plus className="h-5 w-5" />
               Agregar actividad para este día
@@ -172,9 +172,9 @@ function TarjetaExtra({ actividad, onEditar }: { actividad: ActividadExtra; onEd
       type="button"
       onClick={onEditar}
       aria-label={`${nombreActividad(actividad.tipo, actividad.nombre)}: editar o borrar`}
-      className="group flex w-full items-center gap-3 rounded-lg border border-ambar-light/25 border-l-[3px] border-l-ambar-light bg-ambar-light/[0.06] p-3 text-left transition-colors hover:border-ambar-light/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ambar-light"
+      className="group flex w-full items-center gap-3 rounded-lg border border-celeste-light/25 border-l-[3px] border-l-celeste-light bg-celeste-light/[0.06] p-3 text-left transition-colors hover:border-celeste-light/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
     >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-ambar-light/15 text-ambar-light">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-celeste-light/15 text-celeste-light">
         <IconoActividad tipo={actividad.tipo} className="h-5 w-5" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">

@@ -30,7 +30,6 @@ export function ActividadHistorial({
   hoyISO: string;
 }) {
   const [mes, setMes] = useState<Mes>(() => mesDeFecha(hoyISO));
-  const [seleccionado, setSeleccionado] = useState<string | null>(null);
   const [diaAbierto, setDiaAbierto] = useState<string | null>(null);
   const [edicion, setEdicion] = useState<Edicion>(null);
 
@@ -44,7 +43,6 @@ export function ActividadHistorial({
 
   function abrirDia(fecha: string) {
     setMes(mesDeFecha(fecha));
-    setSeleccionado(fecha);
     setDiaAbierto(fecha);
   }
 
@@ -57,7 +55,6 @@ export function ActividadHistorial({
         resumen={resumen}
         marcas={marcas}
         hoyISO={hoyISO}
-        seleccionado={seleccionado}
         onElegirDia={abrirDia}
       />
       <UltimasActividades items={items} hoyISO={hoyISO} onElegirDia={abrirDia} />
