@@ -10,6 +10,7 @@ export default function NutricionNoEncontrada() {
       <h1 className="font-display text-3xl uppercase leading-none text-ink">No encontramos esa receta</h1>
       <p className="text-sm text-muted">Puede que todavía sea un borrador o que haya sido eliminada.</p>
       <Link
+        prefetch={false}
         href="/nutricion"
         className="flex items-center gap-2 rounded-full border border-surface-high px-5 py-3 font-bold text-body transition-colors hover:border-verde-light hover:text-verde-light"
       >

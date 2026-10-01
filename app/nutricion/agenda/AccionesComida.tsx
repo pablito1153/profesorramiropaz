@@ -61,7 +61,7 @@ export function AccionesComida({
 
         <div className="flex flex-col gap-2">
           {receta && (
-            <Link href={`/nutricion/recetas/${receta.slug}`} className={`${CLASE_ACCION} text-ink`}>
+            <Link prefetch={false} href={`/nutricion/recetas/${receta.slug}`} className={`${CLASE_ACCION} text-ink`}>
               <BookOpen className="h-4 w-4 text-verde-light" />
               Ver receta
             </Link>

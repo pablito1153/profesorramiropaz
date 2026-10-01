@@ -18,6 +18,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-7 px-4 py-8 sm:py-12 lg:max-w-3xl">
       <Link
+        prefetch={false}
         href="/nutricion"
         className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-verde-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
       >
@@ -114,6 +115,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
             <div className="mt-2 flex flex-wrap gap-2">
               {receta.objetivos.map((objetivo) => (
                 <Link
+                  prefetch={false}
                   key={objetivo.id}
                   href={`/nutricion/objetivos/${objetivo.slug}`}
                   className="rounded-full border border-verde-light/40 px-3 py-1.5 text-xs font-bold text-verde-light transition-colors hover:border-verde-light hover:bg-verde-light/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light"

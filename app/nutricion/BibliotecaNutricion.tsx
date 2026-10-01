@@ -80,6 +80,7 @@ export function BibliotecaNutricion({
         </div>
         {!busqueda.trim() && (
           <Link
+            prefetch={false}
             href="/nutricion/todas"
             className="group flex items-center gap-3 border-t border-surface-high px-4 py-3.5 outline-none transition-colors hover:bg-surface-high/60 focus-visible:bg-surface-high/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-verde-light"
           >
@@ -140,6 +141,7 @@ export function BibliotecaNutricion({
                 const imagen = IMAGENES[objetivo.slug];
                 return (
                   <Link
+                    prefetch={false}
                     key={objetivo.id}
                     href={objetivo.slug === "suplementacion" ? "/nutricion/suplementacion" : `/nutricion/objetivos/${objetivo.slug}`}
                     className="group relative flex min-h-40 overflow-hidden rounded-lg border border-surface-high bg-surface p-4 outline-none transition-[transform,border-color] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-verde-light"

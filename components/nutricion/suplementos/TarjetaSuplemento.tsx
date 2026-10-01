@@ -14,6 +14,7 @@ export type SuplementoResumido = {
 export function TarjetaSuplemento({ suplemento, compacta = false }: { suplemento: SuplementoResumido; compacta?: boolean }) {
   return (
     <Link
+      prefetch={false}
       href={`/nutricion/suplementacion/${suplemento.slug}`}
       className="group flex flex-col overflow-hidden rounded-lg border border-surface-high bg-surface outline-none transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light motion-reduce:hover:translate-y-0"
     >

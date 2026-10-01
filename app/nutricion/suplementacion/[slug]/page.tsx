@@ -54,6 +54,7 @@ export default async function FichaSuplementoPage({ params }: PageProps<"/nutric
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-7 px-4 py-8 sm:py-12 lg:max-w-3xl">
       <Link
+        prefetch={false}
         href="/nutricion/suplementacion"
         className="flex w-fit items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:text-verde-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
       >

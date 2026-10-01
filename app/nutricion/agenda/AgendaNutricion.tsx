@@ -496,6 +496,7 @@ export function AgendaNutricion({
       )}
 
       <Link
+        prefetch={false}
         href="/nutricion/todas"
         className="glow-verde flex items-center justify-center gap-2 rounded-xl bg-verde py-3.5 text-sm font-bold text-ink outline-none transition-colors hover:bg-verde/85 focus-visible:ring-2 focus-visible:ring-verde-light"
       >

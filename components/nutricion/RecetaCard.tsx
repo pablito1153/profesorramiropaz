@@ -6,7 +6,10 @@ import { ImagenReceta } from "./ImagenReceta";
 
 export function RecetaCard({ receta }: { receta: RecetaNutricion }) {
   return (
+    // Sin precarga: las listas muestran decenas de recetas y Next precargaría cada
+    // una (una invocación del servidor por link visible) aunque casi nunca se abran.
     <Link
+      prefetch={false}
       href={`/nutricion/recetas/${receta.slug}`}
       style={GRADIENTE_TARJETA_RECETA}
       className="group flex min-h-28 items-center gap-3 rounded-lg border border-surface-high bg-surface p-3 outline-none transition-colors hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light sm:gap-4"

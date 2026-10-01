@@ -186,6 +186,7 @@ function ResultadoImc({
 
       {objetivoSugerido && (
         <Link
+          prefetch={false}
           href={`/nutricion/objetivos/${objetivoSugerido.slug}`}
           className="group flex items-center justify-between gap-3 rounded-lg border border-ambar-light/40 bg-ambar-light/10 px-4 py-3 outline-none transition-colors hover:border-ambar-light focus-visible:ring-2 focus-visible:ring-ambar-light"
         >

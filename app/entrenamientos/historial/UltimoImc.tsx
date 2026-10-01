@@ -37,6 +37,7 @@ export function UltimoImc({ medicion }: { medicion: MedicionImc | null }) {
           </span>
         </div>
         <Link
+          prefetch={false}
           href="/nutricion"
           className="flex shrink-0 items-center gap-1 text-sm font-bold text-celeste-light transition-colors hover:text-ink"
         >

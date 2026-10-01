@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "./supabase/server";
+import { crearFirmadorCacheado } from "./firma-imagenes";
 import { esUnidad, type IngredienteReceta } from "./ingredientes";
 
 export const BUCKET_NUTRICION = "nutricion-recetas";
@@ -82,12 +83,14 @@ export function primero<T>(valor: UnoOMuchos<T>): T | null {
   return Array.isArray(valor) ? valor[0] ?? null : valor;
 }
 
-/** Exportada para lib/nutricion-agenda.ts, que arma su propia fila liviana (sin ingredientes/pasos) y necesita firmar la imagen igual que acá. */
-export async function urlFirmada(
+/** Links estables por imagen (ver lib/firma-imagenes.ts): Vercel procesa cada una una sola vez. */
+const firmarImagen = crearFirmadorCacheado(BUCKET_NUTRICION);
+
+/** Firma de respaldo, con la sesión del usuario y por una hora (lo de antes). */
+async function firmaDirecta(
   supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
-  path: string | null,
+  path: string,
 ): Promise<string | null> {
-  if (!path) return null;
   const { data, error } = await supabase.storage.from(BUCKET_NUTRICION).createSignedUrl(path, 60 * 60);
   if (error) {
     console.error("[nutricion] firmar imagen:", error.message);
@@ -96,23 +99,27 @@ export async function urlFirmada(
   return data.signedUrl;
 }
 
-/** Firma rutas únicas en una sola llamada a Storage y conserva los fallos como null. */
+/**
+ * Exportada para lib/nutricion-agenda.ts, que arma su propia fila liviana (sin
+ * ingredientes/pasos) y necesita firmar la imagen igual que acá. Sólo se le
+ * pasan rutas ya leídas con los permisos del usuario (recetas que puede ver).
+ */
+export async function urlFirmada(
+  supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
+  path: string | null,
+): Promise<string | null> {
+  if (!path) return null;
+  return firmarImagen(path, () => firmaDirecta(supabase, path));
+}
+
+/** Firma rutas únicas (cada una con su link guardado) y conserva los fallos como null. */
 export async function urlsFirmadas(
   supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>,
   paths: (string | null)[],
 ): Promise<Map<string, string | null>> {
   const unicos = [...new Set(paths.filter((path): path is string => Boolean(path)))];
-  if (unicos.length === 0) return new Map();
-
-  const { data, error } = await supabase.storage.from(BUCKET_NUTRICION).createSignedUrls(unicos, 60 * 60);
-  if (error) {
-    console.error("[nutricion] firmar imágenes:", error.message);
-    return new Map(unicos.map((path) => [path, null]));
-  }
-
-  return new Map(
-    unicos.map((path, indice) => [path, data[indice]?.error ? null : (data[indice]?.signedUrl ?? null)]),
-  );
+  const firmadas = await Promise.all(unicos.map((path) => urlFirmada(supabase, path)));
+  return new Map(unicos.map((path, indice) => [path, firmadas[indice]]));
 }
 
 async function mapearReceta(

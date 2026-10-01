@@ -34,6 +34,10 @@ const csp = [
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.1.71"],
   images: {
+    // Las imágenes de recetas y suplementos tienen links firmados estables por
+    // 20 días (lib/firma-imagenes.ts): Vercel guarda la versión procesada ese
+    // tiempo en vez de la hora que indica Supabase, y no la vuelve a procesar.
+    minimumCacheTTL: 60 * 60 * 24 * 20,
     remotePatterns: [
       // Fotos de ejercicios y resultados de antropometría (Supabase Storage).
       {

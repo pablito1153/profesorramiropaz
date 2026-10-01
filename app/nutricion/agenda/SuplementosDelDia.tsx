@@ -114,7 +114,7 @@ export function SuplementosDelDia({
             return (
               <li key={suplemento.id}>
                 {ficha.slug ? (
-                  <Link href={`/nutricion/suplementacion/${ficha.slug}`} className={`${clase} hover:border-verde/60`}>
+                  <Link prefetch={false} href={`/nutricion/suplementacion/${ficha.slug}`} className={`${clase} hover:border-verde/60`}>
                     {contenido}
                   </Link>
                 ) : (
