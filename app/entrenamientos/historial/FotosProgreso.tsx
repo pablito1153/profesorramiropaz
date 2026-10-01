@@ -107,7 +107,8 @@ export function FotosProgreso({
   return (
     <section className="flex flex-col gap-5 rounded-lg bg-surface p-5" style={estiloGradienteTarjeta(1, 1, RGB_CELESTE)}>
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
+        {/* `flex-wrap`: en un celular angosto el título y el botón no entran juntos, y el botón pasa a la línea de abajo. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
           <div className="flex items-center gap-2">
             <Camera className="h-5 w-5 text-celeste-light" />
             <h2 className="text-lg font-bold text-ink">Fotos de progreso</h2>

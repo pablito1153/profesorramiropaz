@@ -21,9 +21,11 @@ const CONSEJOS = [
 
 /**
  * Cómo sacarse las fotos para que sirvan para comparar: lo que las hace
- * comparables es que salgan siempre igual, no la cantidad. Es un botón "?"
- * en la esquina de la tarjeta de fotos que abre la guía en una hoja, así no
- * ocupa lugar entre la carga y las tomas.
+ * comparables es que salgan siempre igual, no la cantidad. Es una píldora
+ * ("¿Cómo sacar las fotos?") en la esquina de la tarjeta, a la derecha del
+ * título, que abre la guía en una hoja, así la guía no ocupa lugar entre la
+ * carga y las tomas. Antes era un "?" suelto y casi no se veía; la fila del
+ * título (`FotosProgreso`) envuelve si en un celular angosto no entran juntos.
  */
 export function GuiaFotos() {
   const [abierta, setAbierta] = useState(false);
@@ -33,11 +35,15 @@ export function GuiaFotos() {
       <button
         type="button"
         onClick={() => setAbierta(true)}
-        aria-label="Cómo sacarte las fotos"
-        title="Cómo sacarte las fotos"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high text-sm font-extrabold text-celeste-light outline-none transition-colors hover:bg-celeste hover:text-ink focus-visible:ring-2 focus-visible:ring-celeste-light"
+        className="flex shrink-0 items-center gap-2 rounded-full border border-celeste-light/40 bg-celeste/15 py-1.5 pl-1.5 pr-3.5 text-left text-sm font-bold text-celeste-light outline-none transition-colors hover:border-celeste-light hover:bg-celeste/30 hover:text-ink focus-visible:ring-2 focus-visible:ring-celeste-light"
       >
-        ?
+        <span
+          aria-hidden="true"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-celeste-light text-sm font-extrabold text-night"
+        >
+          ?
+        </span>
+        ¿Cómo sacar las fotos?
       </button>
 
       <HojaInferior abierto={abierta} etiqueta="Cómo sacarte las fotos" onCerrar={() => setAbierta(false)}>
