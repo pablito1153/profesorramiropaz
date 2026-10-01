@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatearPeso, formatearVolumen, marcasPorEjercicio, mejorPeso, pesoDeFila, recordsPorSesion, resumenSesion } from "./progreso";
+import { buscarMarcas, formatearPeso, formatearVolumen, marcasPorEjercicio, mejorPeso, pesoDeFila, recordsPorSesion, resumenSesion, type MarcaEjercicio } from "./progreso";
 
 const serie = (numeroSerie: number, peso: number | null, repeticiones = 10) => ({ numeroSerie, peso, repeticiones });
 
@@ -129,5 +129,68 @@ describe("marcasPorEjercicio", () => {
       },
     ]);
     expect(marca).toMatchObject({ mejorPeso: 45, ultimoPeso: 45, fechaMejor: "2026-09-24", veces: 2 });
+  });
+});
+
+describe("buscarMarcas", () => {
+  const marca = (nombre: string, mejorPeso: number, fechaMejor = "2026-09-20"): MarcaEjercicio => ({
+    ejercicioId: nombre,
+    nombre,
+    mejorPeso,
+    fechaMejor,
+    ultimaFecha: "2026-09-28",
+    ultimoPeso: mejorPeso,
+    veces: 3,
+  });
+  const marcas = [
+    marca("Press de banca", 55),
+    marca("Sentadilla búlgara", 24),
+    marca("Hip thrust con barra", 110),
+    marca("Curl de bíceps", 12),
+    marca("Sentadilla trasera con barra", 80),
+    marca("Peso muerto convencional", 95),
+    marca("Remo con barra", 50),
+  ];
+  const nombres = (lista: MarcaEjercicio[]) => lista.map((m) => m.nombre);
+
+  it("sin búsqueda: las 5 con más kilos, de mayor a menor", () => {
+    expect(nombres(buscarMarcas(marcas, ""))).toEqual([
+      "Hip thrust con barra",
+      "Peso muerto convencional",
+      "Sentadilla trasera con barra",
+      "Press de banca",
+      "Remo con barra",
+    ]);
+  });
+
+  it("buscando: todas las que coinciden, sin importar mayúsculas ni tildes, de mayor a menor", () => {
+    expect(nombres(buscarMarcas(marcas, "sent"))).toEqual(["Sentadilla trasera con barra", "Sentadilla búlgara"]);
+    expect(nombres(buscarMarcas(marcas, "  BULGARA "))).toEqual(["Sentadilla búlgara"]);
+    expect(nombres(buscarMarcas(marcas, "biceps"))).toEqual(["Curl de bíceps"]);
+  });
+
+  it("varias palabras: tienen que estar todas, en cualquier orden", () => {
+    expect(nombres(buscarMarcas(marcas, "barra sent"))).toEqual(["Sentadilla trasera con barra"]);
+    expect(nombres(buscarMarcas(marcas, "barra"))).toEqual(["Hip thrust con barra", "Sentadilla trasera con barra", "Remo con barra"]);
+  });
+
+  it("no muestra más de 5 sólo cuando no se busca nada", () => {
+    const muchas = Array.from({ length: 8 }, (_, i) => marca(`Sentadilla ${i}`, 10 + i));
+    expect(buscarMarcas(muchas, "")).toHaveLength(5);
+    expect(buscarMarcas(muchas, "sent")).toHaveLength(8);
+  });
+
+  it("\"Ver todos\": sin tope, todas ordenadas por kilos", () => {
+    expect(buscarMarcas(marcas, "", Infinity)).toHaveLength(7);
+    expect(buscarMarcas(marcas, "", Infinity).at(-1)?.nombre).toBe("Curl de bíceps");
+  });
+
+  it("empate de kilos: primero la marca más reciente", () => {
+    const empate = [marca("Vieja", 60, "2026-08-01"), marca("Nueva", 60, "2026-09-01")];
+    expect(nombres(buscarMarcas(empate, ""))).toEqual(["Nueva", "Vieja"]);
+  });
+
+  it("sin coincidencias: lista vacía", () => {
+    expect(buscarMarcas(marcas, "dominadas")).toEqual([]);
   });
 });

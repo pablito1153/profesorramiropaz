@@ -10,6 +10,8 @@
  * aparezca como un peso levantado.
  */
 
+import { normalizarTexto } from "./texto";
+
 export type SerieConPeso = { numeroSerie: number; peso: number | null; repeticiones: number };
 
 /** El peso que viene de la base (numeric → string en PostgREST) o de un input. Vacío o inválido es `null`. */
@@ -167,4 +169,26 @@ export function marcasPorEjercicio(historial: EjercicioDeHistorial[]): MarcaEjer
     });
   }
   return marcas.sort((a, b) => b.ultimaFecha.localeCompare(a.ultimaFecha) || a.nombre.localeCompare(b.nombre));
+}
+
+/** Cuántas marcas muestra "Mis récords" cuando no se busca nada. */
+export const MEJORES_MARCAS = 5;
+
+/**
+ * Lo que muestra "Mis récords": sin búsqueda, las `tope` con más kilos (por
+ * defecto `MEJORES_MARCAS`; "Ver todos" pasa `Infinity`); buscando, todos los ejercicios cuyo nombre tiene cada palabra
+ * escrita (sin importar mayúsculas ni tildes: "sent" trae todas las
+ * sentadillas). En los dos casos, de más kilos a menos; si empatan, primero
+ * la marca más reciente.
+ */
+export function buscarMarcas(marcas: MarcaEjercicio[], busqueda: string, tope = MEJORES_MARCAS): MarcaEjercicio[] {
+  const palabras = normalizarTexto(busqueda).split(/\s+/).filter(Boolean);
+  const ordenadas = [...marcas].sort(
+    (a, b) => b.mejorPeso - a.mejorPeso || b.fechaMejor.localeCompare(a.fechaMejor) || a.nombre.localeCompare(b.nombre),
+  );
+  if (palabras.length === 0) return ordenadas.slice(0, tope);
+  return ordenadas.filter((marca) => {
+    const nombre = normalizarTexto(marca.nombre);
+    return palabras.every((palabra) => nombre.includes(palabra));
+  });
 }
