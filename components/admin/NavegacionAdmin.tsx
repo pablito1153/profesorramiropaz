@@ -8,6 +8,7 @@ import {
   CalendarDays,
   Dumbbell,
   House,
+  Inbox,
   LayoutTemplate,
   LogOut,
   Menu,
@@ -49,6 +50,7 @@ const GRUPOS: { titulo: string; items: Item[] }[] = [
     titulo: "Gestión",
     items: [
       { href: "/admin/estadisticas", etiqueta: "Estadísticas", icono: BarChart3 },
+      { href: "/admin/mensajes", etiqueta: "Mensajes", icono: Inbox },
       { href: "/admin/entrenamientos/admins", etiqueta: "Administradores", icono: ShieldCheck },
     ],
   },

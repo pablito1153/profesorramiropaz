@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { ArrowRight, CalendarDays, Lightbulb, Salad, UserPlus, Users, Wallet } from "lucide-react";
+import { ArrowRight, CalendarDays, Inbox, Lightbulb, Salad, UserPlus, Users, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
 import { listarAlumnos } from "@/lib/rutina-admin";
 import { getTurnosAdmin, fechaLegible } from "@/lib/turnos";
 import { obtenerResumenFinanciero } from "@/lib/finanzas";
 import { contarSugerenciasPendientes } from "@/lib/nutricion-sugerencias";
+import { contarMensajesNuevos } from "@/lib/mensajes-alumnos-datos";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { fechaCorta, fechaISO, hoyArgentina } from "@/lib/fecha";
 import { formatearPesos } from "@/lib/formato";
@@ -34,11 +35,12 @@ export default async function AdminInicio() {
   const limiteISO = fechaISO(limite);
 
   // Cada consulta falla por su cuenta: si una se cae, esa tarjeta avisa y las demás se ven igual.
-  const [alumnos, turnos, finanzas, sugerencias] = await Promise.all([
+  const [alumnos, turnos, finanzas, sugerencias, mensajes] = await Promise.all([
     listarAlumnos().catch(() => null),
     (supabaseAdmin ? getTurnosAdmin(supabaseAdmin) : Promise.resolve([])).catch(() => null),
     obtenerResumenFinanciero(admin.id, hoy.getFullYear(), hoy.getMonth() + 1).catch(() => null),
     contarSugerenciasPendientes().catch(() => null),
+    contarMensajesNuevos().catch(() => null),
   ]);
 
   // Mismo criterio que los filtros de Alumnos: cuentas dadas de alta y sin las de prueba.
@@ -178,6 +180,25 @@ export default async function AdminInicio() {
                 {sugerencias === 1
                   ? "Un alumno sugirió una receta que todavía no revisaste."
                   : `Hay ${sugerencias} recetas sugeridas por alumnos sin revisar.`}
+              </p>
+            )}
+          </Tarjeta>
+
+          <Tarjeta
+            icono={Inbox}
+            titulo="Mensajes de alumnos"
+            cantidad={mensajes}
+            verTodo={{ href: "/admin/mensajes", etiqueta: "Revisar" }}
+          >
+            {mensajes === null ? (
+              <Vacio>No se pudieron cargar los mensajes.</Vacio>
+            ) : mensajes === 0 ? (
+              <Vacio>No hay mensajes nuevos de alumnos.</Vacio>
+            ) : (
+              <p className="text-sm text-body">
+                {mensajes === 1
+                  ? "Un alumno te escribió y todavía no lo viste."
+                  : `Hay ${mensajes} mensajes de alumnos sin ver.`}
               </p>
             )}
           </Tarjeta>
