@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Loader2, Search, Utensils } from "lucide-react";
+import { Check, Loader2, PencilLine, Search, Utensils } from "lucide-react";
 import type { CategoriaNutricion, RecetaNutricion } from "@/lib/nutricion";
 import { etiquetaVigente, filtrarRecetas, opcionesDeFiltro, TODOS } from "@/lib/filtro-recetas";
 import { ImagenReceta } from "@/components/nutricion/ImagenReceta";
 import { HojaInferior } from "@/components/HojaInferior";
+import { FormularioComidaLibre } from "./FormularioComidaLibre";
 
 /** Chips de etiqueta visibles antes de "+N más" — más de esto y la mayoría queda escondida detrás de un scroll horizontal sin ninguna señal de que existen. */
 const LIMITE_ETIQUETAS = 4;
@@ -26,7 +27,10 @@ export function SelectorReceta({
   guardando,
   /** Receta ya cargada en esta comida (al "Cambiar"), para marcarla en la lista — sin esto, cambiar una comida mostraba la misma lista sin forma de recordar qué había elegido antes. */
   recetaActualId,
+  /** Texto de la comida libre que se está editando; con esto la hoja abre directo en el campo de texto. */
+  textoActual,
   onSeleccionar,
+  onGuardarLibre,
   onCerrar,
 }: {
   abierto: boolean;
@@ -34,9 +38,21 @@ export function SelectorReceta({
   recetas: RecetaNutricion[];
   guardando: boolean;
   recetaActualId?: string;
+  textoActual?: string;
   onSeleccionar: (recetaId: string) => void;
+  onGuardarLibre: (texto: string) => void;
   onCerrar: () => void;
 }) {
+  // null = todavía no eligió: abre en el texto si está editando una comida libre, y en la lista si no.
+  const [modoElegido, setModoElegido] = useState<"recetas" | "libre" | null>(null);
+  const [abiertoAnterior, setAbiertoAnterior] = useState(abierto);
+  if (abierto !== abiertoAnterior) {
+    // Al guardar, el padre cierra la hoja sin pasar por `cerrar()`: sin esto la próxima apertura heredaría el modo.
+    setAbiertoAnterior(abierto);
+    if (!abierto) setModoElegido(null);
+  }
+  const modo = modoElegido ?? (textoActual !== undefined ? "libre" : "recetas");
+
   const [busqueda, setBusqueda] = useState("");
   const [objetivoFiltro, setObjetivoFiltro] = useState(TODOS);
   const [etiquetaFiltro, setEtiquetaFiltro] = useState(TODOS);
@@ -75,17 +91,43 @@ export function SelectorReceta({
 
   if (!categoria) return null;
 
+  const cambiando = recetaActualId !== undefined || textoActual !== undefined;
+
   return (
     <HojaInferior abierto={abierto} etiqueta={`Elegir ${categoria.nombre.toLowerCase()}`} onCerrar={cerrar}>
       <div className="flex flex-col gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">
-            {recetaActualId ? "Cambiar comida" : "Elegir comida"}
+            {modo === "libre" ? "Otra comida" : cambiando ? "Cambiar comida" : "Elegir comida"}
           </p>
           <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">
             {categoria.nombre}
           </h2>
         </div>
+
+        {modo === "libre" ? (
+          <FormularioComidaLibre
+            textoInicial={textoActual ?? ""}
+            guardando={guardando}
+            onGuardar={onGuardarLibre}
+            onVolver={() => setModoElegido("recetas")}
+          />
+        ) : (
+          <>
+        <button
+          type="button"
+          onClick={() => setModoElegido("libre")}
+          disabled={guardando}
+          className="flex items-center gap-3 rounded-lg border border-dashed border-verde/60 bg-verde/10 p-3 text-left outline-none transition-colors hover:border-verde-light focus-visible:ring-2 focus-visible:ring-verde-light disabled:opacity-60"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-verde/20 text-verde-light">
+            <PencilLine className="h-4 w-4" />
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <span className="text-sm font-extrabold text-ink">Escribir lo que comí</span>
+            <span className="text-xs text-muted">Para algo que no está entre las recetas</span>
+          </span>
+        </button>
 
         {compatibles.length > 0 && (
           <>
@@ -205,6 +247,8 @@ export function SelectorReceta({
               );
             })}
           </div>
+        )}
+          </>
         )}
       </div>
     </HojaInferior>

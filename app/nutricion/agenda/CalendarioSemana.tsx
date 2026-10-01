@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Utensils } from "lucide-react";
 import { diasDeLaSemana, MESES } from "@/lib/fecha";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
+import { esComidaLibre } from "@/lib/comida-libre";
 import { CLASE_FRANJA_ENCABEZADO, DiaCalendario, EsqueletoDias, INICIALES_DIAS } from "./DiaCalendario";
 import { useSwipeHorizontal } from "@/hooks/useSwipeHorizontal";
 
@@ -149,7 +150,8 @@ function MiniaturaDelDia({ comidas }: { comidas: ComidaAgenda[] }) {
   const primera = comidas[0];
   const restantes = comidas.length - 1;
 
-  if (!primera?.receta) {
+  // Una receta que ya no está disponible sigue dejando el recuadro punteado; una comida libre no tiene foto pero sí cubiertos.
+  if (!primera || (!primera.receta && !esComidaLibre(primera))) {
     return (
       <span aria-hidden="true" className="aspect-square w-full rounded-lg border border-dashed border-surface-high" />
     );
@@ -157,7 +159,7 @@ function MiniaturaDelDia({ comidas }: { comidas: ComidaAgenda[] }) {
 
   return (
     <span aria-hidden="true" className="relative block aspect-square w-full overflow-hidden rounded-lg bg-surface-high">
-      {primera.receta.imagenUrl ? (
+      {primera.receta?.imagenUrl ? (
         <Image src={primera.receta.imagenUrl} alt="" fill sizes="48px" className="object-cover" />
       ) : (
         <span className="absolute inset-0 flex items-center justify-center">

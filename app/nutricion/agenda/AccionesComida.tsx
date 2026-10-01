@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, ImageOff, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { BookOpen, ImageOff, PencilLine, Plus, RefreshCw, Trash2, Utensils } from "lucide-react";
 import type { CategoriaNutricion } from "@/lib/nutricion";
+import { esComidaLibre, nombreDeComida } from "@/lib/comida-libre";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
 import { HojaInferior } from "@/components/HojaInferior";
 import { ImagenReceta } from "@/components/nutricion/ImagenReceta";
@@ -36,6 +37,7 @@ export function AccionesComida({
 }) {
   if (!comida || !categoria) return null;
   const receta = comida.receta;
+  const libre = esComidaLibre(comida);
 
   return (
     <HojaInferior abierto={abierto} etiqueta={`Opciones de ${categoria.nombre.toLowerCase()}`} onCerrar={onCerrar}>
@@ -50,12 +52,12 @@ export function AccionesComida({
             />
           ) : (
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-surface text-muted">
-              <ImageOff className="h-5 w-5" />
+              {libre ? <Utensils className="h-5 w-5 text-verde-light" /> : <ImageOff className="h-5 w-5" />}
             </span>
           )}
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">{categoria.nombre}</p>
-            <p className="line-clamp-2 font-extrabold text-ink">{receta?.nombre ?? "Receta ya no disponible"}</p>
+            <p className="line-clamp-2 break-words font-extrabold text-ink">{nombreDeComida(comida)}</p>
           </div>
         </div>
 
@@ -67,8 +69,8 @@ export function AccionesComida({
             </Link>
           )}
           <button type="button" onClick={onCambiar} className={`${CLASE_ACCION} text-ink`}>
-            <RefreshCw className="h-4 w-4 text-verde-light" />
-            Cambiar receta
+            {libre ? <PencilLine className="h-4 w-4 text-verde-light" /> : <RefreshCw className="h-4 w-4 text-verde-light" />}
+            {libre ? "Editar o cambiar" : "Cambiar receta"}
           </button>
           <button type="button" onClick={onAgregarOtra} className={`${CLASE_ACCION} text-ink`}>
             <Plus className="h-4 w-4 text-verde-light" />

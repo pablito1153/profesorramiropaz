@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { rangoMes } from "@/lib/fecha";
+import { esComidaLibre, validarTextoLibre } from "@/lib/comida-libre";
 import {
   listarAgendaRango,
   mapearFilaComidaAgenda,
@@ -86,6 +87,54 @@ export async function guardarComidaAgendaAction(
   return { ok: true, comida: await mapearFilaComidaAgenda(supabase, data) };
 }
 
+/**
+ * Carga en la agenda algo que el alumno comió y que no es una receta de la
+ * app. Igual que `guardarComidaAgendaAction`, "editar" es borrar la fila vieja
+ * e insertar la nueva (no hay policy de UPDATE), y `alumno_id` sale de la
+ * sesión. El texto se vuelve a validar acá: lo que valida el cliente es sólo
+ * comodidad. Los `check` de la tabla son la última barrera.
+ */
+export async function guardarComidaLibreAgendaAction(
+  fecha: string,
+  categoriaId: string,
+  texto: string,
+  reemplazarId?: string,
+): Promise<GuardarComidaState> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { ok: false, error: "Fecha inválida." };
+  if (!categoriaId) return { ok: false, error: "Faltan datos de la comida." };
+  const validado = validarTextoLibre(texto);
+  if (!validado.ok) return validado;
+
+  const supabase = await createClient();
+  if (!supabase) return { ok: false, error: "El login todavía no está configurado." };
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Sesión expirada. Volvé a iniciar sesión." };
+
+  if (reemplazarId) {
+    // Mismo criterio que con las recetas: si el borrado falla seguimos e
+    // insertamos igual, antes que perder lo que el alumno acaba de escribir.
+    await supabase.from("nutricion_agenda").delete().eq("id", reemplazarId);
+  }
+
+  const { data, error } = await supabase
+    .from("nutricion_agenda")
+    .insert({ alumno_id: user.id, fecha, categoria_id: categoriaId, texto_libre: validado.texto })
+    .select(SELECT_COMIDA_AGENDA)
+    .single();
+
+  if (error || !data) {
+    if (error?.code === "23505") {
+      return { ok: false, error: "Eso ya está cargado en esta comida." };
+    }
+    return { ok: false, error: "No se pudo guardar la comida." };
+  }
+
+  return { ok: true, comida: await mapearFilaComidaAgenda(supabase, data) };
+}
+
 export type EliminarComidaState = { ok: true } | { ok: false; error: string };
 
 /** Borra una comida planificada. RLS ya garantiza que sólo se puede borrar la propia (ver migración). */
@@ -110,7 +159,8 @@ export type CopiarDiaState =
  * (alumno+fecha+categoria+receta), así que una combinación que el destino ya
  * tenía simplemente no se vuelve a insertar, sin error y sin duplicarla.
  * Las comidas cuya receta ya no está disponible (borrada o despublicada) no
- * se copian: no hay nada válido que insertar para ellas.
+ * se copian: no hay nada válido que insertar para ellas. Las comidas que el
+ * alumno escribió a mano sí se copian, salvo las que el destino ya tiene.
  */
 export async function copiarDiaAgendaAction(
   fechaOrigen: string,
@@ -144,14 +194,49 @@ export async function copiarDiaAgendaAction(
       categoria_id: comida.categoriaId,
       receta_id: comida.receta!.id,
     }));
+  const libresOrigen = origen.filter((comida) => esComidaLibre(comida));
 
-  if (filas.length === 0) return { ok: false, error: "Ese día no tiene comidas para copiar." };
+  if (filas.length === 0 && libresOrigen.length === 0) {
+    return { ok: false, error: "Ese día no tiene comidas para copiar." };
+  }
 
-  const { data, error } = await supabase
-    .from("nutricion_agenda")
-    .upsert(filas, { onConflict: "alumno_id,fecha,categoria_id,receta_id", ignoreDuplicates: true })
-    .select("id");
-  if (error) return { ok: false, error: "No se pudo copiar el día." };
+  let copiadas = 0;
+
+  if (filas.length > 0) {
+    const { data, error } = await supabase
+      .from("nutricion_agenda")
+      .upsert(filas, { onConflict: "alumno_id,fecha,categoria_id,receta_id", ignoreDuplicates: true })
+      .select("id");
+    if (error) return { ok: false, error: "No se pudo copiar el día." };
+    copiadas += data?.length ?? 0;
+  }
+
+  if (libresOrigen.length > 0) {
+    // El índice único de las comidas libres es parcial y un upsert no puede
+    // apuntarle, así que lo que el destino ya tiene se filtra acá antes de insertar.
+    let destinoActual: ComidaAgenda[];
+    try {
+      destinoActual = await listarAgendaRango(fechaDestino, fechaDestino);
+    } catch {
+      return { ok: false, error: "No se pudo leer el día de destino." };
+    }
+    const yaCargadas = new Set(
+      destinoActual.filter((comida) => esComidaLibre(comida)).map((comida) => `${comida.categoriaId}|${comida.textoLibre}`),
+    );
+    const nuevas = libresOrigen
+      .filter((comida) => !yaCargadas.has(`${comida.categoriaId}|${comida.textoLibre}`))
+      .map((comida) => ({
+        alumno_id: user.id,
+        fecha: fechaDestino,
+        categoria_id: comida.categoriaId,
+        texto_libre: comida.textoLibre,
+      }));
+    if (nuevas.length > 0) {
+      const { error } = await supabase.from("nutricion_agenda").insert(nuevas);
+      if (error) return { ok: false, error: "No se pudo copiar el día." };
+      copiadas += nuevas.length;
+    }
+  }
 
   let comidas: ComidaAgenda[];
   try {
@@ -160,5 +245,5 @@ export async function copiarDiaAgendaAction(
     return { ok: false, error: "Se copió, pero no pudimos releer el día destino. Volvé a abrirlo." };
   }
 
-  return { ok: true, copiadas: data?.length ?? 0, comidas };
+  return { ok: true, copiadas, comidas };
 }

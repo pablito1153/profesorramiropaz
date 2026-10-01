@@ -25,14 +25,18 @@ export type ComidaAgenda = {
   /**
    * null si la receta fue borrada, o si el admin la despublicó después de
    * que el alumno la planificara (RLS de `nutricion_recetas` sólo deja leer
-   * recetas publicadas). La UI lo trata como "receta ya no disponible".
+   * recetas publicadas). La UI lo trata como "receta ya no disponible", salvo
+   * que `textoLibre` venga cargado: ahí es una comida que el alumno escribió a
+   * mano (ver `esComidaLibre`) y nunca tuvo receta.
    */
   receta: RecetaAgendaLigera | null;
+  /** Lo que el alumno escribió cuando la comida no es una receta de la app; null si es una receta. */
+  textoLibre: string | null;
 };
 
 /** Exportada: app/nutricion/agenda/actions.ts la reusa tal cual después de un insert, para no mantener el select duplicado en dos archivos. */
 export const SELECT_COMIDA_AGENDA = `
-  id, fecha, categoria_id, created_at,
+  id, fecha, categoria_id, created_at, texto_libre,
   receta:nutricion_recetas(
     id, slug, nombre, imagen_path,
     nutricion_receta_etiquetas(etiqueta:nutricion_etiquetas(id, slug, nombre, orden))
@@ -44,6 +48,7 @@ type FilaComidaAgenda = {
   fecha: string;
   categoria_id: string;
   created_at: string;
+  texto_libre: string | null;
   // Sin `estado`: la policy de SELECT de nutricion_recetas ya sólo deja
   // leer publicadas, así que si `receta` viene no-null siempre está publicada.
   receta: UnoOMuchos<{
@@ -86,6 +91,7 @@ export async function mapearFilaComidaAgenda(
     categoriaId: fila.categoria_id,
     creadoEn: fila.created_at,
     receta,
+    textoLibre: fila.texto_libre,
   };
 }
 

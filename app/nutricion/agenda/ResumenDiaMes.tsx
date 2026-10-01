@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, ChevronRight, ImageOff, Plus } from "lucide-react";
+import { Check, ChevronRight, ImageOff, Plus, Utensils } from "lucide-react";
 import type { CategoriaNutricion } from "@/lib/nutricion";
+import { esComidaLibre, nombreDeComida } from "@/lib/comida-libre";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
 import { diaLargo } from "@/lib/fecha";
 import { ImagenReceta } from "@/components/nutricion/ImagenReceta";
@@ -63,7 +64,7 @@ export function ResumenDiaMes({
               onClick={() => (primera ? onAbrirComida(categoria, primera) : onAgregar(categoria))}
               aria-label={
                 primera
-                  ? `${categoria.nombre}: ${primera.receta?.nombre ?? "receta ya no disponible"}`
+                  ? `${categoria.nombre}: ${nombreDeComida(primera)}`
                   : `Agregar ${categoria.nombre.toLowerCase()}`
               }
               className="group flex min-w-0 flex-col items-center gap-1.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
@@ -80,7 +81,11 @@ export function ResumenDiaMes({
                       />
                     ) : (
                       <span className="flex h-full w-full items-center justify-center rounded-lg bg-surface-high text-muted">
-                        <ImageOff className="h-4 w-4" />
+                        {esComidaLibre(primera) ? (
+                          <Utensils className="h-4 w-4 text-verde-light" />
+                        ) : (
+                          <ImageOff className="h-4 w-4" />
+                        )}
                       </span>
                     )}
                     <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-verde-light text-night ring-2 ring-surface">

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Copy, ImageOff, MoreVertical, Plus } from "lucide-react";
+import { ChevronRight, Copy, ImageOff, MoreVertical, Plus, Utensils } from "lucide-react";
 import type { CategoriaNutricion } from "@/lib/nutricion";
+import { esComidaLibre, nombreDeComida } from "@/lib/comida-libre";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
 import { diaLargo } from "@/lib/fecha";
 import { colorDelMomento, mezclarColores, tramosCompletos } from "@/lib/linea-dia";
@@ -220,12 +221,12 @@ function ContenidoPlanificado({ comida }: { comida: ComidaAgenda }) {
         <ImagenReceta src={comida.receta.imagenUrl} alt="" sizes="56px" className="h-14 w-14 shrink-0 rounded-lg" />
       ) : (
         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-surface-high text-muted">
-          <ImageOff className="h-5 w-5" />
+          {esComidaLibre(comida) ? <Utensils className="h-5 w-5 text-verde-light" /> : <ImageOff className="h-5 w-5" />}
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="line-clamp-2 text-sm font-semibold leading-snug text-ink">
-          {comida.receta?.nombre ?? "Receta ya no disponible"}
+        <span className="line-clamp-2 break-words text-sm font-semibold leading-snug text-ink">
+          {nombreDeComida(comida)}
         </span>
         {comida.receta && comida.receta.etiquetas.length > 0 && (
           <span className="flex flex-wrap gap-1">

@@ -10,7 +10,14 @@ import { vibrar } from "@/lib/haptics";
 import { useConfirm } from "@/components/useConfirm";
 import { SuccessToast } from "@/components/SuccessToast";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
-import { copiarDiaAgendaAction, eliminarComidaAgendaAction, guardarComidaAgendaAction, obtenerAgendaMesAction } from "./actions";
+import {
+  copiarDiaAgendaAction,
+  eliminarComidaAgendaAction,
+  guardarComidaAgendaAction,
+  guardarComidaLibreAgendaAction,
+  obtenerAgendaMesAction,
+} from "./actions";
+import { nombreDeComida } from "@/lib/comida-libre";
 import { CalendarioMes } from "./CalendarioMes";
 import { CalendarioSemana } from "./CalendarioSemana";
 import { SelectorReceta } from "./SelectorReceta";
@@ -268,6 +275,28 @@ export function AgendaNutricion({
     setSheetSelector(null);
   }
 
+  /** Lo mismo que `confirmarSeleccion`, pero para algo que el alumno escribió y no es una receta de la app. */
+  async function confirmarTextoLibre(texto: string) {
+    if (!sheetSelector) return;
+    setGuardandoSeleccion(true);
+    setErrorAccion(null);
+    const res = await guardarComidaLibreAgendaAction(
+      sheetSelector.fecha,
+      sheetSelector.categoria.id,
+      texto,
+      sheetSelector.comidaExistente?.id,
+    );
+    setGuardandoSeleccion(false);
+    if (!res.ok) {
+      setErrorAccion(res.error);
+      return;
+    }
+    agregarComidaACache(res.comida, sheetSelector.comidaExistente?.id);
+    vibrar();
+    setToast({ titulo: "Comida guardada", descripcion: `${sheetSelector.categoria.nombre} · ${nombreDeComida(res.comida)}` });
+    setSheetSelector(null);
+  }
+
   async function quitarComida(comida: ComidaAgenda) {
     const ok = await confirm({
       title: "Quitar comida",
@@ -288,7 +317,10 @@ export function AgendaNutricion({
       copia.set(clave, (prev.get(clave) ?? []).filter((c) => c.id !== comida.id));
       return copia;
     });
-    setToast({ titulo: "Comida eliminada", descripcion: comida.receta?.nombre ?? "Se quitó de Mis comidas." });
+    setToast({
+      titulo: "Comida eliminada",
+      descripcion: comida.receta?.nombre ?? comida.textoLibre ?? "Se quitó de Mis comidas.",
+    });
   }
 
   async function elegirDestinoCopia(fechaDestino: string) {
@@ -543,7 +575,9 @@ export function AgendaNutricion({
         recetas={recetas}
         guardando={guardandoSeleccion}
         recetaActualId={sheetSelector?.comidaExistente?.receta?.id}
+        textoActual={sheetSelector?.comidaExistente?.textoLibre ?? undefined}
         onSeleccionar={confirmarSeleccion}
+        onGuardarLibre={confirmarTextoLibre}
         onCerrar={() => setSheetSelector(null)}
       />
 
