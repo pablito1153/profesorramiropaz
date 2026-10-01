@@ -1,0 +1,67 @@
+# Lanzamiento de la actualización: lleva `nutricion` a `main` (producción) el
+# 1 de octubre de 2026 a la mañana, sin nadie conectado. Vercel despliega solo
+# al recibir el push a `main`.
+#
+# - Avance directo (fast-forward): `main` pasa a apuntar al mismo commit que
+#   `nutricion`. No crea commits nuevos; si `main` tuviera algo que no está en
+#   `nutricion`, frena con error en vez de mezclar.
+# - Las tareas programadas de GitHub suelen arrancar con 5-20 minutos de
+#   demora: por eso está a las 07:40 de Argentina. Si a las 8 todavía no corrió,
+#   se puede lanzar a mano desde Actions → este workflow → "Run workflow".
+# - Al subir este archivo corre una prueba: empuja `nutricion` a la rama
+#   descartable `prueba-lanzamiento` para confirmar que el workflow tiene
+#   permiso de escritura. No toca `main`.
+# - Después del lanzamiento este archivo se puede borrar.
+
+name: Lanzamiento de la actualización
+
+on:
+  schedule:
+    - cron: "40 10 1 10 *" # 1/10 a las 10:40 UTC = 07:40 en Argentina
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/lanzamiento-actualizacion.yml"]
+
+permissions:
+  contents: write
+
+concurrency: lanzamiento
+
+jobs:
+  lanzar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verificar ramas
+        id: ramas
+        run: |
+          git fetch origin main nutricion
+          if git merge-base --is-ancestor origin/nutricion origin/main; then
+            echo "La actualización ya está en main: no hay nada que publicar."
+            echo "publicado=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor origin/main origin/nutricion; then
+            echo "::error::main tiene commits que no están en nutricion. No se publica para no mezclar nada."
+            exit 1
+          fi
+          echo "Commits a publicar: $(git rev-list --count origin/main..origin/nutricion)"
+          echo "Último commit: $(git log -1 --format='%h %s' origin/nutricion)"
+
+      - name: Prueba de permisos (sólo al subir este archivo)
+        if: github.event_name == 'push' && steps.ramas.outputs.publicado != '1'
+        run: git push --force origin origin/nutricion:refs/heads/prueba-lanzamiento
+
+      - name: Publicar en producción
+        if: github.event_name != 'push' && steps.ramas.outputs.publicado != '1'
+        run: |
+          if [ "$(date -u +%Y)" != "2026" ]; then
+            echo "Fuera de 2026: no se publica."
+            exit 0
+          fi
+          git push origin origin/nutricion:refs/heads/main
+          echo "Publicado: main ahora es $(git rev-parse --short origin/nutricion)"
