@@ -114,6 +114,8 @@ export function RegistrarEntrenamiento({
 
   // Instante en que el alumno tocó "Empezar" (null = todavía no).
   const [inicioMs, setInicioMs] = useState<number | null>(null);
+  // Lo que llevaba el cronómetro (ms) si el alumno lo pausó; null = corriendo.
+  const [pausadoMs, setPausadoMs] = useState<number | null>(null);
 
   // AMRAP/EMOM, por id de bloque: el reloj en curso y el resultado ya cargado.
   const [ejecuciones, setEjecuciones] = useState<Record<string, EjecucionEnCurso>>({});
@@ -166,14 +168,15 @@ export function RegistrarEntrenamiento({
     if (borrador.ejecuciones) setEjecuciones(borrador.ejecuciones);
     if (borrador.resultadosBloque) setResultadosBloque(borrador.resultadosBloque);
     if (typeof borrador.inicioMs === "number") setInicioMs(borrador.inicioMs);
+    if (typeof borrador.pausadoMs === "number") setPausadoMs(borrador.pausadoMs);
   }, [diaId, vistaPrevia]);
 
   // Cada tecleo queda guardado: si el alumno cierra el navegador o cambia de
   // pestaña a mitad de carga, al volver sigue todo tal cual lo dejó.
   useEffect(() => {
     if (vistaPrevia) return;
-    guardarBorradorSesion(diaId, { valores, detalleEjercicio, comentarioSesion, ejecuciones, resultadosBloque, inicioMs });
-  }, [diaId, vistaPrevia, valores, detalleEjercicio, comentarioSesion, ejecuciones, resultadosBloque, inicioMs]);
+    guardarBorradorSesion(diaId, { valores, detalleEjercicio, comentarioSesion, ejecuciones, resultadosBloque, inicioMs, pausadoMs });
+  }, [diaId, vistaPrevia, valores, detalleEjercicio, comentarioSesion, ejecuciones, resultadosBloque, inicioMs, pausadoMs]);
 
   function actualizarValor(clave: string, campo: keyof ValorSerie, valor: string) {
     setValores((prev) => ({
@@ -265,7 +268,15 @@ export function RegistrarEntrenamiento({
     <>
       <input type="hidden" name="diaId" value={diaId} />
 
-      {!vistaPrevia && <CronometroSesion inicioMs={inicioMs} onEmpezar={setInicioMs} />}
+      {!vistaPrevia && (
+        <CronometroSesion
+          cronometro={inicioMs === null ? null : { inicioMs, pausadoMs }}
+          onCambiar={(nuevo) => {
+            setInicioMs(nuevo?.inicioMs ?? null);
+            setPausadoMs(nuevo?.pausadoMs ?? null);
+          }}
+        />
+      )}
 
       <AcordeonBloques>
         {plan

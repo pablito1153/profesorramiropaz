@@ -14,6 +14,8 @@ export type BorradorSesion = {
   resultadosBloque?: Record<string, ResultadoBloque>;
   /** Instante (epoch ms) en que el alumno tocó "Empezar"; sobrevive a recargar. Opcional por los borradores viejos. */
   inicioMs?: number | null;
+  /** Lo que llevaba el cronómetro (ms) si quedó en pausa; null o ausente = corriendo. Opcional por los borradores viejos. */
+  pausadoMs?: number | null;
 };
 
 function claveBorrador(diaId: string): string {

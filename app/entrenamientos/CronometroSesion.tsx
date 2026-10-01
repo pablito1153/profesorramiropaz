@@ -1,31 +1,48 @@
 "use client";
 
-import { Play, Timer } from "lucide-react";
+import { Pause, Play, RotateCcw, Timer } from "lucide-react";
 import { useAhora } from "@/hooks/useAhora";
-import { formatearDuracion, segundosTranscurridos } from "@/lib/cronometro-sesion";
+import { PortalCuerpo } from "@/components/PortalCuerpo";
+import { useConfirm } from "@/components/useConfirm";
+import {
+  formatearDuracion,
+  pausarCronometro,
+  reanudarCronometro,
+  segundosDelCronometro,
+  type CronometroSesion as Cronometro,
+} from "@/lib/cronometro-sesion";
+
+const BOTON_ICONO =
+  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-body transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light";
 
 /**
- * Cuánto tardó el alumno en el día. Arranca a mano con "Empezar" y guarda el
- * instante de inicio (no un contador): sigue bien si recarga, cambia de
- * pestaña o bloquea el celular. Va adentro del <form>: su input oculto manda
- * la duración vigente al terminar; sin "Empezar" no manda nada y la sesión se
- * guarda sin duración.
+ * Cuánto tardó el alumno en el día. Arranca a mano con "Empezar", se puede
+ * pausar (el descanso largo, un llamado) y reiniciar. Guarda el instante de
+ * inicio (no un contador): sigue bien si recarga, cambia de pestaña o bloquea
+ * el celular, y la pausa también se recuerda. Va adentro del <form>: su input
+ * oculto manda la duración vigente al terminar (en pausa, la que quedó
+ * congelada); sin "Empezar" no manda nada y la sesión se guarda sin duración.
+ *
+ * `cronometro` es null hasta que se empieza. Reiniciar vuelve a ese estado.
  */
 export function CronometroSesion({
-  inicioMs,
-  onEmpezar,
+  cronometro,
+  onCambiar,
 }: {
-  inicioMs: number | null;
-  onEmpezar: (inicioMs: number) => void;
+  cronometro: Cronometro | null;
+  onCambiar: (cronometro: Cronometro | null) => void;
 }) {
-  const [ahora] = useAhora(inicioMs !== null, 1000);
+  const enPausa = cronometro?.pausadoMs != null;
+  // En pausa no hace falta repintar cada segundo: el valor está congelado.
+  const [ahora, refrescar] = useAhora(cronometro !== null && !enPausa, 1000);
+  const { confirm, dialog } = useConfirm();
 
-  if (inicioMs === null) {
+  if (cronometro === null) {
     return (
       <button
         type="button"
         // Date.now() en el manejador del toque, nunca durante el render.
-        onClick={() => onEmpezar(Date.now())}
+        onClick={() => onCambiar({ inicioMs: Date.now(), pausadoMs: null })}
         className="flex items-center justify-center gap-2 rounded-full border border-surface-high bg-surface py-3 text-sm font-bold text-ink transition-[transform,opacity] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
       >
         <Play className="h-4 w-4 text-blue-light" />
@@ -34,18 +51,55 @@ export function CronometroSesion({
     );
   }
 
-  const segundos = segundosTranscurridos(inicioMs, ahora);
+  const segundos = segundosDelCronometro(cronometro, ahora);
+
+  function alternarPausa() {
+    if (cronometro === null) return;
+    const t = Date.now();
+    onCambiar(enPausa ? reanudarCronometro(cronometro, t) : pausarCronometro(cronometro, t));
+    // Al reanudar, `ahora` quedó viejo (no corría): se toma la hora de este toque
+    // para que no parpadee un instante en 0:00 hasta el próximo tick.
+    refrescar();
+  }
+
+  async function reiniciar() {
+    const quiere = await confirm({
+      title: "¿Reiniciar el cronómetro?",
+      description: "Vuelve a cero y la sesión se guarda sin duración hasta que lo empieces de nuevo. Lo que cargaste no se borra.",
+      confirmLabel: "Reiniciar",
+    });
+    if (quiere) onCambiar(null);
+  }
 
   return (
-    <div
-      role="timer"
-      aria-label="Tiempo de entrenamiento"
-      className="flex items-center justify-center gap-2 rounded-full border border-surface-high bg-surface py-3 text-ink"
-    >
-      <Timer className="h-4 w-4 text-blue-light" />
-      <span className="text-xs font-bold uppercase tracking-wide text-muted">Entrenando</span>
-      <span className="font-extrabold tabular-nums">{formatearDuracion(segundos)}</span>
-      <input type="hidden" name="duracionSegundos" value={segundos} />
-    </div>
+    <>
+      <div
+        role="timer"
+        aria-label="Tiempo de entrenamiento"
+        className="flex items-center justify-between gap-2 rounded-full border border-surface-high bg-surface py-1.5 pl-5 pr-1.5 text-ink"
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <Timer className="h-4 w-4 shrink-0 text-blue-light" />
+          <span className="text-xs font-bold uppercase tracking-wide text-muted">{enPausa ? "En pausa" : "Entrenando"}</span>
+          <span className={`font-extrabold tabular-nums ${enPausa ? "text-muted" : ""}`}>{formatearDuracion(segundos)}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={alternarPausa}
+            aria-label={enPausa ? "Reanudar cronómetro" : "Pausar cronómetro"}
+            className={BOTON_ICONO}
+          >
+            {enPausa ? <Play className="h-4 w-4 text-blue-light" /> : <Pause className="h-4 w-4" />}
+          </button>
+          <button type="button" onClick={reiniciar} aria-label="Reiniciar cronómetro" className={BOTON_ICONO}>
+            <RotateCcw className="h-4 w-4" />
+          </button>
+        </span>
+        <input type="hidden" name="duracionSegundos" value={segundos} />
+      </div>
+      {/* Por portal: el día vive adentro de un contenedor animado con transform, que desplazaría el `fixed` del diálogo. */}
+      <PortalCuerpo>{dialog}</PortalCuerpo>
+    </>
   );
 }
