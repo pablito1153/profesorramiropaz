@@ -5,6 +5,8 @@ import {
   LARGO_MAXIMO_MENSAJE,
   RUTA_PERFIL,
   SEGUNDOS_ENTRE_MENSAJES,
+  atrapar,
+  errorAlEscribir,
   esEstadoMensaje,
   esEstadoValido,
   esTipoMensaje,
@@ -64,6 +66,44 @@ describe("validarMensaje", () => {
     const mil = "😀".repeat(LARGO_MAXIMO_MENSAJE);
     expect(validarMensaje("sugerencia", mil)).toEqual({ ok: true, tipo: "sugerencia", mensaje: mil });
     expect(validarMensaje("sugerencia", `${mil}😀`).ok).toBe(false);
+  });
+});
+
+describe("errorAlEscribir", () => {
+  it("no regaña mientras el campo está vacío", () => {
+    expect(errorAlEscribir("bug", "")).toBeNull();
+    expect(errorAlEscribir("bug", "  \n ")).toBeNull();
+  });
+
+  it("no avisa nada cuando el texto es válido", () => {
+    expect(errorAlEscribir("sugerencia", "Estaría bueno un modo claro")).toBeNull();
+  });
+
+  it("avisa cuando el texto se pasa del máximo (el campo no lo corta en silencio)", () => {
+    expect(errorAlEscribir("bug", "a".repeat(LARGO_MAXIMO_MENSAJE + 1))).toBe("Usá hasta 1000 caracteres.");
+  });
+
+  it("deja escribir los 1000 caracteres aunque sean emojis de dos unidades del navegador", () => {
+    expect(errorAlEscribir("bug", "😀".repeat(LARGO_MAXIMO_MENSAJE))).toBeNull();
+  });
+});
+
+describe("atrapar", () => {
+  it("devuelve el resultado de la acción cuando no falla", async () => {
+    const resultado = await atrapar(async () => ({ ok: true as const }), "no se pudo");
+    expect(resultado).toEqual({ ok: true });
+  });
+
+  it("deja pasar un error que la propia acción ya devolvió", async () => {
+    const resultado = await atrapar(async () => ({ ok: false as const, error: "ritmo" }), "no se pudo");
+    expect(resultado).toEqual({ ok: false, error: "ritmo" });
+  });
+
+  it("convierte una excepción (sin conexión, deploy en curso) en un error, sin romper la pantalla", async () => {
+    const resultado = await atrapar(async () => {
+      throw new Error("Failed to fetch");
+    }, "No se pudo enviar. Probá de nuevo.");
+    expect(resultado).toEqual({ ok: false, error: "No se pudo enviar. Probá de nuevo." });
   });
 });
 

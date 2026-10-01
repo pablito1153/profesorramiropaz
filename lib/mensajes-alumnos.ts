@@ -82,6 +82,35 @@ export function validarMensaje(tipo: unknown, texto: unknown): MensajeValidado {
   return { ok: true, tipo, mensaje };
 }
 
+/**
+ * Qué decirle al alumno mientras escribe: nada si el campo está vacío (no se lo
+ * regaña antes de empezar) o si el texto es válido, y el error si se pasó. Existe
+ * porque el `maxLength` del textarea cuenta unidades UTF-16 y corta un emoji de
+ * dos unidades al medio del límite: el campo no pone tope y avisa, y el tope
+ * real (en caracteres) lo marca `validarMensaje`.
+ */
+export function errorAlEscribir(tipo: unknown, texto: string): string | null {
+  if (texto.trim().length === 0) return null;
+  const validado = validarMensaje(tipo, texto);
+  return validado.ok ? null : validado.error;
+}
+
+/**
+ * Corre una acción del servidor y, si lanza (sin señal en el gimnasio, un
+ * deploy en curso), devuelve un error en vez de dejar que la excepción de la
+ * transición llegue al error boundary y se lleve la pantalla — y lo escrito.
+ */
+export async function atrapar<T extends { ok: boolean }>(
+  accion: () => Promise<T>,
+  error: string,
+): Promise<T | { ok: false; error: string }> {
+  try {
+    return await accion();
+  } catch {
+    return { ok: false, error };
+  }
+}
+
 /** Limpia un texto de contexto (pantalla, dispositivo) y lo corta al máximo sin partir un emoji; null si queda vacío. */
 export function recortarTexto(valor: unknown, max: number): string | null {
   if (typeof valor !== "string") return null;

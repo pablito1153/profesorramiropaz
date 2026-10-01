@@ -2,7 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { AlertCircle, CheckCircle2, Loader2, Send } from "lucide-react";
-import { ETIQUETA_TIPO, LARGO_MAXIMO_MENSAJE, validarMensaje, type TipoMensaje } from "@/lib/mensajes-alumnos";
+import {
+  ETIQUETA_TIPO,
+  LARGO_MAXIMO_MENSAJE,
+  atrapar,
+  errorAlEscribir,
+  validarMensaje,
+  type TipoMensaje,
+} from "@/lib/mensajes-alumnos";
 import { enviarMensajeAction } from "./actions";
 
 const OPCIONES: { valor: TipoMensaje; ayuda: string; placeholder: string }[] = [
@@ -25,6 +32,7 @@ export function FormularioMensaje({ pantalla }: { pantalla: string }) {
   const [enviando, empezarTransicion] = useTransition();
 
   const validado = validarMensaje(tipo, texto);
+  const errorDeLargo = errorAlEscribir(tipo, texto);
   const opcion = OPCIONES.find((o) => o.valor === tipo)!;
 
   function enviar(e: React.FormEvent) {
@@ -32,7 +40,8 @@ export function FormularioMensaje({ pantalla }: { pantalla: string }) {
     if (!validado.ok || enviando) return;
     setAviso(null);
     empezarTransicion(async () => {
-      const resultado = await enviarMensajeAction(tipo, texto, pantalla);
+      // Si la llamada lanza (sin señal, deploy en curso) el texto se conserva y se avisa, en vez de romper la pantalla.
+      const resultado = await atrapar(() => enviarMensajeAction(tipo, texto, pantalla), "No se pudo enviar. Probá de nuevo.");
       if (resultado.ok) setTexto("");
       setAviso(resultado);
     });
@@ -69,13 +78,19 @@ export function FormularioMensaje({ pantalla }: { pantalla: string }) {
             setAviso(null);
           }}
           rows={4}
-          maxLength={LARGO_MAXIMO_MENSAJE}
           placeholder={opcion.placeholder}
+          aria-invalid={errorDeLargo !== null}
           className="hover-field w-full resize-y rounded-lg bg-surface-high px-3.5 py-3 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light"
         />
-        <p className="text-right text-[0.6875rem] text-muted" aria-live="polite">
-          {Array.from(texto).length}/{LARGO_MAXIMO_MENSAJE}
-        </p>
+        {/* Sin `maxLength`: cuenta unidades UTF-16 y cortaría los emojis a la mitad del límite. El tope se avisa acá y lo impone la validación. */}
+        <div className="flex items-start justify-between gap-3 text-[0.6875rem]">
+          <p className="text-danger" role={errorDeLargo ? "alert" : undefined}>
+            {errorDeLargo}
+          </p>
+          <p className={`shrink-0 ${errorDeLargo ? "text-danger" : "text-muted"}`}>
+            {Array.from(texto).length}/{LARGO_MAXIMO_MENSAJE}
+          </p>
+        </div>
       </div>
 
       {aviso && (

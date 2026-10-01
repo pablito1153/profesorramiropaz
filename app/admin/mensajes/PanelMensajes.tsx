@@ -10,6 +10,7 @@ import {
   ESTADOS_POR_TIPO,
   ETIQUETA_ESTADO,
   ETIQUETA_TIPO,
+  atrapar,
   type EstadoMensaje,
   type TipoMensaje,
 } from "@/lib/mensajes-alumnos";
@@ -75,7 +76,10 @@ export function PanelMensajes({ mensajesIniciales }: { mensajesIniciales: Mensaj
     setError(null);
     setProcesandoId(mensaje.id);
     empezarTransicion(async () => {
-      const resultado = await cambiarEstadoMensajeAction(mensaje.id, estado);
+      const resultado = await atrapar(
+        () => cambiarEstadoMensajeAction(mensaje.id, estado),
+        "No se pudo cambiar el estado. Probá de nuevo.",
+      );
       setProcesandoId(null);
       if (!resultado.ok) {
         setError(resultado.error);
