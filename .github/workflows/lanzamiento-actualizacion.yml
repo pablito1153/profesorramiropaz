@@ -8,7 +8,7 @@
 #   Si `main` tuviera algo que no está en `nutricion`, frena con error en vez
 #   de mezclar.
 # - Las tareas programadas de GitHub suelen arrancar con 5-20 minutos de
-#   demora: por eso está a las 07:40 de Argentina. Si a las 8 todavía no corrió,
+#   demora: por eso está a las 05:40 de Argentina. Si a las 6 todavía no corrió,
 #   se puede lanzar a mano desde Actions → este workflow → "Run workflow".
 # - Al subir este archivo corre una prueba: hace lo mismo pero sobre la rama
 #   descartable `prueba-lanzamiento`. Si Vercel arma un deploy de vista previa
@@ -19,7 +19,7 @@ name: Lanzamiento de la actualización
 
 on:
   schedule:
-    - cron: "40 10 1 10 *" # 1/10 a las 10:40 UTC = 07:40 en Argentina
+    - cron: "40 8 1 10 *" # 1/10 a las 08:40 UTC = 05:40 en Argentina
   workflow_dispatch:
   push:
     branches: [main]
