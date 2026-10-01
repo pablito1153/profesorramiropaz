@@ -4,13 +4,17 @@ import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import {
   actualizarFechaPagoCuota,
+  actualizarGasto,
   actualizarIngresoExtra,
   actualizarMontoCuota,
   cambiarEstadoCuota,
   crearCuotaDelPeriodoActual,
+  eliminarGasto,
   eliminarIngresoExtra,
   esFechaISO,
+  registrarGasto,
   registrarIngresoExtra,
+  validarGasto,
   validarIngresoExtra,
   type EstadoPago,
 } from "@/lib/finanzas";
@@ -125,6 +129,51 @@ export async function eliminarIngresoExtraAction(id: string): Promise<AccionFina
   if (!admin) return { ok: false, error: "No autorizado." };
 
   const resultado = await eliminarIngresoExtra({ adminId: admin.id, id });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
+function camposGasto(formData: FormData) {
+  return {
+    categoria: String(formData.get("categoria") ?? ""),
+    nota: String(formData.get("nota") ?? ""),
+    monto: String(formData.get("monto") ?? ""),
+    fecha: String(formData.get("fecha") ?? ""),
+  };
+}
+
+export async function registrarGastoAction(_state: AccionFinanzasState, formData: FormData): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+
+  const datos = validarGasto(camposGasto(formData));
+  if (!datos.ok) return datos;
+
+  const resultado = await registrarGasto({ adminId: admin.id, ...datos.data });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
+export async function actualizarGastoAction(id: string, formData: FormData): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+
+  const datos = validarGasto(camposGasto(formData));
+  if (!datos.ok) return datos;
+
+  const resultado = await actualizarGasto({ adminId: admin.id, id, ...datos.data });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
+export async function eliminarGastoAction(id: string): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+
+  const resultado = await eliminarGasto({ adminId: admin.id, id });
   if ("error" in resultado) return { ok: false, error: resultado.error };
   revalidarFinanzas();
   return { ok: true };

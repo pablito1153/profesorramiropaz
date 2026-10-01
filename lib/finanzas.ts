@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./supabase/admin";
 import { fechaISO, hoyArgentina, MESES } from "./fecha";
+import { esCategoriaGasto, NOTA_GASTO_MAX, type CategoriaGasto } from "./finanzas-gastos";
 
 /*
  * Modelo (ver docs/superpowers/specs/2026-09-23-finanzas-cuotas-design.md):
@@ -38,8 +39,7 @@ export type ClienteFinanzas = Pick<SupabaseClient, "from">;
 const ERROR_CARGA = "No se pudieron cargar los datos de Finanzas.";
 const SIN_SUPABASE = "Falta configurar Supabase.";
 
-// Códigos de Postgres que vale la pena traducir a un mensaje claro.
-const VIOLACION_UNIQUE = "23505";
+// Código de Postgres que vale la pena traducir a un mensaje claro.
 const VIOLACION_CHECK = "23514";
 
 // ---------------------------------------------------------------------------
@@ -79,6 +79,7 @@ export function esFechaISO(texto: string): boolean {
 // ---------------------------------------------------------------------------
 
 export { esMontoAtipico } from "./finanzas-montos";
+export { CATEGORIAS_GASTO, esCategoriaGasto, etiquetaCategoriaGasto, type CategoriaGasto } from "./finanzas-gastos";
 
 /**
  * Última cuota con monto de un alumno, anterior a `antesDe` (o la última de
@@ -160,6 +161,34 @@ export function validarIngresoExtra(crudo: {
   return { ok: true, data: { concepto, descripcion, cantidad: null, monto, fecha } };
 }
 
+export type GastoDatos = {
+  categoria: CategoriaGasto;
+  nota: string | null;
+  monto: number;
+  fecha: string;
+};
+
+/** Valida los campos crudos de un gasto (alta o edición). */
+export function validarGasto(crudo: { categoria: string; nota: string; monto: string; fecha: string }): Resultado<GastoDatos> {
+  const categoria = crudo.categoria.trim();
+  if (!esCategoriaGasto(categoria)) return { ok: false, error: "Elegí una categoría." };
+
+  const fecha = crudo.fecha.trim();
+  if (!esFechaISO(fecha)) return { ok: false, error: "Elegí la fecha." };
+
+  const monto = Number(crudo.monto.trim());
+  if (!crudo.monto.trim() || !Number.isInteger(monto) || monto <= 0) {
+    return { ok: false, error: "El monto tiene que ser un número entero mayor a 0." };
+  }
+
+  const nota = crudo.nota.trim();
+  if (nota.length > NOTA_GASTO_MAX) return { ok: false, error: `La nota puede tener hasta ${NOTA_GASTO_MAX} caracteres.` };
+  if (categoria === "otros" && !nota) {
+    return { ok: false, error: "Escribí una nota: \"Otros\" no dice en qué se gastó." };
+  }
+  return { ok: true, data: { categoria, nota: nota || null, monto, fecha } };
+}
+
 /** Monto opcional de una cuota: vacío = sin cargar; si no, entero ≥ 0. */
 export function parsearMontoCuota(texto: string): Resultado<number | null> {
   const limpio = texto.trim();
@@ -178,6 +207,7 @@ export function parsearMontoCuota(texto: string): Resultado<number | null> {
 export type CobroCalculo = { monto: number | null; fechaPago: string };
 export type CuotaCalculo = { monto: number | null; estadoPago: EstadoPago };
 export type IngresoExtraCalculo = { concepto: ConceptoIngreso; monto: number; cantidad: number | null };
+export type GastoCalculo = { categoria: CategoriaGasto; monto: number };
 
 export type ResumenNumeros = {
   /** Plata que entró en el mes: cuotas cobradas (por fecha de pago) + ingresos extra. */
@@ -199,6 +229,14 @@ export type ResumenNumeros = {
   montoPendientesAnteriores: number;
   /** Alumnos activos del admin hoy (no depende del mes mirado). */
   alumnosActivos: number;
+  /** Lo gastado en el mes, por la fecha de cada gasto. */
+  gastadoTotal: number;
+  /** Cobrado menos gastado. Puede ser negativa. */
+  gananciaNeta: number;
+  /** Lo gastado por categoría, de más a menos; sólo las que tuvieron gasto. */
+  gastosPorCategoria: { categoria: CategoriaGasto; monto: number }[];
+  /** El gasto individual más grande del mes, o null si no hubo. */
+  mayorGasto: { categoria: CategoriaGasto; monto: number } | null;
 };
 
 const sumarMontos = (filas: { monto: number | null }[]) => filas.reduce((acc, f) => acc + (f.monto ?? 0), 0);
@@ -207,6 +245,7 @@ export function calcularResumen(params: {
   cuotasDelMes: CuotaCalculo[];
   cobrosDelMes: CobroCalculo[];
   ingresosDelMes: IngresoExtraCalculo[];
+  gastosDelMes: GastoCalculo[];
   pendientesAnteriores: CuotaCalculo[];
   alumnosActivos: number;
 }): ResumenNumeros {
@@ -218,9 +257,15 @@ export function calcularResumen(params: {
   const cobradoCuotas = sumarMontos(params.cobrosDelMes);
   const cobradoAntropometrias = sumarMontos(antropometrias);
   const cobradoOtros = sumarMontos(otros);
+  const cobradoTotal = cobradoCuotas + cobradoAntropometrias + cobradoOtros;
+  const gastadoTotal = sumarMontos(params.gastosDelMes);
+
+  const porCategoria = new Map<CategoriaGasto, number>();
+  for (const gasto of params.gastosDelMes) porCategoria.set(gasto.categoria, (porCategoria.get(gasto.categoria) ?? 0) + gasto.monto);
+  const mayor = params.gastosDelMes.reduce<GastoCalculo | null>((max, g) => (max === null || g.monto > max.monto ? g : max), null);
 
   return {
-    cobradoTotal: cobradoCuotas + cobradoAntropometrias + cobradoOtros,
+    cobradoTotal,
     cobradoCuotas,
     cobradoAntropometrias,
     cobradoOtros,
@@ -233,6 +278,12 @@ export function calcularResumen(params: {
     pendientesAnteriores: params.pendientesAnteriores.length,
     montoPendientesAnteriores: sumarMontos(params.pendientesAnteriores),
     alumnosActivos: params.alumnosActivos,
+    gastadoTotal,
+    gananciaNeta: cobradoTotal - gastadoTotal,
+    gastosPorCategoria: [...porCategoria]
+      .map(([categoria, monto]) => ({ categoria, monto }))
+      .sort((a, b) => b.monto - a.monto),
+    mayorGasto: mayor ? { categoria: mayor.categoria, monto: mayor.monto } : null,
   };
 }
 
@@ -243,12 +294,14 @@ export type PuntoFinanciero = {
   cobradoAntropometrias: number;
   cobradoOtros: number;
   antropometriasRealizadas: number;
+  gastadoTotal: number;
 };
 
-/** Agrupa lo cobrado por mes calendario (cuotas por `fechaPago`, ingresos extra por `fecha`), para los gráficos. */
+/** Agrupa lo cobrado y lo gastado por mes calendario (cuotas por `fechaPago`, ingresos y gastos por `fecha`), para los gráficos. */
 export function calcularHistorialFinanciero(
   cobros: CobroCalculo[],
   ingresos: (IngresoExtraCalculo & { fecha: string })[],
+  gastos: (GastoCalculo & { fecha: string })[],
   claves: string[],
 ): PuntoFinanciero[] {
   return claves.map((clave) => {
@@ -256,6 +309,7 @@ export function calcularHistorialFinanciero(
       cuotasDelMes: [],
       cobrosDelMes: cobros.filter((c) => claveMesFinanzas(c.fechaPago) === clave),
       ingresosDelMes: ingresos.filter((i) => claveMesFinanzas(i.fecha) === clave),
+      gastosDelMes: gastos.filter((g) => claveMesFinanzas(g.fecha) === clave),
       pendientesAnteriores: [],
       alumnosActivos: 0,
     });
@@ -267,6 +321,7 @@ export function calcularHistorialFinanciero(
       cobradoAntropometrias: numeros.cobradoAntropometrias,
       cobradoOtros: numeros.cobradoOtros,
       antropometriasRealizadas: numeros.antropometriasRealizadas,
+      gastadoTotal: numeros.gastadoTotal,
     };
   });
 }
@@ -607,12 +662,7 @@ export async function crearCuotaDePeriodo(
     fecha_pago: params.estadoPago === "pagado" ? (params.fechaPago ?? fechaISO(hoyArgentina())) : null,
     vigente: true,
   });
-  if (error) {
-    if (error.code === VIOLACION_UNIQUE) {
-      return { error: "Ya hay una cuota de este alumno con esa misma fecha de inicio. Revisala en Finanzas → Estado de pagos." };
-    }
-    return { error: "No se pudo registrar la cuota." };
-  }
+  if (error) return { error: "No se pudo registrar la cuota." };
   return { ok: true, creada: true };
 }
 
@@ -888,6 +938,93 @@ export async function listarIngresosExtraEntre(
 }
 
 // ---------------------------------------------------------------------------
+// Gastos
+// ---------------------------------------------------------------------------
+
+export type Gasto = GastoDatos & { id: string };
+
+type GastoRow = {
+  id: string;
+  categoria: CategoriaGasto;
+  nota: string | null;
+  monto: number;
+  fecha: string;
+};
+
+function mapearGasto(row: GastoRow): Gasto {
+  return { id: row.id, categoria: row.categoria, nota: row.nota, monto: row.monto, fecha: row.fecha };
+}
+
+/** Registra un gasto. Cada envío es una fila nueva. */
+export async function registrarGasto(
+  params: GastoDatos & { adminId: string },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { error } = await cliente.from("finanzas_gastos").insert({
+    admin_id: params.adminId,
+    categoria: params.categoria,
+    nota: params.nota,
+    monto: params.monto,
+    fecha: params.fecha,
+  });
+  if (error) return { error: "No se pudo registrar el gasto." };
+  return { ok: true };
+}
+
+export async function actualizarGasto(
+  params: GastoDatos & { adminId: string; id: string },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_gastos")
+    .update({ categoria: params.categoria, nota: params.nota, monto: params.monto, fecha: params.fecha })
+    .eq("id", params.id)
+    .eq("admin_id", params.adminId)
+    .select("id");
+  if (error) return { error: "No se pudo guardar el gasto." };
+  if (!data || data.length === 0) return { error: "No se encontró el gasto." };
+  return { ok: true };
+}
+
+export async function eliminarGasto(
+  params: { adminId: string; id: string },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_gastos")
+    .delete()
+    .eq("id", params.id)
+    .eq("admin_id", params.adminId)
+    .select("id");
+  if (error) return { error: "No se pudo eliminar el gasto." };
+  if (!data || data.length === 0) return { error: "No se encontró el gasto." };
+  return { ok: true };
+}
+
+/** Gastos de un admin con fecha en [desde, hasta), del más nuevo al más viejo. */
+export async function listarGastosEntre(
+  adminId: string,
+  desde: string,
+  hasta: string,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<Gasto[]>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_gastos")
+    .select("id, categoria, nota, monto, fecha")
+    .eq("admin_id", adminId)
+    .gte("fecha", desde)
+    .lt("fecha", hasta)
+    .order("fecha", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) return falla("listarGastosEntre", error);
+  return { ok: true, data: ((data ?? []) as GastoRow[]).map(mapearGasto) };
+}
+
+// ---------------------------------------------------------------------------
 // Pantallas
 // ---------------------------------------------------------------------------
 
@@ -901,16 +1038,18 @@ export async function obtenerResumenFinanciero(
   cliente: ClienteFinanzas | null = supabaseAdmin,
 ): Promise<Resultado<ResumenFinanciero>> {
   const { desde, hasta } = rangoMes(anio, mes);
-  const [cuotas, cobros, ingresos, anteriores, activos] = await Promise.all([
+  const [cuotas, cobros, ingresos, gastos, anteriores, activos] = await Promise.all([
     listarCuotasDelMes(adminId, anio, mes, cliente),
     listarCobrosEntre(adminId, desde, hasta, cliente),
     listarIngresosExtraEntre(adminId, desde, hasta, cliente),
+    listarGastosEntre(adminId, desde, hasta, cliente),
     listarPendientesAnteriores(adminId, desde, cliente),
     contarAlumnosActivos(adminId, cliente),
   ]);
   if (!cuotas.ok) return cuotas;
   if (!cobros.ok) return cobros;
   if (!ingresos.ok) return ingresos;
+  if (!gastos.ok) return gastos;
   if (!anteriores.ok) return anteriores;
   if (!activos.ok) return activos;
 
@@ -918,13 +1057,14 @@ export async function obtenerResumenFinanciero(
     cuotasDelMes: cuotas.data,
     cobrosDelMes: cobros.data,
     ingresosDelMes: ingresos.data,
+    gastosDelMes: gastos.data,
     pendientesAnteriores: anteriores.data,
     alumnosActivos: activos.data,
   });
   return { ok: true, data: { ...numeros, anio, mes } };
 }
 
-/** Lo cobrado por un admin en los últimos `meses` meses (incluido el actual), para los gráficos. */
+/** Lo cobrado y lo gastado por un admin en los últimos `meses` meses (incluido el actual), para los gráficos. */
 export async function obtenerHistorialFinanciero(
   adminId: string,
   meses: number = 6,
@@ -937,11 +1077,13 @@ export async function obtenerHistorialFinanciero(
   const desde = rangoMes(anioDesde, mesDesde).desde;
   const hasta = rangoMes(anioHasta, mesHasta).hasta;
 
-  const [cobros, ingresos] = await Promise.all([
+  const [cobros, ingresos, gastos] = await Promise.all([
     listarCobrosEntre(adminId, desde, hasta, cliente),
     listarIngresosExtraEntre(adminId, desde, hasta, cliente),
+    listarGastosEntre(adminId, desde, hasta, cliente),
   ]);
   if (!cobros.ok) return cobros;
   if (!ingresos.ok) return ingresos;
-  return { ok: true, data: calcularHistorialFinanciero(cobros.data, ingresos.data, claves) };
+  if (!gastos.ok) return gastos;
+  return { ok: true, data: calcularHistorialFinanciero(cobros.data, ingresos.data, gastos.data, claves) };
 }

@@ -23,7 +23,7 @@ export default async function AdminFinanzasPage({ searchParams }: { searchParams
       <div className="flex flex-col gap-8">
         <EncabezadoAdmin
           titulo="Finanzas"
-          descripcion="Cómo viene el mes: lo cobrado, las cuotas y lo que falta cobrar."
+          descripcion="Cómo viene el mes: lo cobrado, lo gastado, cuánto queda y lo que falta cobrar."
         />
         <PestanasFinanzas activa="resumen" mes={claveMes(anio, mes)} />
 

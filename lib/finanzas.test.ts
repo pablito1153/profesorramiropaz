@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  actualizarGasto,
   actualizarIngresoExtra,
   actualizarMontoCuota,
   calcularAjusteCuota,
@@ -9,9 +10,11 @@ import {
   cerrarCuotaVigente,
   crearCuotaDePeriodo,
   crearCuotaDelPeriodoActual,
+  eliminarGasto,
   eliminarIngresoExtra,
   esMontoAtipico,
   listarEstadoDePagos,
+  listarGastosEntre,
   listarIngresosExtraEntre,
   montoDeReferencia,
   obtenerHistorialFinanciero,
@@ -19,9 +22,11 @@ import {
   ordenarCuotas,
   parsearMontoCuota,
   rangoMes,
+  registrarGasto,
   sincronizarCuotaConPeriodo,
   ultimoMontoAlumno,
   ultimosMesesClaves,
+  validarGasto,
   validarIngresoExtra,
 } from "./finanzas";
 import type { ClienteFinanzas } from "./finanzas";
@@ -32,32 +37,27 @@ type Filtro = (fila: Fila) => boolean;
 /**
  * Fake en memoria de un cliente Supabase, con lo que usa `lib/finanzas.ts`:
  * select/insert/update/delete + eq/gt/gte/lt/in/is/not/order/limit/maybeSingle.
- * Simula las dos reglas de la base que el código traduce a mensajes (clave
- * única vieja y "pagada necesita monto"). NO simula los triggers: lo que
+ * Simula la regla de la base que el código traduce a un mensaje ("pagada
+ * necesita monto"). La clave única vieja (admin, alumno, período) ya no
+ * existe desde la fase 2. NO simula los triggers: lo que
  * hacen los triggers se probó contra Postgres al escribir la migración.
  */
 function crearClienteFalso(
-  datos: { finanzas_mensualidades?: Fila[]; finanzas_ingresos_extra?: Fila[]; alumnos?: Fila[] },
+  datos: { finanzas_mensualidades?: Fila[]; finanzas_ingresos_extra?: Fila[]; finanzas_gastos?: Fila[]; alumnos?: Fila[] },
   opciones: { fallar?: string[] } = {},
 ): { cliente: ClienteFinanzas; tablas: Record<string, Fila[]> } {
   const tablas: Record<string, Fila[]> = {
     finanzas_mensualidades: (datos.finanzas_mensualidades ?? []).map((f) => ({ vigente: true, fecha_pago: null, ...f })),
     finanzas_ingresos_extra: [...(datos.finanzas_ingresos_extra ?? [])],
+    finanzas_gastos: [...(datos.finanzas_gastos ?? [])],
     alumnos: [...(datos.alumnos ?? [])],
   };
   let secuencia = 0;
 
-  function violaReglas(nombre: string, fila: Fila, ignorarId?: unknown) {
+  function violaReglas(nombre: string, fila: Fila) {
     if (nombre !== "finanzas_mensualidades") return null;
     if (fila.estado_pago === "pagado" && !(((fila.monto as number | null) ?? 0) > 0)) return { code: "23514", message: "check" };
-    const duplicada = tablas[nombre].some(
-      (f) =>
-        f.id !== ignorarId &&
-        f.admin_id === fila.admin_id &&
-        f.alumno_id === fila.alumno_id &&
-        f.periodo_inicio === fila.periodo_inicio,
-    );
-    return duplicada ? { code: "23505", message: "duplicate" } : null;
+    return null;
   }
 
   const cliente = {
@@ -84,7 +84,7 @@ function crearClienteFalso(
         if (operacion === "update") {
           const objetivo = coinciden();
           for (const f of objetivo) {
-            const error = violaReglas(nombre, { ...f, ...payload }, f.id);
+            const error = violaReglas(nombre, { ...f, ...payload });
             if (error) return { data: null, error };
           }
           tablas[nombre] = tablas[nombre].map((f) => (objetivo.includes(f) ? { ...f, ...payload } : f));
@@ -309,6 +309,7 @@ describe("calcularResumen", () => {
         { concepto: "antropometria", monto: 30000, cantidad: 2 },
         { concepto: "otro", monto: 10000, cantidad: null },
       ],
+      gastosDelMes: [],
       pendientesAnteriores: [{ monto: 60000, estadoPago: "pendiente" }],
       alumnosActivos: 28,
     });
@@ -331,11 +332,29 @@ describe("calcularHistorialFinanciero", () => {
     const puntos = calcularHistorialFinanciero(
       [{ monto: 60000, fechaPago: "2026-09-03" }],
       [{ concepto: "antropometria", monto: 20000, cantidad: 1, fecha: "2026-08-15" }],
+      [],
       ["2026-08", "2026-09"],
     );
     expect(puntos).toEqual([
-      { mes: "Ago", cobradoTotal: 20000, cobradoCuotas: 0, cobradoAntropometrias: 20000, cobradoOtros: 0, antropometriasRealizadas: 1 },
-      { mes: "Sep", cobradoTotal: 60000, cobradoCuotas: 60000, cobradoAntropometrias: 0, cobradoOtros: 0, antropometriasRealizadas: 0 },
+      { mes: "Ago", cobradoTotal: 20000, cobradoCuotas: 0, cobradoAntropometrias: 20000, cobradoOtros: 0, antropometriasRealizadas: 1, gastadoTotal: 0 },
+      { mes: "Sep", cobradoTotal: 60000, cobradoCuotas: 60000, cobradoAntropometrias: 0, cobradoOtros: 0, antropometriasRealizadas: 0, gastadoTotal: 0 },
+    ]);
+  });
+
+  it("los gastos se agrupan por el mes de su fecha", () => {
+    const puntos = calcularHistorialFinanciero(
+      [],
+      [],
+      [
+        { categoria: "alquiler", monto: 150000, fecha: "2026-08-31" },
+        { categoria: "otros", monto: 8000, fecha: "2026-09-01" },
+        { categoria: "software", monto: 12000, fecha: "2026-09-20" },
+      ],
+      ["2026-08", "2026-09"],
+    );
+    expect(puntos.map((p) => [p.mes, p.gastadoTotal])).toEqual([
+      ["Ago", 150000],
+      ["Sep", 20000],
     ]);
   });
 });
@@ -401,17 +420,19 @@ describe("crearCuotaDePeriodo", () => {
     expect(tablas.finanzas_mensualidades[0].fecha_pago).toBe("2026-09-02");
   });
 
-  it("misma fecha que una cuota archivada: error claro, no pisa la archivada", async () => {
+  it("misma fecha que una cuota archivada: crea la nueva y deja la archivada como estaba", async () => {
     const { cliente, tablas } = crearClienteFalso({
       alumnos: [alumno("a1")],
       finanzas_mensualidades: [cuota({ id: "c1", alumno_id: "a1", periodo_inicio: "2026-09-01", estado_pago: "pagado", monto: 60000, fecha_pago: "2026-09-01", vigente: false })],
     });
     const res = await crearCuotaDePeriodo(
-      { actorAdminId: RAMI, alumnoId: "a1", periodoInicio: "2026-09-01", monto: 1, estadoPago: "pendiente" },
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicio: "2026-09-01", monto: 70000, estadoPago: "pendiente" },
       cliente,
     );
-    expect(res).toHaveProperty("error");
-    expect(tablas.finanzas_mensualidades).toEqual([expect.objectContaining({ id: "c1", estado_pago: "pagado", monto: 60000 })]);
+    expect(res).toEqual({ ok: true, creada: true });
+    expect(tablas.finanzas_mensualidades).toHaveLength(2);
+    expect(tablas.finanzas_mensualidades[0]).toMatchObject({ id: "c1", estado_pago: "pagado", monto: 60000, vigente: false });
+    expect(tablas.finanzas_mensualidades[1]).toMatchObject({ estado_pago: "pendiente", monto: 70000, vigente: true });
   });
 });
 
@@ -737,5 +758,184 @@ describe("ingresos extra", () => {
     const { cliente, tablas } = inicial();
     expect(await eliminarIngresoExtra({ adminId: RAMI, id: "i1" }, cliente)).toEqual({ ok: true });
     expect(tablas.finanzas_ingresos_extra.map((i) => i.id)).toEqual(["i2"]);
+  });
+});
+
+describe("validarGasto", () => {
+  const base = { categoria: "alquiler", nota: "", monto: "150000", fecha: "2026-09-10" };
+
+  it("acepta una categoría de la lista, sin nota", () => {
+    expect(validarGasto(base)).toEqual({
+      ok: true,
+      data: { categoria: "alquiler", nota: null, monto: 150000, fecha: "2026-09-10" },
+    });
+  });
+
+  it("guarda la nota recortada", () => {
+    const res = validarGasto({ ...base, nota: "  Barras nuevas  " });
+    expect(res.ok && res.data.nota).toBe("Barras nuevas");
+  });
+
+  it("rechaza una categoría que no está en la lista", () => {
+    expect(validarGasto({ ...base, categoria: "viajes" }).ok).toBe(false);
+    expect(validarGasto({ ...base, categoria: "" }).ok).toBe(false);
+  });
+
+  it("rechaza monto 0, negativo, decimal o vacío", () => {
+    for (const monto of ["0", "-5", "10.5", ""]) expect(validarGasto({ ...base, monto }).ok).toBe(false);
+  });
+
+  it("'Otros' exige una nota que diga en qué se gastó", () => {
+    expect(validarGasto({ ...base, categoria: "otros", nota: "   " }).ok).toBe(false);
+    expect(validarGasto({ ...base, categoria: "otros", nota: "Lapiceras" }).ok).toBe(true);
+  });
+
+  it("rechaza una nota de más de 120 caracteres y una fecha mal formada", () => {
+    expect(validarGasto({ ...base, nota: "x".repeat(121) }).ok).toBe(false);
+    expect(validarGasto({ ...base, nota: "x".repeat(120) }).ok).toBe(true);
+    expect(validarGasto({ ...base, fecha: "10/09/2026" }).ok).toBe(false);
+  });
+});
+
+describe("calcularResumen con gastos", () => {
+  const vacio = { cuotasDelMes: [], ingresosDelMes: [], pendientesAnteriores: [], alumnosActivos: 0 };
+
+  it("ganancia neta = cobrado - gastado, y reparte lo gastado por categoría de mayor a menor", () => {
+    const r = calcularResumen({
+      ...vacio,
+      cobrosDelMes: [{ monto: 400000, fechaPago: "2026-09-03" }],
+      gastosDelMes: [
+        { categoria: "alquiler", monto: 150000 },
+        { categoria: "software", monto: 20000 },
+        { categoria: "software", monto: 15000 },
+        { categoria: "equipamiento", monto: 90000 },
+      ],
+    });
+    expect(r.gastadoTotal).toBe(275000);
+    expect(r.gananciaNeta).toBe(125000);
+    expect(r.gastosPorCategoria).toEqual([
+      { categoria: "alquiler", monto: 150000 },
+      { categoria: "equipamiento", monto: 90000 },
+      { categoria: "software", monto: 35000 },
+    ]);
+  });
+
+  it("el mayor gasto es el gasto individual más grande, con su categoría", () => {
+    const r = calcularResumen({
+      ...vacio,
+      cobrosDelMes: [],
+      gastosDelMes: [
+        { categoria: "software", monto: 40000 },
+        { categoria: "software", monto: 40000 },
+        { categoria: "equipamiento", monto: 90000 },
+      ],
+    });
+    expect(r.mayorGasto).toEqual({ categoria: "equipamiento", monto: 90000 });
+  });
+
+  it("sin gastos: todo en 0, sin mayor gasto y la ganancia es lo cobrado", () => {
+    const r = calcularResumen({ ...vacio, cobrosDelMes: [{ monto: 60000, fechaPago: "2026-09-03" }], gastosDelMes: [] });
+    expect(r).toMatchObject({ gastadoTotal: 0, gananciaNeta: 60000, gastosPorCategoria: [], mayorGasto: null });
+  });
+
+  it("si se gasta más de lo cobrado, la ganancia neta es negativa", () => {
+    const r = calcularResumen({
+      ...vacio,
+      cobrosDelMes: [{ monto: 100000, fechaPago: "2026-09-03" }],
+      gastosDelMes: [{ categoria: "alquiler", monto: 150000 }],
+    });
+    expect(r.gananciaNeta).toBe(-50000);
+  });
+});
+
+describe("gastos", () => {
+  const inicial = () =>
+    crearClienteFalso({
+      finanzas_gastos: [
+        { id: "g1", admin_id: RAMI, categoria: "alquiler", nota: null, monto: 150000, fecha: "2026-09-05", created_at: "1" },
+        { id: "g2", admin_id: RAMI, categoria: "software", nota: "Hosting", monto: 12000, fecha: "2026-09-20", created_at: "2" },
+        { id: "g3", admin_id: RAMI, categoria: "alquiler", nota: null, monto: 150000, fecha: "2026-08-05", created_at: "3" },
+        { id: "g4", admin_id: PABLO, categoria: "otros", nota: "x", monto: 5000, fecha: "2026-09-10", created_at: "4" },
+      ],
+    });
+
+  it("lista sólo los del admin y del mes, del más nuevo al más viejo", async () => {
+    const { cliente } = inicial();
+    const lista = await listarGastosEntre(RAMI, "2026-09-01", "2026-10-01", cliente);
+    if (!lista.ok) throw new Error(lista.error);
+    expect(lista.data.map((g) => g.id)).toEqual(["g2", "g1"]);
+  });
+
+  it("registra un gasto con el admin de la sesión", async () => {
+    const { cliente, tablas } = inicial();
+    const res = await registrarGasto(
+      { adminId: RAMI, categoria: "publicidad", nota: null, monto: 30000, fecha: "2026-09-21" },
+      cliente,
+    );
+    expect(res).toEqual({ ok: true });
+    expect(tablas.finanzas_gastos.at(-1)).toMatchObject({ admin_id: RAMI, categoria: "publicidad", nota: null, monto: 30000, fecha: "2026-09-21" });
+  });
+
+  it("se puede editar uno propio", async () => {
+    const { cliente, tablas } = inicial();
+    const res = await actualizarGasto(
+      { adminId: RAMI, id: "g2", categoria: "software", nota: "Hosting anual", monto: 15000, fecha: "2026-09-21" },
+      cliente,
+    );
+    expect(res).toEqual({ ok: true });
+    expect(tablas.finanzas_gastos[1]).toMatchObject({ nota: "Hosting anual", monto: 15000, fecha: "2026-09-21" });
+  });
+
+  it("no se puede editar ni borrar uno de otro admin", async () => {
+    const { cliente, tablas } = inicial();
+    expect(
+      await actualizarGasto({ adminId: RAMI, id: "g4", categoria: "otros", nota: "y", monto: 1, fecha: "2026-09-10" }, cliente),
+    ).toHaveProperty("error");
+    expect(await eliminarGasto({ adminId: RAMI, id: "g4" }, cliente)).toHaveProperty("error");
+    expect(tablas.finanzas_gastos).toHaveLength(4);
+  });
+
+  it("se puede borrar uno propio", async () => {
+    const { cliente, tablas } = inicial();
+    expect(await eliminarGasto({ adminId: RAMI, id: "g1" }, cliente)).toEqual({ ok: true });
+    expect(tablas.finanzas_gastos.map((g) => g.id)).toEqual(["g2", "g3", "g4"]);
+  });
+
+  it("el resumen del mes descuenta los gastos del mes y de ningún otro admin", async () => {
+    const { cliente } = crearClienteFalso({
+      finanzas_mensualidades: [
+        cuota({ alumno_id: "a1", periodo_inicio: "2026-09-01", estado_pago: "pagado", fecha_pago: "2026-09-03", monto: 300000 }),
+      ],
+      finanzas_gastos: [
+        { id: "g1", admin_id: RAMI, categoria: "alquiler", nota: null, monto: 150000, fecha: "2026-09-05", created_at: "1" },
+        { id: "g3", admin_id: RAMI, categoria: "alquiler", nota: null, monto: 150000, fecha: "2026-08-05", created_at: "3" },
+        { id: "g4", admin_id: PABLO, categoria: "otros", nota: "x", monto: 999999, fecha: "2026-09-10", created_at: "4" },
+      ],
+    });
+    const resumen = await obtenerResumenFinanciero(RAMI, 2026, 9, cliente);
+    if (!resumen.ok) throw new Error(resumen.error);
+    expect(resumen.data).toMatchObject({ cobradoTotal: 300000, gastadoTotal: 150000, gananciaNeta: 150000 });
+  });
+
+  it("si falla la consulta de gastos, el resumen da error: nunca una ganancia a medias", async () => {
+    const { cliente } = crearClienteFalso({}, { fallar: ["finanzas_gastos"] });
+    expect((await obtenerResumenFinanciero(RAMI, 2026, 9, cliente)).ok).toBe(false);
+    expect((await obtenerHistorialFinanciero(RAMI, 2, cliente, new Date(2026, 8, 23))).ok).toBe(false);
+  });
+
+  it("el historial incluye lo gastado por mes", async () => {
+    const { cliente } = crearClienteFalso({
+      finanzas_gastos: [
+        { id: "g1", admin_id: RAMI, categoria: "alquiler", nota: null, monto: 150000, fecha: "2026-09-05", created_at: "1" },
+        { id: "g3", admin_id: RAMI, categoria: "alquiler", nota: null, monto: 100000, fecha: "2026-08-05", created_at: "3" },
+        { id: "g4", admin_id: PABLO, categoria: "otros", nota: "x", monto: 999999, fecha: "2026-09-10", created_at: "4" },
+      ],
+    });
+    const historial = await obtenerHistorialFinanciero(RAMI, 2, cliente, new Date(2026, 8, 23));
+    if (!historial.ok) throw new Error(historial.error);
+    expect(historial.data.map((p) => [p.mes, p.gastadoTotal])).toEqual([
+      ["Ago", 100000],
+      ["Sep", 150000],
+    ]);
   });
 });
