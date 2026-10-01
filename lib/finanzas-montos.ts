@@ -12,3 +12,13 @@ export function esMontoAtipico(monto: number | null, referencia: number | null):
   if (monto === null || referencia === null || referencia <= 0 || monto <= 0) return false;
   return monto >= referencia * 2 || monto <= referencia / 2;
 }
+
+/**
+ * Qué parte de lo cobrado se fue en gastos, en porcentaje entero. Sin cobrado
+ * no hay contra qué comparar (null): la pantalla lo dice con palabras. Puede
+ * pasar de 100 cuando se gastó más de lo cobrado.
+ */
+export function porcentajeGastado(cobrado: number, gastado: number): number | null {
+  if (cobrado <= 0) return null;
+  return Math.round((gastado / cobrado) * 100);
+}

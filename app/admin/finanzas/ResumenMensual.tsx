@@ -2,50 +2,119 @@ import { TrendingUp } from "lucide-react";
 import type { PuntoFinanciero, ResumenFinanciero } from "@/lib/finanzas";
 import { MESES } from "@/lib/fecha";
 import { etiquetaCategoriaGasto } from "@/lib/finanzas-gastos";
-import { formatearPesos } from "@/lib/formato";
-import { NavegacionMes } from "./NavegacionMes";
+import { porcentajeGastado } from "@/lib/finanzas-montos";
+import { formatearPesos, formatearPesosCorto } from "@/lib/formato";
 
-function Tarjeta({
-  etiqueta,
-  valor,
-  detalle,
-  negativo = false,
-}: {
-  etiqueta: string;
-  valor: string;
-  detalle?: string;
-  /** El valor es una pérdida: va en rojo. */
-  negativo?: boolean;
-}) {
+function Tarjeta({ etiqueta, valor, detalle }: { etiqueta: string; valor: string; detalle?: string }) {
   return (
     <div className="flex flex-col gap-1 rounded-lg bg-surface p-4">
       <span className="text-xs font-bold uppercase tracking-wide text-muted">{etiqueta}</span>
-      <span className={`font-display text-2xl ${negativo ? "text-danger" : "text-ink"}`}>{valor}</span>
+      <span className="font-display text-2xl tabular-nums text-ink">{valor}</span>
       {detalle && <span className="text-xs text-muted">{detalle}</span>}
     </div>
   );
 }
 
-function Grupo({
-  titulo,
-  descripcion,
-  children,
-  tres = false,
-}: {
-  titulo: string;
-  descripcion: string;
-  children: React.ReactNode;
-  /** Tres tarjetas en vez de cuatro en pantallas anchas. */
-  tres?: boolean;
-}) {
+function Seccion({ titulo, descripcion, children }: { titulo: string; descripcion?: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
         <h2 className="text-lg font-bold text-ink">{titulo}</h2>
-        <p className="text-xs text-muted">{descripcion}</p>
+        {descripcion && <p className="text-xs text-muted">{descripcion}</p>}
       </div>
-      <div className={`grid grid-cols-2 gap-3 ${tres ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>{children}</div>
+      {children}
     </section>
+  );
+}
+
+/**
+ * La cuenta del mes, lo primero que se lee: cobrado − gastado = lo que queda.
+ * "Queda" es la cifra grande; si el mes va en rojo, también el color lo dice.
+ * Debajo, qué parte de lo cobrado se fue en gastos.
+ */
+function Balance({ resumen, nombreMes }: { resumen: ResumenFinanciero; nombreMes: string }) {
+  const negativo = resumen.gananciaNeta < 0;
+  const porcentaje = porcentajeGastado(resumen.cobradoTotal, resumen.gastadoTotal);
+  const sinMovimientos = resumen.cobradoTotal === 0 && resumen.gastadoTotal === 0;
+
+  const frase = sinMovimientos
+    ? "Todavía no hay movimientos este mes."
+    : porcentaje === null
+      ? "Se gastó sin haber cobrado nada este mes."
+      : porcentaje > 100
+        ? `Se gastó el ${porcentaje}% de lo cobrado: el mes va en rojo.`
+        : `Se gastó el ${porcentaje}% de lo cobrado.`;
+
+  return (
+    <section
+      aria-labelledby="titulo-balance"
+      // Brillo de marca desde la esquina, el mismo recurso que las tarjetas del lado del alumno.
+      className="flex flex-col gap-5 rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_0%_0%,rgb(201_23_37_/_20%),transparent_55%)] p-5 sm:p-6"
+    >
+      <h2 id="titulo-balance" className="text-lg font-bold text-ink">
+        Cuánto queda en {nombreMes}
+      </h2>
+
+      <dl className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-6">
+        <Cifra etiqueta="Cobrado" valor={formatearPesos(resumen.cobradoTotal)} />
+        <span aria-hidden="true" className="hidden pb-1 font-display text-4xl leading-none text-muted sm:block">
+          −
+        </span>
+        <Cifra etiqueta="Gastado" valor={formatearPesos(resumen.gastadoTotal)} />
+        <span aria-hidden="true" className="hidden pb-1 font-display text-4xl leading-none text-muted sm:block">
+          =
+        </span>
+        <Cifra etiqueta="Queda" valor={formatearPesos(resumen.gananciaNeta)} total negativo={negativo} />
+      </dl>
+
+      <div className="flex flex-col gap-2">
+        {porcentaje !== null && (
+          <div role="img" aria-label={frase} className="h-2 w-full overflow-hidden rounded-full bg-surface-high">
+            <div
+              className={`chart-progress-enter h-full rounded-full ${porcentaje > 100 ? "bg-danger" : "bg-blue"}`}
+              style={{ width: `${Math.min(porcentaje, 100)}%` }}
+            />
+          </div>
+        )}
+        <p className="text-xs text-muted">{frase}</p>
+      </div>
+    </section>
+  );
+}
+
+/** Una cifra de la cuenta: en celular una fila (rótulo a la izquierda, monto a la derecha); desde `sm`, una columna. */
+function Cifra({
+  etiqueta,
+  valor,
+  total = false,
+  negativo = false,
+}: {
+  etiqueta: string;
+  valor: string;
+  total?: boolean;
+  negativo?: boolean;
+}) {
+  return (
+    <div
+      className={`flex items-baseline justify-between gap-3 sm:flex-col sm:items-start sm:justify-start sm:gap-1.5 ${
+        total ? "border-t border-surface-high pt-3 sm:border-0 sm:pt-0" : ""
+      }`}
+    >
+      <dt
+        className={`text-xs font-bold uppercase tracking-wide ${
+          total ? (negativo ? "text-danger" : "text-blue-light") : "text-muted"
+        }`}
+      >
+        {etiqueta}
+      </dt>
+      <dd
+        className={`font-display leading-none tabular-nums ${
+          total ? "text-5xl" : "text-3xl"
+        } sm:text-5xl ${total ? (negativo ? "text-danger" : "text-blue-light") : "text-ink"}`}
+      >
+        {valor}
+      </dd>
+    </div>
   );
 }
 
@@ -64,17 +133,28 @@ function BarraTendencia({
   formatearValor: (n: number) => string;
 }) {
   const max = Math.max(1, ...puntos.map((p) => p.valor));
+  const ultimo = puntos.length - 1;
 
   return (
     <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+      <h3 className="flex items-center gap-2 text-base font-bold text-ink">
         <TrendingUp className="h-5 w-5 text-blue-light" />
         {titulo}
-      </h2>
-      <div className="flex items-end justify-between gap-2 sm:gap-3">
+      </h3>
+      <div className="flex items-end justify-between gap-1.5 sm:gap-2">
         {puntos.map((p, i) => (
-          <div key={`${p.mes}-${i}`} className="flex flex-1 flex-col items-center gap-1.5">
-            <span className="text-[0.65rem] font-bold text-body sm:text-xs">{formatearValor(p.valor)}</span>
+          <div
+            key={`${p.mes}-${i}`}
+            title={`${p.mes}: ${formatearValor(p.valor)}`}
+            className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
+          >
+            <span
+              className={`h-4 whitespace-nowrap text-[0.65rem] font-bold tabular-nums text-body ${
+                i === ultimo || (p.valor === max && p.valor > 0) ? "" : "lg:invisible"
+              }`}
+            >
+              {p.valor > 0 ? formatearValor(p.valor) : ""}
+            </span>
             <div className="flex h-24 w-full items-end">
               <div
                 className="chart-bar-enter w-full rounded-t-md bg-blue"
@@ -92,104 +172,73 @@ function BarraTendencia({
   );
 }
 
+type FilaDesglose = { clave: string; etiqueta: string; detalle?: string; valor: number; clase: string };
+
 /**
- * Reparto de lo cobrado en el mes por concepto: una barra apilada con un
- * segmento por concepto, usando variantes de opacidad del mismo azul del panel
- * (sin agregar colores nuevos a la paleta).
+ * Reparto de un total en partes: una barra apilada y el listado con montos. Se
+ * usa para lo cobrado (por concepto) y lo gastado (por categoría). Los tonos
+ * son variantes de opacidad del mismo rojo, sin colores nuevos; el listado es
+ * lo que las distingue.
  */
-function DesgloseDelMes({ resumen }: { resumen: ResumenFinanciero }) {
-  const conceptos = [
-    { etiqueta: "Cuotas", valor: resumen.cobradoCuotas, clase: "bg-blue" },
-    { etiqueta: "Antropometrías", valor: resumen.cobradoAntropometrias, clase: "bg-blue/70" },
-    { etiqueta: "Otros ingresos", valor: resumen.cobradoOtros, clase: "bg-blue/40" },
-  ];
-  const total = resumen.cobradoTotal;
+function Desglose({
+  titulo,
+  filas,
+  vacio,
+  pie,
+}: {
+  titulo: string;
+  filas: FilaDesglose[];
+  vacio: string;
+  pie?: React.ReactNode;
+}) {
+  const total = filas.reduce((acc, f) => acc + f.valor, 0);
 
   return (
     <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
-      <h2 className="text-lg font-bold text-ink">Cobrado por concepto</h2>
+      <h2 className="text-lg font-bold text-ink">{titulo}</h2>
       {total === 0 ? (
-        <p className="text-sm text-muted">Todavía no se cobró nada este mes.</p>
+        <p className="text-sm text-muted">{vacio}</p>
       ) : (
         <>
-          <div className="flex h-4 w-full overflow-hidden rounded-full bg-surface-high">
-            {conceptos.map((c, indice) => (
+          <div className="flex h-3 w-full overflow-hidden rounded-full bg-surface-high" aria-hidden="true">
+            {filas.map((f, indice) => (
               <div
-                key={c.etiqueta}
-                className={`chart-progress-enter h-full ${c.clase}`}
-                style={{ width: `${(c.valor / total) * 100}%`, animationDelay: `${indice * 55}ms` }}
+                key={f.clave}
+                className={`chart-progress-enter h-full ${f.clase}`}
+                style={{ width: `${(f.valor / total) * 100}%`, animationDelay: `${indice * 55}ms` }}
               />
             ))}
           </div>
           <ul className="flex flex-col gap-2">
-            {conceptos.map((c) => (
-              <li key={c.etiqueta} className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex items-center gap-2 text-body">
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${c.clase}`} />
-                  {c.etiqueta}
+            {filas.map((f) => (
+              <li key={f.clave} className="flex items-center justify-between gap-3 text-sm">
+                <span className="flex min-w-0 items-center gap-2 text-body">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${f.clase}`} />
+                  <span className="truncate">{f.etiqueta}</span>
+                  {f.detalle && <span className="shrink-0 text-xs text-muted">{f.detalle}</span>}
                 </span>
-                <span className="font-bold text-ink">{formatearPesos(c.valor)}</span>
+                <span className="font-bold tabular-nums text-ink">{formatearPesos(f.valor)}</span>
               </li>
             ))}
           </ul>
+          {pie && <p className="border-t border-surface-high pt-3 text-xs text-muted">{pie}</p>}
         </>
       )}
     </section>
   );
 }
 
-/**
- * Reparto de lo gastado en el mes por categoría: barra apilada con variantes de
- * opacidad del mismo azul (sin colores nuevos), de la categoría con más gasto a
- * la que menos; el listado con montos es lo que las distingue.
- */
-const TONOS_GASTO = ["bg-blue", "bg-blue/80", "bg-blue/65", "bg-blue/50", "bg-blue/40", "bg-blue/30", "bg-blue/20"];
-
-function DesgloseGastos({ resumen }: { resumen: ResumenFinanciero }) {
-  const total = resumen.gastadoTotal;
-
-  return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
-      <h2 className="text-lg font-bold text-ink">Gastado por categoría</h2>
-      {total === 0 ? (
-        <p className="text-sm text-muted">Todavía no registraste gastos este mes.</p>
-      ) : (
-        <>
-          <div className="flex h-4 w-full overflow-hidden rounded-full bg-surface-high">
-            {resumen.gastosPorCategoria.map((c, indice) => (
-              <div
-                key={c.categoria}
-                className={`chart-progress-enter h-full ${TONOS_GASTO[indice % TONOS_GASTO.length]}`}
-                style={{ width: `${(c.monto / total) * 100}%`, animationDelay: `${indice * 55}ms` }}
-              />
-            ))}
-          </div>
-          <ul className="flex flex-col gap-2">
-            {resumen.gastosPorCategoria.map((c, indice) => (
-              <li key={c.categoria} className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex items-center gap-2 text-body">
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${TONOS_GASTO[indice % TONOS_GASTO.length]}`} />
-                  {etiquetaCategoriaGasto(c.categoria)}
-                </span>
-                <span className="font-bold text-ink">{formatearPesos(c.monto)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
-  );
-}
+const TONOS = ["bg-blue", "bg-blue/80", "bg-blue/65", "bg-blue/50", "bg-blue/40", "bg-blue/30", "bg-blue/20"];
 
 /** Cuántas de las cuotas de los períodos que arrancan este mes ya se cobraron. */
 function ProgresoCuotas({ resumen }: { resumen: ResumenFinanciero }) {
   const porcentaje = resumen.cuotasDelMes === 0 ? 0 : (resumen.cuotasPagadas / resumen.cuotasDelMes) * 100;
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg bg-surface p-5">
+    <div className="flex flex-col gap-3 rounded-lg bg-surface p-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-ink">Cuotas del mes cobradas</h2>
-        <span className="font-display text-xl text-ink">
+        <h3 className="text-base font-bold text-ink">Cuotas del mes cobradas</h3>
+        <span className="font-display text-xl tabular-nums text-ink">
           {resumen.cuotasPagadas} / {resumen.cuotasDelMes}
         </span>
       </div>
@@ -203,104 +252,105 @@ function ProgresoCuotas({ resumen }: { resumen: ResumenFinanciero }) {
             ? "Todas las cuotas del mes están cobradas."
             : `${resumen.cuotasPendientes} ${resumen.cuotasPendientes === 1 ? "cuota pendiente" : "cuotas pendientes"}${
                 resumen.cuotasSinMonto > 0 ? ` (${resumen.cuotasSinMonto} sin monto cargado)` : ""
-              }.`}
+              }.`}{" "}
+        Hoy tenés <strong className="text-body">{resumen.alumnosActivos}</strong>{" "}
+        {resumen.alumnosActivos === 1 ? "alumno activo" : "alumnos activos"} a tu cargo.
       </p>
-    </section>
+    </div>
   );
 }
 
 export function ResumenMensual({ resumen, historial }: { resumen: ResumenFinanciero; historial: PuntoFinanciero[] }) {
   const nombreMes = MESES[resumen.mes - 1].toLowerCase();
 
+  const cobrado: FilaDesglose[] = [
+    { clave: "cuotas", etiqueta: "Cuotas", valor: resumen.cobradoCuotas, clase: "bg-blue" },
+    {
+      clave: "antropometrias",
+      etiqueta: "Antropometrías",
+      detalle: resumen.antropometriasRealizadas > 0 ? `${resumen.antropometriasRealizadas} realizadas` : undefined,
+      valor: resumen.cobradoAntropometrias,
+      clase: "bg-blue/70",
+    },
+    { clave: "otros", etiqueta: "Otros ingresos", valor: resumen.cobradoOtros, clase: "bg-blue/40" },
+  ];
+  const gastado: FilaDesglose[] = resumen.gastosPorCategoria.map((c, indice) => ({
+    clave: c.categoria,
+    etiqueta: etiquetaCategoriaGasto(c.categoria),
+    valor: c.monto,
+    clase: TONOS[indice % TONOS.length],
+  }));
+
   return (
     <div className="flex flex-col gap-8">
-      <NavegacionMes ruta="/admin/finanzas" anio={resumen.anio} mes={resumen.mes} />
+      <Balance resumen={resumen} nombreMes={nombreMes} />
 
-      <Grupo
-        titulo={`Cobrado en ${nombreMes}`}
-        descripcion="La plata que entró este mes: cuotas por la fecha en que se pagaron, más antropometrías y otros ingresos."
-      >
-        <Tarjeta etiqueta="Total cobrado" valor={formatearPesos(resumen.cobradoTotal)} />
-        <Tarjeta etiqueta="Cuotas" valor={formatearPesos(resumen.cobradoCuotas)} />
-        <Tarjeta
-          etiqueta="Antropometrías"
-          valor={formatearPesos(resumen.cobradoAntropometrias)}
-          detalle={`${resumen.antropometriasRealizadas} realizadas`}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Desglose
+          titulo="De dónde entró la plata"
+          filas={cobrado}
+          vacio="Todavía no se cobró nada este mes."
+          pie="Las cuotas cuentan por la fecha en que se pagaron, más antropometrías y otros ingresos."
         />
-        <Tarjeta etiqueta="Otros ingresos" valor={formatearPesos(resumen.cobradoOtros)} />
-      </Grupo>
-
-      <Grupo
-        titulo={`Gastos y ganancia de ${nombreMes}`}
-        descripcion="Lo cobrado menos lo gastado en el mes, cada gasto por su fecha. Si se gastó más de lo cobrado, la ganancia queda en rojo."
-        tres
-      >
-        <Tarjeta etiqueta="Total gastado" valor={formatearPesos(resumen.gastadoTotal)} />
-        <Tarjeta
-          etiqueta="Ganancia neta"
-          valor={formatearPesos(resumen.gananciaNeta)}
-          negativo={resumen.gananciaNeta < 0}
-          detalle={`${formatearPesos(resumen.cobradoTotal)} cobrado`}
+        <Desglose
+          titulo="En qué se fue"
+          filas={gastado}
+          vacio="Todavía no registraste gastos este mes."
+          pie={
+            resumen.mayorGasto && (
+              <>
+                Mayor gasto: <strong className="text-body">{formatearPesos(resumen.mayorGasto.monto)}</strong> ·{" "}
+                {etiquetaCategoriaGasto(resumen.mayorGasto.categoria)}
+              </>
+            )
+          }
         />
-        <Tarjeta
-          etiqueta="Mayor gasto"
-          valor={resumen.mayorGasto ? formatearPesos(resumen.mayorGasto.monto) : "—"}
-          detalle={resumen.mayorGasto ? etiquetaCategoriaGasto(resumen.mayorGasto.categoria) : "Sin gastos este mes"}
-        />
-      </Grupo>
+      </div>
 
-      <DesgloseGastos resumen={resumen} />
-
-      <Grupo
+      <Seccion
         titulo={`Cuotas de períodos que arrancan en ${nombreMes}`}
         descripcion="Una cuota por período, dure lo que dure. Se cuentan por el inicio del período, se hayan cobrado cuando se hayan cobrado."
       >
-        <Tarjeta etiqueta="Cuotas del mes" valor={String(resumen.cuotasDelMes)} />
-        <Tarjeta etiqueta="Pagadas" valor={String(resumen.cuotasPagadas)} />
-        <Tarjeta
-          etiqueta="Pendientes"
-          valor={String(resumen.cuotasPendientes)}
-          detalle={resumen.montoPendienteDelMes > 0 ? `${formatearPesos(resumen.montoPendienteDelMes)} por cobrar` : undefined}
-        />
-        <Tarjeta
-          etiqueta="De meses anteriores"
-          valor={String(resumen.pendientesAnteriores)}
-          detalle={
-            resumen.pendientesAnteriores > 0
-              ? `${formatearPesos(resumen.montoPendientesAnteriores)} sin cobrar`
-              : "Sin deudas anteriores"
-          }
-        />
-      </Grupo>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Tarjeta etiqueta="Cuotas del mes" valor={String(resumen.cuotasDelMes)} />
+          <Tarjeta etiqueta="Pagadas" valor={String(resumen.cuotasPagadas)} />
+          <Tarjeta
+            etiqueta="Pendientes"
+            valor={String(resumen.cuotasPendientes)}
+            detalle={resumen.montoPendienteDelMes > 0 ? `${formatearPesos(resumen.montoPendienteDelMes)} por cobrar` : undefined}
+          />
+          <Tarjeta
+            etiqueta="De meses anteriores"
+            valor={String(resumen.pendientesAnteriores)}
+            detalle={
+              resumen.pendientesAnteriores > 0
+                ? `${formatearPesos(resumen.montoPendientesAnteriores)} sin cobrar`
+                : "Sin deudas anteriores"
+            }
+          />
+        </div>
         <ProgresoCuotas resumen={resumen} />
-        <DesgloseDelMes resumen={resumen} />
-      </div>
+      </Seccion>
 
-      <p className="text-sm text-muted">
-        Hoy tenés <strong className="text-ink">{resumen.alumnosActivos}</strong>{" "}
-        {resumen.alumnosActivos === 1 ? "alumno activo" : "alumnos activos"} a tu cargo.
-      </p>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <BarraTendencia
-          titulo="Cobrado por mes"
-          puntos={historial.map((p) => ({ mes: p.mes, valor: p.cobradoTotal }))}
-          formatearValor={(n) => formatearPesos(n)}
-        />
-        <BarraTendencia
-          titulo="Gastado por mes"
-          puntos={historial.map((p) => ({ mes: p.mes, valor: p.gastadoTotal }))}
-          formatearValor={(n) => formatearPesos(n)}
-        />
-        <BarraTendencia
-          titulo="Antropometrías realizadas por mes"
-          puntos={historial.map((p) => ({ mes: p.mes, valor: p.antropometriasRealizadas }))}
-          formatearValor={(n) => String(n)}
-        />
-      </div>
-
+      <Seccion titulo="Los últimos seis meses">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <BarraTendencia
+            titulo="Cobrado"
+            puntos={historial.map((p) => ({ mes: p.mes, valor: p.cobradoTotal }))}
+            formatearValor={formatearPesosCorto}
+          />
+          <BarraTendencia
+            titulo="Gastado"
+            puntos={historial.map((p) => ({ mes: p.mes, valor: p.gastadoTotal }))}
+            formatearValor={formatearPesosCorto}
+          />
+          <BarraTendencia
+            titulo="Antropometrías"
+            puntos={historial.map((p) => ({ mes: p.mes, valor: p.antropometriasRealizadas }))}
+            formatearValor={(n) => String(n)}
+          />
+        </div>
+      </Seccion>
     </div>
   );
 }

@@ -17,7 +17,7 @@ import {
 type Confirmar = ReturnType<typeof useConfirm>["confirm"];
 
 const claseInput =
-  "hover-field rounded-md bg-surface-high px-2 py-1 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:opacity-50";
+  "hover-field rounded-md bg-surface-high px-2 py-1 text-sm tabular-nums text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:opacity-50";
 
 /** "" → null; entero ≥ 0 → número; cualquier otra cosa → undefined (inválido). */
 function leerMonto(texto: string): number | null | undefined {
@@ -152,13 +152,14 @@ function FilaDeCuota({ cuota, confirm, mostrarPeriodo }: { cuota: FilaCuota; con
             disabled={pending}
             aria-pressed={pagada}
             aria-label={`Cuota de ${cuota.alumnoNombre}: ${pagada ? "pagada, marcar como pendiente" : "pendiente, marcar como pagada"}`}
-            className={`flex min-w-[6.5rem] items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors disabled:opacity-50 ${
+            // Lo pendiente pide una acción (borde coral); lo pagado ya está resuelto y descansa (superficie alta).
+            className={`flex min-w-[6.5rem] items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light disabled:opacity-50 ${
               pagada
-                ? "bg-blue text-ink"
-                : "border border-surface-high text-muted hover:border-blue-light hover:text-blue-light"
+                ? "bg-surface-high text-ink hover:bg-surface-high/70"
+                : "border border-blue-light/60 text-blue-light hover:bg-blue/10"
             }`}
           >
-            {pending && <Loader2 className="h-3 w-3 animate-spin" />}
+            {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : pagada && <Check className="h-3 w-3 text-blue-light" />}
             {pagada ? "Pagada" : "Pendiente"}
           </button>
         </div>

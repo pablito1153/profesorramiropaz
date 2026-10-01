@@ -78,7 +78,7 @@ export function esFechaISO(texto: string): boolean {
 // Reglas puras
 // ---------------------------------------------------------------------------
 
-export { esMontoAtipico } from "./finanzas-montos";
+export { esMontoAtipico, porcentajeGastado } from "./finanzas-montos";
 export { CATEGORIAS_GASTO, esCategoriaGasto, etiquetaCategoriaGasto, type CategoriaGasto } from "./finanzas-gastos";
 
 /**

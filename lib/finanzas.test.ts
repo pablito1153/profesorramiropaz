@@ -21,6 +21,7 @@ import {
   obtenerResumenFinanciero,
   ordenarCuotas,
   parsearMontoCuota,
+  porcentajeGastado,
   rangoMes,
   registrarGasto,
   sincronizarCuotaConPeriodo,
@@ -937,5 +938,21 @@ describe("gastos", () => {
       ["Ago", 100000],
       ["Sep", 150000],
     ]);
+  });
+});
+
+describe("porcentajeGastado", () => {
+  it("la parte de lo cobrado que se fue en gastos, redondeada", () => {
+    expect(porcentajeGastado(505000, 325500)).toBe(64);
+    expect(porcentajeGastado(100000, 0)).toBe(0);
+  });
+
+  it("puede pasar de 100 cuando se gastó más de lo cobrado", () => {
+    expect(porcentajeGastado(100000, 150000)).toBe(150);
+  });
+
+  it("sin cobrado no hay porcentaje", () => {
+    expect(porcentajeGastado(0, 50000)).toBeNull();
+    expect(porcentajeGastado(0, 0)).toBeNull();
   });
 });

@@ -1,15 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAdminActual } from "@/lib/admin-auth";
-import { EncabezadoAdmin } from "@/components/admin/EncabezadoAdmin";
-import { PestanasFinanzas } from "../PestanasFinanzas";
 import { RegistrarGastoForm } from "./RegistrarGastoForm";
 import { RegistrarIngresoForm } from "./RegistrarIngresoForm";
 
 /** Ingreso | Gasto: dos links (la elección vive en la URL), mismo estilo que las pestañas. */
 function SelectorTipo({ esGasto }: { esGasto: boolean }) {
   const clase = (activo: boolean) =>
-    `flex-1 rounded-full px-4 py-2 text-center text-sm font-bold transition-colors ${
+    `flex-1 rounded-full px-4 py-2 text-center text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
       activo ? "bg-blue/15 text-blue-light" : "text-muted hover:text-blue-light"
     }`;
   return (
@@ -32,13 +30,9 @@ export default async function AdminFinanzasRegistrarPage({ searchParams }: { sea
   const esGasto = tipo === "gasto";
 
   return (
-    <main className="mx-auto w-full max-w-lg flex-1 px-4 py-8 sm:py-12">
-      <div className="flex flex-col gap-6">
-        <EncabezadoAdmin eyebrow="Finanzas" titulo={esGasto ? "Registrar gasto" : "Registrar ingreso"} />
-        <PestanasFinanzas activa="registrar" />
-        <SelectorTipo esGasto={esGasto} />
-        {esGasto ? <RegistrarGastoForm /> : <RegistrarIngresoForm />}
-      </div>
-    </main>
+    <div className="flex max-w-lg flex-col gap-4">
+      <SelectorTipo esGasto={esGasto} />
+      {esGasto ? <RegistrarGastoForm /> : <RegistrarIngresoForm />}
+    </div>
   );
 }

@@ -9,7 +9,7 @@
  * `VERSION_NOVEDADES` tiene que ser la mayor de esta (lo controla el test).
  * Las chicas (2.01, 2.02) no la vuelven a mostrar.
  */
-export const VERSION_APP = "2.05";
+export const VERSION_APP = "2.06";
 
 /** "2.07" → "2.0", "3.0" → "3.0". */
 export function versionMayor(version: string): string {
