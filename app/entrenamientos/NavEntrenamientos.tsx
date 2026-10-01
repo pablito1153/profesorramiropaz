@@ -21,6 +21,7 @@ import {
 import { logout } from "@/app/login/actions";
 import { glassButtonVariants } from "@/components/ui/glass-button";
 import { PresentacionNovedades, type FinNovedades } from "@/components/novedades/PresentacionNovedades";
+import { abrirNovedadesSola, registrarNovedadesVistas } from "@/components/novedades/vistas-en-pestana";
 import { EASE_DRAWER, EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { marcarMensajeVistoAction, marcarNovedadesVistasAction } from "./actions";
 
@@ -209,7 +210,8 @@ export function NavEntrenamientos({
   // el alumno sigue en la página, así que este flag evita volver a escribir
   // (y a reabrirla sola) después de haberla cerrado.
   const [novedadesMarcadas, setNovedadesMarcadas] = useState(false);
-  const novedadesPendientes = novedadesSinVer && !novedadesMarcadas;
+  // También lo visto en el otro menú de esta pestaña: el layout puede venir de la caché con el valor viejo.
+  const novedadesPendientes = abrirNovedadesSola(novedadesSinVer) && !novedadesMarcadas;
   // La nota del profe espera a que se cierren las novedades: nunca se abren las dos solas a la vez.
   if (mensajeSinVer && pathname === RUTA_DASHBOARD && !yaSeAutoAbrio && !novedadesPendientes) {
     setYaSeAutoAbrio(true);
@@ -232,6 +234,7 @@ export function NavEntrenamientos({
   async function terminarNovedades(fin: FinNovedades) {
     if (novedadesPendientes) {
       setNovedadesMarcadas(true);
+      registrarNovedadesVistas();
       await marcarNovedadesVistasAction().catch(() => ({ ok: false }));
     }
     setModal(null);
