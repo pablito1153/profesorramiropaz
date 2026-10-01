@@ -7,6 +7,7 @@ import {
   ClipboardList,
   IdCard,
   KeyRound,
+  LifeBuoy,
   LogOut,
   MessageSquare,
   ShieldCheck,
@@ -23,6 +24,8 @@ import { resumenPlan } from "@/lib/resumen-plan";
 import { createClient } from "@/lib/supabase/server";
 import { CambiarPassword } from "../CambiarPassword";
 import { CuestionarioForm } from "../cuestionario/CuestionarioForm";
+import { RUTA_PERFIL, normalizarPantalla } from "@/lib/mensajes-alumnos";
+import { FormularioMensaje } from "./FormularioMensaje";
 
 export const metadata: Metadata = {
   title: "Perfil",
@@ -35,7 +38,11 @@ export const metadata: Metadata = {
  * sesión. El cuestionario sigue teniendo su propia página para el primer
  * ingreso; acá se edita dentro de un desplegable y al guardar vuelve acá.
  */
-export default async function PerfilPage({ searchParams }: { searchParams: Promise<{ guardado?: string }> }) {
+export default async function PerfilPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ guardado?: string; desde?: string }>;
+}) {
   const supabase = await createClient();
   if (!supabase) redirect("/");
 
@@ -55,7 +62,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
   if (!alumno) redirect("/");
   if (!alumno.activo) redirect("/entrenamientos");
 
-  const [perfil, { data: filaPerfil }, { guardado }] = await Promise.all([
+  const [perfil, { data: filaPerfil }, { guardado, desde }] = await Promise.all([
     getPerfilAlumno(user.id),
     supabase.from("alumno_perfiles").select("updated_at").eq("alumno_id", user.id).maybeSingle(),
     searchParams,
@@ -130,6 +137,13 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
         <BotonNovedades />
       </Seccion>
 
+      <Seccion id="ayuda" icono={LifeBuoy} eyebrow="Ayuda" titulo="Sugerencias y errores">
+        <p className="text-sm text-body">
+          Contanos qué mejorarías de la app o qué no te está funcionando. Le llega directo al profe.
+        </p>
+        <FormularioMensaje pantalla={normalizarPantalla(desde) ?? RUTA_PERFIL} />
+      </Seccion>
+
       <Seccion icono={KeyRound} eyebrow="Acceso" titulo="Contraseña">
         <p className="text-sm text-body">Elegí una contraseña nueva para entrar a la app.</p>
         <div className="flex">
@@ -178,12 +192,14 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
  * título. En rojo, salvo Privacidad, que va en el celeste de las fotos.
  */
 function Seccion({
+  id,
   icono: Icono,
   eyebrow,
   titulo,
   celeste = false,
   children,
 }: {
+  id?: string;
   icono: LucideIcon;
   eyebrow: string;
   titulo: string;
@@ -191,7 +207,10 @@ function Seccion({
   children: React.ReactNode;
 }) {
   return (
-    <section className="inicio-entrar flex flex-col gap-4 rounded-lg border border-surface-high bg-surface p-5">
+    <section
+      id={id}
+      className="inicio-entrar flex scroll-mt-4 flex-col gap-4 rounded-lg border border-surface-high bg-surface p-5"
+    >
       <div className="flex items-center gap-3">
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${
