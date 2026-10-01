@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 import { BackButton } from "@/components/BackButton";
 import { DotBackground } from "@/components/DotBackground";
+import { LinkReportar } from "@/components/LinkReportar";
 import { PageTransitionLoader } from "@/components/PageTransitionLoader";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { anioActual } from "@/lib/fecha";
@@ -94,7 +95,7 @@ export default function RootLayout({
               © {anioActual()} Ramiro Paz. Todos los derechos reservados.
               <span className="whitespace-nowrap text-muted/70"> · Versión {VERSION_APP}</span>
             </p>
-            <nav className="flex items-center gap-4 sm:justify-self-center">
+            <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-self-center">
               <Link
                 href="/terminos"
                 className="underline underline-offset-2 transition-colors hover:text-blue-light"
@@ -107,6 +108,7 @@ export default function RootLayout({
               >
                 Políticas de privacidad
               </Link>
+              <LinkReportar />
             </nav>
             <p className="sm:justify-self-end">
               Desarrollado por{" "}
