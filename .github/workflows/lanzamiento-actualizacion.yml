@@ -2,15 +2,17 @@
 # 1 de octubre de 2026 a la mañana, sin nadie conectado. Vercel despliega solo
 # al recibir el push a `main`.
 #
-# - Avance directo (fast-forward): `main` pasa a apuntar al mismo commit que
-#   `nutricion`. No crea commits nuevos; si `main` tuviera algo que no está en
-#   `nutricion`, frena con error en vez de mezclar.
+# - `main` avanza hasta `nutricion` y encima se suma un commit vacío
+#   "Lanzamiento de la actualización". Vercel no construye un push que sólo
+#   mueve una rama a commits que ya desplegó; el commit nuevo lo garantiza.
+#   Si `main` tuviera algo que no está en `nutricion`, frena con error en vez
+#   de mezclar.
 # - Las tareas programadas de GitHub suelen arrancar con 5-20 minutos de
 #   demora: por eso está a las 07:40 de Argentina. Si a las 8 todavía no corrió,
 #   se puede lanzar a mano desde Actions → este workflow → "Run workflow".
-# - Al subir este archivo corre una prueba: empuja `nutricion` a la rama
-#   descartable `prueba-lanzamiento` para confirmar que el workflow tiene
-#   permiso de escritura. No toca `main`.
+# - Al subir este archivo corre una prueba: hace lo mismo pero sobre la rama
+#   descartable `prueba-lanzamiento`. Si Vercel arma un deploy de vista previa
+#   de esa rama, el lanzamiento real también va a desplegar. No toca `main`.
 # - Después del lanzamiento este archivo se puede borrar.
 
 name: Lanzamiento de la actualización
@@ -52,9 +54,17 @@ jobs:
           echo "Commits a publicar: $(git rev-list --count origin/main..origin/nutricion)"
           echo "Último commit: $(git log -1 --format='%h %s' origin/nutricion)"
 
-      - name: Prueba de permisos (sólo al subir este archivo)
+      - name: Preparar el commit del lanzamiento
+        if: steps.ramas.outputs.publicado != '1'
+        run: |
+          git config user.name "pablito1153"
+          git config user.email "105393481+pablito1153@users.noreply.github.com"
+          git checkout -B lanzamiento origin/nutricion
+          git commit --allow-empty -m "Lanzamiento de la actualización"
+
+      - name: Prueba (sólo al subir este archivo)
         if: github.event_name == 'push' && steps.ramas.outputs.publicado != '1'
-        run: git push --force origin origin/nutricion:refs/heads/prueba-lanzamiento
+        run: git push --force origin lanzamiento:refs/heads/prueba-lanzamiento
 
       - name: Publicar en producción
         if: github.event_name != 'push' && steps.ramas.outputs.publicado != '1'
@@ -63,5 +73,5 @@ jobs:
             echo "Fuera de 2026: no se publica."
             exit 0
           fi
-          git push origin origin/nutricion:refs/heads/main
-          echo "Publicado: main ahora es $(git rev-parse --short origin/nutricion)"
+          git push origin lanzamiento:refs/heads/main
+          echo "Publicado: main ahora es $(git rev-parse --short lanzamiento)"
