@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Loader2, UserCheck, UserX } from "lucide-react";
+import { Reorder, useDragControls, type DragControls } from "framer-motion";
+import { ArrowDown, ArrowUp, GripVertical, Loader2, Pin, PinOff, UserCheck, UserX } from "lucide-react";
 import { fechaCorta, diasDesde } from "@/lib/fecha";
 import { ESTADO_INFO, type Alumno, type ColumnaOrden, type Orden } from "./tipos";
 
@@ -15,6 +16,180 @@ const COLUMNAS: { valor: ColumnaOrden; label: string; clase: string }[] = [
   { valor: "actividad", label: "Última actividad", clase: "justify-self-start" },
 ];
 
+const GRILLA = "lg:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem_4.5rem]";
+const CLASE_FILA = `relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-md bg-surface-high p-4 transition-colors hover:bg-surface-high/70 ${GRILLA}`;
+
+type AccionesFila = {
+  onCambiarEstado: (id: string, activo: boolean) => Promise<void>;
+  onFijar: (id: string, fijado: boolean) => void;
+};
+
+/**
+ * El contenido de una fila, igual para fijados y no fijados: lo único que
+ * cambia es el envoltorio (un `<li>` común o uno que se arrastra) y la manija.
+ */
+function ContenidoFila({
+  alumno,
+  ultimaActividad,
+  fijado,
+  arrastre,
+  onCambiarEstado,
+  onFijar,
+}: AccionesFila & {
+  alumno: Alumno;
+  ultimaActividad: Record<string, string>;
+  fijado: boolean;
+  /** Sólo los fijados se arrastran, y sólo desde la manija: el resto de la fila es el link a la ficha. */
+  arrastre?: DragControls;
+}) {
+  const [confirmando, setConfirmando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const estado = ESTADO_INFO[alumno.estadoPeriodo];
+  const timestamp = ultimaActividad[alumno.id];
+  const dias = timestamp ? diasDesde(timestamp) : null;
+
+  async function cambiar() {
+    setGuardando(true);
+    await onCambiarEstado(alumno.id, !alumno.activo);
+    setGuardando(false);
+    setConfirmando(false);
+  }
+
+  return (
+    <>
+      <Link
+        href={`/admin/entrenamientos/alumnos/${alumno.id}`}
+        className="absolute inset-0 rounded-md focus-visible:ring-2 focus-visible:ring-blue-light focus-visible:outline-none"
+      >
+        <span className="sr-only">Ver la ficha de {alumno.nombre}</span>
+      </Link>
+
+      <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-2">
+        {arrastre && (
+          // z-10 para quedar por encima del link estirado; touch-none para que
+          // en el celular arrastrar no scrollee la página.
+          <button
+            type="button"
+            onPointerDown={(e) => arrastre.start(e)}
+            aria-label={`Arrastrar a ${alumno.nombre} para cambiarlo de lugar`}
+            className="relative z-10 -ml-2 cursor-grab touch-none rounded p-1 text-muted transition-colors hover:text-blue-light active:cursor-grabbing"
+          >
+            <GripVertical className="h-4 w-4" />
+          </button>
+        )}
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-bold text-ink">{alumno.nombre}</span>
+          <span className="truncate text-xs text-muted">{alumno.email}</span>
+        </span>
+      </span>
+
+      <span
+        className={`col-start-2 row-start-1 justify-self-end rounded-full px-2.5 py-1 text-center text-[0.65rem] font-bold uppercase tracking-wide lg:justify-self-start ${estado.className}`}
+      >
+        {estado.label}
+      </span>
+
+      {/* En mobile estas dos ocupan sólo la columna 1: la 2 la usan el
+          badge y los botones. */}
+      <span className="col-start-1 row-start-2 text-xs text-body lg:col-start-3 lg:row-start-1">
+        {alumno.periodoInicio && alumno.periodoFin ? (
+          <>
+            {fechaCorta(alumno.periodoInicio)} → {fechaCorta(alumno.periodoFin)}
+          </>
+        ) : (
+          <span className="text-muted">Sin período</span>
+        )}
+      </span>
+
+      <span
+        className={`col-start-1 row-start-3 text-xs lg:col-start-4 lg:row-start-1 ${
+          dias !== null && dias >= DIAS_PARA_ALERTAR ? "font-bold text-amber-500" : "text-body"
+        }`}
+      >
+        {dias === null ? (
+          <span className="text-muted">Nunca entrenó</span>
+        ) : dias === 0 ? (
+          "Hoy"
+        ) : dias === 1 ? (
+          "Ayer"
+        ) : (
+          `Hace ${dias} días`
+        )}
+      </span>
+
+      {/* z-10 para quedar por encima del link estirado. */}
+      <span className="relative z-10 col-start-2 row-start-2 flex items-center justify-self-end lg:col-start-5 lg:row-start-1">
+        {confirmando ? (
+          <span className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={cambiar}
+              disabled={guardando}
+              className="rounded-full bg-blue px-3 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-ink disabled:opacity-70"
+            >
+              {guardando ? <Loader2 className="h-3 w-3 animate-spin" /> : alumno.activo ? "Dar de baja" : "Reactivar"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmando(false)}
+              className="text-[0.65rem] font-bold uppercase tracking-wide text-muted hover:text-body"
+            >
+              No
+            </button>
+          </span>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => onFijar(alumno.id, !fijado)}
+              aria-pressed={fijado}
+              title={fijado ? `Desfijar a ${alumno.nombre}` : `Fijar a ${alumno.nombre} arriba`}
+              aria-label={fijado ? `Desfijar a ${alumno.nombre}` : `Fijar a ${alumno.nombre} arriba`}
+              className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-surface ${
+                fijado ? "text-blue-light hover:text-muted" : "text-muted hover:text-blue-light"
+              }`}
+            >
+              {fijado ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmando(true)}
+              title={alumno.activo ? `Dar de baja a ${alumno.nombre}` : `Reactivar a ${alumno.nombre}`}
+              aria-label={alumno.activo ? `Dar de baja a ${alumno.nombre}` : `Reactivar a ${alumno.nombre}`}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-blue-light"
+            >
+              {alumno.activo ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
+            </button>
+          </>
+        )}
+      </span>
+    </>
+  );
+}
+
+/** Un fijado: cada uno necesita sus propios controles de arrastre. */
+function FilaFijada({
+  alumno,
+  ultimaActividad,
+  onSoltar,
+  ...acciones
+}: AccionesFila & { alumno: Alumno; ultimaActividad: Record<string, string>; onSoltar: () => void }) {
+  const arrastre = useDragControls();
+  return (
+    <Reorder.Item
+      as="li"
+      value={alumno.id}
+      dragListener={false}
+      dragControls={arrastre}
+      onDragEnd={onSoltar}
+      whileDrag={{ scale: 1.01, zIndex: 20, boxShadow: "0 8px 24px rgb(0 0 0 / 0.35)" }}
+      className={`${CLASE_FILA} ring-1 ring-blue-light/25`}
+    >
+      <ContenidoFila alumno={alumno} ultimaActividad={ultimaActividad} fijado arrastre={arrastre} {...acciones} />
+    </Reorder.Item>
+  );
+}
+
 /**
  * La lista de alumnos: tabla en desktop, tarjetas apiladas abajo de `lg`.
  *
@@ -22,39 +197,52 @@ const COLUMNAS: { valor: ColumnaOrden; label: string; clase: string }[] = [
  * duplicar el markup para mobile y desktop obliga a arreglar todo dos veces.
  *
  * El link a la ficha se estira sobre toda la fila (`absolute inset-0`) en vez de
- * envolverla: el botón de baja tiene que quedar afuera del `<a>` porque un
+ * envolverla: los botones tienen que quedar afuera del `<a>` porque un
  * `<button>` no puede anidarse adentro de uno.
+ *
+ * Arriba van los fijados del admin, en el orden en que los dejó arrastrando;
+ * el orden por columna sólo ordena el resto.
  */
 export function TablaAlumnos({
-  alumnos,
+  fijados,
+  resto,
   ultimaActividad,
   orden,
   onOrdenar,
-  onCambiarEstado,
-}: {
-  alumnos: Alumno[];
+  onReordenar,
+  ...acciones
+}: AccionesFila & {
+  fijados: Alumno[];
+  resto: Alumno[];
   ultimaActividad: Record<string, string>;
   orden: Orden;
   onOrdenar: (columna: ColumnaOrden) => void;
-  onCambiarEstado: (id: string, activo: boolean) => Promise<void>;
+  /** Los ids de los fijados visibles en su orden nuevo, al soltar. */
+  onReordenar: (idsEnOrden: string[]) => void;
 }) {
-  const [confirmando, setConfirmando] = useState<string | null>(null);
-  const [guardando, setGuardando] = useState<string | null>(null);
-
-  async function cambiar(alumno: Alumno) {
-    setGuardando(alumno.id);
-    await onCambiarEstado(alumno.id, !alumno.activo);
-    setGuardando(null);
-    setConfirmando(null);
+  // Mientras se arrastra, el orden vive acá: framer lo va moviendo y recién al
+  // soltar se avisa para guardar. Si cambian los fijados (se fijó o desfijó
+  // uno, o llegó el orden guardado), se vuelve a tomar el que viene de arriba.
+  const idsFijados = fijados.map((a) => a.id);
+  const claveFijados = idsFijados.join(",");
+  const [ordenLocal, setOrdenLocal] = useState(idsFijados);
+  const [claveAnterior, setClaveAnterior] = useState(claveFijados);
+  if (claveAnterior !== claveFijados) {
+    setClaveAnterior(claveFijados);
+    setOrdenLocal(idsFijados);
   }
+  // El orden al que se llegó arrastrando, o null si el arrastre no movió nada.
+  const ordenArrastrado = useRef<string[] | null>(null);
 
-  if (alumnos.length === 0) {
+  const porId = new Map(fijados.map((a) => [a.id, a]));
+
+  if (fijados.length === 0 && resto.length === 0) {
     return <p className="p-4 text-sm text-muted">No hay alumnos que coincidan con esta búsqueda.</p>;
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="hidden gap-4 px-4 pb-1 lg:grid lg:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem_2.5rem]">
+      <div className={`hidden gap-4 px-4 pb-1 lg:grid ${GRILLA}`}>
         {COLUMNAS.map((col, i) => (
           <button
             key={col.valor}
@@ -74,104 +262,45 @@ export function TablaAlumnos({
         ))}
       </div>
 
+      {fijados.length > 0 && (
+        <>
+          <p className="flex items-center gap-1.5 px-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+            <Pin className="h-3 w-3 text-blue-light" />
+            Fijados{fijados.length > 1 && " · arrastrá para ordenarlos"}
+          </p>
+          <Reorder.Group as="ul" axis="y" values={ordenLocal} onReorder={(nuevo) => {
+              ordenArrastrado.current = nuevo;
+              setOrdenLocal(nuevo);
+            }} className="flex flex-col gap-2">
+            {ordenLocal.flatMap((id) => {
+              const alumno = porId.get(id);
+              return alumno
+                ? [
+                    <FilaFijada
+                      key={id}
+                      alumno={alumno}
+                      ultimaActividad={ultimaActividad}
+                      onSoltar={() => {
+                        const nuevo = ordenArrastrado.current;
+                        ordenArrastrado.current = null;
+                        if (nuevo && nuevo.join(",") !== claveFijados) onReordenar(nuevo);
+                      }}
+                      {...acciones}
+                    />,
+                  ]
+                : [];
+            })}
+          </Reorder.Group>
+          {resto.length > 0 && <div className="my-2 border-t border-surface-high" />}
+        </>
+      )}
+
       <ul className="flex flex-col gap-2">
-        {alumnos.map((alumno) => {
-          const estado = ESTADO_INFO[alumno.estadoPeriodo];
-          const timestamp = ultimaActividad[alumno.id];
-          const dias = timestamp ? diasDesde(timestamp) : null;
-
-          return (
-            <li
-              key={alumno.id}
-              className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-md bg-surface-high p-4 transition-colors hover:bg-surface-high/70 lg:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem_2.5rem]"
-            >
-              <Link
-                href={`/admin/entrenamientos/alumnos/${alumno.id}`}
-                className="absolute inset-0 rounded-md focus-visible:ring-2 focus-visible:ring-blue-light focus-visible:outline-none"
-              >
-                <span className="sr-only">Ver la ficha de {alumno.nombre}</span>
-              </Link>
-
-              <span className="col-start-1 row-start-1 flex min-w-0 flex-col">
-                <span className="truncate font-bold text-ink">{alumno.nombre}</span>
-                <span className="truncate text-xs text-muted">{alumno.email}</span>
-              </span>
-
-              <span
-                className={`col-start-2 row-start-1 justify-self-end rounded-full px-2.5 py-1 text-center text-[0.65rem] font-bold uppercase tracking-wide lg:justify-self-start ${estado.className}`}
-              >
-                {estado.label}
-              </span>
-
-              {/* En mobile estas dos ocupan sólo la columna 1: la 2 la usan el
-                  badge y el botón de baja. */}
-              <span className="col-start-1 row-start-2 text-xs text-body lg:col-start-3 lg:row-start-1">
-                {alumno.periodoInicio && alumno.periodoFin ? (
-                  <>
-                    {fechaCorta(alumno.periodoInicio)} → {fechaCorta(alumno.periodoFin)}
-                  </>
-                ) : (
-                  <span className="text-muted">Sin período</span>
-                )}
-              </span>
-
-              <span
-                className={`col-start-1 row-start-3 text-xs lg:col-start-4 lg:row-start-1 ${
-                  dias !== null && dias >= DIAS_PARA_ALERTAR ? "font-bold text-amber-500" : "text-body"
-                }`}
-              >
-                {dias === null ? (
-                  <span className="text-muted">Nunca entrenó</span>
-                ) : dias === 0 ? (
-                  "Hoy"
-                ) : dias === 1 ? (
-                  "Ayer"
-                ) : (
-                  `Hace ${dias} días`
-                )}
-              </span>
-
-              {/* z-10 para quedar por encima del link estirado. */}
-              <span className="relative z-10 col-start-2 row-start-2 justify-self-end lg:col-start-5 lg:row-start-1">
-                {confirmando === alumno.id ? (
-                  <span className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => cambiar(alumno)}
-                      disabled={guardando === alumno.id}
-                      className="rounded-full bg-blue px-3 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-ink disabled:opacity-70"
-                    >
-                      {guardando === alumno.id ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : alumno.activo ? (
-                        "Dar de baja"
-                      ) : (
-                        "Reactivar"
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmando(null)}
-                      className="text-[0.65rem] font-bold uppercase tracking-wide text-muted hover:text-body"
-                    >
-                      No
-                    </button>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmando(alumno.id)}
-                    title={alumno.activo ? `Dar de baja a ${alumno.nombre}` : `Reactivar a ${alumno.nombre}`}
-                    aria-label={alumno.activo ? `Dar de baja a ${alumno.nombre}` : `Reactivar a ${alumno.nombre}`}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-blue-light"
-                  >
-                    {alumno.activo ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
-                  </button>
-                )}
-              </span>
-            </li>
-          );
-        })}
+        {resto.map((alumno) => (
+          <li key={alumno.id} className={CLASE_FILA}>
+            <ContenidoFila alumno={alumno} ultimaActividad={ultimaActividad} fijado={false} {...acciones} />
+          </li>
+        ))}
       </ul>
     </div>
   );

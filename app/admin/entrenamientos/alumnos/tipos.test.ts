@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FILTROS, pasaElFiltro, type Alumno, type Filtro } from "./tipos";
+import { FILTROS, pasaElFiltro, reordenarVisibles, separarFijados, type Alumno, type Filtro } from "./tipos";
 
 function alumno(parcial: Partial<Alumno> = {}): Alumno {
   return {
@@ -71,5 +71,41 @@ describe("pasaElFiltro", () => {
       const excluyentes: Filtro[] = ["todos", "baja"];
       expect(excluyentes.filter((f) => pasaElFiltro(caso, f))).toHaveLength(1);
     }
+  });
+});
+
+describe("separarFijados", () => {
+  const ana = alumno({ id: "a", nombre: "Ana" });
+  const beto = alumno({ id: "b", nombre: "Beto" });
+  const caro = alumno({ id: "c", nombre: "Caro" });
+  const dani = alumno({ id: "d", nombre: "Dani" });
+
+  it("pone arriba a los fijados en el orden guardado y deja el resto como venía", () => {
+    const { fijados, resto } = separarFijados([ana, beto, caro, dani], ["c", "a"]);
+    expect(fijados.map((a) => a.id)).toEqual(["c", "a"]);
+    expect(resto.map((a) => a.id)).toEqual(["b", "d"]);
+  });
+
+  it("ignora fijados que no están en la lista visible (filtrados o buscados)", () => {
+    const { fijados, resto } = separarFijados([beto, dani], ["c", "b"]);
+    expect(fijados.map((a) => a.id)).toEqual(["b"]);
+    expect(resto.map((a) => a.id)).toEqual(["d"]);
+  });
+
+  it("sin fijados, todo queda en el resto", () => {
+    const { fijados, resto } = separarFijados([ana, beto], []);
+    expect(fijados).toEqual([]);
+    expect(resto.map((a) => a.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("reordenarVisibles", () => {
+  it("reordena los visibles dejando a los escondidos en su lugar", () => {
+    // Fijados a, b, c, d; el filtro esconde a b. Se arrastra d arriba de a.
+    expect(reordenarVisibles(["a", "b", "c", "d"], ["d", "a", "c"])).toEqual(["d", "b", "a", "c"]);
+  });
+
+  it("con todos visibles, el orden nuevo es el arrastrado", () => {
+    expect(reordenarVisibles(["a", "b", "c"], ["c", "a", "b"])).toEqual(["c", "a", "b"]);
   });
 });

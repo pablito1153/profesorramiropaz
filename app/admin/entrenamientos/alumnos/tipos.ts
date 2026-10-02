@@ -56,3 +56,27 @@ export type Orden = { columna: ColumnaOrden; asc: boolean };
 
 /** Nombre A→Z: ver el spec del 2026-08-12 sobre por qué no es por urgencia. */
 export const ORDEN_INICIAL: Orden = { columna: "nombre", asc: true };
+
+/**
+ * Parte la lista visible (ya filtrada, buscada y ordenada) en los fijados del
+ * admin — arriba, en el orden en que los dejó arrastrando — y el resto, que
+ * conserva el orden por columna. Un fijado que el filtro esconde no aparece.
+ */
+export function separarFijados(visibles: Alumno[], idsFijados: string[]): { fijados: Alumno[]; resto: Alumno[] } {
+  const porId = new Map(visibles.map((a) => [a.id, a]));
+  const fijados = idsFijados.flatMap((id) => porId.get(id) ?? []);
+  const enFijados = new Set(fijados.map((a) => a.id));
+  return { fijados, resto: visibles.filter((a) => !enFijados.has(a.id)) };
+}
+
+/**
+ * El orden completo de los fijados después de arrastrar entre los visibles:
+ * cada lugar que ocupaba un visible lo toma el siguiente del orden nuevo, y los
+ * que la búsqueda o el filtro esconden se quedan donde estaban. Así se puede
+ * reordenar con un filtro puesto sin desordenar lo que no se ve.
+ */
+export function reordenarVisibles(todos: string[], visiblesEnOrden: string[]): string[] {
+  const visibles = new Set(visiblesEnOrden);
+  let siguiente = 0;
+  return todos.map((id) => (visibles.has(id) ? visiblesEnOrden[siguiente++] : id));
+}

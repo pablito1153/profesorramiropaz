@@ -1,13 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Users } from "lucide-react";
+import { AlertCircle, Loader2, Users, X } from "lucide-react";
 import { diasDesde } from "@/lib/fecha";
 import { normalizarTexto } from "@/lib/texto";
 import {
   cambiarEstadoAlumnoAction,
+  cambiarFijadoAction,
   listarAlumnosAction,
+  listarFijadosAction,
   listarUltimaActividadAction,
+  reordenarFijadosAction,
 } from "./actions";
 import { FormAltaAlumno } from "./FormAltaAlumno";
 import type { Admin } from "@/lib/admin-auth";
@@ -17,6 +20,8 @@ import {
   FILTROS,
   ORDEN_INICIAL,
   pasaElFiltro,
+  reordenarVisibles,
+  separarFijados,
   type Alumno,
   type ColumnaOrden,
   type Filtro,
@@ -46,12 +51,16 @@ export function AlumnosPanel({
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<Filtro>(filtroInicial);
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL);
+  /** Ids de los alumnos que este admin fijó arriba, en su orden. */
+  const [idsFijados, setIdsFijados] = useState<string[]>([]);
+  const [errorFijados, setErrorFijados] = useState<string | null>(null);
 
   const recargar = useCallback(() => {
     // En paralelo: son dos consultas independientes y la de actividad no tiene
     // por qué demorar la lista.
     listarAlumnosAction().then(setAlumnos);
     listarUltimaActividadAction().then(setUltimaActividad);
+    listarFijadosAction().then(setIdsFijados);
   }, []);
 
   useEffect(() => {
@@ -61,6 +70,29 @@ export function AlumnosPanel({
   async function cambiarEstado(id: string, activo: boolean) {
     await cambiarEstadoAlumnoAction(id, activo);
     recargar();
+  }
+
+  /** Fijar o desfijar se ve al toque; si el servidor lo rechaza, se vuelve a pedir la lista guardada. */
+  async function fijar(id: string, fijado: boolean) {
+    setErrorFijados(null);
+    setIdsFijados((prev) => (fijado ? [...prev.filter((x) => x !== id), id] : prev.filter((x) => x !== id)));
+    const res = await cambiarFijadoAction(id, fijado);
+    if (!res?.ok) {
+      setErrorFijados(res?.error ?? "No se pudo guardar.");
+      listarFijadosAction().then(setIdsFijados);
+    }
+  }
+
+  /** Llega el orden nuevo de los fijados visibles; los que esconde el filtro se quedan en su lugar. */
+  async function reordenar(visiblesEnOrden: string[]) {
+    setErrorFijados(null);
+    const nuevo = reordenarVisibles(idsFijados, visiblesEnOrden);
+    setIdsFijados(nuevo);
+    const res = await reordenarFijadosAction(nuevo);
+    if (!res?.ok) {
+      setErrorFijados(res?.error ?? "No se pudo guardar el orden.");
+      listarFijadosAction().then(setIdsFijados);
+    }
   }
 
   function ordenarPor(columna: ColumnaOrden) {
@@ -106,6 +138,8 @@ export function AlumnosPanel({
     });
   }, [alumnos, ultimaActividad, busqueda, filtro, orden]);
 
+  const { fijados, resto } = useMemo(() => separarFijados(visibles, idsFijados), [visibles, idsFijados]);
+
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
       {/* El alta va primero en el DOM para que en mobile quede arriba, como
@@ -136,12 +170,26 @@ export function AlumnosPanel({
               onFiltrar={setFiltro}
               conteos={conteos}
             />
+            {errorFijados && (
+              <div className="flex items-center justify-between gap-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
+                <span className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  {errorFijados}
+                </span>
+                <button type="button" onClick={() => setErrorFijados(null)} aria-label="Cerrar aviso">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
             <TablaAlumnos
-              alumnos={visibles}
+              fijados={fijados}
+              resto={resto}
               ultimaActividad={ultimaActividad}
               orden={orden}
               onOrdenar={ordenarPor}
+              onReordenar={reordenar}
               onCambiarEstado={cambiarEstado}
+              onFijar={fijar}
             />
           </>
         )}

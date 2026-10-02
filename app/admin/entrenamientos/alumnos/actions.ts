@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { esPdfValido } from "@/lib/archivo";
 import { getAdminActual, listarAdmins } from "@/lib/admin-auth";
 import { crearAlumno } from "@/lib/alumnos";
+import { desfijarAlumno, fijarAlumno, listarIdsFijados, reordenarFijados } from "@/lib/alumnos-fijados";
 import { enviarCredencialesAlumno } from "@/lib/resend";
 import {
   eliminarResultadoAntropometria,
@@ -36,6 +37,29 @@ export async function listarAlumnosAction() {
 export async function listarUltimaActividadAction() {
   if (!(await getAdminActual())) return {};
   return listarUltimaActividad();
+}
+
+/** Los alumnos que el admin actual fijó arriba de la lista, en su orden. */
+export async function listarFijadosAction(): Promise<string[]> {
+  const admin = await getAdminActual();
+  if (!admin) return [];
+  return listarIdsFijados(admin.id);
+}
+
+export async function cambiarFijadoAction(alumnoId: string, fijado: boolean): Promise<AccionState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  const resultado = fijado ? await fijarAlumno(admin.id, alumnoId) : await desfijarAlumno(admin.id, alumnoId);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  return { ok: true };
+}
+
+export async function reordenarFijadosAction(idsEnOrden: string[]): Promise<AccionState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  const resultado = await reordenarFijados(admin.id, idsEnOrden);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  return { ok: true };
 }
 
 export async function obtenerAlumnoAction(id: string) {
