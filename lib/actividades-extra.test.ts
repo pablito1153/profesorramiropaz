@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { etiquetaSesion, formatearDuracion, leerActividadFormulario, minutosPersonalizados, nombreActividad } from "./actividades-extra";
+import {
+  describirDias,
+  diaDeLaSemana,
+  etiquetaSesion,
+  formatearDuracion,
+  leerActividadFijaFormulario,
+  leerActividadFormulario,
+  minutosPersonalizados,
+  nombreActividad,
+} from "./actividades-extra";
 
 const HOY = "2026-09-28";
 function form(campos: Record<string, string>) {
@@ -100,5 +109,52 @@ describe("minutosPersonalizados", () => {
     expect(minutosPersonalizados("1.5", "0")).toBeNull();
     expect(minutosPersonalizados("1", "60")).toBeNull();
     expect(minutosPersonalizados("25", "0")).toBeNull();
+  });
+});
+
+describe("leerActividadFijaFormulario", () => {
+  const fija = { tipo: "rugby", dias: "4,2", duracion: "120", intensidad: "3" };
+
+  it("ordena los días y saca repetidos", () => {
+    expect(leerActividadFijaFormulario(form({ ...fija, dias: "4,2,4" }))).toEqual({
+      ok: true,
+      datos: { tipo: "rugby", nombre: null, diasSemana: [2, 4], duracionMinutos: 120, intensidad: 3 },
+    });
+  });
+
+  it("pide al menos un día válido", () => {
+    for (const dias of ["", ",", "0", "8", "2,x", "1.5"]) {
+      expect(leerActividadFijaFormulario(form({ ...fija, dias }))).toEqual({ ok: false, error: "Elegí qué días la hacés." });
+    }
+  });
+
+  it("valida actividad, duración e intensidad como la carga suelta", () => {
+    expect(leerActividadFijaFormulario(form({ ...fija, tipo: "otro" })).ok).toBe(false);
+    expect(leerActividadFijaFormulario(form({ ...fija, duracion: "0" })).ok).toBe(false);
+    expect(leerActividadFijaFormulario(form({ ...fija, intensidad: "5" })).ok).toBe(false);
+    const otro = leerActividadFijaFormulario(form({ ...fija, tipo: "otro", nombre: " Hockey " }));
+    expect(otro.ok && otro.datos.nombre).toBe("Hockey");
+  });
+});
+
+describe("describirDias", () => {
+  it("uno o dos días van completos; tres o más, abreviados", () => {
+    expect(describirDias([2])).toBe("Martes");
+    expect(describirDias([2, 4])).toBe("Martes y jueves");
+    expect(describirDias([1, 3, 5])).toBe("Lun, mié y vie");
+    expect(describirDias([1, 2, 3, 4, 5, 6, 7])).toBe("Todos los días");
+    expect(describirDias([])).toBe("");
+  });
+
+  it("respeta el orden de la semana aunque lleguen desordenados", () => {
+    expect(describirDias([7, 6])).toBe("Sábado y domingo");
+  });
+});
+
+describe("diaDeLaSemana", () => {
+  it("1 = lunes … 7 = domingo", () => {
+    expect(diaDeLaSemana("2026-09-28")).toBe(1);
+    expect(diaDeLaSemana("2026-10-02")).toBe(5);
+    expect(diaDeLaSemana("2026-10-04")).toBe(7);
   });
 });

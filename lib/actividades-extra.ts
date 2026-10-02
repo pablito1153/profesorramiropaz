@@ -12,9 +12,38 @@ export type ActividadExtra = {
   duracionMinutos: number;
   intensidad: number;
   notas: string | null;
+  /** La actividad fija que la anotó sola; null si la cargó el alumno a mano. */
+  actividadFijaId: string | null;
 };
 
-export type DatosActividad = Omit<ActividadExtra, "id">;
+export type DatosActividad = Omit<ActividadExtra, "id" | "actividadFijaId">;
+
+/**
+ * Lo que el alumno hace todas las semanas ("rugby martes y jueves, 2 h"). La
+ * base la anota sola como actividad extra en cada uno de esos días.
+ */
+export type ActividadFija = {
+  id: string;
+  tipo: string;
+  nombre: string | null;
+  /** 1 = lunes … 7 = domingo, ordenados. */
+  diasSemana: number[];
+  duracionMinutos: number;
+  intensidad: number;
+};
+
+export type DatosActividadFija = Omit<ActividadFija, "id">;
+
+/** Lunes primero y con la X del miércoles, como el calendario. `valor` es el `isodow` de Postgres. */
+export const DIAS_SEMANA = [
+  { valor: 1, inicial: "L", corto: "Lun", largo: "lunes" },
+  { valor: 2, inicial: "M", corto: "Mar", largo: "martes" },
+  { valor: 3, inicial: "X", corto: "Mié", largo: "miércoles" },
+  { valor: 4, inicial: "J", corto: "Jue", largo: "jueves" },
+  { valor: 5, inicial: "V", corto: "Vie", largo: "viernes" },
+  { valor: 6, inicial: "S", corto: "Sáb", largo: "sábado" },
+  { valor: 7, inicial: "D", corto: "Dom", largo: "domingo" },
+] as const;
 
 /** Sumar una actividad es agregar una línea acá (la base sólo pide un código válido). Los íconos viven en la hoja. */
 export const TIPOS_ACTIVIDAD: { codigo: string; etiqueta: string }[] = [
@@ -57,23 +86,38 @@ function fechaValida(fecha: string): Date | null {
   return d.getFullYear() === anio && d.getMonth() === mes - 1 && d.getDate() === dia ? d : null;
 }
 
+type Lectura<T> = { ok: true; valor: T } | { ok: false; error: string };
+
+function leerTipoYNombre(formData: FormData): Lectura<{ tipo: string; nombre: string | null }> {
+  const tipo = texto(formData, "tipo");
+  if (!TIPOS_ACTIVIDAD.some((t) => t.codigo === tipo)) return { ok: false, error: "Elegí una actividad." };
+  if (tipo !== "otro") return { ok: true, valor: { tipo, nombre: null } };
+  const nombre = texto(formData, "nombre");
+  if (!nombre) return { ok: false, error: "Contanos qué actividad hiciste." };
+  if (nombre.length > MAX_NOMBRE_ACTIVIDAD) {
+    return { ok: false, error: `El nombre puede tener hasta ${MAX_NOMBRE_ACTIVIDAD} letras.` };
+  }
+  return { ok: true, valor: { tipo, nombre } };
+}
+
+function leerDuracionEIntensidad(formData: FormData): Lectura<{ duracionMinutos: number; intensidad: number }> {
+  const duracionTexto = texto(formData, "duracion");
+  const duracion = /^\d+$/.test(duracionTexto) ? Number(duracionTexto) : NaN;
+  if (!Number.isInteger(duracion) || duracion < 1 || duracion > 1440) {
+    return { ok: false, error: "Elegí cuánto duró (entre 1 minuto y 24 horas)." };
+  }
+  const intensidad = Number(texto(formData, "intensidad"));
+  if (!INTENSIDADES.some((i) => i.valor === intensidad)) return { ok: false, error: "Elegí qué tan intensa fue." };
+  return { ok: true, valor: { duracionMinutos: duracion, intensidad } };
+}
+
 /** Valida lo que manda la hoja. `hoyISO` es el día de hoy en Argentina (lo pasa el servidor). */
 export function leerActividadFormulario(
   formData: FormData,
   hoyISO: string,
 ): { ok: true; datos: DatosActividad } | { ok: false; error: string } {
-  const tipo = texto(formData, "tipo");
-  if (!TIPOS_ACTIVIDAD.some((t) => t.codigo === tipo)) return { ok: false, error: "Elegí una actividad." };
-
-  let nombre: string | null = null;
-  if (tipo === "otro") {
-    const nombreCrudo = texto(formData, "nombre");
-    if (!nombreCrudo) return { ok: false, error: "Contanos qué actividad hiciste." };
-    if (nombreCrudo.length > MAX_NOMBRE_ACTIVIDAD) {
-      return { ok: false, error: `El nombre puede tener hasta ${MAX_NOMBRE_ACTIVIDAD} letras.` };
-    }
-    nombre = nombreCrudo;
-  }
+  const tipoYNombre = leerTipoYNombre(formData);
+  if (!tipoYNombre.ok) return tipoYNombre;
 
   const fecha = texto(formData, "fecha");
   const dia = fechaValida(fecha);
@@ -83,24 +127,52 @@ export function leerActividadFormulario(
   const diasAtras = Math.round((hoy.getTime() - dia.getTime()) / 86_400_000);
   if (diasAtras > MAX_DIAS_ATRAS_ACTIVIDAD) return { ok: false, error: "Elegí una fecha del último año." };
 
-  const duracionTexto = texto(formData, "duracion");
-  const duracion = /^\d+$/.test(duracionTexto) ? Number(duracionTexto) : NaN;
-  if (!Number.isInteger(duracion) || duracion < 1 || duracion > 1440) {
-    return { ok: false, error: "Elegí cuánto duró (entre 1 minuto y 24 horas)." };
-  }
-
-  const intensidad = Number(texto(formData, "intensidad"));
-  if (!INTENSIDADES.some((i) => i.valor === intensidad)) return { ok: false, error: "Elegí qué tan intensa fue." };
+  const cantidades = leerDuracionEIntensidad(formData);
+  if (!cantidades.ok) return cantidades;
 
   const notas = texto(formData, "notas");
   if (notas.length > MAX_NOTAS_ACTIVIDAD) {
     return { ok: false, error: `La nota puede tener hasta ${MAX_NOTAS_ACTIVIDAD} caracteres.` };
   }
 
-  return {
-    ok: true,
-    datos: { fecha, tipo, nombre, duracionMinutos: duracion, intensidad, notas: notas || null },
-  };
+  return { ok: true, datos: { fecha, ...tipoYNombre.valor, ...cantidades.valor, notas: notas || null } };
+}
+
+/**
+ * Valida la hoja en modo "se repite cada semana". `dias` llega como "2,4":
+ * se ordena y se sacan repetidos; tiene que haber al menos uno.
+ */
+export function leerActividadFijaFormulario(
+  formData: FormData,
+): { ok: true; datos: DatosActividadFija } | { ok: false; error: string } {
+  const tipoYNombre = leerTipoYNombre(formData);
+  if (!tipoYNombre.ok) return tipoYNombre;
+
+  const partes = texto(formData, "dias").split(",").filter(Boolean);
+  const validos = partes.every((p) => /^[1-7]$/.test(p));
+  const diasSemana = [...new Set(partes.map(Number))].sort((a, b) => a - b);
+  if (!validos || diasSemana.length === 0) return { ok: false, error: "Elegí qué días la hacés." };
+
+  const cantidades = leerDuracionEIntensidad(formData);
+  if (!cantidades.ok) return cantidades;
+
+  return { ok: true, datos: { ...tipoYNombre.valor, diasSemana, ...cantidades.valor } };
+}
+
+/** [2, 4] → "Martes y jueves", [1, 3, 5] → "Lun, mié y vie", los 7 → "Todos los días". */
+export function describirDias(dias: number[]): string {
+  const elegidos = DIAS_SEMANA.filter((d) => dias.includes(d.valor));
+  if (elegidos.length === 0) return "";
+  if (elegidos.length === 7) return "Todos los días";
+  const nombres = elegidos.map((d) => (elegidos.length <= 2 ? d.largo : d.corto.toLowerCase()));
+  const lista = nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
+  return lista.charAt(0).toUpperCase() + lista.slice(1);
+}
+
+/** El día de la semana (1 = lunes … 7 = domingo) de una fecha "YYYY-MM-DD". */
+export function diaDeLaSemana(fechaISO: string): number {
+  const [anio, mes, dia] = fechaISO.split("-").map(Number);
+  return ((new Date(anio, mes - 1, dia).getDay() + 6) % 7) + 1;
 }
 
 /** 45 → "45 min", 60 → "1 h", 90 → "1 h 30 min". */

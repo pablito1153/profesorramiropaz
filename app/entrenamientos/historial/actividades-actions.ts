@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { leerActividadFormulario } from "@/lib/actividades-extra";
+import { leerActividadFijaFormulario, leerActividadFormulario } from "@/lib/actividades-extra";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { createClient } from "@/lib/supabase/server";
 
@@ -95,6 +95,76 @@ export async function borrarActividadAction(id: string): Promise<ResultadoActivi
     return { ok: false, error: "No se pudo borrar. Probá de nuevo." };
   }
   if (!data || data.length === 0) return { ok: false, error: "No encontramos esa actividad." };
+
+  revalidar(alumnoId);
+  return { ok: true };
+}
+
+/**
+ * Crea una actividad fija, o la edita si el formulario trae `id`. No anota
+ * nada acá: lo hace la lectura de Historial que dispara `revalidatePath`
+ * (ver `listarActividadesAlumno`). Editar vale desde mañana; lo ya anotado,
+ * incluido hoy, queda como estaba.
+ */
+export async function guardarActividadFijaAction(formData: FormData): Promise<ResultadoActividad> {
+  const sesion = await alumnoActivoDeLaSesion();
+  if (!sesion) return { ok: false, error: SIN_PERMISO };
+  const { supabase, alumnoId } = sesion;
+
+  const lectura = leerActividadFijaFormulario(formData);
+  if (!lectura.ok) return lectura;
+  const { datos } = lectura;
+  const campos = {
+    tipo: datos.tipo,
+    nombre: datos.nombre,
+    dias_semana: datos.diasSemana,
+    duracion_minutos: datos.duracionMinutos,
+    intensidad: datos.intensidad,
+  };
+
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) {
+    const { error } = await supabase.from("actividades_fijas").insert({ alumno_id: alumnoId, ...campos });
+    if (error) {
+      console.error("[actividades] crear fija:", error.message);
+      return { ok: false, error: FALLO };
+    }
+  } else {
+    const { data, error } = await supabase
+      .from("actividades_fijas")
+      .update({ ...campos, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("alumno_id", alumnoId)
+      .select("id");
+    if (error) {
+      console.error("[actividades] editar fija:", error.message);
+      return { ok: false, error: FALLO };
+    }
+    if (!data || data.length === 0) return { ok: false, error: "No encontramos esa actividad fija." };
+  }
+
+  revalidar(alumnoId);
+  return { ok: true };
+}
+
+/** "Dejar de repetir": borra la fija. Los días ya anotados quedan en el historial. */
+export async function borrarActividadFijaAction(id: string): Promise<ResultadoActividad> {
+  const sesion = await alumnoActivoDeLaSesion();
+  if (!sesion) return { ok: false, error: SIN_PERMISO };
+  const { supabase, alumnoId } = sesion;
+  if (typeof id !== "string" || !id) return { ok: false, error: "No encontramos esa actividad fija." };
+
+  const { data, error } = await supabase
+    .from("actividades_fijas")
+    .delete()
+    .eq("id", id)
+    .eq("alumno_id", alumnoId)
+    .select("id");
+  if (error) {
+    console.error("[actividades] borrar fija:", error.message);
+    return { ok: false, error: "No se pudo borrar. Probá de nuevo." };
+  }
+  if (!data || data.length === 0) return { ok: false, error: "No encontramos esa actividad fija." };
 
   revalidar(alumnoId);
   return { ok: true };
