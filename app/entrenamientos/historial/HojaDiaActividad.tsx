@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Clock, Dumbbell, ListOrdered, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Clock, Dumbbell, ListOrdered, Plus, Repeat } from "lucide-react";
 import { HojaInferior } from "@/components/HojaInferior";
 import { IconoActividad } from "@/components/actividades/HojaActividad";
 import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
@@ -186,6 +186,12 @@ function TarjetaExtra({ actividad, onEditar }: { actividad: ActividadExtra; onEd
             {formatearDuracion(actividad.duracionMinutos)}
           </span>
           <span>Intensidad {etiquetaIntensidad(actividad.intensidad).toLowerCase()}</span>
+          {actividad.actividadFijaId && (
+            <span className="flex items-center gap-1">
+              <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
+              Todas las semanas
+            </span>
+          )}
         </span>
         {actividad.notas && <span className="truncate text-xs italic text-muted">{actividad.notas}</span>}
       </span>

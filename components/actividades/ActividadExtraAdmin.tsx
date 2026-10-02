@@ -1,21 +1,32 @@
-import { Activity } from "lucide-react";
-import { etiquetaIntensidad, formatearDuracion, nombreActividad, type ActividadExtra } from "@/lib/actividades-extra";
+import { Activity, Repeat } from "lucide-react";
+import {
+  describirDias,
+  etiquetaIntensidad,
+  formatearDuracion,
+  nombreActividad,
+  type ActividadExtra,
+  type ActividadFija,
+} from "@/lib/actividades-extra";
 import { fechaCorta } from "@/lib/fecha";
 import { nombreDiaRelativo, type ResumenSemana } from "@/lib/resumen-semanal";
 
 /**
  * Actividad extra en la ficha del alumno (panel admin). Sólo lectura: la
  * declara, edita y borra el alumno desde su Historial. Va en ámbar, el mismo
- * color con que el alumno la ve, para no confundirla con las rutinas.
+ * color con que el alumno la ve, para no confundirla con las rutinas. Las
+ * actividades fijas ("todas las semanas") se anotan solas cada día que toca;
+ * esos días llevan el ícono de repetir.
  */
 export function ActividadExtraAdmin({
   resumen,
   actividades,
+  fijas,
   hoyISO,
 }: {
   resumen: ResumenSemana;
   /** Últimos 30 días, la más reciente primero. */
   actividades: ActividadExtra[];
+  fijas: ActividadFija[];
   hoyISO: string;
 }) {
   const cifras = [
@@ -48,6 +59,27 @@ export function ActividadExtraAdmin({
         </dl>
       </div>
 
+      {fijas.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+            <Repeat className="h-3.5 w-3.5 text-ambar-light" aria-hidden="true" />
+            Todas las semanas
+          </h3>
+          <ul className="flex flex-col gap-1">
+            {fijas.map((f) => (
+              <li key={f.id} className="text-sm text-ink">
+                <span className="font-bold">{nombreActividad(f.tipo, f.nombre)}</span>
+                <span className="text-body">
+                  {" "}
+                  · {describirDias(f.diasSemana)} · {formatearDuracion(f.duracionMinutos)} · Intensidad{" "}
+                  {etiquetaIntensidad(f.intensidad).toLowerCase()}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="flex flex-col gap-2">
         <h3 className="text-xs font-bold uppercase tracking-wide text-muted">Últimos 30 días</h3>
         {actividades.length === 0 ? (
@@ -60,6 +92,12 @@ export function ActividadExtraAdmin({
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-sm text-ink">
                     <span className="font-bold">{nombreActividad(a.tipo, a.nombre)}</span>
+                    {a.actividadFijaId && (
+                      <Repeat
+                        className="ml-1 inline h-3.5 w-3.5 align-[-0.125em] text-ambar-light"
+                        aria-label="Se anotó sola (actividad fija)"
+                      />
+                    )}
                     <span className="text-body">
                       {" "}
                       · {formatearDuracion(a.duracionMinutos)} · Intensidad {etiquetaIntensidad(a.intensidad).toLowerCase()}

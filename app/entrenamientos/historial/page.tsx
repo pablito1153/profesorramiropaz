@@ -7,7 +7,11 @@ import { obtenerUltimaMedicionImc } from "@/lib/nutricion-imc";
 import { marcasPorEjercicio } from "@/lib/progreso";
 import { fotosProgresoCompartidas, listarFotosProgreso } from "@/lib/fotos-progreso-server";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
-import { listarActividadesAlumno, listarSesionesRecientes } from "@/lib/actividades-extra-server";
+import {
+  listarActividadesAlumno,
+  listarActividadesFijasAlumno,
+  listarSesionesRecientes,
+} from "@/lib/actividades-extra-server";
 import { resumenSemana } from "@/lib/resumen-semanal";
 import { ActividadHistorial } from "./ActividadHistorial";
 import { EstaSemana } from "./EstaSemana";
@@ -25,8 +29,9 @@ export default async function HistorialPage() {
 
   // Rutinas y actividades extra de todo el historial, una lectura cada una:
   // de ahí salen "Esta semana", el calendario (se navega hasta el primer
-  // registro) y las últimas actividades.
-  const [ultimaAntropometria, fotosProgreso, compartidas, historial, periodos, ultimoImc, actividades, sesiones] =
+  // registro) y las últimas actividades. Leer las actividades anota antes los
+  // días que llegaron de las actividades fijas.
+  const [ultimaAntropometria, fotosProgreso, compartidas, historial, periodos, ultimoImc, actividades, sesiones, fijas] =
     await Promise.all([
       obtenerUltimoResultadoAntropometria(alumno.id),
       listarFotosProgreso(alumno.id),
@@ -36,6 +41,7 @@ export default async function HistorialPage() {
       obtenerUltimaMedicionImc(),
       listarActividadesAlumno(null),
       listarSesionesRecientes(alumno.id, null, false),
+      listarActividadesFijasAlumno(),
     ]);
 
   const resumen = resumenSemana({ fechasSesiones: sesiones.map((s) => s.fecha), actividades }, hoyISO);
@@ -50,7 +56,7 @@ export default async function HistorialPage() {
         <p className="text-body">Tu actividad, tus récords y cómo viene cambiando tu cuerpo.</p>
       </header>
 
-      <EstaSemana resumen={resumen} hoyISO={hoyISO} />
+      <EstaSemana resumen={resumen} fijas={fijas} hoyISO={hoyISO} />
       <ActividadHistorial sesiones={sesiones} actividades={actividades} hoyISO={hoyISO} />
       <UltimoImc medicion={ultimoImc} />
       <FotosProgreso fotosIniciales={fotosProgreso} compartidasInicial={compartidas} hoy={hoyISO} />

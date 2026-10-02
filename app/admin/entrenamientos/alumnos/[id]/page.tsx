@@ -19,7 +19,11 @@ import { listarPlantillasDia } from "@/lib/plantillas-dia-admin";
 import { getPerfilAlumnoAdmin } from "@/lib/perfil-alumno";
 import { listarResultadosAntropometria } from "@/lib/antropometria";
 import { listarFotosProgresoParaProfe } from "@/lib/fotos-progreso-server";
-import { listarActividadesParaProfe, listarSesionesRecientes } from "@/lib/actividades-extra-server";
+import {
+  listarActividadesFijasParaProfe,
+  listarActividadesParaProfe,
+  listarSesionesRecientes,
+} from "@/lib/actividades-extra-server";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { resumenSemana } from "@/lib/resumen-semanal";
 import { AlumnoDetalle } from "./AlumnoDetalle";
@@ -60,6 +64,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     admins,
     actividadesExtra,
     sesionesRecientes,
+    actividadesFijas,
   ] = await Promise.all([
     listarEjercicios(),
     listarEjerciciosRecientes(),
@@ -80,11 +85,13 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     listarAdmins(),
     listarActividadesParaProfe(id, hace30),
     listarSesionesRecientes(id, hace30, true),
+    listarActividadesFijasParaProfe(id),
   ]);
 
   const actividadExtra = {
     hoyISO,
     actividades: actividadesExtra,
+    fijas: actividadesFijas,
     resumen: resumenSemana(
       { fechasSesiones: sesionesRecientes.map((s) => s.fecha), actividades: actividadesExtra },
       hoyISO,

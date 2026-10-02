@@ -43,7 +43,7 @@ import { formatearPesos } from "@/lib/formato";
 import { AntropometriaResultados } from "@/components/admin/AntropometriaResultados";
 import { FotosProgresoAdmin } from "@/components/progreso/FotosProgresoAdmin";
 import { ActividadExtraAdmin } from "@/components/actividades/ActividadExtraAdmin";
-import type { ActividadExtra } from "@/lib/actividades-extra";
+import type { ActividadExtra, ActividadFija } from "@/lib/actividades-extra";
 import type { ResumenSemana } from "@/lib/resumen-semanal";
 import type { FotoProgreso } from "@/lib/fotos-progreso";
 import {
@@ -110,7 +110,7 @@ export function AlumnoDetalle({
   montoSugerido: number | null;
   admins: Admin[];
   /** Actividad extra declarada por el alumno: resumen de la semana y últimos 30 días. Sólo lectura. */
-  actividadExtra: { resumen: ResumenSemana; actividades: ActividadExtra[]; hoyISO: string };
+  actividadExtra: { resumen: ResumenSemana; actividades: ActividadExtra[]; fijas: ActividadFija[]; hoyISO: string };
 }) {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();

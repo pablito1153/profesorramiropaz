@@ -1,16 +1,26 @@
 import { CalendarDays } from "lucide-react";
+import { ActividadesFijas } from "@/components/actividades/ActividadesFijas";
 import { BotonRegistrarActividad } from "@/components/actividades/BotonRegistrarActividad";
-import { formatearDuracion } from "@/lib/actividades-extra";
+import { formatearDuracion, type ActividadFija } from "@/lib/actividades-extra";
 import { fechaCorta } from "@/lib/fecha";
 import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 import type { ResumenSemana } from "@/lib/resumen-semanal";
 
 /**
  * Resumen de lunes a domingo: rutinas del profe completadas y actividad extra
- * declarada por el alumno, con el botón para registrar una. Va primero en
- * Historial porque es lo que el alumno toca día a día.
+ * declarada por el alumno, con el botón para registrar una y, debajo, las
+ * actividades fijas que se anotan solas. Va primero en Historial porque es lo
+ * que el alumno toca día a día.
  */
-export function EstaSemana({ resumen, hoyISO }: { resumen: ResumenSemana; hoyISO: string }) {
+export function EstaSemana({
+  resumen,
+  fijas,
+  hoyISO,
+}: {
+  resumen: ResumenSemana;
+  fijas: ActividadFija[];
+  hoyISO: string;
+}) {
   const cifras = [
     { valor: String(resumen.entrenamientos), etiqueta: resumen.entrenamientos === 1 ? "Día entrenado" : "Días entrenados", clase: "text-emerald-400" },
     { valor: String(resumen.actividades), etiqueta: resumen.actividades === 1 ? "Actividad extra" : "Actividades extra", clase: "text-ambar-light" },
@@ -44,6 +54,7 @@ export function EstaSemana({ resumen, hoyISO }: { resumen: ResumenSemana; hoyISO
       </dl>
 
       <BotonRegistrarActividad hoyISO={hoyISO} variante="principal" />
+      <ActividadesFijas fijas={fijas} hoyISO={hoyISO} />
     </section>
   );
 }
