@@ -223,6 +223,17 @@ export function claveMes(anio: number, mes: number): string {
 }
 
 /**
+ * La fecha con la que arranca una carga nueva en las planillas de Finanzas:
+ * hoy si se mira el mes en curso; si no, el 1° de ese mes, para que lo cargado
+ * caiga en la planilla que se está mirando.
+ */
+export function fechaPorDefectoDelMes(anio: number, mes: number, hoy: Date = hoyArgentina()): string {
+  const hoyISO = fechaISO(hoy);
+  const clave = claveMes(anio, mes);
+  return hoyISO.startsWith(clave) ? hoyISO : `${clave}-01`;
+}
+
+/**
  * Los 7 días (lunes a domingo, misma convención que `construirGrillaMes`) de
  * la semana que contiene `fecha`. Usado por la vista semanal de la Agenda de
  * Nutrición — a diferencia de la grilla mensual, acá no hay relleno: los 7

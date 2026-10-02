@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getAdminActual } from "@/lib/admin-auth";
 import { listarIngresosExtraEntre, rangoMes } from "@/lib/finanzas";
-import { parsearMes } from "@/lib/fecha";
+import { fechaPorDefectoDelMes, parsearMes } from "@/lib/fecha";
 import { ErrorCarga } from "../ErrorCarga";
 import { IngresosPanel } from "./IngresosPanel";
 
@@ -19,9 +19,9 @@ export default async function AdminFinanzasIngresosPage({
   const ingresos = await listarIngresosExtraEntre(admin.id, desde, hasta);
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <p className="text-sm text-muted">Antropometrías y otros ingresos cargados a mano. Podés corregirlos o borrarlos.</p>
-      {ingresos.ok ? <IngresosPanel ingresos={ingresos.data} /> : <ErrorCarga mensaje={ingresos.error} />}
+    <div className="flex flex-col gap-6">
+      <p className="text-sm text-muted">Antropometrías y otros ingresos cargados a mano. Tocá una celda para corregirla (se guarda al salir) y cargá uno nuevo en la última fila.</p>
+      {ingresos.ok ? <IngresosPanel ingresos={ingresos.data} fechaPorDefecto={fechaPorDefectoDelMes(anio, mes)} /> : <ErrorCarga mensaje={ingresos.error} />}
     </div>
   );
 }

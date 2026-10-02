@@ -19,8 +19,8 @@ export default async function AdminFinanzasPagosPage({
   const estado = await listarEstadoDePagos(admin.id, anio, mes);
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <p className="text-sm text-muted">Cobrá cuotas, corregí montos y fechas de pago, creá las que falten y borrá las que sobren. Lo pendiente va primero.</p>
+    <div className="flex flex-col gap-6">
+      <p className="text-sm text-muted">Tocá un monto o una fecha para corregirlos: se guardan al salir de la celda. Cobrá con el botón de Estado, creá las cuotas que falten y borrá las que sobren.</p>
       {estado.ok ? (
         <PagosPanel estado={estado.data} nombreMes={MESES[mes - 1].toLowerCase()} />
       ) : (
