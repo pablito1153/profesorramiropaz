@@ -10,6 +10,7 @@ import {
   cerrarCuotaVigente,
   crearCuotaDePeriodo,
   crearCuotaDelPeriodoActual,
+  eliminarCuota,
   eliminarGasto,
   eliminarIngresoExtra,
   esMontoAtipico,
@@ -636,6 +637,53 @@ describe("listarEstadoDePagos", () => {
     const { cliente } = crearClienteFalso({}, { fallar: ["finanzas_mensualidades"] });
     const estado = await listarEstadoDePagos(RAMI, 2026, 9, cliente);
     expect(estado.ok).toBe(false);
+  });
+
+  it("muestra aparte las cuotas de otros períodos que se cobraron este mes, por fecha de pago", async () => {
+    const pagada = { estado_pago: "pagado", monto: 60000, vigente: false };
+    const { cliente } = crearClienteFalso({
+      finanzas_mensualidades: [
+        cuota({ id: "ago-cobrada-oct-5", alumno_id: "a1", periodo_inicio: "2026-08-11", ...pagada, fecha_pago: "2026-10-05" }),
+        cuota({ id: "sep-cobrada-oct-1", alumno_id: "a2", periodo_inicio: "2026-09-20", ...pagada, fecha_pago: "2026-10-01" }),
+        cuota({ id: "oct-cobrada-oct", alumno_id: "a3", periodo_inicio: "2026-10-01", ...pagada, fecha_pago: "2026-10-02" }),
+        cuota({ id: "sep-cobrada-sep", alumno_id: "a4", periodo_inicio: "2026-09-01", ...pagada, fecha_pago: "2026-09-03" }),
+        cuota({ id: "sep-pendiente", alumno_id: "a5", periodo_inicio: "2026-09-02" }),
+        cuota({ id: "de-pablo", admin_id: PABLO, alumno_id: "a6", periodo_inicio: "2026-09-01", ...pagada, fecha_pago: "2026-10-01" }),
+      ],
+    });
+    const estado = await listarEstadoDePagos(RAMI, 2026, 10, cliente);
+    if (!estado.ok) throw new Error(estado.error);
+    expect(estado.data.cobradasDeOtrosPeriodos.map((c) => c.id)).toEqual(["sep-cobrada-oct-1", "ago-cobrada-oct-5"]);
+    expect(estado.data.cuotasDelMes.map((c) => c.id)).toEqual(["oct-cobrada-oct"]);
+  });
+});
+
+describe("eliminarCuota", () => {
+  it("borra la cuota del admin", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      finanzas_mensualidades: [cuota({ id: "c1", alumno_id: null, periodo_inicio: "2026-10-01" })],
+    });
+    expect(await eliminarCuota({ adminId: RAMI, cuotaId: "c1" }, cliente)).toEqual({ ok: true });
+    expect(tablas.finanzas_mensualidades).toHaveLength(0);
+  });
+
+  it("no borra cuotas de otro admin", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      finanzas_mensualidades: [cuota({ id: "c1", admin_id: PABLO, alumno_id: "a1", periodo_inicio: "2026-10-01" })],
+    });
+    expect(await eliminarCuota({ adminId: RAMI, cuotaId: "c1" }, cliente)).toEqual({ error: "No se encontró la cuota." });
+    expect(tablas.finanzas_mensualidades).toHaveLength(1);
+  });
+
+  it("si era la del período actual, ese período vuelve a quedar sin cuota", async () => {
+    const { cliente } = crearClienteFalso({
+      alumnos: [alumno("a1", { periodo_inicio: "2026-10-01" })],
+      finanzas_mensualidades: [cuota({ id: "c1", alumno_id: "a1", periodo_inicio: "2026-10-01" })],
+    });
+    await eliminarCuota({ adminId: RAMI, cuotaId: "c1" }, cliente);
+    const estado = await listarEstadoDePagos(RAMI, 2026, 10, cliente);
+    if (!estado.ok) throw new Error(estado.error);
+    expect(estado.data.periodosSinCuota.map((p) => p.alumnoId)).toEqual(["a1"]);
   });
 });
 

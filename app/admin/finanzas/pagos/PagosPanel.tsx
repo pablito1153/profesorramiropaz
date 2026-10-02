@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { AlertCircle, Check, Loader2, Plus } from "lucide-react";
+import { AlertCircle, Check, Loader2, Plus, Trash2 } from "lucide-react";
 import type { EstadoDePagos, FilaCuota, PeriodoSinCuota } from "@/lib/finanzas";
 import { esMontoAtipico } from "@/lib/finanzas-montos";
 import { fechaCorta } from "@/lib/fecha";
@@ -12,6 +12,7 @@ import {
   actualizarMontoCuotaAction,
   cambiarEstadoCuotaAction,
   crearCuotaDelPeriodoActualAction,
+  eliminarCuotaAction,
 } from "../actions";
 
 type Confirmar = ReturnType<typeof useConfirm>["confirm"];
@@ -37,7 +38,7 @@ async function confirmarSiAtipico(confirm: Confirmar, monto: number | null, refe
 }
 
 /**
- * Una cuota: monto editable, cobrar / volver a pendiente y fecha de pago.
+ * Una cuota: monto editable, cobrar / volver a pendiente, fecha de pago y borrar.
  * Después de cada acción el servidor revalida la página y la fila se vuelve a
  * pintar con los datos reales (puede cambiar de lugar en la lista).
  */
@@ -88,6 +89,29 @@ function FilaDeCuota({ cuota, confirm, mostrarPeriodo }: { cuota: FilaCuota; con
     startTransition(async () => {
       const res = await cambiarEstadoCuotaAction(cuota.id, pagada ? "pendiente" : "pagado");
       if (!res?.ok) setError(res?.error ?? "No se pudo cambiar el estado.");
+    });
+  }
+
+  async function eliminar() {
+    const cobrada =
+      pagada && cuota.fechaPago
+        ? ` Estaba cobrada el ${fechaCorta(cuota.fechaPago)}${cuota.monto ? ` por ${formatearPesos(cuota.monto)}` : ""}: deja de contar como ingreso.`
+        : "";
+    const actual =
+      cuota.vigente && cuota.alumnoId
+        ? " Si es la del período actual del alumno, vuelve a aparecer en \"Períodos actuales sin cuota\"."
+        : "";
+    const ok = await confirm({
+      title: "¿Eliminar cuota?",
+      description: `Se borra la cuota de ${cuota.alumnoNombre} del período que arrancó el ${fechaCorta(cuota.periodoInicio)}.${cobrada}${actual} No se puede deshacer.`,
+      confirmLabel: "Eliminar",
+      danger: true,
+    });
+    if (!ok) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await eliminarCuotaAction(cuota.id);
+      if (!res?.ok) setError(res?.error ?? "No se pudo eliminar la cuota.");
     });
   }
 
@@ -161,6 +185,16 @@ function FilaDeCuota({ cuota, confirm, mostrarPeriodo }: { cuota: FilaCuota; con
           >
             {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : pagada && <Check className="h-3 w-3 text-blue-light" />}
             {pagada ? "Pagada" : "Pendiente"}
+          </button>
+
+          <button
+            type="button"
+            onClick={eliminar}
+            disabled={pending}
+            aria-label={`Eliminar la cuota de ${cuota.alumnoNombre}`}
+            className="p-1.5 text-muted transition-colors hover:text-danger disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </div>
@@ -268,6 +302,7 @@ function Seccion({ titulo, descripcion, children }: { titulo: string; descripcio
 export function PagosPanel({ estado, nombreMes }: { estado: EstadoDePagos; nombreMes: string }) {
   const { confirm, dialog } = useConfirm();
   const totalAnteriores = estado.pendientesAnteriores.reduce((acc, c) => acc + (c.monto ?? 0), 0);
+  const totalCobradasOtros = estado.cobradasDeOtrosPeriodos.reduce((acc, c) => acc + (c.monto ?? 0), 0);
 
   return (
     <div className="flex flex-col gap-8">
@@ -285,6 +320,21 @@ export function PagosPanel({ estado, nombreMes }: { estado: EstadoDePagos; nombr
           </ul>
         )}
       </Seccion>
+
+      {estado.cobradasDeOtrosPeriodos.length > 0 && (
+        <Seccion
+          titulo={`Cobradas en ${nombreMes} de otros períodos`}
+          descripcion={`${estado.cobradasDeOtrosPeriodos.length} ${
+            estado.cobradasDeOtrosPeriodos.length === 1 ? "cuota" : "cuotas"
+          } · ${formatearPesos(totalCobradasOtros)}. Cuentan como cobrado en ${nombreMes} por su fecha de pago. Si alguna se cobró en otro momento, corregí la fecha.`}
+        >
+          <ul className="flex flex-col divide-y divide-surface-high rounded-lg bg-surface">
+            {estado.cobradasDeOtrosPeriodos.map((c) => (
+              <FilaDeCuota key={`${c.id}-${c.monto}-${c.estadoPago}-${c.fechaPago}`} cuota={c} confirm={confirm} mostrarPeriodo />
+            ))}
+          </ul>
+        </Seccion>
+      )}
 
       <Seccion
         titulo="Pendientes de meses anteriores"

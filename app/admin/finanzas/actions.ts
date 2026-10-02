@@ -9,6 +9,7 @@ import {
   actualizarMontoCuota,
   cambiarEstadoCuota,
   crearCuotaDelPeriodoActual,
+  eliminarCuota,
   eliminarGasto,
   eliminarIngresoExtra,
   esFechaISO,
@@ -80,6 +81,16 @@ export async function crearCuotaDelPeriodoActualAction(
   }
 
   const resultado = await crearCuotaDelPeriodoActual({ adminId: admin.id, alumnoId, monto });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
+export async function eliminarCuotaAction(cuotaId: string): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+
+  const resultado = await eliminarCuota({ adminId: admin.id, cuotaId });
   if ("error" in resultado) return { ok: false, error: resultado.error };
   revalidarFinanzas();
   return { ok: true };

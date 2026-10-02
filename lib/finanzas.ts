@@ -436,6 +436,36 @@ export async function listarCobrosEntre(
   };
 }
 
+/**
+ * Cuotas cobradas en ese mes (por fecha de pago) cuyo período arrancó en otro
+ * mes. Cuentan como ingreso del mes pero no aparecen entre sus cuotas, que se
+ * listan por período: sin esto, una cuota de agosto marcada pagada en octubre
+ * suma en octubre y sólo se puede corregir yendo a buscarla a agosto.
+ */
+export async function listarCobradasDeOtrosPeriodos(
+  adminId: string,
+  anio: number,
+  mes: number,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<Cuota[]>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { desde, hasta } = rangoMes(anio, mes);
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .select(SELECT_CUOTA)
+    .eq("admin_id", adminId)
+    .eq("estado_pago", "pagado")
+    .gte("fecha_pago", desde)
+    .lt("fecha_pago", hasta);
+  if (error) return falla("listarCobradasDeOtrosPeriodos", error);
+  return {
+    ok: true,
+    data: ((data ?? []) as unknown as CuotaRow[])
+      .map(mapearCuota)
+      .filter((c) => c.periodoInicio < desde || c.periodoInicio >= hasta),
+  };
+}
+
 /** Montos cargados de las cuotas de esos alumnos (del admin), para sugerir y detectar atípicos. */
 async function listarMontosPorAlumno(
   adminId: string,
@@ -557,6 +587,8 @@ export type FilaCuota = Cuota & {
 export type EstadoDePagos = {
   cuotasDelMes: FilaCuota[];
   pendientesAnteriores: FilaCuota[];
+  /** Cobradas en el mes pero de períodos de otro mes (ver `listarCobradasDeOtrosPeriodos`). */
+  cobradasDeOtrosPeriodos: FilaCuota[];
   periodosSinCuota: PeriodoSinCuota[];
 };
 
@@ -570,17 +602,23 @@ export async function listarEstadoDePagos(
   if (!cliente) return { ok: false, error: SIN_SUPABASE };
   const { desde } = rangoMes(anio, mes);
 
-  const [delMes, anteriores, sinCuota] = await Promise.all([
+  const [delMes, anteriores, cobradasOtros, sinCuota] = await Promise.all([
     listarCuotasDelMes(adminId, anio, mes, cliente),
     listarPendientesAnteriores(adminId, desde, cliente),
+    listarCobradasDeOtrosPeriodos(adminId, anio, mes, cliente),
     listarPeriodosSinCuota(adminId, cliente),
   ]);
   if (!delMes.ok) return delMes;
   if (!anteriores.ok) return anteriores;
+  if (!cobradasOtros.ok) return cobradasOtros;
   if (!sinCuota.ok) return sinCuota;
 
   const alumnoIds = [
-    ...new Set([...delMes.data, ...anteriores.data].map((c) => c.alumnoId).filter((id): id is string => id !== null)),
+    ...new Set(
+      [...delMes.data, ...anteriores.data, ...cobradasOtros.data]
+        .map((c) => c.alumnoId)
+        .filter((id): id is string => id !== null),
+    ),
   ];
   const montos = await listarMontosPorAlumno(adminId, alumnoIds, cliente);
   if (!montos.ok) return montos;
@@ -597,6 +635,14 @@ export async function listarEstadoDePagos(
       pendientesAnteriores: anteriores.data
         .map(conReferencia)
         .sort((a, b) => a.periodoInicio.localeCompare(b.periodoInicio) || a.alumnoNombre.localeCompare(b.alumnoNombre, "es")),
+      cobradasDeOtrosPeriodos: cobradasOtros.data
+        .map(conReferencia)
+        .sort(
+          (a, b) =>
+            (a.fechaPago ?? "").localeCompare(b.fechaPago ?? "") ||
+            a.periodoInicio.localeCompare(b.periodoInicio) ||
+            a.alumnoNombre.localeCompare(b.alumnoNombre, "es"),
+        ),
       periodosSinCuota: sinCuota.data,
     },
   };
@@ -800,6 +846,27 @@ export async function actualizarFechaPagoCuota(
     .select("id");
   if (error) return { error: "No se pudo guardar la fecha de pago." };
   if (!data || data.length === 0) return { error: "No se encontró la cuota pagada." };
+  return { ok: true };
+}
+
+/**
+ * Borra una cuota del admin (cargada por error, de un alumno que ya no está,
+ * duplicada). Si era la del período actual del alumno, ese período vuelve a
+ * aparecer en "Períodos actuales sin cuota" y se puede crear de nuevo.
+ */
+export async function eliminarCuota(
+  params: { adminId: string; cuotaId: string },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .delete()
+    .eq("id", params.cuotaId)
+    .eq("admin_id", params.adminId)
+    .select("id");
+  if (error) return { error: "No se pudo eliminar la cuota." };
+  if (!data || data.length === 0) return { error: "No se encontró la cuota." };
   return { ok: true };
 }
 
