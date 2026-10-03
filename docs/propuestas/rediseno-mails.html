@@ -1,0 +1,1049 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rediseño de mails</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #060d19;
+    --surface: #0f1927;
+    --surface-high: #1a2434;
+    --line: #243044;
+    --ink: #f2f5fb;
+    --body: #cbd1da;
+    --muted: #8e96a2;
+    --rojo: #c91725;
+    --rojo-light: #ed646e;
+    --verde-light: #9ddcad;
+    --display: "Bebas Neue", Impact, sans-serif;
+    --sans: Inter, system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--night);
+    color: var(--body);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+  @media (min-width: 720px) { .wrap { padding: 0 32px; } }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    position: relative;
+    padding: 40px 0 56px;
+    overflow: hidden;
+    border-bottom: 1px solid var(--surface-high);
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    right: -120px; top: -80px;
+    width: 520px; height: 900px;
+    background: var(--rojo);
+    transform: skewX(-24deg);
+    opacity: .14;
+    pointer-events: none;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    right: 80px; top: -80px;
+    width: 46px; height: 900px;
+    background: var(--rojo);
+    transform: skewX(-24deg);
+    opacity: .5;
+    pointer-events: none;
+  }
+  .marca { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+  .marca img { width: 40px; height: auto; }
+  .marca span { font-family: var(--display); letter-spacing: .14em; color: var(--muted); font-size: 16px; }
+  .hero h1 {
+    position: relative; z-index: 1;
+    font-family: var(--display);
+    font-weight: 400;
+    color: var(--ink);
+    font-size: clamp(56px, 11vw, 132px);
+    line-height: .88;
+    letter-spacing: .01em;
+    margin: 36px 0 0;
+    text-align: center;
+  }
+  .hero h1 em { font-style: normal; color: var(--rojo-light); }
+  .hero .bajada {
+    position: relative; z-index: 1;
+    max-width: 620px;
+    margin: 22px auto 0;
+    font-size: 17px;
+    line-height: 1.6;
+    text-align: center;
+  }
+  .principios {
+    position: relative; z-index: 1;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 36px;
+  }
+  @media (min-width: 760px) { .principios { grid-template-columns: repeat(3, 1fr); } }
+  .principio {
+    background: rgba(15, 25, 39, .85);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--surface-high);
+    border-radius: 18px;
+    padding: 18px 20px;
+  }
+  .principio b {
+    display: block;
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: 26px;
+    letter-spacing: .03em;
+    color: var(--ink);
+  }
+  .principio b i { font-style: normal; color: var(--rojo); margin-right: 8px; }
+  .principio p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+  @media (min-width: 1024px) {
+    .hero h1, .hero .bajada { text-align: left; margin-left: 0; }
+  }
+
+  /* ---------- Nav ---------- */
+  .nav {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(6, 13, 25, .88);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--surface-high);
+  }
+  .nav .wrap { display: flex; gap: 8px; padding-top: 12px; padding-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+  .nav a {
+    flex: none;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--body);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 8px 14px;
+    transition: border-color .2s, color .2s, background .2s;
+  }
+  .nav a:hover { border-color: var(--rojo-light); color: var(--ink); }
+  .nav a.activo { background: var(--rojo); border-color: var(--rojo); color: #fff; }
+
+  /* ---------- Sección de mail ---------- */
+  .mail { padding: 64px 0; border-bottom: 1px solid var(--surface-high); scroll-margin-top: 60px; }
+  .mail-grid { display: grid; grid-template-columns: 1fr; gap: 40px; align-items: start; }
+  @media (min-width: 980px) { .mail-grid { grid-template-columns: minmax(0, 1fr) 410px; gap: 64px; } }
+
+  .num {
+    font-family: var(--display);
+    font-size: 88px;
+    line-height: .8;
+    color: var(--rojo);
+    text-align: center;
+  }
+  .mail h2 {
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: clamp(40px, 6vw, 64px);
+    line-height: .92;
+    color: var(--ink);
+    margin: 10px 0 0;
+    text-align: center;
+  }
+  .mail h2 small {
+    display: block;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-top: 12px;
+    line-height: 1.5;
+  }
+  @media (min-width: 1024px) { .num, .mail h2 { text-align: left; } }
+
+  .bloque-titulo {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--rojo-light);
+    margin: 36px 0 12px;
+  }
+
+  /* Bandeja */
+  .bandeja { display: grid; gap: 8px; }
+  .fila {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--surface-high);
+  }
+  .fila.antes { opacity: .6; }
+  .fila .avatar {
+    width: 40px; height: 40px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 15px; color: #fff;
+  }
+  .fila .avatar img { width: 24px; }
+  .fila .de { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+  .fila .de .etq {
+    flex: none;
+    font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 6px;
+  }
+  .fila.antes .etq { background: var(--surface-high); color: var(--muted); }
+  .fila.despues .etq { background: var(--rojo); color: #fff; }
+  .fila .asunto { font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .fila .pre { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Cambios */
+  .cambios { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .cambios li {
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    gap: 10px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .cambios li::before {
+    content: "";
+    width: 18px; height: 4px;
+    margin-top: 11px;
+    background: var(--rojo);
+    transform: skewX(-24deg);
+  }
+  .cambios b { color: var(--ink); }
+  code {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: .88em;
+    background: var(--surface-high);
+    color: var(--ink);
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+  .donde {
+    border-left: 3px solid var(--rojo);
+    background: var(--surface);
+    border-radius: 0 14px 14px 0;
+    padding: 14px 18px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .donde p { margin: 0; }
+  .donde p + p { margin-top: 8px; }
+
+  .asuntos { display: flex; flex-wrap: wrap; gap: 8px; }
+  .asuntos span {
+    font-size: 13px;
+    border: 1px dashed var(--line);
+    border-radius: 999px;
+    padding: 7px 12px;
+    color: var(--ink);
+  }
+
+  /* ---------- Teléfono ---------- */
+  .visor { position: sticky; top: 76px; display: grid; gap: 14px; justify-items: center; }
+  .controles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; }
+  .segmento {
+    display: inline-flex;
+    background: var(--surface);
+    border: 1px solid var(--surface-high);
+    border-radius: 999px;
+    padding: 4px;
+  }
+  .segmento button, .chip {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    border: 0;
+    cursor: pointer;
+    border-radius: 999px;
+    padding: 8px 16px;
+    background: transparent;
+    color: var(--muted);
+    transition: background .2s, color .2s;
+  }
+  .segmento button[aria-pressed="true"] { background: var(--rojo); color: #fff; }
+  .chip { border: 1px solid var(--surface-high); background: var(--surface); }
+  .chip[aria-pressed="true"] { border-color: var(--rojo-light); color: var(--ink); }
+  .chip:hover, .segmento button:hover { color: var(--ink); }
+  .telefono {
+    width: min(375px, 100%);
+    height: 760px;
+    border-radius: 46px;
+    padding: 10px;
+    background: #111a28;
+    box-shadow:
+      0 0 0 1px #2a3546,
+      0 30px 80px -20px rgba(201, 23, 37, .35),
+      0 20px 40px -10px rgba(0, 0, 0, .6);
+    position: relative;
+  }
+  .telefono::before {
+    content: "";
+    position: absolute; top: 20px; left: 50%;
+    width: 96px; height: 26px; border-radius: 20px;
+    transform: translateX(-50%);
+    background: #000;
+    z-index: 2;
+  }
+  .telefono iframe {
+    width: 100%; height: 100%;
+    border: 0;
+    border-radius: 36px;
+    background: #fff;
+    display: block;
+    transition: opacity .25s;
+  }
+  .telefono iframe.cargando { opacity: 0; }
+  .nota-visor { font-size: 12px; color: var(--muted); text-align: center; max-width: 340px; line-height: 1.5; min-height: 36px; }
+
+  /* ---------- Implementación ---------- */
+  .impl { padding: 72px 0 96px; }
+  .impl h2 {
+    font-family: var(--display); font-weight: 400;
+    font-size: clamp(44px, 7vw, 80px); line-height: .9; color: var(--ink); margin: 0;
+    text-align: center;
+  }
+  .impl h2 em { font-style: normal; color: var(--rojo-light); }
+  @media (min-width: 1024px) { .impl h2 { text-align: left; } }
+  .pasos { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 36px; }
+  @media (min-width: 860px) { .pasos { grid-template-columns: repeat(3, 1fr); } }
+  .paso { background: var(--surface); border: 1px solid var(--surface-high); border-radius: 20px; padding: 22px; }
+  .paso .n { font-family: var(--display); font-size: 48px; line-height: .9; color: var(--rojo); }
+  .paso h3 { margin: 8px 0 8px; font-size: 17px; color: var(--ink); }
+  .paso p { margin: 0; font-size: 14px; line-height: 1.6; }
+  .riesgos { margin-top: 18px; display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 860px) { .riesgos { grid-template-columns: repeat(3, 1fr); } }
+  .riesgo { border: 1px dashed var(--line); border-radius: 16px; padding: 16px 18px; font-size: 14px; line-height: 1.55; }
+  .riesgo b { color: var(--ink); display: block; margin-bottom: 4px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px;
+    transform: translate(-50%, 20px);
+    background: var(--ink); color: var(--night);
+    font-weight: 700; font-size: 14px;
+    padding: 12px 18px; border-radius: 999px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    z-index: 20;
+  }
+  .toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="marca">
+      <img src="https://ramiropaz.com.ar/og-mark.png" alt="RP">
+      <span>Propuesta · Mails de RP Entrena</span>
+    </div>
+    <h1>Mails con la<br>misma actitud<br><em>que la app.</em></h1>
+    <p class="bajada">
+      Hoy el alumno abre la app y ve noche, rojo y títulos en Bebas. Después le llega un mail gris
+      o, peor, uno en inglés de Supabase. La idea: que cada mail se sienta como abrir la app.
+    </p>
+    <div class="principios">
+      <div class="principio"><b><i>/</i>Misma piel</b><p>Fondo night, rojo RP, Bebas Neue en los títulos e Inter en el texto. Igual que en la app.</p></div>
+      <div class="principio"><b><i>/</i>Una acción</b><p>Cada mail tiene un solo botón gigante. Todo lo demás lo acompaña, no compite con él.</p></div>
+      <div class="principio"><b><i>/</i>Voz de Rami</b><p>Voseo, frases cortas, firmado por una persona. Nada de “Follow this link to reset”.</p></div>
+    </div>
+  </div>
+</header>
+
+<nav class="nav" aria-label="Mails">
+  <div class="wrap">
+    <a href="#bienvenida" data-nav="bienvenida">01 · Bienvenida</a>
+    <a href="#recuperar" data-nav="recuperar">02 · Recuperar clave</a>
+    <a href="#cambiada" data-nav="cambiada">03 · Bonus: clave cambiada</a>
+    <a href="#implementacion" data-nav="implementacion">Cómo lo bajamos</a>
+  </div>
+</nav>
+
+<!-- ================= 01 BIENVENIDA ================= -->
+<section class="mail" id="bienvenida">
+  <div class="wrap mail-grid">
+    <div>
+      <div class="num">01</div>
+      <h2>Bienvenida<small>Lo que recibe el alumno cuando el profe lo da de alta. Es el primer contacto con la app: tiene que dar ganas de entrar.</small></h2>
+
+      <div class="bloque-titulo">Así se ve en la bandeja</div>
+      <div class="bandeja">
+        <div class="fila antes">
+          <div class="avatar" style="background:#3f3f46">P</div>
+          <div>
+            <div class="de"><span>Profesor Ramiro Paz</span><span class="etq">Antes</span></div>
+            <div class="asunto">Ya tenés acceso a la app de Entrenamientos de Ramiro Paz</div>
+            <div class="pre">Profesor Ramiro Paz Ya tenés acceso a la app de Entrenamientos de Ramiro…</div>
+          </div>
+        </div>
+        <div class="fila despues">
+          <div class="avatar" style="background:#0f1927;border:1px solid #2a3546"><img src="https://ramiropaz.com.ar/og-mark.png" alt=""></div>
+          <div>
+            <div class="de"><span>Rami · RP Entrena</span><span class="etq">Después</span></div>
+            <div class="asunto">Ya tenés acceso a la app de Ramiro Paz Entrenamientos</div>
+            <div class="pre">Tu clave, el link y cómo instalar la app en 1 minuto.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bloque-titulo">Asuntos para elegir</div>
+      <div class="asuntos">
+        <span>Ya tenés acceso a la app de Ramiro Paz Entrenamientos</span>
+        <span>Martina, ya tenés acceso a la app de Rami</span>
+        <span>Arrancamos 🔥 Tu acceso a RP Entrena</span>
+      </div>
+
+      <div class="bloque-titulo">Qué cambia</div>
+      <ul class="cambios">
+        <li><span><b>Misma piel que la app.</b> Hoy el mail es gris y blanco con un header azul marino: parece de otra marca.</span></li>
+        <li><span><b>Las credenciales son un “pase de acceso”.</b> Se leen de un vistazo, y la clave va en monoespaciada para no confundir letras.</span></li>
+        <li><span><b>Preheader de verdad.</b> Hoy la vista previa de la bandeja repite “Profesor Ramiro Paz Ya tenés acceso…”. Ahora adelanta lo que hay adentro.</span></li>
+        <li><span><b>“Tu día 1” en 3 pasos.</b> Suma el que hoy falta: cambiar la clave temporal desde Perfil → Contraseña.</span></li>
+        <li><span><b>Rami da la bienvenida con su foto, arriba de todo.</b> El mail se siente de una persona, no de un sistema.</span></li>
+      </ul>
+
+      <div class="bloque-titulo">Dónde se toca</div>
+      <div class="donde">
+        <p><code>lib/resend.ts</code> → <code>enviarCredencialesAlumno</code>, con una <code>plantillaBase</code> nueva.</p>
+        <p>La foto queda en <code>public/email/rami.jpg</code> (240 px, 10 KB). Los mails la cargan de <code>ramiropaz.com.ar/email/rami.jpg</code>, así que tiene que estar deployada antes del primer envío.</p>
+        <p>Los mails de turnos de antropometría también usan esa plantilla, pero van a clientes que no usan la app: ahí la etiqueta de arriba diría “Profesor Ramiro Paz” en lugar de “RP Entrena”.</p>
+      </div>
+    </div>
+
+    <div class="visor" data-visor="bienvenida">
+      <div class="controles">
+        <div class="segmento" role="group" aria-label="Versión">
+          <button type="button" data-version="antes" aria-pressed="false">Antes</button>
+          <button type="button" data-version="despues" aria-pressed="true">Después</button>
+        </div>
+        <button type="button" class="chip" data-gmail aria-pressed="false">Ver como Gmail</button>
+        <button type="button" class="chip" data-copiar>Copiar HTML</button>
+      </div>
+      <div class="telefono"><iframe title="Vista previa del mail de bienvenida" loading="lazy"></iframe></div>
+      <p class="nota-visor"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 02 RECUPERAR ================= -->
+<section class="mail" id="recuperar">
+  <div class="wrap mail-grid">
+    <div>
+      <div class="num">02</div>
+      <h2>Recuperar clave<small>El que llega al tocar “Me olvidé la contraseña”. Hoy es el que peor está: lo manda Supabase con su plantilla de fábrica.</small></h2>
+
+      <div class="bloque-titulo">Así se ve en la bandeja</div>
+      <div class="bandeja">
+        <div class="fila antes">
+          <div class="avatar" style="background:#3ecf8e;color:#0b2b1d">S</div>
+          <div>
+            <div class="de"><span>Supabase Auth</span><span class="etq">Antes</span></div>
+            <div class="asunto">Reset Your Password</div>
+            <div class="pre">Reset Password Follow this link to reset the password for your user: Reset…</div>
+          </div>
+        </div>
+        <div class="fila despues">
+          <div class="avatar" style="background:#0f1927;border:1px solid #2a3546"><img src="https://ramiropaz.com.ar/og-mark.png" alt=""></div>
+          <div>
+            <div class="de"><span>Rami · RP Entrena</span><span class="etq">Después</span></div>
+            <div class="asunto">Tu link para crear una clave nueva</div>
+            <div class="pre">Dura 60 minutos y sirve una sola vez. Si no lo pediste, ignoralo.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bloque-titulo">Qué cambia</div>
+      <ul class="cambios">
+        <li><span><b>Adiós al mail en inglés.</b> Remitente de Supabase, sin marca y en otro idioma: para un alumno eso parece phishing, y es justo el mail que tiene que generar confianza.</span></li>
+        <li><span><b>Con nombre.</b> Sale de <code>user_metadata.nombre</code>, que ya se guarda al crear el alumno. Si falta, dice sólo “Hola”.</span></li>
+        <li><span><b>“60 min · 1 uso” bien grande.</b> Que quede claro que el link se usa ahora y no mañana.</span></li>
+        <li><span><b>“¿No fuiste vos?” tranquilizador.</b> Explica que la clave de siempre sigue andando.</span></li>
+        <li><span><b>Link de respaldo.</b> Por si el botón no anda en algún cliente de correo.</span></li>
+      </ul>
+
+      <div class="bloque-titulo">Dónde se toca</div>
+      <div class="donde">
+        <p>Dashboard de Supabase → <b>Authentication → Emails → Reset Password</b>: asunto y HTML. Usa <code>{{ .ConfirmationURL }}</code> y <code>{{ .Data.nombre }}</code>.</p>
+        <p>Los 60 minutos son el valor por defecto de Supabase: confirmarlo en la configuración de Auth antes de prometerlo en el mail.</p>
+      </div>
+    </div>
+
+    <div class="visor" data-visor="recuperar">
+      <div class="controles">
+        <div class="segmento" role="group" aria-label="Versión">
+          <button type="button" data-version="antes" aria-pressed="false">Antes</button>
+          <button type="button" data-version="despues" aria-pressed="true">Después</button>
+        </div>
+        <button type="button" class="chip" data-gmail aria-pressed="false">Ver como Gmail</button>
+        <button type="button" class="chip" data-copiar>Copiar HTML</button>
+      </div>
+      <div class="telefono"><iframe title="Vista previa del mail para recuperar la clave" loading="lazy"></iframe></div>
+      <p class="nota-visor"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 03 CAMBIADA ================= -->
+<section class="mail" id="cambiada">
+  <div class="wrap mail-grid">
+    <div>
+      <div class="num">03</div>
+      <h2>Bonus: clave cambiada<small>Hoy no existe. Un aviso corto cada vez que alguien cambia la clave: si fue el alumno, lo tranquiliza; si no fue, le da una salida en un toque.</small></h2>
+
+      <div class="bloque-titulo">Así se ve en la bandeja</div>
+      <div class="bandeja">
+        <div class="fila despues">
+          <div class="avatar" style="background:#0f1927;border:1px solid #2a3546"><img src="https://ramiropaz.com.ar/og-mark.png" alt=""></div>
+          <div>
+            <div class="de"><span>Rami · RP Entrena</span><span class="etq">Nuevo</span></div>
+            <div class="asunto">Tu clave de RP Entrena cambió</div>
+            <div class="pre">Si fuiste vos, no tenés que hacer nada.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bloque-titulo">Qué suma</div>
+      <ul class="cambios">
+        <li><span><b>Verde de la app para “todo bien”.</b> El rojo queda para la salida de emergencia.</span></li>
+        <li><span><b>Cubre los dos caminos.</b> Se cambia desde Perfil → Contraseña o desde el link de recuperación: el aviso sale igual.</span></li>
+        <li><span><b>Cero fricción.</b> Si fue el alumno, ni tiene que abrirlo: el preheader ya le dice que está todo bien.</span></li>
+      </ul>
+
+      <div class="bloque-titulo">Dónde se toca</div>
+      <div class="donde">
+        <p>Supabase tiene avisos de seguridad (“Password changed”) que se activan desde Authentication → Emails. Si no está disponible en el plan, se manda desde Resend al guardar la clave nueva, en <code>app/entrenamientos/actions.ts</code>.</p>
+      </div>
+    </div>
+
+    <div class="visor" data-visor="cambiada">
+      <div class="controles">
+        <div class="segmento" role="group" aria-label="Versión">
+          <button type="button" data-version="despues" aria-pressed="true">Propuesta</button>
+        </div>
+        <button type="button" class="chip" data-gmail aria-pressed="false">Ver como Gmail</button>
+        <button type="button" class="chip" data-copiar>Copiar HTML</button>
+      </div>
+      <div class="telefono"><iframe title="Vista previa del aviso de clave cambiada" loading="lazy"></iframe></div>
+      <p class="nota-visor"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= IMPLEMENTACIÓN ================= -->
+<section class="impl" id="implementacion">
+  <div class="wrap">
+    <h2>Cómo lo<br><em>bajamos a tierra.</em></h2>
+    <div class="pasos">
+      <div class="paso">
+        <div class="n">01</div>
+        <h3>Plantilla nueva en el código</h3>
+        <p>Reemplazar <code>plantillaBase</code> en <code>lib/resend.ts</code> por la versión oscura, con la etiqueta de arriba como parámetro. La bienvenida estrena el diseño y el resto de los mails lo heredan sin tocarlos.</p>
+      </div>
+      <div class="paso">
+        <div class="n">02</div>
+        <h3>Supabase manda por Resend</h3>
+        <p>Configurar el SMTP propio en Supabase con las credenciales de Resend. Así el reset sale del mismo remitente que la bienvenida, con nombre “Rami · RP Entrena”, y no depende de la cuota baja del SMTP gratuito de Supabase.</p>
+      </div>
+      <div class="paso">
+        <div class="n">03</div>
+        <h3>Pegar las plantillas de Auth</h3>
+        <p>Asunto y HTML del reset (y del aviso de clave cambiada) en el dashboard. Con “Copiar HTML” de esta página ya salen con las variables de Supabase puestas.</p>
+      </div>
+    </div>
+    <div class="riesgos">
+      <div class="riesgo"><b>Gmail no carga Bebas Neue</b>Apple Mail y el Mail de iPhone sí. Gmail cae a Impact, y en Android a la sans del sistema en negrita. Probalo con “Ver como Gmail”: el diseño aguanta igual.</div>
+      <div class="riesgo"><b>Outlook ignora las esquinas redondeadas</b>Las tarjetas y los botones se ven rectos. Todo lo demás está armado con tablas para que no se desarme.</div>
+      <div class="riesgo"><b>Modo oscuro de los clientes</b>Como el mail ya es oscuro de base, Gmail y Outlook casi no lo tocan. El riesgo de “mail invertido” lo tiene más el diseño actual, que es blanco.</div>
+    </div>
+  </div>
+</section>
+
+<div class="toast" role="status" aria-live="polite"></div>
+
+<!-- =====================================================================
+     Plantillas de los mails (HTML apto para correo: tablas + estilos en línea).
+     Las variables quedan tal cual van en el código / en Supabase; la vista
+     previa las reemplaza por datos de ejemplo.
+     ===================================================================== -->
+
+<script type="text/html" id="bienvenida-antes">
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;">
+    <div style="background:#f4f4f5;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;min-height:100vh;box-sizing:border-box;">
+      <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;">
+        <div style="background:#0f1927;padding:24px 32px;">
+          <p style="margin:0;color:#ed646e;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;">Profesor Ramiro Paz</p>
+          <h1 style="margin:8px 0 0;color:#ffffff;font-size:24px;line-height:1.2;">Ya tenés acceso a la app de Entrenamientos de Ramiro Paz!</h1>
+        </div>
+        <div style="padding:32px;">
+        <p style="margin:0 0 20px;color:#27272a;font-size:15px;line-height:1.5;">Hola ${nombre}, ya podés entrar a la app con estos datos:</p>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:20px;">
+          <tr><td style="padding:12px 16px;background:#f4f4f5;border-radius:12px;">
+              <p style="margin:0;color:#71717a;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;">Email</p>
+              <p style="margin:2px 0 0;color:#18181b;font-size:16px;font-weight:bold;">${email}</p>
+          </td></tr>
+          <tr><td style="height:8px;"></td></tr>
+          <tr><td style="padding:12px 16px;background:#f4f4f5;border-radius:12px;">
+              <p style="margin:0;color:#71717a;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;">Contraseña temporal</p>
+              <p style="margin:2px 0 0;color:#18181b;font-size:16px;font-weight:bold;">${password}</p>
+          </td></tr>
+        </table>
+        <p style="margin:0 0 28px;text-align:center;">
+          <a href="https://ramiropaz.com.ar" style="display:inline-block;background:#c91725;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;padding:14px 28px;border-radius:999px;">Entrar a ramiropaz.com.ar</a>
+        </p>
+        <p style="margin:0 0 12px;color:#27272a;font-size:15px;line-height:1.5;font-weight:bold;">Instalá la app en tu celu</p>
+        <p style="margin:0 0 16px;color:#71717a;font-size:13px;line-height:1.5;">Así la tenés como una app más, sin pasar por la tienda. Mirá el paso a paso (dura menos de un minuto):</p>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:8px;"><tr>
+            <td style="width:50%;padding-right:4px;"><a href="#" style="display:block;text-align:center;background:#f4f4f5;color:#18181b;font-size:14px;font-weight:bold;text-decoration:none;padding:12px 8px;border-radius:12px;">▶ iPhone</a></td>
+            <td style="width:50%;padding-left:4px;"><a href="#" style="display:block;text-align:center;background:#f4f4f5;color:#18181b;font-size:14px;font-weight:bold;text-decoration:none;padding:12px 8px;border-radius:12px;">▶ Android</a></td>
+        </tr></table>
+        </div>
+      </div>
+    </div>
+</body></html>
+</script>
+
+<script type="text/html" id="bienvenida-despues">
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;padding:0;background:#060d19;-webkit-text-size-adjust:100%;}
+  a{text-decoration:none;}
+  @media (max-width:480px){.px{padding-left:22px!important;padding-right:22px!important;}.h1w{font-size:36px!important;}}
+</style>
+</head>
+<body style="margin:0;padding:0;background:#060d19;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#060d19;">Tu clave, el link y cómo instalar la app en 1 minuto.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#060d19" style="background:#060d19;">
+<tr><td align="center" style="padding:44px 12px 40px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+
+  <tr><td style="padding:0 8px 18px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td valign="middle"><img src="https://ramiropaz.com.ar/og-mark.png" width="34" height="29" alt="RP" style="display:block;border:0;"></td>
+      <td valign="middle" align="right" class="d" style="font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:15px;letter-spacing:2px;color:#8e96a2;">RP ENTRENA &nbsp;/&nbsp; ALTA NUEVA</td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td bgcolor="#0f1927" style="background:#0f1927;border:1px solid #1a2434;border-radius:24px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+
+    <tr><td class="px" style="padding:32px 32px 0;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td width="100" valign="middle"><img src="https://ramiropaz.com.ar/email/rami.jpg" width="92" height="92" alt="Rami" style="display:block;width:92px;height:92px;border:3px solid #c91725;border-radius:49px;"></td>
+        <td valign="middle" style="padding-left:14px;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td bgcolor="#c91725" style="background:#c91725;border-radius:6px;padding:5px 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;">Hola, ${nombre}</td>
+          </tr></table>
+          <p style="margin:8px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#cbd1da;">Profesor Ramiro Paz</p>
+        </td>
+      </tr></table>
+      <h1 class="d h1w" style="margin:24px 0 0;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-weight:400;font-size:56px;line-height:0.92;letter-spacing:0;color:#f2f5fb;">YA TENÉS ACCESO<br>A LA APP DE<br><span style="color:#ed646e;">RAMIRO&nbsp;PAZ ENTRENAMIENTOS.</span></h1>
+      <p style="margin:18px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:#cbd1da;">Tu rutina, tus comidas y tu progreso en un solo lugar. Este es tu pase para entrar.</p>
+    </td></tr>
+
+    <tr><td class="px" style="padding:26px 32px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#060d19" style="background:#060d19;border:1px solid #2a3546;border-radius:18px;">
+        <tr><td style="padding:16px 20px 14px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td class="d" style="font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:21px;letter-spacing:2px;color:#ed646e;">PASE DE ACCESO</td>
+            <td align="right" style="font-family:Menlo,Consolas,'Courier New',monospace;font-size:11px;letter-spacing:1px;color:#8e96a2;">RP · 2026</td>
+          </tr></table>
+        </td></tr>
+        <tr><td style="border-top:2px dashed #2a3546;font-size:0;line-height:0;height:1px;">&nbsp;</td></tr>
+        <tr><td style="padding:16px 20px 4px;">
+          <p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#8e96a2;">Email</p>
+          <p style="margin:4px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;color:#f2f5fb;word-break:break-all;">${email}</p>
+        </td></tr>
+        <tr><td style="padding:14px 20px 20px;">
+          <p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#8e96a2;">Clave temporal</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td bgcolor="#2a0f16" style="background:#2a0f16;border:1px solid #5c1f2a;border-radius:10px;padding:10px 16px;font-family:Menlo,Consolas,'Courier New',monospace;font-size:26px;font-weight:700;letter-spacing:4px;color:#f2f5fb;">${password}</td>
+          </tr></table>
+        </td></tr>
+      </table>
+    </td></tr>
+
+    <tr><td class="px" style="padding:20px 32px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td align="center" bgcolor="#c91725" style="background:#c91725;border-radius:14px;">
+          <a href="https://ramiropaz.com.ar" class="d" style="display:block;padding:18px 14px;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:23px;line-height:1.1;letter-spacing:1px;color:#ffffff;text-decoration:none;">ENTRAR A LA APP&nbsp;&rarr;</a>
+        </td>
+      </tr></table>
+    </td></tr>
+
+    <tr><td class="px" style="padding:40px 32px 4px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td class="d" style="font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:32px;letter-spacing:1px;color:#f2f5fb;">TU DÍA 1</td>
+        <td align="right" style="font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;color:#8e96a2;">3 pasos · 2 minutos</td>
+      </tr></table>
+    </td></tr>
+
+    <tr><td class="px" style="padding:10px 32px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #1a2434;"><tr>
+        <td width="58" valign="top" class="d" style="padding-top:16px;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:46px;line-height:0.9;color:#c91725;">01</td>
+        <td valign="top" style="padding:18px 0 16px;">
+          <p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:800;color:#f2f5fb;">Entrá con tu pase</p>
+          <p style="margin:4px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#cbd1da;">El email y la clave de arriba, en ramiropaz.com.ar.</p>
+        </td>
+      </tr></table>
+    </td></tr>
+
+    <tr><td class="px" style="padding:0 32px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #1a2434;"><tr>
+        <td width="58" valign="top" class="d" style="padding-top:16px;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:46px;line-height:0.9;color:#c91725;">02</td>
+        <td valign="top" style="padding:18px 0 16px;">
+          <p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:800;color:#f2f5fb;">Instalala en el celu</p>
+          <p style="margin:4px 0 12px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#cbd1da;">Queda como una app más, sin pasar por la tienda. El video dura menos de un minuto.</p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td width="50%" style="padding-right:4px;">
+              <a href="https://youtube.com/shorts/g3b22MFH7FM" style="display:block;text-align:center;background:#1a2434;border:1px solid #2a3546;border-radius:12px;padding:11px 8px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:800;color:#f2f5fb;text-decoration:none;">&#9654;&nbsp; iPhone</a>
+            </td>
+            <td width="50%" style="padding-left:4px;">
+              <a href="https://youtube.com/shorts/fTCvrm1Lwb4" style="display:block;text-align:center;background:#1a2434;border:1px solid #2a3546;border-radius:12px;padding:11px 8px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;font-weight:800;color:#f2f5fb;text-decoration:none;">&#9654;&nbsp; Android</a>
+            </td>
+          </tr></table>
+        </td>
+      </tr></table>
+    </td></tr>
+
+    <tr><td class="px" style="padding:0 32px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #1a2434;"><tr>
+        <td width="58" valign="top" class="d" style="padding-top:16px;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:46px;line-height:0.9;color:#c91725;">03</td>
+        <td valign="top" style="padding:18px 0 4px;">
+          <p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:800;color:#f2f5fb;">Elegí tu propia clave</p>
+          <p style="margin:4px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#cbd1da;">Desde <strong style="color:#f2f5fb;">Perfil → Contraseña</strong>. La temporal es sólo para la primera vez.</p>
+        </td>
+      </tr></table>
+    </td></tr>
+
+    <tr><td class="px" style="padding:32px 32px 32px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1a2434" style="background:#1a2434;border-radius:18px;"><tr>
+        <td style="padding:18px 22px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#cbd1da;">
+          Ante cualquier duda, consultá por <strong style="color:#f2f5fb;">WhatsApp</strong>.
+        </td>
+      </tr></table>
+    </td></tr>
+
+  </table>
+  </td></tr>
+
+  <tr><td align="center" style="padding:22px 20px 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:11px;line-height:1.6;color:#5d6673;">
+    Te llegó este mail porque Rami te dio de alta en RP Entrenamiento.<br>
+    <a href="https://ramiropaz.com.ar" style="color:#8e96a2;text-decoration:none;">ramiropaz.com.ar</a>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+</script>
+
+<script type="text/html" id="recuperar-antes">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:24px 20px;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#222;background:#fff;">
+<h2>Reset Password</h2>
+<p>Follow this link to reset the password for your user:</p>
+<p><a href="{{ .ConfirmationURL }}">Reset Password</a></p>
+</body></html>
+</script>
+
+<script type="text/html" id="recuperar-despues">
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;padding:0;background:#060d19;-webkit-text-size-adjust:100%;}
+  a{text-decoration:none;}
+  @media (max-width:480px){.px{padding-left:22px!important;padding-right:22px!important;}.h1{font-size:60px!important;}}
+</style>
+</head>
+<body style="margin:0;padding:0;background:#060d19;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#060d19;">Dura 60 minutos y sirve una sola vez. Si no lo pediste, ignoralo.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#060d19" style="background:#060d19;">
+<tr><td align="center" style="padding:44px 12px 40px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+
+  <tr><td style="padding:0 8px 18px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td valign="middle"><img src="https://ramiropaz.com.ar/og-mark.png" width="34" height="29" alt="RP" style="display:block;border:0;"></td>
+      <td valign="middle" align="right" class="d" style="font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:15px;letter-spacing:2px;color:#8e96a2;">RP ENTRENA &nbsp;/&nbsp; ACCESO</td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td bgcolor="#0f1927" style="background:#0f1927;border:1px solid #1a2434;border-radius:24px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+
+    <tr><td class="px" style="padding:36px 32px 0;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td bgcolor="#c91725" style="background:#c91725;border-radius:6px;padding:5px 10px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;">{{ if .Data.nombre }}Hola, {{ .Data.nombre }}{{ else }}Hola{{ end }}</td>
+      </tr></table>
+      <h1 class="d h1" style="margin:18px 0 0;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-weight:400;font-size:72px;line-height:0.9;letter-spacing:0.5px;color:#f2f5fb;">¿SE TE PASÓ<br><span style="color:#ed646e;">LA CLAVE?</span></h1>
+      <p style="margin:18px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:#cbd1da;">Pasa en las mejores familias. Tocá el botón, elegí una nueva y volvé a lo tuyo.</p>
+    </td></tr>
+
+    <tr><td class="px" style="padding:26px 32px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td align="center" bgcolor="#c91725" style="background:#c91725;border-radius:14px;">
+          <a href="{{ .ConfirmationURL }}" class="d" style="display:block;padding:20px 14px;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:23px;line-height:1.1;letter-spacing:1px;color:#ffffff;text-decoration:none;">CREAR CLAVE NUEVA&nbsp;&rarr;</a>
+        </td>
+      </tr></table>
+    </td></tr>
+
+    <tr><td class="px" style="padding:14px 32px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td width="50%" style="padding-right:5px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#060d19" style="background:#060d19;border:1px solid #2a3546;border-radius:16px;"><tr>
+            <td style="padding:14px 16px;">
+              <p class="d" style="margin:0;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:44px;line-height:0.95;color:#f2f5fb;">60<span style="font-size:20px;color:#ed646e;letter-spacing:1px;"> MIN</span></p>
+              <p style="margin:2px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;color:#8e96a2;">dura el link</p>
+            </td>
+          </tr></table>
+        </td>
+        <td width="50%" style="padding-left:5px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#060d19" style="background:#060d19;border:1px solid #2a3546;border-radius:16px;"><tr>
+            <td style="padding:14px 16px;">
+              <p class="d" style="margin:0;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:44px;line-height:0.95;color:#f2f5fb;">1<span style="font-size:20px;color:#ed646e;letter-spacing:1px;"> USO</span></p>
+              <p style="margin:2px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;color:#8e96a2;">después se vence solo</p>
+            </td>
+          </tr></table>
+        </td>
+      </tr></table>
+    </td></tr>
+
+    <tr><td class="px" style="padding:28px 32px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#060d19" style="background:#060d19;border-left:4px solid #c91725;border-radius:0 14px 14px 0;"><tr>
+        <td style="padding:16px 18px;">
+          <p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;font-weight:800;color:#f2f5fb;">¿No lo pediste vos?</p>
+          <p style="margin:4px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#cbd1da;">Ignorá este mail. Tu clave de siempre sigue andando y nadie puede cambiarla sin este link.</p>
+        </td>
+      </tr></table>
+    </td></tr>
+
+    <tr><td class="px" style="padding:24px 32px 32px;">
+      <p style="margin:0 0 6px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;color:#8e96a2;">¿El botón no anda? Copiá esto en el navegador:</p>
+      <p style="margin:0;font-family:Menlo,Consolas,'Courier New',monospace;font-size:11px;line-height:1.5;color:#cbd1da;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:#cbd1da;text-decoration:underline;">{{ .ConfirmationURL }}</a></p>
+    </td></tr>
+
+  </table>
+  </td></tr>
+
+  <tr><td align="center" style="padding:22px 20px 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:11px;line-height:1.6;color:#5d6673;">
+    Te llegó este mail porque alguien pidió una clave nueva para {{ .Email }} en RP Entrenamiento.<br>
+    <a href="https://ramiropaz.com.ar" style="color:#8e96a2;text-decoration:none;">ramiropaz.com.ar</a>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+</script>
+
+<script type="text/html" id="cambiada-despues">
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;padding:0;background:#060d19;-webkit-text-size-adjust:100%;}
+  a{text-decoration:none;}
+  @media (max-width:480px){.px{padding-left:22px!important;padding-right:22px!important;}.h1{font-size:60px!important;}}
+</style>
+</head>
+<body style="margin:0;padding:0;background:#060d19;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#060d19;">Si fuiste vos, no tenés que hacer nada.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#060d19" style="background:#060d19;">
+<tr><td align="center" style="padding:44px 12px 40px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+
+  <tr><td style="padding:0 8px 18px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td valign="middle"><img src="https://ramiropaz.com.ar/og-mark.png" width="34" height="29" alt="RP" style="display:block;border:0;"></td>
+      <td valign="middle" align="right" class="d" style="font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:15px;letter-spacing:2px;color:#8e96a2;">RP ENTRENA &nbsp;/&nbsp; SEGURIDAD</td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td bgcolor="#0f1927" style="background:#0f1927;border:1px solid #1a2434;border-radius:24px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+
+    <tr><td class="px" style="padding:36px 32px 0;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td width="56" height="56" align="center" valign="middle" bgcolor="#3f6b4c" style="background:#3f6b4c;border-radius:28px;font-family:Inter,Arial,sans-serif;font-size:28px;font-weight:800;color:#9ddcad;line-height:56px;">&#10003;</td>
+      </tr></table>
+      <h1 class="d h1" style="margin:20px 0 0;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-weight:400;font-size:72px;line-height:0.9;letter-spacing:0.5px;color:#f2f5fb;">CLAVE<br><span style="color:#9ddcad;">ACTUALIZADA.</span></h1>
+      <p style="margin:18px 0 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:#cbd1da;">{{ if .Data.nombre }}Hola, {{ .Data.nombre }}{{ else }}Hola{{ end }}. La clave de <strong style="color:#f2f5fb;">{{ .Email }}</strong> se cambió recién. Si fuiste vos, listo: no tenés que hacer nada.</p>
+    </td></tr>
+
+    <tr><td class="px" style="padding:28px 32px 32px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#060d19" style="background:#060d19;border:1px solid #5c1f2a;border-radius:18px;"><tr>
+        <td style="padding:20px;">
+          <p class="d" style="margin:0;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:26px;letter-spacing:1px;color:#ed646e;">¿NO FUISTE VOS?</p>
+          <p style="margin:4px 0 16px;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#cbd1da;">Pedí una clave nueva ahora mismo y avisale a Rami.</p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td align="center" bgcolor="#c91725" style="background:#c91725;border-radius:12px;">
+              <a href="https://ramiropaz.com.ar/login/olvide-password" class="d" style="display:block;padding:15px 12px;font-family:'Bebas Neue',Impact,'Arial Narrow Bold',sans-serif;font-size:19px;line-height:1.1;letter-spacing:1px;color:#ffffff;text-decoration:none;">RECUPERAR MI CUENTA&nbsp;&rarr;</a>
+            </td>
+          </tr></table>
+        </td>
+      </tr></table>
+    </td></tr>
+
+  </table>
+  </td></tr>
+
+  <tr><td align="center" style="padding:22px 20px 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:11px;line-height:1.6;color:#5d6673;">
+    Aviso automático de seguridad de RP Entrenamiento.<br>
+    <a href="https://ramiropaz.com.ar" style="color:#8e96a2;text-decoration:none;">ramiropaz.com.ar</a>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+</script>
+
+<script>
+  // Datos de ejemplo para la vista previa. "Copiar HTML" copia la plantilla
+  // con las variables reales (las de Supabase o las del template de resend.ts).
+  const EJEMPLO = [
+    ["{{ if .Data.nombre }}Hola, {{ .Data.nombre }}{{ else }}Hola{{ end }}", "Hola, Martina"],
+    ["{{ .ConfirmationURL }}", "https://ramiropaz.com.ar/auth/v1/verify?token=pkce_8f2c1e9a74b04d…&amp;type=recovery"],
+    ["{{ .Email }}", "martina.gomez@gmail.com"],
+    ["${nombre}", "Martina"],
+    ["${email}", "martina.gomez@gmail.com"],
+    ["${password}", "hR7kpX4m"],
+    // La foto todavía no está publicada: la vista previa la toma del repo.
+    ["https://ramiropaz.com.ar/email/rami.jpg", "../../public/email/rami.jpg"],
+  ];
+
+  const NOTAS = {
+    "bienvenida-antes": "La plantilla de hoy en lib/resend.ts, con datos de ejemplo.",
+    "bienvenida-despues": "Bebas Neue se ve en Apple Mail y en el Mail del iPhone. Tocá “Ver como Gmail” para ver cómo cae.",
+    "recuperar-antes": "Plantilla de fábrica de Supabase (la que sale si nadie la cambió en el dashboard).",
+    "recuperar-despues": "El link de ejemplo es inventado: Supabase pone el real en {{ .ConfirmationURL }}.",
+    "cambiada-despues": "Aviso nuevo, no existe hoy.",
+  };
+
+  function plantilla(id) {
+    return document.getElementById(id).textContent.trim();
+  }
+
+  function conEjemplo(html) {
+    for (const [variable, valor] of EJEMPLO) html = html.split(variable).join(valor);
+    return html;
+  }
+
+  function comoGmail(html) {
+    return html
+      .replace(/<link[^>]+fonts\.googleapis[^>]*>/g, "")
+      .replace("</head>", "<style>.d{font-family:Impact,'Arial Narrow Bold',sans-serif!important;}</style></head>");
+  }
+
+  document.querySelectorAll("[data-visor]").forEach((visor) => {
+    const mail = visor.dataset.visor;
+    const iframe = visor.querySelector("iframe");
+    const nota = visor.querySelector(".nota-visor");
+    const botonGmail = visor.querySelector("[data-gmail]");
+    const estado = { version: "despues", gmail: false };
+
+    function pintar() {
+      const id = `${mail}-${estado.version}`;
+      let html = conEjemplo(plantilla(id));
+      if (estado.gmail && estado.version === "despues") html = comoGmail(html);
+      iframe.classList.add("cargando");
+      iframe.srcdoc = html;
+      nota.textContent = NOTAS[id] ?? "";
+      botonGmail.disabled = estado.version !== "despues";
+      botonGmail.style.opacity = botonGmail.disabled ? ".4" : "1";
+    }
+
+    iframe.addEventListener("load", () => iframe.classList.remove("cargando"));
+
+    visor.querySelectorAll("[data-version]").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        estado.version = boton.dataset.version;
+        visor.querySelectorAll("[data-version]").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b === boton)),
+        );
+        pintar();
+      });
+    });
+
+    botonGmail.addEventListener("click", () => {
+      estado.gmail = !estado.gmail;
+      botonGmail.setAttribute("aria-pressed", String(estado.gmail));
+      pintar();
+    });
+
+    visor.querySelector("[data-copiar]").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(plantilla(`${mail}-${estado.version}`));
+        avisar("HTML copiado, con las variables puestas");
+      } catch {
+        avisar("No se pudo copiar desde este navegador");
+      }
+    });
+
+    pintar();
+  });
+
+  const toast = document.querySelector(".toast");
+  let temporizador;
+  function avisar(texto) {
+    toast.textContent = texto;
+    toast.classList.add("visible");
+    clearTimeout(temporizador);
+    temporizador = setTimeout(() => toast.classList.remove("visible"), 2200);
+  }
+
+  // Resalta en la barra la sección que se está viendo.
+  const enlaces = document.querySelectorAll("[data-nav]");
+  const observador = new IntersectionObserver(
+    (entradas) => {
+      for (const entrada of entradas) {
+        if (!entrada.isIntersecting) continue;
+        enlaces.forEach((a) => a.classList.toggle("activo", a.dataset.nav === entrada.target.id));
+      }
+    },
+    { rootMargin: "-45% 0px -50% 0px" },
+  );
+  document.querySelectorAll("section[id]").forEach((s) => observador.observe(s));
+</script>
+</body>
+</html>
