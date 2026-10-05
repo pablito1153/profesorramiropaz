@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  LIMITE_CAMPANA,
+  LIMITE_SIN_LEER,
   agregarNotificacion,
   detalleNotificacion,
   hrefNotificacion,
@@ -182,42 +182,43 @@ describe("entrenamiento_completado: link y detalle", () => {
   });
 });
 
-describe("estado de la campana", () => {
-  const base: EstadoCampana = { notificaciones: [notificacion("b"), notificacion("a", true)], noLeidas: 1 };
+describe("no leídas (el botón y su modal)", () => {
+  const base: EstadoCampana = { notificaciones: [notificacion("b"), notificacion("a")], noLeidas: 2 };
 
   it("una nueva va arriba y suma al badge", () => {
     const estado = agregarNotificacion(base, notificacion("c"));
     expect(estado.notificaciones.map((n) => n.id)).toEqual(["c", "b", "a"]);
-    expect(estado.noLeidas).toBe(2);
+    expect(estado.noLeidas).toBe(3);
   });
 
   it("no duplica una que ya estaba (evento repetido de Realtime)", () => {
     expect(agregarNotificacion(base, notificacion("b"))).toBe(base);
   });
 
-  it("no pasa del límite de la campana", () => {
+  it("una que ya llega leída no cambia nada", () => {
+    expect(agregarNotificacion(base, notificacion("c", true))).toBe(base);
+  });
+
+  it("no pasa del límite de la lista", () => {
     const llena: EstadoCampana = {
-      notificaciones: Array.from({ length: LIMITE_CAMPANA }, (_, i) => notificacion(`n${i}`)),
-      noLeidas: LIMITE_CAMPANA,
+      notificaciones: Array.from({ length: LIMITE_SIN_LEER }, (_, i) => notificacion(`n${i}`)),
+      noLeidas: LIMITE_SIN_LEER,
     };
     const estado = agregarNotificacion(llena, notificacion("nueva"));
-    expect(estado.notificaciones).toHaveLength(LIMITE_CAMPANA);
+    expect(estado.notificaciones).toHaveLength(LIMITE_SIN_LEER);
     expect(estado.notificaciones[0].id).toBe("nueva");
     // El badge cuenta todas las no leídas, también las que ya no entran en la lista.
-    expect(estado.noLeidas).toBe(LIMITE_CAMPANA + 1);
+    expect(estado.noLeidas).toBe(LIMITE_SIN_LEER + 1);
   });
 
-  it("marcar una como leída resta del badge una sola vez", () => {
+  it("marcar una como leída la saca de la lista y resta del badge una sola vez", () => {
     const estado = marcarLeidaEnEstado(base, "b");
-    expect(estado.notificaciones.find((n) => n.id === "b")?.leida).toBe(true);
-    expect(estado.noLeidas).toBe(0);
+    expect(estado.notificaciones.map((n) => n.id)).toEqual(["a"]);
+    expect(estado.noLeidas).toBe(1);
     expect(marcarLeidaEnEstado(estado, "b")).toBe(estado);
-    expect(marcarLeidaEnEstado(base, "a")).toBe(base);
   });
 
-  it("marcar todas deja el badge en cero", () => {
-    const estado = marcarTodasEnEstado(base);
-    expect(estado.notificaciones.every((n) => n.leida)).toBe(true);
-    expect(estado.noLeidas).toBe(0);
+  it("marcar todas vacía la lista y deja el badge en cero", () => {
+    expect(marcarTodasEnEstado()).toEqual({ notificaciones: [], noLeidas: 0 });
   });
 });

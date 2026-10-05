@@ -1,11 +1,12 @@
 import "server-only";
 import { createClient } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
-import { consultarNotificaciones } from "./notificaciones-datos";
+import { consultarHistorial, consultarNoLeidas } from "./notificaciones-datos";
 import {
   textoEntrenamientoCompletado,
   type DatosPorTipo,
   type EstadoCampana,
+  type Notificacion,
   type TipoNotificacion,
 } from "./notificaciones";
 
@@ -103,17 +104,29 @@ export async function notificarEntrenamientoCompletado(params: {
 }
 
 /**
- * La campana del admin para la carga inicial del layout. Con la sesión del
- * admin (RLS), no con la clave de servicio. Si falla, la campana arranca
- * vacía: no puede tirar abajo el panel entero.
+ * Las no leídas del admin, para la carga inicial del layout (el botón de
+ * notificaciones). Con la sesión del admin (RLS), no con la clave de servicio.
+ * Si falla, el botón arranca vacío: no puede tirar abajo el panel entero.
  */
 export async function obtenerNotificacionesAdmin(adminId: string): Promise<EstadoCampana> {
   try {
     const supabase = await createClient();
     if (!supabase) return { notificaciones: [], noLeidas: 0 };
-    return await consultarNotificaciones(supabase, adminId);
+    return await consultarNoLeidas(supabase, adminId);
   } catch (error) {
-    console.error("[notificaciones] listar:", error instanceof Error ? error.message : error);
+    console.error("[notificaciones] no leídas:", error instanceof Error ? error.message : error);
     return { notificaciones: [], noLeidas: 0 };
+  }
+}
+
+/** El historial para la página de Comentarios; null si no se pudo cargar. */
+export async function obtenerHistorialAdmin(adminId: string): Promise<Notificacion[] | null> {
+  try {
+    const supabase = await createClient();
+    if (!supabase) return [];
+    return await consultarHistorial(supabase, adminId);
+  } catch (error) {
+    console.error("[notificaciones] historial:", error instanceof Error ? error.message : error);
+    return null;
   }
 }

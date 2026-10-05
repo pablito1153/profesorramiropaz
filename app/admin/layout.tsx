@@ -4,6 +4,8 @@ import { obtenerNotificacionesAdmin } from "@/lib/notificaciones-server";
 import { BackButton } from "@/components/BackButton";
 import { MotionProvider } from "@/components/MotionProvider";
 import { NavegacionAdmin } from "@/components/admin/NavegacionAdmin";
+import { ProveedorNotificaciones } from "@/components/admin/ProveedorNotificaciones";
+import { BotonNotificaciones } from "@/components/admin/BotonNotificaciones";
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -27,21 +29,24 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     );
   }
 
-  // La campana arranca con esto; después se mantiene al día sola (Realtime).
+  // Las no leídas para el botón verde; después se mantienen al día solas (Realtime).
   const notificaciones = await obtenerNotificacionesAdmin(admin.id);
 
   return (
     <MotionProvider>
-      <div className="flex w-full flex-1 flex-col lg:flex-row">
-        <NavegacionAdmin admin={admin} notificacionesIniciales={notificaciones} />
-        {/* El botón de volver va acá adentro, al fondo de la columna de
-            contenido: así el navegador baja a la par en vez de cortarse arriba
-            de él, y el footer del layout raíz cruza abajo de los dos. */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          {children}
-          <BackButton conNavLateral />
+      <ProveedorNotificaciones adminId={admin.id} inicial={notificaciones}>
+        <div className="flex w-full flex-1 flex-col lg:flex-row">
+          <NavegacionAdmin admin={admin} />
+          {/* El botón de volver va acá adentro, al fondo de la columna de
+              contenido: así el navegador baja a la par en vez de cortarse arriba
+              de él, y el footer del layout raíz cruza abajo de los dos. */}
+          <div className="flex min-w-0 flex-1 flex-col">
+            {children}
+            <BackButton conNavLateral />
+          </div>
         </div>
-      </div>
+        <BotonNotificaciones />
+      </ProveedorNotificaciones>
     </MotionProvider>
   );
 }

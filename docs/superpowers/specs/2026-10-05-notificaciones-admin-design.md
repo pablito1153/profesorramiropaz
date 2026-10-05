@@ -255,3 +255,12 @@ Se actualiza el comentario de `lib/supabase/client.ts`, que hoy dice que solo lo
 - Rama nueva desde `origin/main`.
 - Migración aplicada a producción antes del push.
 - `VERSION_APP` sube a 2.14.
+
+## Cambio del mismo día: botón verde y página de Comentarios
+
+Pedido del usuario después de ver la campana: un botón verde fijo, como el de WhatsApp, que abra un modal con lo **sin leer**, y una página para ver todo lo ya leído. Reemplaza a la campana de la barra lateral y a la pestaña "Avisos" de mobile (la barra de abajo vuelve a 5 columnas): dos entradas para lo mismo sobraban.
+
+- **Botón (`components/admin/BotonNotificaciones.tsx`):** fijo abajo a la derecha en todo el panel (en mobile, arriba de la barra de navegación), verde `#25d366` con el ícono oscuro como el botón de WhatsApp de Turnos, y el número de no leídas en crimson. Abre `HojaInferior` (modal centrado en escritorio, hoja desde abajo en mobile) con las no leídas, "Marcar todas como leídas" y un link a la página.
+- **El estado ahora son solo las no leídas** (hasta 50, `LIMITE_SIN_LEER`) más el total: marcar una la saca de la lista. `consultarNoLeidas` lo trae en una sola consulta (`count: "exact"` con `limit`).
+- **Página `/admin/comentarios`** (nav, grupo Gestión): el historial (hasta 200, `LIMITE_HISTORIAL`) con dos filtros, "Con comentario" (por defecto) y "Todos los entrenamientos". Se le suman arriba las que llegan por Realtime mientras está abierta.
+- **Un solo estado para todo el panel:** `ProveedorNotificaciones` (contexto) en el layout, alrededor de la navegación, el contenido y el botón. La página marca como leídas por ese mismo estado, así el número del botón baja también. Después de marcar una se vuelve a pedir el total, por si era una no leída que no entraba en la lista.

@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { consultarNotificaciones, marcarNotificacionesLeidas } from "@/lib/notificaciones-datos";
+import { consultarNoLeidas, marcarNotificacionesLeidas } from "@/lib/notificaciones-datos";
 import {
   agregarNotificacion,
   mapearFilaNotificacion,
@@ -12,7 +12,7 @@ import {
   type FilaNotificacion,
 } from "@/lib/notificaciones";
 
-/** Como mucho una vez cada tanto se vuelve a pedir la campana entera al volver a la pestaña. */
+/** Como mucho una vez cada tanto se vuelven a pedir las no leídas al volver a la pestaña. */
 const MS_ENTRE_SINCRONIZACIONES = 30_000;
 
 export type Notificaciones = EstadoCampana & {
@@ -21,8 +21,10 @@ export type Notificaciones = EstadoCampana & {
 };
 
 /**
- * El estado de la campana del admin. Arranca con lo que trajo el layout desde
- * el servidor y después se mantiene al día solo:
+ * Las notificaciones sin leer del admin (el botón verde y su modal, y lo que la
+ * página de Comentarios marca como leído). Lo usa una sola vez
+ * `ProveedorNotificaciones`, en el layout. Arranca con lo que trajo el layout
+ * desde el servidor y después se mantiene al día solo:
  * - Realtime: cada INSERT en `notificaciones` para este admin aparece arriba
  *   sin recargar (la RLS hace que solo lleguen las propias);
  * - al volver a la pestaña o reconectarse, se vuelve a pedir todo, por lo que
@@ -33,7 +35,7 @@ export type Notificaciones = EstadoCampana & {
  * del admin + RLS), no con server actions: así no se cruza con la navegación
  * al tocar una notificación ni suma invocaciones.
  */
-export function useNotificaciones(adminId: string, inicial: EstadoCampana): Notificaciones {
+export function useEstadoNotificaciones(adminId: string, inicial: EstadoCampana): Notificaciones {
   const [estado, setEstado] = useState(inicial);
   // Si el layout se vuelve a renderizar en el servidor (un refresh o un
   // revalidatePath), llega una foto nueva de la base: manda esa.
@@ -57,7 +59,7 @@ export function useNotificaciones(adminId: string, inicial: EstadoCampana): Noti
       ultimaSincronizacion.current = ahora;
       const versionPedida = version.current;
       try {
-        const fresco = await consultarNotificaciones(supabase, adminId);
+        const fresco = await consultarNoLeidas(supabase, adminId);
         if (version.current === versionPedida) setEstado(fresco);
       } catch {
         // Sin conexión o la sesión venció: se queda con lo que tenía.
@@ -129,7 +131,13 @@ export function useNotificaciones(adminId: string, inicial: EstadoCampana): Noti
       if (!supabase) return;
       version.current += 1;
       setEstado((actual) => marcarLeidaEnEstado(actual, id));
-      marcarNotificacionesLeidas(supabase, adminId, id).catch(() => void sincronizar(true));
+      // Después de escribir se vuelve a pedir el total: la página de Comentarios
+      // puede marcar una no leída que no entraba en la lista, y el badge
+      // tiene que bajar igual.
+      marcarNotificacionesLeidas(supabase, adminId, id).then(
+        () => void sincronizar(true),
+        () => void sincronizar(true),
+      );
     },
     [adminId, sincronizar],
   );
@@ -138,9 +146,9 @@ export function useNotificaciones(adminId: string, inicial: EstadoCampana): Noti
     const supabase = createClient();
     if (!supabase) return;
     version.current += 1;
-    setEstado(marcarTodasEnEstado);
+    setEstado(marcarTodasEnEstado());
     marcarNotificacionesLeidas(supabase, adminId).catch(() => void sincronizar(true));
   }, [adminId, sincronizar]);
 
-  return { ...estado, marcarLeida, marcarTodas };
+  return useMemo(() => ({ ...estado, marcarLeida, marcarTodas }), [estado, marcarLeida, marcarTodas]);
 }

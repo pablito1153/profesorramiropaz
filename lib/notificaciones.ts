@@ -10,13 +10,15 @@ import { formatearDuracion } from "./actividades-extra";
  * a `DatosPorTipo` y a `REGISTRO_NOTIFICACIONES`, y crearlo desde el servidor
  * con `crearNotificacion` (lib/notificaciones-server.ts).
  *
- * Este archivo no toca la base: lo usan tanto el servidor como la campana en
- * el navegador (que mapea con `mapearFilaNotificacion` lo que llega por
- * Realtime).
+ * Este archivo no toca la base: lo usan tanto el servidor como el navegador
+ * (que mapea con `mapearFilaNotificacion` lo que llega por Realtime).
  */
 
-/** Cuántas muestra la campana. El badge cuenta todas las no leídas, entren o no. */
-export const LIMITE_CAMPANA = 20;
+/** Cuántas no leídas muestra el modal del botón. El badge las cuenta todas, entren o no. */
+export const LIMITE_SIN_LEER = 50;
+
+/** Cuántas muestra la página de Comentarios (el historial, leídas incluidas). */
+export const LIMITE_HISTORIAL = 200;
 
 /** Largo máximo de la preview del comentario, en caracteres. */
 const LARGO_PREVIEW = 140;
@@ -187,26 +189,30 @@ export function recortarPreview(texto: string): string {
   return `${base.trimEnd()}…`;
 }
 
-/** Lo que muestra la campana: las últimas `LIMITE_CAMPANA` y cuántas hay sin leer en total. */
+/**
+ * Lo que muestra el botón de notificaciones: las no leídas más nuevas (hasta
+ * `LIMITE_SIN_LEER`) y cuántas hay sin leer en total. Al marcarla, una
+ * notificación sale de acá; el historial completo está en la página de Comentarios.
+ */
 export type EstadoCampana = { notificaciones: Notificacion[]; noLeidas: number };
 
-/** Suma una que llegó (por Realtime) arriba de todo. Si ya estaba, no cambia nada. */
+/** Suma una que llegó (por Realtime) arriba de todo. Si ya estaba, o ya llega leída, no cambia nada. */
 export function agregarNotificacion(estado: EstadoCampana, nueva: Notificacion): EstadoCampana {
-  if (estado.notificaciones.some((n) => n.id === nueva.id)) return estado;
+  if (nueva.leida || estado.notificaciones.some((n) => n.id === nueva.id)) return estado;
   return {
-    notificaciones: [nueva, ...estado.notificaciones].slice(0, LIMITE_CAMPANA),
-    noLeidas: estado.noLeidas + (nueva.leida ? 0 : 1),
+    notificaciones: [nueva, ...estado.notificaciones].slice(0, LIMITE_SIN_LEER),
+    noLeidas: estado.noLeidas + 1,
   };
 }
 
 export function marcarLeidaEnEstado(estado: EstadoCampana, id: string): EstadoCampana {
-  if (!estado.notificaciones.some((n) => n.id === id && !n.leida)) return estado;
+  if (!estado.notificaciones.some((n) => n.id === id)) return estado;
   return {
-    notificaciones: estado.notificaciones.map((n) => (n.id === id ? { ...n, leida: true } : n)),
+    notificaciones: estado.notificaciones.filter((n) => n.id !== id),
     noLeidas: Math.max(0, estado.noLeidas - 1),
   };
 }
 
-export function marcarTodasEnEstado(estado: EstadoCampana): EstadoCampana {
-  return { notificaciones: estado.notificaciones.map((n) => ({ ...n, leida: true })), noLeidas: 0 };
+export function marcarTodasEnEstado(): EstadoCampana {
+  return { notificaciones: [], noLeidas: 0 };
 }
