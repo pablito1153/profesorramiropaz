@@ -89,6 +89,8 @@ export function AlumnoDetalle({
   montoSugerido,
   admins,
   actividadExtra,
+  diaInicialId = null,
+  periodoInicialId = null,
 }: {
   alumnoInicial: AlumnoResumen;
   catalogo: EjercicioCatalogo[];
@@ -111,6 +113,10 @@ export function AlumnoDetalle({
   admins: Admin[];
   /** Actividad extra declarada por el alumno: resumen de la semana y últimos 30 días. Sólo lectura. */
   actividadExtra: { resumen: ResumenSemana; actividades: ActividadExtra[]; fijas: ActividadFija[]; hoyISO: string };
+  /** Día con el que arranca abierto (`?dia=` en la URL, ej. desde una notificación); null = el primero pendiente. */
+  diaInicialId?: string | null;
+  /** Período archivado de ese día, si no es del vigente: arranca mirando ese período y `dias` ya son los suyos. */
+  periodoInicialId?: string | null;
 }) {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
@@ -120,17 +126,21 @@ export function AlumnoDetalle({
   const [avisoFinanzas, setAvisoFinanzas] = useState<string | null>(null);
   const [resultadosAntropometria, setResultadosAntropometria] = useState(resultadosAntropometriaInicial);
   const [dias, setDias] = useState(diasIniciales);
-  const [semanas, setSemanas] = useState(semanasIniciales);
+  const [semanas, setSemanas] = useState(() =>
+    periodoInicialId ? semanasDeLosDias(diasIniciales) : semanasIniciales,
+  );
   // null = el período vigente (el único editable). Con el id de un período
   // archivado, toda la pantalla pasa a ser una foto de sólo lectura de aquello.
-  const [periodoVisto, setPeriodoVisto] = useState<string | null>(null);
+  const [periodoVisto, setPeriodoVisto] = useState<string | null>(periodoInicialId);
   const periodoArchivadoVisto = periodosArchivados.find((p) => p.id === periodoVisto) ?? null;
   const soloLectura = periodoArchivadoVisto !== null;
-  // Arranca en el primer día pendiente (o el primero que haya, si no queda
-  // ninguno pendiente): siempre hay un día abierto, así el constructor nunca
-  // aparece vacío esperando que elijas algo.
+  // Arranca en el día pedido por la URL si es de los que hay; si no, en el
+  // primer día pendiente (o el primero que haya, si no queda ninguno
+  // pendiente): siempre hay un día abierto, así el constructor nunca aparece
+  // vacío esperando que elijas algo.
   const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(
-    () => dias.find((d) => !d.completado)?.id ?? dias[0]?.id ?? null,
+    () =>
+      dias.find((d) => d.id === diaInicialId)?.id ?? dias.find((d) => !d.completado)?.id ?? dias[0]?.id ?? null,
   );
 
   /** Refresca días y semanas juntos: crear/borrar una semana vacía no cambia los días, pero crear/borrar/duplicar un día tampoco cambia qué semanas existen — más simple pedir siempre las dos que llevar la cuenta de cuál cambió. */
@@ -154,11 +164,7 @@ export function AlumnoDetalle({
     startTransitionPeriodo(async () => {
       const nuevosDias = await listarDiasAlumnoAction(id, periodoId);
       setDias(nuevosDias);
-      setSemanas(
-        periodoId
-          ? [...new Set(nuevosDias.map((d) => d.numeroSemana))].sort((a, b) => a - b)
-          : await listarSemanasAlumnoAction(id),
-      );
+      setSemanas(periodoId ? semanasDeLosDias(nuevosDias) : await listarSemanasAlumnoAction(id));
       setDiaSeleccionadoId(nuevosDias.find((d) => !d.completado)?.id ?? nuevosDias[0]?.id ?? null);
     });
   }
@@ -367,6 +373,14 @@ export function AlumnoDetalle({
       )}
     </div>
   );
+}
+
+/**
+ * Las semanas de un período archivado: no tiene filas en
+ * `entrenamiento_semanas` (se borran al archivar), así que salen de sus días.
+ */
+function semanasDeLosDias(dias: DiaAdmin[]): number[] {
+  return [...new Set(dias.map((d) => d.numeroSemana))].sort((a, b) => a - b);
 }
 
 /**

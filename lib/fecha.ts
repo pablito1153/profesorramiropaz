@@ -73,6 +73,11 @@ export function inicioDeDiaArgentinaISO(fecha: Date): string {
 
 /** Fecha y hora actuales en Argentina, como partes "YYYY-MM-DD" y "HH:MM". */
 export function ahoraArgentina(): { fecha: string; hora: string } {
+  return fechaYHoraArgentina(new Date());
+}
+
+/** Fecha y hora de un instante cualquiera en Argentina, como partes "YYYY-MM-DD" y "HH:MM". */
+function fechaYHoraArgentina(instante: Date): { fecha: string; hora: string } {
   const partes = new Intl.DateTimeFormat("en-CA", {
     timeZone: ZONA_HORARIA,
     year: "numeric",
@@ -82,12 +87,42 @@ export function ahoraArgentina(): { fecha: string; hora: string } {
     minute: "2-digit",
     // h23 y no hour12:false: algunos runtimes devuelven "24" para la medianoche.
     hourCycle: "h23",
-  }).formatToParts(new Date());
+  }).formatToParts(instante);
   const obtener = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? "00";
   return {
     fecha: `${obtener("year")}-${obtener("month")}-${obtener("day")}`,
     hora: `${obtener("hour")}:${obtener("minute")}`,
   };
+}
+
+const DIAS_ABREVIADOS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+
+/**
+ * Cuándo pasó algo, para leer de un vistazo (la hora de cada notificación del
+ * admin): "recién", "hace 5 min", "hace 3 h", "ayer 18:40", "vie 09:05" en la
+ * última semana y "28/09" (o "15/12/25" si es de otro año) más atrás.
+ *
+ * Minutos y horas cuentan tiempo transcurrido; "ayer" y el día de la semana
+ * cuentan días de calendario argentinos, como `diasDesde`. `ahora` se puede
+ * inyectar para testearlo.
+ */
+export function momentoRelativo(iso: string, ahora: Date = new Date()): string {
+  const instante = new Date(iso);
+  const segundos = (ahora.getTime() - instante.getTime()) / 1000;
+  if (segundos < 60) return "recién";
+  if (segundos < 3600) return `hace ${Math.floor(segundos / 60)} min`;
+
+  const entonces = fechaYHoraArgentina(instante);
+  const hoy = fechaYHoraArgentina(ahora).fecha;
+  const [anio, mes, dia] = entonces.fecha.split("-").map(Number);
+  const [anioHoy, mesHoy, diaHoy] = hoy.split("-").map(Number);
+  const dias = Math.round((Date.UTC(anioHoy, mesHoy - 1, diaHoy) - Date.UTC(anio, mes - 1, dia)) / 86_400_000);
+
+  if (dias === 0) return `hace ${Math.floor(segundos / 3600)} h`;
+  if (dias === 1) return `ayer ${entonces.hora}`;
+  if (dias < 7) return `${DIAS_ABREVIADOS[new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()]} ${entonces.hora}`;
+  const diaMes = `${String(dia).padStart(2, "0")}/${String(mes).padStart(2, "0")}`;
+  return anio === anioHoy ? diaMes : `${diaMes}/${String(anio).slice(-2)}`;
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   listarSemanasAlumno,
   obtenerAlumnoPorId,
   obtenerHistorialEjerciciosAlumno,
+  obtenerPeriodoDelDia,
   obtenerRutinaAlumno,
   obtenerSesionesAlumno,
 } from "@/lib/rutina-admin";
@@ -28,13 +29,28 @@ import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { resumenSemana } from "@/lib/resumen-semanal";
 import { AlumnoDetalle } from "./AlumnoDetalle";
 
-export default async function AdminAlumnoDetallePage({ params }: { params: Promise<{ id: string }> }) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export default async function AdminAlumnoDetallePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ dia?: string | string[] }>;
+}) {
   const admin = await getAdminActual();
   if (!admin) redirect("/admin/login");
 
-  const { id } = await params;
-  const alumno = await obtenerAlumnoPorId(id);
+  const [{ id }, { dia }] = await Promise.all([params, searchParams]);
+  // `?dia=` abre directo ese día (lo usa la campana de notificaciones), en el
+  // período donde esté. Uno que no existe o es de otro alumno se ignora.
+  const diaPedidoId = typeof dia === "string" && UUID.test(dia) ? dia : null;
+  const [alumno, diaPedido] = await Promise.all([
+    obtenerAlumnoPorId(id),
+    diaPedidoId ? obtenerPeriodoDelDia(id, diaPedidoId) : Promise.resolve(null),
+  ]);
   if (!alumno) redirect("/admin/entrenamientos/alumnos");
+  const periodoInicialId = diaPedido?.periodoArchivadoId ?? null;
 
   // Actividad extra de los últimos 30 días (la declara el alumno; acá sólo se ve).
   const hoy = hoyArgentina();
@@ -77,7 +93,7 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
     obtenerHistorialEjerciciosAlumno(id),
     getPerfilAlumnoAdmin(id),
     listarResultadosAntropometria(id),
-    listarDiasAlumno(id),
+    listarDiasAlumno(id, periodoInicialId),
     listarSemanasAlumno(id),
     listarPeriodosArchivados(id),
     listarFotosProgresoParaProfe(id),
@@ -101,6 +117,9 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
   return (
     <main className="flex w-full flex-1 flex-col">
       <AlumnoDetalle
+        // Otra notificación del mismo alumno cambia solo `?dia=`: la clave
+        // vuelve a montar el detalle para que arranque en ese día.
+        key={diaPedido ? diaPedidoId : "inicio"}
         alumnoInicial={alumno}
         catalogo={catalogo}
         recientes={recientes}
@@ -120,6 +139,8 @@ export default async function AdminAlumnoDetallePage({ params }: { params: Promi
         montoSugerido={ultimaCuota.ok ? ultimaCuota.data : null}
         admins={admins}
         actividadExtra={actividadExtra}
+        diaInicialId={diaPedido ? diaPedidoId : null}
+        periodoInicialId={periodoInicialId}
       />
     </main>
   );

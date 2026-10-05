@@ -20,8 +20,11 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { logout } from "@/app/admin/login/actions";
 import { HojaInferior } from "@/components/HojaInferior";
+import type { EstadoCampana } from "@/lib/notificaciones";
+import { CampanaLateral, CampanaMovil } from "./CampanaNotificaciones";
 import { ManijaRedimensionar } from "./ManijaRedimensionar";
 import { useAnchoRedimensionable } from "./useAnchoRedimensionable";
+import { useNotificaciones, type Notificaciones } from "./useNotificaciones";
 
 type Item = { href: string; etiqueta: string; icono: LucideIcon; exacto?: boolean };
 
@@ -68,24 +71,36 @@ function estaActivo(pathname: string, item: Item): boolean {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
-type AdminNav = { nombre: string; email: string };
+type AdminNav = { id: string; nombre: string; email: string };
 
 /**
  * Navegación de todo el panel admin (la dibuja `app/admin/layout.tsx`, así
  * que está igual en todas las secciones). En desktop es la barra lateral
  * redimensionable; en mobile, una barra fija abajo con las cuatro secciones
- * del día a día y "Más" para el resto, siempre con texto debajo del ícono.
+ * del día a día, "Avisos" y "Más" para el resto, siempre con texto debajo del
+ * ícono.
+ *
+ * Las notificaciones viven acá y no en cada campana: las dos barras están
+ * siempre montadas (una se esconde por CSS), y tiene que haber un solo estado
+ * y una sola suscripción de Realtime.
  */
-export function NavegacionAdmin({ admin }: { admin: AdminNav }) {
+export function NavegacionAdmin({
+  admin,
+  notificacionesIniciales,
+}: {
+  admin: AdminNav;
+  notificacionesIniciales: EstadoCampana;
+}) {
+  const notificaciones = useNotificaciones(admin.id, notificacionesIniciales);
   return (
     <>
-      <NavLateral admin={admin} />
-      <NavMovil admin={admin} />
+      <NavLateral admin={admin} notificaciones={notificaciones} />
+      <NavMovil admin={admin} notificaciones={notificaciones} />
     </>
   );
 }
 
-function NavLateral({ admin }: { admin: AdminNav }) {
+function NavLateral({ admin, notificaciones }: { admin: AdminNav; notificaciones: Notificaciones }) {
   const pathname = usePathname();
   const { ancho, alPresionarManija, restaurar } = useAnchoRedimensionable({
     clave: "panel-ancho-nav",
@@ -102,19 +117,19 @@ function NavLateral({ admin }: { admin: AdminNav }) {
       style={{ "--ancho-nav": `${ancho}px` } as CSSProperties}
       className="relative hidden shrink-0 flex-col gap-1 overflow-y-auto border-r border-surface-high bg-surface/60 p-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[var(--ancho-nav)]"
     >
-      <Link
-        href="/admin"
-        className={`flex items-center gap-2 px-2 pb-4 pt-2 ${compacto ? "justify-center" : ""}`}
-        title="Inicio del panel"
-      >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue text-ink">
-          <Dumbbell className="h-4 w-4" />
-        </span>
-        {/* En modo compacto queda sólo el logo: es lo único que entra al achicarlo lo más posible. */}
-        {!compacto && (
-          <span className="font-display text-2xl uppercase leading-none tracking-tight text-ink">Panel</span>
-        )}
-      </Link>
+      {/* En modo compacto la campana baja abajo del logo: al lado no entra. */}
+      <div className={`flex items-center gap-2 px-2 pb-4 pt-2 ${compacto ? "flex-col" : "justify-between"}`}>
+        <Link href="/admin" className="flex min-w-0 items-center gap-2" title="Inicio del panel">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue text-ink">
+            <Dumbbell className="h-4 w-4" />
+          </span>
+          {/* En modo compacto queda sólo el logo: es lo único que entra al achicarlo lo más posible. */}
+          {!compacto && (
+            <span className="font-display text-2xl uppercase leading-none tracking-tight text-ink">Panel</span>
+          )}
+        </Link>
+        <CampanaLateral notificaciones={notificaciones} />
+      </div>
 
       <div className="flex flex-col gap-1">
         {PRINCIPALES.map((item) => (
@@ -195,7 +210,7 @@ function EnlaceLateral({ item, activo, compacto }: { item: Item; activo: boolean
  * globals.css que el body necesita aire abajo para que la barra no tape el
  * final de la página ni el footer.
  */
-function NavMovil({ admin }: { admin: AdminNav }) {
+function NavMovil({ admin, notificaciones }: { admin: AdminNav; notificaciones: Notificaciones }) {
   const pathname = usePathname();
   const [masAbierto, setMasAbierto] = useState(false);
   const secundarios = GRUPOS.flatMap((g) => g.items);
@@ -206,7 +221,7 @@ function NavMovil({ admin }: { admin: AdminNav }) {
       <nav
         aria-label="Panel"
         data-nav-admin-movil
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-surface-high bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-surface-high bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {PRINCIPALES.map((item) => {
           const activo = estaActivo(pathname, item);
@@ -224,6 +239,7 @@ function NavMovil({ admin }: { admin: AdminNav }) {
             </Link>
           );
         })}
+        <CampanaMovil notificaciones={notificaciones} />
         <button
           type="button"
           onClick={() => setMasAbierto(true)}

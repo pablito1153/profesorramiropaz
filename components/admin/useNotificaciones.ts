@@ -1,0 +1,146 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { consultarNotificaciones, marcarNotificacionesLeidas } from "@/lib/notificaciones-datos";
+import {
+  agregarNotificacion,
+  mapearFilaNotificacion,
+  marcarLeidaEnEstado,
+  marcarTodasEnEstado,
+  type EstadoCampana,
+  type FilaNotificacion,
+} from "@/lib/notificaciones";
+
+/** Como mucho una vez cada tanto se vuelve a pedir la campana entera al volver a la pestaña. */
+const MS_ENTRE_SINCRONIZACIONES = 30_000;
+
+export type Notificaciones = EstadoCampana & {
+  marcarLeida: (id: string) => void;
+  marcarTodas: () => void;
+};
+
+/**
+ * El estado de la campana del admin. Arranca con lo que trajo el layout desde
+ * el servidor y después se mantiene al día solo:
+ * - Realtime: cada INSERT en `notificaciones` para este admin aparece arriba
+ *   sin recargar (la RLS hace que solo lleguen las propias);
+ * - al volver a la pestaña o reconectarse, se vuelve a pedir todo, por lo que
+ *   se haya perdido con la conexión cortada o lo leído en otra pestaña.
+ *
+ * Marcar como leída es optimista: se ve al toque y, si la base lo rechaza, se
+ * vuelve a pedir el estado real. Todo va con el cliente del navegador (sesión
+ * del admin + RLS), no con server actions: así no se cruza con la navegación
+ * al tocar una notificación ni suma invocaciones.
+ */
+export function useNotificaciones(adminId: string, inicial: EstadoCampana): Notificaciones {
+  const [estado, setEstado] = useState(inicial);
+  // Si el layout se vuelve a renderizar en el servidor (un refresh o un
+  // revalidatePath), llega una foto nueva de la base: manda esa.
+  const [inicialVisto, setInicialVisto] = useState(inicial);
+  if (inicial !== inicialVisto) {
+    setInicialVisto(inicial);
+    setEstado(inicial);
+  }
+
+  const ultimaSincronizacion = useRef(0);
+  // Sube con cada cambio local (marcar, o una nueva por Realtime): una
+  // respuesta del servidor pedida antes de ese cambio llega vieja y se descarta.
+  const version = useRef(0);
+
+  const sincronizar = useCallback(
+    async (forzar = false) => {
+      const supabase = createClient();
+      if (!supabase) return;
+      const ahora = Date.now();
+      if (!forzar && ahora - ultimaSincronizacion.current < MS_ENTRE_SINCRONIZACIONES) return;
+      ultimaSincronizacion.current = ahora;
+      const versionPedida = version.current;
+      try {
+        const fresco = await consultarNotificaciones(supabase, adminId);
+        if (version.current === versionPedida) setEstado(fresco);
+      } catch {
+        // Sin conexión o la sesión venció: se queda con lo que tenía.
+      }
+    },
+    [adminId],
+  );
+
+  useEffect(() => {
+    // Lo que trajo el layout es de recién: no hace falta pedirlo de nuevo enseguida.
+    ultimaSincronizacion.current = Date.now();
+
+    function alVolver() {
+      if (document.visibilityState === "visible") void sincronizar();
+    }
+    document.addEventListener("visibilitychange", alVolver);
+
+    const supabase = createClient();
+    let canal: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
+    let desmontado = false;
+
+    async function suscribir() {
+      if (!supabase) return;
+      // Antes de unirse al canal hay que darle a Realtime el token de la sesión:
+      // realtime-js lo pide recién al conectar (en paralelo), y si el canal se
+      // une antes va como `anon`, que no tiene permisos sobre la tabla, y la
+      // base rechaza la suscripción. Sin argumentos sigue tomándolo de la
+      // sesión, así los tokens renovados se aplican solos.
+      await supabase.realtime.setAuth();
+      if (desmontado) return;
+
+      // Nombre único por montaje: realtime-js devuelve el canal existente si el
+      // nombre se repite, y en desarrollo (Strict Mode) el efecto se monta dos
+      // veces antes de que termine de irse el primero.
+      let yaSuscripto = false;
+      canal = supabase
+        .channel(`notificaciones-${adminId}-${Math.random().toString(36).slice(2)}`)
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "notificaciones", filter: `admin_id=eq.${adminId}` },
+          (payload) => {
+            const nueva = mapearFilaNotificacion(payload.new as FilaNotificacion);
+            if (!nueva) return;
+            version.current += 1;
+            setEstado((actual) => agregarNotificacion(actual, nueva));
+          },
+        )
+        .subscribe((estadoCanal) => {
+          if (estadoCanal !== "SUBSCRIBED") return;
+          // Una reconexión después de un corte: lo que llegó mientras tanto no vino por el canal.
+          if (yaSuscripto) void sincronizar(true);
+          yaSuscripto = true;
+        });
+    }
+    suscribir().catch(() => {
+      // Sin Realtime la campana sigue andando: se pone al día al volver a la pestaña.
+    });
+
+    return () => {
+      desmontado = true;
+      document.removeEventListener("visibilitychange", alVolver);
+      if (supabase && canal) void supabase.removeChannel(canal);
+    };
+  }, [adminId, sincronizar]);
+
+  const marcarLeida = useCallback(
+    (id: string) => {
+      const supabase = createClient();
+      if (!supabase) return;
+      version.current += 1;
+      setEstado((actual) => marcarLeidaEnEstado(actual, id));
+      marcarNotificacionesLeidas(supabase, adminId, id).catch(() => void sincronizar(true));
+    },
+    [adminId, sincronizar],
+  );
+
+  const marcarTodas = useCallback(() => {
+    const supabase = createClient();
+    if (!supabase) return;
+    version.current += 1;
+    setEstado(marcarTodasEnEstado);
+    marcarNotificacionesLeidas(supabase, adminId).catch(() => void sincronizar(true));
+  }, [adminId, sincronizar]);
+
+  return { ...estado, marcarLeida, marcarTodas };
+}

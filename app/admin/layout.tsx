@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getAdminActual } from "@/lib/admin-auth";
+import { obtenerNotificacionesAdmin } from "@/lib/notificaciones-server";
 import { BackButton } from "@/components/BackButton";
 import { MotionProvider } from "@/components/MotionProvider";
 import { NavegacionAdmin } from "@/components/admin/NavegacionAdmin";
@@ -26,10 +27,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     );
   }
 
+  // La campana arranca con esto; después se mantiene al día sola (Realtime).
+  const notificaciones = await obtenerNotificacionesAdmin(admin.id);
+
   return (
     <MotionProvider>
       <div className="flex w-full flex-1 flex-col lg:flex-row">
-        <NavegacionAdmin admin={admin} />
+        <NavegacionAdmin admin={admin} notificacionesIniciales={notificaciones} />
         {/* El botón de volver va acá adentro, al fondo de la columna de
             contenido: así el navegador baja a la par en vez de cortarse arriba
             de él, y el footer del layout raíz cruza abajo de los dos. */}

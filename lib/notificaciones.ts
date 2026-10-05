@@ -1,0 +1,212 @@
+import { formatearDuracion } from "./actividades-extra";
+
+/**
+ * Notificaciones del panel admin (la campana). Genéricas: cada fila tiene un
+ * `tipo`, un texto ya armado (`titulo` y `cuerpo`) y unos `datos` livianos para
+ * mostrar el renglón y navegar al recurso. Ver
+ * docs/superpowers/specs/2026-10-05-notificaciones-admin-design.md.
+ *
+ * Sumar un tipo nuevo: agregarlo al CHECK de `notificaciones.tipo` (migración),
+ * a `DatosPorTipo` y a `REGISTRO_NOTIFICACIONES`, y crearlo desde el servidor
+ * con `crearNotificacion` (lib/notificaciones-server.ts).
+ *
+ * Este archivo no toca la base: lo usan tanto el servidor como la campana en
+ * el navegador (que mapea con `mapearFilaNotificacion` lo que llega por
+ * Realtime).
+ */
+
+/** Cuántas muestra la campana. El badge cuenta todas las no leídas, entren o no. */
+export const LIMITE_CAMPANA = 20;
+
+/** Largo máximo de la preview del comentario, en caracteres. */
+const LARGO_PREVIEW = 140;
+
+export type DatosEntrenamientoCompletado = {
+  sesionId: string;
+  diaId: string;
+  numeroSemana: number;
+  numeroDia: number;
+  nombreDia: string | null;
+  duracionSegundos: number | null;
+};
+
+export type DatosPorTipo = {
+  entrenamiento_completado: DatosEntrenamientoCompletado;
+};
+
+export type TipoNotificacion = keyof DatosPorTipo;
+
+export type Notificacion = {
+  [T in TipoNotificacion]: {
+    id: string;
+    tipo: T;
+    alumnoId: string | null;
+    titulo: string;
+    cuerpo: string | null;
+    datos: DatosPorTipo[T];
+    leida: boolean;
+    /** Timestamp completo (ISO) de cuando se creó. */
+    creadaEn: string;
+  };
+}[TipoNotificacion];
+
+/** Una fila de `notificaciones` tal como la devuelve la base (o el `payload.new` de Realtime). */
+export type FilaNotificacion = {
+  id: string;
+  tipo: string;
+  alumno_id: string | null;
+  titulo: string;
+  cuerpo: string | null;
+  datos: unknown;
+  leida_at: string | null;
+  created_at: string;
+};
+
+type DefinicionTipo<T extends TipoNotificacion> = {
+  /** Valida los `datos` que vienen de la base (jsonb sin tipo); null = la fila no se puede mostrar. */
+  leerDatos: (datos: unknown) => DatosPorTipo[T] | null;
+  /** A dónde lleva tocar la notificación. */
+  href: (alumnoId: string | null, datos: DatosPorTipo[T]) => string;
+  /** La línea de contexto debajo del texto, o null si no hay nada que agregar. */
+  detalle: (datos: DatosPorTipo[T]) => string | null;
+};
+
+export const REGISTRO_NOTIFICACIONES: { [T in TipoNotificacion]: DefinicionTipo<T> } = {
+  entrenamiento_completado: {
+    leerDatos: leerDatosEntrenamiento,
+    href: (alumnoId, datos) =>
+      alumnoId
+        ? `/admin/entrenamientos/alumnos/${alumnoId}?dia=${encodeURIComponent(datos.diaId)}`
+        : "/admin/entrenamientos/alumnos",
+    // Mismo formato que el título de ControlDia, más la duración. "duró" para
+    // que no se confunda con la hora de la notificación, que va al lado.
+    detalle: (datos) =>
+      [
+        `Semana ${datos.numeroSemana}`,
+        `Día ${datos.numeroDia}`,
+        datos.nombreDia?.trim() || null,
+        datos.duracionSegundos
+          ? `duró ${formatearDuracion(Math.max(1, Math.round(datos.duracionSegundos / 60)))}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+  },
+};
+
+function esTipoNotificacion(tipo: string): tipo is TipoNotificacion {
+  return Object.hasOwn(REGISTRO_NOTIFICACIONES, tipo);
+}
+
+function leerDatosEntrenamiento(datos: unknown): DatosEntrenamientoCompletado | null {
+  if (typeof datos !== "object" || datos === null) return null;
+  const d = datos as Record<string, unknown>;
+  if (typeof d.sesionId !== "string" || typeof d.diaId !== "string") return null;
+  if (typeof d.numeroSemana !== "number" || typeof d.numeroDia !== "number") return null;
+  return {
+    sesionId: d.sesionId,
+    diaId: d.diaId,
+    numeroSemana: d.numeroSemana,
+    numeroDia: d.numeroDia,
+    nombreDia: typeof d.nombreDia === "string" ? d.nombreDia : null,
+    duracionSegundos: typeof d.duracionSegundos === "number" ? d.duracionSegundos : null,
+  };
+}
+
+/**
+ * Pasa una fila de la base al tipo de la app. Devuelve null si el tipo no está
+ * en el registro (la base puede ir adelantada al código desplegado) o si los
+ * datos no alcanzan para mostrarla: esa fila se saltea en vez de romper la campana.
+ */
+export function mapearFilaNotificacion(fila: FilaNotificacion): Notificacion | null {
+  if (!esTipoNotificacion(fila.tipo)) return null;
+  const datos = REGISTRO_NOTIFICACIONES[fila.tipo].leerDatos(fila.datos);
+  if (!datos) return null;
+  return {
+    id: fila.id,
+    tipo: fila.tipo,
+    alumnoId: fila.alumno_id,
+    titulo: fila.titulo,
+    cuerpo: fila.cuerpo,
+    datos,
+    leida: fila.leida_at !== null,
+    creadaEn: fila.created_at,
+  };
+}
+
+export function hrefNotificacion(notificacion: Notificacion): string {
+  return REGISTRO_NOTIFICACIONES[notificacion.tipo].href(notificacion.alumnoId, notificacion.datos);
+}
+
+export function detalleNotificacion(notificacion: Notificacion): string | null {
+  return REGISTRO_NOTIFICACIONES[notificacion.tipo].detalle(notificacion.datos) || null;
+}
+
+/**
+ * Texto de "terminó su entrenamiento". Cuenta como comentario tanto el general
+ * de la sesión como el de cualquier ejercicio (o bloque AMRAP/EMOM); la
+ * preview es el general o, si no hay, el primero de los otros (en el orden del
+ * plan) con su nombre adelante: "Sentadilla: me molestó la rodilla".
+ */
+export function textoEntrenamientoCompletado({
+  nombreAlumno,
+  comentarioGeneral,
+  comentariosEjercicios,
+}: {
+  nombreAlumno: string;
+  comentarioGeneral: string | null;
+  /** De ejercicios y bloques AMRAP/EMOM, en el orden del plan, con el nombre que va adelante. */
+  comentariosEjercicios: { nombre: string; comentario: string }[];
+}): { titulo: string; cuerpo: string | null } {
+  const nombre = nombreAlumno.trim().slice(0, 100) || "Un alumno";
+  const general = comentarioGeneral?.trim() || null;
+  const deEjercicio = comentariosEjercicios.find((c) => c.comentario.trim());
+
+  const preview = general ?? (deEjercicio ? `${deEjercicio.nombre.trim()}: ${deEjercicio.comentario.trim()}` : null);
+  if (!preview) return { titulo: `${nombre} terminó su entrenamiento.`, cuerpo: null };
+  return {
+    titulo: `${nombre} terminó su entrenamiento y te dejó un comentario.`,
+    cuerpo: recortarPreview(preview),
+  };
+}
+
+/**
+ * Una sola línea de hasta `LARGO_PREVIEW` caracteres: junta los espacios y
+ * saltos de línea, y si sobra corta en el último espacio y agrega "…". Cuenta
+ * por caracteres reales (`Array.from`) para no partir un emoji al medio.
+ */
+export function recortarPreview(texto: string): string {
+  const linea = texto.replace(/\s+/g, " ").trim();
+  const caracteres = Array.from(linea);
+  if (caracteres.length <= LARGO_PREVIEW) return linea;
+
+  const corte = caracteres.slice(0, LARGO_PREVIEW - 1).join("");
+  const espacio = corte.lastIndexOf(" ");
+  // Si el único espacio está muy al principio, mejor cortar la palabra que perder casi todo.
+  const base = espacio > corte.length * 0.6 ? corte.slice(0, espacio) : corte;
+  return `${base.trimEnd()}…`;
+}
+
+/** Lo que muestra la campana: las últimas `LIMITE_CAMPANA` y cuántas hay sin leer en total. */
+export type EstadoCampana = { notificaciones: Notificacion[]; noLeidas: number };
+
+/** Suma una que llegó (por Realtime) arriba de todo. Si ya estaba, no cambia nada. */
+export function agregarNotificacion(estado: EstadoCampana, nueva: Notificacion): EstadoCampana {
+  if (estado.notificaciones.some((n) => n.id === nueva.id)) return estado;
+  return {
+    notificaciones: [nueva, ...estado.notificaciones].slice(0, LIMITE_CAMPANA),
+    noLeidas: estado.noLeidas + (nueva.leida ? 0 : 1),
+  };
+}
+
+export function marcarLeidaEnEstado(estado: EstadoCampana, id: string): EstadoCampana {
+  if (!estado.notificaciones.some((n) => n.id === id && !n.leida)) return estado;
+  return {
+    notificaciones: estado.notificaciones.map((n) => (n.id === id ? { ...n, leida: true } : n)),
+    noLeidas: Math.max(0, estado.noLeidas - 1),
+  };
+}
+
+export function marcarTodasEnEstado(estado: EstadoCampana): EstadoCampana {
+  return { notificaciones: estado.notificaciones.map((n) => ({ ...n, leida: true })), noLeidas: 0 };
+}

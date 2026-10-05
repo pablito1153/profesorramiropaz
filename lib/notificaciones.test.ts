@@ -1,0 +1,223 @@
+import { describe, expect, it } from "vitest";
+import {
+  LIMITE_CAMPANA,
+  agregarNotificacion,
+  detalleNotificacion,
+  hrefNotificacion,
+  mapearFilaNotificacion,
+  marcarLeidaEnEstado,
+  marcarTodasEnEstado,
+  recortarPreview,
+  textoEntrenamientoCompletado,
+  type EstadoCampana,
+  type FilaNotificacion,
+  type Notificacion,
+} from "./notificaciones";
+
+const DATOS = {
+  sesionId: "11111111-1111-4111-8111-111111111111",
+  diaId: "22222222-2222-4222-8222-222222222222",
+  numeroSemana: 2,
+  numeroDia: 3,
+  nombreDia: "Tren inferior",
+  duracionSegundos: 3120,
+};
+
+function fila(cambios: Partial<FilaNotificacion> = {}): FilaNotificacion {
+  return {
+    id: "33333333-3333-4333-8333-333333333333",
+    tipo: "entrenamiento_completado",
+    alumno_id: "44444444-4444-4444-8444-444444444444",
+    titulo: "Pablo Vozzi terminó su entrenamiento.",
+    cuerpo: null,
+    datos: DATOS,
+    leida_at: null,
+    created_at: "2026-10-05T12:00:00Z",
+    ...cambios,
+  };
+}
+
+function notificacion(id: string, leida = false): Notificacion {
+  return { ...mapearFilaNotificacion(fila({ id }))!, leida };
+}
+
+describe("textoEntrenamientoCompletado", () => {
+  it("sin comentarios: solo avisa que terminó", () => {
+    expect(
+      textoEntrenamientoCompletado({ nombreAlumno: "Pablo Vozzi", comentarioGeneral: null, comentariosEjercicios: [] }),
+    ).toEqual({ titulo: "Pablo Vozzi terminó su entrenamiento.", cuerpo: null });
+  });
+
+  it("con comentario general: lo usa de preview", () => {
+    expect(
+      textoEntrenamientoCompletado({
+        nombreAlumno: "Pablo Vozzi",
+        comentarioGeneral: "Hoy me sentí muy bien",
+        comentariosEjercicios: [{ nombre: "Sentadilla", comentario: "me molestó la rodilla" }],
+      }),
+    ).toEqual({
+      titulo: "Pablo Vozzi terminó su entrenamiento y te dejó un comentario.",
+      cuerpo: "Hoy me sentí muy bien",
+    });
+  });
+
+  it("solo con comentarios de ejercicio: el primero, con el nombre del ejercicio adelante", () => {
+    expect(
+      textoEntrenamientoCompletado({
+        nombreAlumno: "Pablo Vozzi",
+        comentarioGeneral: null,
+        comentariosEjercicios: [
+          { nombre: "Sentadilla", comentario: "me molestó la rodilla" },
+          { nombre: "Peso muerto", comentario: "pesado" },
+        ],
+      }),
+    ).toEqual({
+      titulo: "Pablo Vozzi terminó su entrenamiento y te dejó un comentario.",
+      cuerpo: "Sentadilla: me molestó la rodilla",
+    });
+  });
+
+  it("los comentarios en blanco no cuentan", () => {
+    expect(
+      textoEntrenamientoCompletado({
+        nombreAlumno: "Pablo Vozzi",
+        comentarioGeneral: "   ",
+        comentariosEjercicios: [
+          { nombre: "Sentadilla", comentario: "  " },
+          { nombre: "Peso muerto", comentario: "último pesado" },
+        ],
+      }),
+    ).toEqual({
+      titulo: "Pablo Vozzi terminó su entrenamiento y te dejó un comentario.",
+      cuerpo: "Peso muerto: último pesado",
+    });
+    expect(
+      textoEntrenamientoCompletado({
+        nombreAlumno: "Pablo Vozzi",
+        comentarioGeneral: "\n",
+        comentariosEjercicios: [{ nombre: "Sentadilla", comentario: " " }],
+      }).cuerpo,
+    ).toBeNull();
+  });
+
+  it("sin nombre cargado no queda un título cojo", () => {
+    expect(
+      textoEntrenamientoCompletado({ nombreAlumno: "  ", comentarioGeneral: null, comentariosEjercicios: [] }).titulo,
+    ).toBe("Un alumno terminó su entrenamiento.");
+  });
+});
+
+describe("recortarPreview", () => {
+  it("deja igual un texto corto, en una sola línea", () => {
+    expect(recortarPreview("Todo  bien\n\ncon la rutina")).toBe("Todo bien con la rutina");
+  });
+
+  it("corta un texto largo en el último espacio y agrega …", () => {
+    const largo = "palabra ".repeat(40).trim();
+    const preview = recortarPreview(largo);
+    expect(Array.from(preview).length).toBeLessThanOrEqual(140);
+    expect(preview.endsWith("palabra…")).toBe(true);
+  });
+
+  it("corta aunque no haya espacios, sin pasarse del largo", () => {
+    const preview = recortarPreview("a".repeat(500));
+    expect(Array.from(preview)).toHaveLength(140);
+    expect(preview.endsWith("…")).toBe(true);
+  });
+
+  it("no parte un emoji al medio", () => {
+    const preview = recortarPreview("💪".repeat(200));
+    expect(preview).toBe(`${"💪".repeat(139)}…`);
+  });
+});
+
+describe("mapearFilaNotificacion", () => {
+  it("pasa la fila a camelCase y calcula si está leída", () => {
+    expect(mapearFilaNotificacion(fila({ leida_at: "2026-10-05T13:00:00Z", cuerpo: "Bien" }))).toEqual({
+      id: "33333333-3333-4333-8333-333333333333",
+      tipo: "entrenamiento_completado",
+      alumnoId: "44444444-4444-4444-8444-444444444444",
+      titulo: "Pablo Vozzi terminó su entrenamiento.",
+      cuerpo: "Bien",
+      datos: DATOS,
+      leida: true,
+      creadaEn: "2026-10-05T12:00:00Z",
+    });
+  });
+
+  it("descarta un tipo que este código todavía no conoce", () => {
+    expect(mapearFilaNotificacion(fila({ tipo: "pago_recibido" }))).toBeNull();
+  });
+
+  it("descarta datos que no sirven para navegar", () => {
+    expect(mapearFilaNotificacion(fila({ datos: {} }))).toBeNull();
+    expect(mapearFilaNotificacion(fila({ datos: { ...DATOS, diaId: 5 } }))).toBeNull();
+    expect(mapearFilaNotificacion(fila({ datos: null }))).toBeNull();
+  });
+
+  it("tolera que falten los datos opcionales", () => {
+    const minimos = { sesionId: DATOS.sesionId, diaId: DATOS.diaId, numeroSemana: 2, numeroDia: 3 };
+    expect(mapearFilaNotificacion(fila({ datos: minimos }))?.datos).toEqual({
+      ...minimos,
+      nombreDia: null,
+      duracionSegundos: null,
+    });
+  });
+});
+
+describe("entrenamiento_completado: link y detalle", () => {
+  it("lleva al día del alumno", () => {
+    expect(hrefNotificacion(notificacion("a"))).toBe(
+      "/admin/entrenamientos/alumnos/44444444-4444-4444-8444-444444444444?dia=22222222-2222-4222-8222-222222222222",
+    );
+  });
+
+  it("arma la línea de contexto como el título de ControlDia, con la duración en minutos", () => {
+    expect(detalleNotificacion(notificacion("a"))).toBe("Semana 2 · Día 3 · Tren inferior · duró 52 min");
+  });
+
+  it("omite lo que no hay", () => {
+    const sinExtras = mapearFilaNotificacion(fila({ datos: { ...DATOS, nombreDia: null, duracionSegundos: null } }))!;
+    expect(detalleNotificacion(sinExtras)).toBe("Semana 2 · Día 3");
+  });
+});
+
+describe("estado de la campana", () => {
+  const base: EstadoCampana = { notificaciones: [notificacion("b"), notificacion("a", true)], noLeidas: 1 };
+
+  it("una nueva va arriba y suma al badge", () => {
+    const estado = agregarNotificacion(base, notificacion("c"));
+    expect(estado.notificaciones.map((n) => n.id)).toEqual(["c", "b", "a"]);
+    expect(estado.noLeidas).toBe(2);
+  });
+
+  it("no duplica una que ya estaba (evento repetido de Realtime)", () => {
+    expect(agregarNotificacion(base, notificacion("b"))).toBe(base);
+  });
+
+  it("no pasa del límite de la campana", () => {
+    const llena: EstadoCampana = {
+      notificaciones: Array.from({ length: LIMITE_CAMPANA }, (_, i) => notificacion(`n${i}`)),
+      noLeidas: LIMITE_CAMPANA,
+    };
+    const estado = agregarNotificacion(llena, notificacion("nueva"));
+    expect(estado.notificaciones).toHaveLength(LIMITE_CAMPANA);
+    expect(estado.notificaciones[0].id).toBe("nueva");
+    // El badge cuenta todas las no leídas, también las que ya no entran en la lista.
+    expect(estado.noLeidas).toBe(LIMITE_CAMPANA + 1);
+  });
+
+  it("marcar una como leída resta del badge una sola vez", () => {
+    const estado = marcarLeidaEnEstado(base, "b");
+    expect(estado.notificaciones.find((n) => n.id === "b")?.leida).toBe(true);
+    expect(estado.noLeidas).toBe(0);
+    expect(marcarLeidaEnEstado(estado, "b")).toBe(estado);
+    expect(marcarLeidaEnEstado(base, "a")).toBe(base);
+  });
+
+  it("marcar todas deja el badge en cero", () => {
+    const estado = marcarTodasEnEstado(base);
+    expect(estado.notificaciones.every((n) => n.leida)).toBe(true);
+    expect(estado.noLeidas).toBe(0);
+  });
+});

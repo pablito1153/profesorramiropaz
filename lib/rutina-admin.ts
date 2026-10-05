@@ -194,6 +194,25 @@ export async function listarDiasAlumno(
 }
 
 /**
+ * En qué período está un día del alumno (`periodoArchivadoId` null = el
+ * vigente), o null si el día no existe o es de otro alumno. Para abrir el
+ * detalle directo en ese día, como hace el link de una notificación.
+ */
+export async function obtenerPeriodoDelDia(
+  alumnoId: string,
+  diaId: string,
+): Promise<{ periodoArchivadoId: string | null } | null> {
+  if (!supabaseAdmin) return null;
+  const data = avisar("obtenerPeriodoDelDia", await supabaseAdmin
+    .from("entrenamiento_dias")
+    .select("periodo_archivado_id")
+    .eq("id", diaId)
+    .eq("alumno_id", alumnoId)
+    .maybeSingle());
+  return data ? { periodoArchivadoId: data.periodo_archivado_id } : null;
+}
+
+/**
  * Crea un día nuevo. Si `numeroDia` es null, usa el próximo libre de esa
  * semana (tope `MAX_DIAS_POR_SEMANA`). Se usa tanto para "+ Agregar día" en
  * una semana existente (vacía o no) como desde `duplicarRutinaDia`.

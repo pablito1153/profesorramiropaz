@@ -1,0 +1,119 @@
+import "server-only";
+import { createClient } from "./supabase/server";
+import { supabaseAdmin } from "./supabase/admin";
+import { consultarNotificaciones } from "./notificaciones-datos";
+import {
+  textoEntrenamientoCompletado,
+  type DatosPorTipo,
+  type EstadoCampana,
+  type TipoNotificacion,
+} from "./notificaciones";
+
+/**
+ * La única puerta para crear notificaciones, de cualquier tipo. Va con la
+ * clave de servicio: con su sesión nadie puede insertar en `notificaciones`
+ * (así un alumno no puede fabricarlas). Quien la llama decide el destinatario,
+ * y tiene que sacarlo de la base, nunca de algo que mandó el cliente.
+ */
+export async function crearNotificacion<T extends TipoNotificacion>(notificacion: {
+  adminId: string;
+  alumnoId: string | null;
+  tipo: T;
+  titulo: string;
+  cuerpo: string | null;
+  datos: DatosPorTipo[T];
+}): Promise<void> {
+  if (!supabaseAdmin) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY.");
+  const { error } = await supabaseAdmin.from("notificaciones").insert({
+    admin_id: notificacion.adminId,
+    alumno_id: notificacion.alumnoId,
+    tipo: notificacion.tipo,
+    titulo: notificacion.titulo,
+    cuerpo: notificacion.cuerpo,
+    datos: notificacion.datos,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Le avisa al dueño del alumno (`alumnos.owner_admin_id`) que el alumno
+ * terminó un entrenamiento. La llama `guardarSesionAction` con `after()`, una
+ * vez guardado todo: nunca tira error, porque una falla acá no puede convertir
+ * en error un entrenamiento que se guardó bien.
+ *
+ * No notifica las cuentas `es_prueba` (E2E y pruebas del equipo) ni a nadie si
+ * el alumno no tiene dueño. Tampoco si la sesión ya no existe: el profe pudo
+ * haber reabierto el día en el medio, y el trigger que limpia las
+ * notificaciones de sesiones borradas no habría tenido nada que borrar.
+ */
+export async function notificarEntrenamientoCompletado(params: {
+  alumnoId: string;
+  sesionId: string;
+  diaId: string;
+  duracionSegundos: number | null;
+  comentarioGeneral: string | null;
+  /** De ejercicios y bloques AMRAP/EMOM, en el orden del plan; solo los que tienen comentario. */
+  comentariosEjercicios: { nombre: string; comentario: string }[];
+}): Promise<void> {
+  try {
+    if (!supabaseAdmin) return;
+
+    const [respuestaAlumno, respuestaDia, respuestaSesion] = await Promise.all([
+      supabaseAdmin.from("alumnos").select("nombre, owner_admin_id, es_prueba").eq("id", params.alumnoId).maybeSingle(),
+      supabaseAdmin
+        .from("entrenamiento_dias")
+        .select("numero_semana, numero_dia, nombre")
+        .eq("id", params.diaId)
+        .eq("alumno_id", params.alumnoId)
+        .maybeSingle(),
+      supabaseAdmin.from("sesiones").select("id").eq("id", params.sesionId).maybeSingle(),
+    ]);
+    const error = respuestaAlumno.error ?? respuestaDia.error ?? respuestaSesion.error;
+    if (error) throw new Error(error.message);
+
+    const alumno = respuestaAlumno.data as { nombre: string; owner_admin_id: string | null; es_prueba: boolean } | null;
+    const dia = respuestaDia.data as { numero_semana: number; numero_dia: number; nombre: string | null } | null;
+    if (!alumno || alumno.es_prueba || !alumno.owner_admin_id) return;
+    if (!dia || !respuestaSesion.data) return;
+
+    const { titulo, cuerpo } = textoEntrenamientoCompletado({
+      nombreAlumno: alumno.nombre,
+      comentarioGeneral: params.comentarioGeneral,
+      comentariosEjercicios: params.comentariosEjercicios,
+    });
+
+    await crearNotificacion({
+      adminId: alumno.owner_admin_id,
+      alumnoId: params.alumnoId,
+      tipo: "entrenamiento_completado",
+      titulo,
+      cuerpo,
+      datos: {
+        sesionId: params.sesionId,
+        diaId: params.diaId,
+        numeroSemana: dia.numero_semana,
+        numeroDia: dia.numero_dia,
+        nombreDia: dia.nombre,
+        duracionSegundos: params.duracionSegundos,
+      },
+    });
+  } catch (error) {
+    console.error("[notificaciones] entrenamiento completado:", error instanceof Error ? error.message : error);
+  }
+}
+
+/**
+ * La campana del admin para la carga inicial del layout. Con la sesión del
+ * admin (RLS), no con la clave de servicio. Si falla, la campana arranca
+ * vacía: no puede tirar abajo el panel entero.
+ */
+export async function obtenerNotificacionesAdmin(adminId: string): Promise<EstadoCampana> {
+  try {
+    const supabase = await createClient();
+    if (!supabase) return { notificaciones: [], noLeidas: 0 };
+    return await consultarNotificaciones(supabase, adminId);
+  } catch (error) {
+    console.error("[notificaciones] listar:", error instanceof Error ? error.message : error);
+    return { notificaciones: [], noLeidas: 0 };
+  }
+}

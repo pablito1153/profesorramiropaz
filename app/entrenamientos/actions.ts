@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { getAlumnoActual } from "@/lib/alumnos";
+import { notificarEntrenamientoCompletado } from "@/lib/notificaciones-server";
 import { VERSION_NOVEDADES } from "@/lib/novedades";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -255,11 +257,21 @@ export async function guardarSesionAction(
     return { ok: false, error: "No se pudo validar el plan de entrenamiento." };
   }
 
+  const nombreDelCatalogo = (e: EjercicioPlanCompleto) =>
+    (Array.isArray(e.ejercicios) ? e.ejercicios[0] : e.ejercicios)?.nombre ?? "Ejercicio";
+
   const planPorId = new Map<string, EjercicioPlan>();
   const bloquePorId = new Map<string, BloqueDelPlan>();
-  for (const bloque of (bloquesPlan ?? []) as BloquePlan[]) {
+  // Bloques y ejercicios en el orden del plan, con el nombre que va adelante de
+  // su comentario en la notificación al profe (ver más abajo).
+  const ordenDelPlan: { id: string; nombre: string }[] = [];
+  for (const bloque of ((bloquesPlan ?? []) as BloquePlan[]).slice().sort((a, b) => a.orden - b.orden)) {
     const ejerciciosDelBloque = (bloque.rutina_ejercicios ?? []).slice().sort((a, b) => a.orden - b.orden);
     for (const ejercicio of ejerciciosDelBloque) planPorId.set(ejercicio.id, ejercicio);
+    ordenDelPlan.push(
+      { id: bloque.id, nombre: bloque.nombre },
+      ...ejerciciosDelBloque.map((e) => ({ id: e.id, nombre: nombreDelCatalogo(e) })),
+    );
     bloquePorId.set(bloque.id, {
       id: bloque.id,
       nombre: bloque.nombre,
@@ -267,18 +279,15 @@ export async function guardarSesionAction(
       modalidad: bloque.modalidad ?? "normal",
       duracionSegundos: bloque.duracion_segundos,
       vueltas: bloque.vueltas,
-      ejercicios: ejerciciosDelBloque.map((e) => {
-        const catalogo = Array.isArray(e.ejercicios) ? e.ejercicios[0] : e.ejercicios;
-        return {
-          ejercicioId: e.ejercicio_id,
-          nombre: catalogo?.nombre ?? "Ejercicio",
-          repeticiones: e.repeticiones,
-          tipoMedida: e.tipo_medida,
-          unidadTiempo: e.unidad_tiempo,
-          porLado: e.por_lado,
-          agrupadoConAnterior: e.agrupado_con_anterior,
-        };
-      }),
+      ejercicios: ejerciciosDelBloque.map((e) => ({
+        ejercicioId: e.ejercicio_id,
+        nombre: nombreDelCatalogo(e),
+        repeticiones: e.repeticiones,
+        tipoMedida: e.tipo_medida,
+        unidadTiempo: e.unidad_tiempo,
+        porLado: e.por_lado,
+        agrupadoConAnterior: e.agrupado_con_anterior,
+      })),
     });
   }
 
@@ -396,6 +405,32 @@ export async function guardarSesionAction(
       return { ok: false, error: "No se pudo guardar el resultado del AMRAP/EMOM." };
     }
   }
+
+  // Aviso al profe en la campana del admin, recién con todo guardado y después
+  // de responder: el alumno no espera a la notificación, y si falla no le
+  // rompe un guardado que salió bien. Cuentan como comentario el general y los
+  // de cada ejercicio o bloque AMRAP/EMOM, en el orden del plan.
+  const comentarioPorId = new Map<string, string>();
+  for (const ejercicio of ejerciciosValidados) {
+    if (ejercicio?.comentario) comentarioPorId.set(ejercicio.rutinaEjercicioId, ejercicio.comentario);
+  }
+  for (const fila of filasBloques) {
+    if (fila.comentario) comentarioPorId.set(fila.rutina_bloque_id, fila.comentario);
+  }
+  const comentariosEjercicios = ordenDelPlan.flatMap(({ id, nombre }) => {
+    const comentario = comentarioPorId.get(id);
+    return comentario ? [{ nombre, comentario }] : [];
+  });
+  after(() =>
+    notificarEntrenamientoCompletado({
+      alumnoId: user.id,
+      sesionId: sesion.id,
+      diaId,
+      duracionSegundos,
+      comentarioGeneral: comentarioSesion,
+      comentariosEjercicios,
+    }),
+  );
 
   revalidatePath("/entrenamientos");
   return { ok: true };
