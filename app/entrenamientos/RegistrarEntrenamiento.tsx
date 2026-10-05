@@ -16,6 +16,7 @@ import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
 import { SuccessToast } from "@/components/SuccessToast";
 import { PortalCuerpo } from "@/components/PortalCuerpo";
+import { BarraTeclado, manejarEnterEnFormulario } from "@/components/BarraTeclado";
 import { CarruselDemo } from "@/components/CarruselDemo";
 import { BloqueRpe } from "@/components/BloqueRpe";
 import { GrupoAlternado } from "./GrupoAlternado";
@@ -442,10 +443,11 @@ export function RegistrarEntrenamiento({
         {contenido}
       </fieldset>
     ) : (
-      <form action={action} className="flex flex-col gap-4">
+      <form action={action} onKeyDown={manejarEnterEnFormulario} className="flex flex-col gap-4">
         {contenido}
       </form>
     )}
+    {!vistaPrevia && <BarraTeclado />}
 
     {/* Por portal: el día vive adentro de un contenedor animado con transform,
         que desplaza cualquier `fixed` (el video salía corrido a la derecha). */}
