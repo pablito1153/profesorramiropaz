@@ -54,6 +54,10 @@ export function RenglonNotificacion({
         <span className="text-xs text-muted" suppressHydrationWarning>
           {contexto}
         </span>
+        {/* Un comentario al terminar el entrenamiento se contesta desde el día: el link ya va ahí. */}
+        {n.tipo === "entrenamiento_completado" && n.cuerpo && (
+          <span className="text-xs font-bold text-blue-light">Responder</span>
+        )}
       </Link>
       {!n.leida && (
         <button

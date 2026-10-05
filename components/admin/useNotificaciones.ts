@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { consultarNoLeidas, marcarNotificacionesLeidas } from "@/lib/notificaciones-datos";
 import {
+  actualizarNotificacion,
   agregarNotificacion,
   mapearFilaNotificacion,
   marcarLeidaEnEstado,
@@ -105,6 +106,19 @@ export function useEstadoNotificaciones(adminId: string, inicial: EstadoCampana)
             if (!nueva) return;
             version.current += 1;
             setEstado((actual) => agregarNotificacion(actual, nueva));
+          },
+        )
+        // La pendiente de una conversación se actualiza con cada mensaje nuevo
+        // del alumno, y marcar como leída también es un UPDATE (por ejemplo,
+        // desde otra pestaña o al abrir la conversación).
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "notificaciones", filter: `admin_id=eq.${adminId}` },
+          (payload) => {
+            const cambiada = mapearFilaNotificacion(payload.new as FilaNotificacion);
+            if (!cambiada) return;
+            version.current += 1;
+            setEstado((actual) => actualizarNotificacion(actual, cambiada));
           },
         )
         .subscribe((estadoCanal) => {

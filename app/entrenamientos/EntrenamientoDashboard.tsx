@@ -6,6 +6,8 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Dumbbell, Lock } from "lucide
 import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { fechaCorta } from "@/lib/fecha";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
+import { ConversacionDelDia } from "@/components/conversacion/ConversacionDelDia";
+import { useConversacionesAlumno } from "@/components/conversacion/ProveedorConversacionesAlumno";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
 
@@ -27,7 +29,11 @@ export function EntrenamientoDashboard({
   periodoInicio,
   periodoFin,
   hoyISO,
+  alumnoId = null,
+  nombreAlumno = "",
 }: {
+  alumnoId?: string | null;
+  nombreAlumno?: string;
   plan: PlanAlumno;
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   periodoInicio: string | null;
@@ -35,6 +41,8 @@ export function EntrenamientoDashboard({
   hoyISO: string;
 }) {
   const { semanas, requierePeriodoInicio } = plan;
+  // Días donde el profe contestó y el alumno todavía no lo vio: llevan un puntito.
+  const { diasSinLeer } = useConversacionesAlumno();
 
   // El avance del período: los días del plan vigente (los mismos botones de arriba) y cuántos ya tienen sesión.
   const diasDelPeriodo = semanas.flatMap((s) => s.dias);
@@ -207,6 +215,13 @@ export function EntrenamientoDashboard({
                             Te toca
                           </span>
                         )}
+                        {diasSinLeer.has(dia.id) && (
+                          <span
+                            role="img"
+                            aria-label="Respuesta nueva del profe"
+                            className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-blue-light ring-2 ring-surface"
+                          />
+                        )}
                         <span className="text-sm font-extrabold">Día {dia.numeroDia}</span>
                         {dia.nombre && <span className="truncate text-[0.65rem] opacity-80">{dia.nombre}</span>}
                       </button>
@@ -263,6 +278,18 @@ export function EntrenamientoDashboard({
                     ultimosRegistros={ultimosRegistros}
                     ultimosBloques={plan.ultimosBloques}
                   />
+                )}
+                {/* Fuera del formulario del día: escribirle al profe no es parte de terminar el entrenamiento. */}
+                {alumnoId && (
+                  <div className="mt-4">
+                    <ConversacionDelDia
+                      diaId={diaSeleccionado.id}
+                      alumnoId={alumnoId}
+                      lado="alumno"
+                      nombreAlumno={nombreAlumno}
+                      comentarioInicial={diaSeleccionado.sesion?.comentario ?? null}
+                    />
+                  </div>
                 )}
               </motion.div>
             )}

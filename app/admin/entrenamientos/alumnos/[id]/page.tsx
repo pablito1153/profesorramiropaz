@@ -141,6 +141,7 @@ export default async function AdminAlumnoDetallePage({
         actividadExtra={actividadExtra}
         diaInicialId={diaPedido ? diaPedidoId : null}
         periodoInicialId={periodoInicialId}
+        adminId={admin.id}
       />
     </main>
   );

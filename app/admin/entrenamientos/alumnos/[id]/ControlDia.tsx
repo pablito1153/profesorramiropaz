@@ -18,6 +18,7 @@ import type { DiaAdmin } from "@/lib/rutina-admin";
 import { esCronometrada, etiquetaBloque, normalizarConfig, prescripcion } from "@/lib/bloques-cronometrados";
 import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
 import { ResumenDia } from "@/components/ResumenDia";
+import { ConversacionDelDia } from "@/components/conversacion/ConversacionDelDia";
 import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
 
 /**
@@ -39,6 +40,7 @@ export function ControlDia({
   catalogo,
   selectorDia,
   permitirCrearPlantillas = false,
+  conversacion,
 }: {
   dia: DiaAdmin;
   plan: BloquePlanificado[];
@@ -47,6 +49,16 @@ export function ControlDia({
   selectorDia?: React.ReactNode;
   /** En un período archivado la rutina sigue inmutable, pero se puede copiar a plantillas reutilizables. */
   permitirCrearPlantillas?: boolean;
+  /**
+   * La "Conversación con el profe" del día. Es solo entre el alumno y su
+   * responsable: `responsable` es quien está mirando (se muestra la
+   * conversación) o, si es otro admin, el nombre del responsable.
+   */
+  conversacion?: {
+    alumnoId: string;
+    nombreAlumno: string;
+    responsable: { esElQueMira: true } | { esElQueMira: false; nombre: string | null };
+  };
 }) {
   const bloquesConContenido = plan.filter((b) => b.ejercicios.length > 0);
   const mediaPorEjercicio = useMemo(() => new Map(catalogo.map((e) => [e.id, e.media])), [catalogo]);
@@ -267,6 +279,22 @@ export function ControlDia({
           <p className="max-w-prose text-center text-lg italic text-body">{sesion.comentario}</p>
         </div>
       )}
+
+      {conversacion &&
+        (conversacion.responsable.esElQueMira ? (
+          <ConversacionDelDia
+            diaId={dia.id}
+            alumnoId={conversacion.alumnoId}
+            lado="profe"
+            nombreAlumno={conversacion.nombreAlumno}
+            comentarioInicial={sesion?.comentario ?? null}
+          />
+        ) : (
+          <p className="rounded-lg border border-surface-high bg-surface p-4 text-sm text-muted">
+            La conversación con el profe es entre {conversacion.nombreAlumno} y su responsable
+            {conversacion.responsable.nombre ? ` (${conversacion.responsable.nombre})` : ""}.
+          </p>
+        ))}
 
       <ModalDemoEjercicio demo={demo} onCerrar={() => setDemo(null)} />
     </div>

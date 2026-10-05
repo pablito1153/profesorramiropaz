@@ -16,7 +16,7 @@ export default async function ComentariosPage() {
         <EncabezadoAdmin
           eyebrow="Gestión"
           titulo="Comentarios"
-          descripcion="Lo que te dejaron tus alumnos al terminar cada entrenamiento, leído o no. Tocá uno para ir a ese día."
+          descripcion="Los comentarios que te dejaron tus alumnos al terminar un entrenamiento y los mensajes de la conversación de cada día, leídos o no. Tocá uno para ir a ese día y contestar."
         />
 
         {historial === null ? (

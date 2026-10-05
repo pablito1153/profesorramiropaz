@@ -1,0 +1,130 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  mapearConversacion,
+  mapearMensaje,
+  tieneSinLeer,
+  type Conversacion,
+  type FilaConversacion,
+  type FilaMensaje,
+  type LadoConversacion,
+  type MensajeConversacion,
+} from "./conversaciones";
+
+/*
+ * Lecturas y escrituras de la "Conversación con el profe", compartidas entre
+ * servidor y navegador. Siempre con un cliente con la SESIÓN de quien mira:
+ * la RLS deja ver solo lo propio (el alumno, lo suyo; el admin, solo si es el
+ * responsable actual) y solo lo vigente. Las escrituras son las dos funciones
+ * de la base, que deciden quién es quién con auth.uid().
+ */
+
+const COLUMNAS_CONVERSACION =
+  "id, alumno_id, dia_id, ultimo_mensaje_at, ultimo_del_alumno_at, ultimo_del_profe_at, leida_alumno_at, leida_profe_at";
+const COLUMNAS_MENSAJE = "id, conversacion_id, alumno_id, dia_id, autor, autor_admin_id, texto, created_at";
+
+/** La conversación vigente de un día (o null si no hay) con sus mensajes en orden. */
+export async function consultarConversacionDelDia(
+  supabase: SupabaseClient,
+  diaId: string,
+): Promise<{ conversacion: Conversacion | null; mensajes: MensajeConversacion[] }> {
+  const { data: fila, error } = await supabase
+    .from("conversaciones")
+    .select(COLUMNAS_CONVERSACION)
+    .eq("dia_id", diaId)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo cargar la conversación: ${error.message}`);
+  if (!fila) return { conversacion: null, mensajes: [] };
+
+  const { data: filas, error: errorMensajes } = await supabase
+    .from("conversacion_mensajes")
+    .select(COLUMNAS_MENSAJE)
+    .eq("conversacion_id", fila.id)
+    .order("created_at", { ascending: true });
+  if (errorMensajes) throw new Error(`No se pudieron cargar los mensajes: ${errorMensajes.message}`);
+
+  return {
+    conversacion: mapearConversacion(fila as FilaConversacion),
+    mensajes: ((filas ?? []) as FilaMensaje[]).map(mapearMensaje).filter((m): m is MensajeConversacion => m !== null),
+  };
+}
+
+/** Los días del alumno con algo del profe que todavía no leyó. */
+export async function consultarDiasSinLeerAlumno(supabase: SupabaseClient, alumnoId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("conversaciones")
+    .select(COLUMNAS_CONVERSACION)
+    .eq("alumno_id", alumnoId);
+  if (error) throw new Error(`No se pudieron cargar las conversaciones: ${error.message}`);
+  return ((data ?? []) as FilaConversacion[])
+    .map(mapearConversacion)
+    .filter((c) => tieneSinLeer(c, "alumno"))
+    .map((c) => c.diaId);
+}
+
+/** Manda un mensaje. Si la base lo rechaza, el Error trae su código (ver `mensajeDeError`). */
+export async function enviarMensaje(
+  supabase: SupabaseClient,
+  diaId: string,
+  texto: string,
+  como: LadoConversacion,
+): Promise<MensajeConversacion> {
+  const { data, error } = await supabase.rpc("enviar_mensaje_conversacion", {
+    p_dia_id: diaId,
+    p_texto: texto,
+    p_como: como,
+  });
+  if (error) throw new Error(error.message);
+  const mensaje = mapearMensaje(data as FilaMensaje);
+  if (!mensaje) throw new Error("respuesta_invalida");
+  return mensaje;
+}
+
+export async function marcarConversacionLeida(
+  supabase: SupabaseClient,
+  diaId: string,
+  como: LadoConversacion,
+): Promise<void> {
+  const { error } = await supabase.rpc("marcar_conversacion_leida", { p_dia_id: diaId, p_como: como });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Escucha los mensajes nuevos de las conversaciones de un alumno (la RLS hace
+ * que solo lleguen si quien escucha es ese alumno o su responsable). Antes de
+ * suscribirse le da a Realtime el token de la sesión: si no, se une como
+ * `anon` y la base rechaza el filtro (ver la nota en useNotificaciones).
+ * Devuelve la función para dejar de escuchar.
+ */
+export function suscribirMensajesDelAlumno(
+  supabase: SupabaseClient,
+  alumnoId: string,
+  alLlegar: (mensaje: MensajeConversacion) => void,
+): () => void {
+  let terminado = false;
+  let canal: ReturnType<SupabaseClient["channel"]> | null = null;
+
+  void (async () => {
+    try {
+      await supabase.realtime.setAuth();
+    } catch {
+      return;
+    }
+    if (terminado) return;
+    canal = supabase
+      .channel(`conversaciones-${alumnoId}-${Math.random().toString(36).slice(2)}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "conversacion_mensajes", filter: `alumno_id=eq.${alumnoId}` },
+        (payload) => {
+          const mensaje = mapearMensaje(payload.new as FilaMensaje);
+          if (mensaje) alLlegar(mensaje);
+        },
+      )
+      .subscribe();
+  })();
+
+  return () => {
+    terminado = true;
+    if (canal) void supabase.removeChannel(canal);
+  };
+}

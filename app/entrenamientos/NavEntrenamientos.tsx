@@ -22,6 +22,7 @@ import { logout } from "@/app/login/actions";
 import { glassButtonVariants } from "@/components/ui/glass-button";
 import { PresentacionNovedades, type FinNovedades } from "@/components/novedades/PresentacionNovedades";
 import { abrirNovedadesSola, registrarNovedadesVistas } from "@/components/novedades/vistas-en-pestana";
+import { useConversacionesAlumno } from "@/components/conversacion/ProveedorConversacionesAlumno";
 import { EASE_DRAWER, EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { marcarMensajeVistoAction, marcarNovedadesVistasAction } from "./actions";
 
@@ -415,6 +416,7 @@ function ItemsNav({
   tema: ClaveTema;
 }) {
   const t = TEMAS[tema];
+  const { diasSinLeer } = useConversacionesAlumno();
   return (
     <>
       {/* Primero de todo y como tarjeta, no como un item más: es lo más "de
@@ -460,6 +462,13 @@ function ItemsNav({
           >
             <ContenidoItem icono={Dumbbell} activo={pathname === "/entrenamientos"} tema={tema}>
               Entrenamiento
+              {diasSinLeer.size > 0 && (
+                <span
+                  role="img"
+                  aria-label="Respuesta nueva del profe"
+                  className="ml-2 inline-block h-2 w-2 rounded-full bg-blue-light align-middle"
+                />
+              )}
             </ContenidoItem>
           </Link>
           <Link
@@ -516,6 +525,7 @@ function NavegacionInferior({
   menuAbierto: boolean;
   onAbrirMenu: () => void;
 }) {
+  const { diasSinLeer } = useConversacionesAlumno();
   const items = [
     {
       href: "/nutricion",
@@ -593,7 +603,16 @@ function NavegacionInferior({
               }`}
             >
               <span className="glass-button-text flex items-center justify-center">
-                <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
+                <span className="relative inline-flex">
+                  <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
+                  {item.href === "/entrenamientos" && diasSinLeer.size > 0 && (
+                    <span
+                      role="img"
+                      aria-label="Respuesta nueva del profe"
+                      className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-blue-light ring-2 ring-night"
+                    />
+                  )}
+                </span>
               </span>
             </Link>
             <span aria-hidden="true" className="glass-button-shadow rounded-[1rem]" />

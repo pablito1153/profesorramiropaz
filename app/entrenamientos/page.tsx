@@ -60,6 +60,8 @@ export default async function EntrenamientosPage() {
         periodoInicio={alumno?.periodoInicio ?? null}
         periodoFin={alumno?.periodoFin ?? null}
         hoyISO={fechaISO(hoyArgentina())}
+        alumnoId={alumno?.id ?? null}
+        nombreAlumno={alumno?.nombre ?? ""}
       />
 
       {/* Atajo a la misma hoja de Historial: el alumno entra acá todos los días. */}

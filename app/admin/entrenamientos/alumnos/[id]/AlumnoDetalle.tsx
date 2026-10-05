@@ -91,6 +91,7 @@ export function AlumnoDetalle({
   actividadExtra,
   diaInicialId = null,
   periodoInicialId = null,
+  adminId,
 }: {
   alumnoInicial: AlumnoResumen;
   catalogo: EjercicioCatalogo[];
@@ -117,6 +118,8 @@ export function AlumnoDetalle({
   diaInicialId?: string | null;
   /** Período archivado de ese día, si no es del vigente: arranca mirando ese período y `dias` ya son los suyos. */
   periodoInicialId?: string | null;
+  /** El admin que está mirando: la conversación de un día es solo con el responsable del alumno. */
+  adminId: string;
 }) {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
@@ -369,6 +372,14 @@ export function AlumnoDetalle({
           catalogo={catalogo}
           selectorDia={selectorDia}
           permitirCrearPlantillas={soloLectura || alumno.estadoPeriodo === "vencido"}
+          conversacion={{
+            alumnoId: alumno.id,
+            nombreAlumno: alumno.nombre,
+            responsable:
+              alumno.responsableId === adminId
+                ? { esElQueMira: true }
+                : { esElQueMira: false, nombre: admins.find((a) => a.id === alumno.responsableId)?.nombre ?? null },
+          }}
         />
       )}
     </div>

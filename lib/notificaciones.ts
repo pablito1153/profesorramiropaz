@@ -32,8 +32,18 @@ export type DatosEntrenamientoCompletado = {
   duracionSegundos: number | null;
 };
 
+/** Un mensaje del alumno en la "Conversación con el profe" de un día (lib/conversaciones.ts). */
+export type DatosMensajeAlumno = {
+  conversacionId: string;
+  diaId: string;
+  numeroSemana: number;
+  numeroDia: number;
+  nombreDia: string | null;
+};
+
 export type DatosPorTipo = {
   entrenamiento_completado: DatosEntrenamientoCompletado;
+  mensaje_alumno: DatosMensajeAlumno;
 };
 
 export type TipoNotificacion = keyof DatosPorTipo;
@@ -94,10 +104,46 @@ export const REGISTRO_NOTIFICACIONES: { [T in TipoNotificacion]: DefinicionTipo<
         .filter(Boolean)
         .join(" · "),
   },
+  // La crea enviar_mensaje_conversacion (en la base): una pendiente por
+  // conversación, que se actualiza con el último mensaje mientras no se lea.
+  mensaje_alumno: {
+    leerDatos: leerDatosMensaje,
+    href: (alumnoId, datos) =>
+      alumnoId
+        ? `/admin/entrenamientos/alumnos/${alumnoId}?dia=${encodeURIComponent(datos.diaId)}`
+        : "/admin/entrenamientos/alumnos",
+    detalle: (datos) =>
+      [`Semana ${datos.numeroSemana}`, `Día ${datos.numeroDia}`, datos.nombreDia?.trim() || null]
+        .filter(Boolean)
+        .join(" · "),
+  },
 };
+
+/**
+ * La definición de un tipo cualquiera. TypeScript no puede relacionar el
+ * `tipo` de una notificación con sus `datos` cuando hay más de un tipo; el
+ * registro garantiza que cada definición recibe los datos que leyó ella misma.
+ */
+function definicionDe(tipo: TipoNotificacion): DefinicionTipo<TipoNotificacion> {
+  return REGISTRO_NOTIFICACIONES[tipo] as unknown as DefinicionTipo<TipoNotificacion>;
+}
 
 function esTipoNotificacion(tipo: string): tipo is TipoNotificacion {
   return Object.hasOwn(REGISTRO_NOTIFICACIONES, tipo);
+}
+
+function leerDatosMensaje(datos: unknown): DatosMensajeAlumno | null {
+  if (typeof datos !== "object" || datos === null) return null;
+  const d = datos as Record<string, unknown>;
+  if (typeof d.conversacionId !== "string" || typeof d.diaId !== "string") return null;
+  if (typeof d.numeroSemana !== "number" || typeof d.numeroDia !== "number") return null;
+  return {
+    conversacionId: d.conversacionId,
+    diaId: d.diaId,
+    numeroSemana: d.numeroSemana,
+    numeroDia: d.numeroDia,
+    nombreDia: typeof d.nombreDia === "string" ? d.nombreDia : null,
+  };
 }
 
 function leerDatosEntrenamiento(datos: unknown): DatosEntrenamientoCompletado | null {
@@ -122,7 +168,7 @@ function leerDatosEntrenamiento(datos: unknown): DatosEntrenamientoCompletado | 
  */
 export function mapearFilaNotificacion(fila: FilaNotificacion): Notificacion | null {
   if (!esTipoNotificacion(fila.tipo)) return null;
-  const datos = REGISTRO_NOTIFICACIONES[fila.tipo].leerDatos(fila.datos);
+  const datos = definicionDe(fila.tipo).leerDatos(fila.datos);
   if (!datos) return null;
   return {
     id: fila.id,
@@ -133,15 +179,15 @@ export function mapearFilaNotificacion(fila: FilaNotificacion): Notificacion | n
     datos,
     leida: fila.leida_at !== null,
     creadaEn: fila.created_at,
-  };
+  } as Notificacion;
 }
 
 export function hrefNotificacion(notificacion: Notificacion): string {
-  return REGISTRO_NOTIFICACIONES[notificacion.tipo].href(notificacion.alumnoId, notificacion.datos);
+  return definicionDe(notificacion.tipo).href(notificacion.alumnoId, notificacion.datos);
 }
 
 export function detalleNotificacion(notificacion: Notificacion): string | null {
-  return REGISTRO_NOTIFICACIONES[notificacion.tipo].detalle(notificacion.datos) || null;
+  return definicionDe(notificacion.tipo).detalle(notificacion.datos) || null;
 }
 
 /**
@@ -215,4 +261,19 @@ export function marcarLeidaEnEstado(estado: EstadoCampana, id: string): EstadoCa
 
 export function marcarTodasEnEstado(): EstadoCampana {
   return { notificaciones: [], noLeidas: 0 };
+}
+
+/**
+ * Una notificación que cambió en la base (llega por Realtime como UPDATE): si
+ * ya se leyó, sale de las no leídas; si sigue sin leer (la de una
+ * conversación, actualizada con el último mensaje), pasa arriba de todo sin
+ * sumar al badge. Si no estaba, cuenta como nueva.
+ */
+export function actualizarNotificacion(estado: EstadoCampana, cambiada: Notificacion): EstadoCampana {
+  if (cambiada.leida) return marcarLeidaEnEstado(estado, cambiada.id);
+  if (!estado.notificaciones.some((n) => n.id === cambiada.id)) return agregarNotificacion(estado, cambiada);
+  return {
+    notificaciones: [cambiada, ...estado.notificaciones.filter((n) => n.id !== cambiada.id)],
+    noLeidas: estado.noLeidas,
+  };
 }

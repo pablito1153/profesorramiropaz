@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   LIMITE_SIN_LEER,
+  actualizarNotificacion,
   agregarNotificacion,
   detalleNotificacion,
   hrefNotificacion,
@@ -220,5 +221,45 @@ describe("no leídas (el botón y su modal)", () => {
 
   it("marcar todas vacía la lista y deja el badge en cero", () => {
     expect(marcarTodasEnEstado()).toEqual({ notificaciones: [], noLeidas: 0 });
+  });
+});
+
+describe("mensaje_alumno", () => {
+  const fila_ = fila({
+    id: "msg",
+    tipo: "mensaje_alumno",
+    titulo: "Pablo te escribió sobre Semana 2 · Día 1.",
+    cuerpo: "¿Va con barra?",
+    datos: { conversacionId: "c1", diaId: DATOS.diaId, numeroSemana: 2, numeroDia: 1, nombreDia: null },
+  });
+
+  it("se lee, lleva al día y muestra semana y día", () => {
+    const n = mapearFilaNotificacion(fila_)!;
+    expect(n.tipo).toBe("mensaje_alumno");
+    expect(hrefNotificacion(n)).toBe(`/admin/entrenamientos/alumnos/44444444-4444-4444-8444-444444444444?dia=${DATOS.diaId}`);
+    expect(detalleNotificacion(n)).toBe("Semana 2 · Día 1");
+  });
+
+  it("sin la conversación no se puede mostrar", () => {
+    expect(mapearFilaNotificacion({ ...fila_, datos: { diaId: DATOS.diaId, numeroSemana: 2, numeroDia: 1 } })).toBeNull();
+  });
+});
+
+describe("actualizarNotificacion (UPDATE por Realtime)", () => {
+  const base: EstadoCampana = { notificaciones: [notificacion("b"), notificacion("a")], noLeidas: 2 };
+
+  it("la pendiente actualizada sube arriba sin sumar al badge", () => {
+    const estado = actualizarNotificacion(base, { ...notificacion("a"), titulo: "nuevo" });
+    expect(estado.notificaciones.map((n) => n.id)).toEqual(["a", "b"]);
+    expect(estado.notificaciones[0].titulo).toBe("nuevo");
+    expect(estado.noLeidas).toBe(2);
+  });
+
+  it("leída en otro lado: sale y resta", () => {
+    expect(actualizarNotificacion(base, notificacion("a", true))).toEqual({ notificaciones: [base.notificaciones[0]], noLeidas: 1 });
+  });
+
+  it("una que no estaba cuenta como nueva", () => {
+    expect(actualizarNotificacion(base, notificacion("c")).noLeidas).toBe(3);
   });
 });
