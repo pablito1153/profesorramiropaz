@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { componerFechaNacimiento } from "@/lib/fecha";
 import { medicionEnRango } from "@/lib/imc";
+import { leerDecimal } from "@/lib/numero";
 import { createClient } from "@/lib/supabase/server";
 
 export type GuardarPerfilState = { ok: false; error: string } | undefined;
@@ -20,8 +21,8 @@ function texto(formData: FormData, campo: string): string {
 function numero(formData: FormData, campo: string): number | null {
   const valor = texto(formData, campo);
   if (!valor) return null;
-  const n = Number(valor);
-  return Number.isFinite(n) ? n : null;
+  const n = leerDecimal(valor);
+  return n !== null && Number.isFinite(n) ? n : null;
 }
 
 function siNo(formData: FormData, campo: string): boolean | null {

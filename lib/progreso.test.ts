@@ -12,6 +12,7 @@ describe("pesoDeFila", () => {
     expect(pesoDeFila(-5)).toBeNull();
     expect(pesoDeFila(0)).toBe(0);
     expect(pesoDeFila("62.5")).toBe(62.5);
+    expect(pesoDeFila("62,5")).toBe(62.5);
   });
 });
 

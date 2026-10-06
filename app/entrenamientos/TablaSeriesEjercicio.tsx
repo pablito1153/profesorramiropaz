@@ -3,6 +3,7 @@
 import { Check, CopyCheck, Trophy } from "lucide-react";
 import type { EjercicioPlanificado, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { etiquetaColumnaCarga } from "@/lib/repeticiones";
+import { normalizarDecimal } from "@/lib/numero";
 import { pesoDeFila } from "@/lib/progreso";
 import { CampoCargaSerie, SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
 
@@ -137,18 +138,17 @@ export function TablaSeriesEjercicio({
             </span>
             <span className="relative">
             <input
-              type="number"
+              // Texto con teclado decimal, no `type="number"`: el número nativo
+              // depende del idioma del navegador y en muchos rechaza la coma
+              // (o el punto). Así entra cualquiera de las dos y
+              // `normalizarDecimal` guarda siempre con punto. Tampoco hay
+              // `step`: 62,3 kg no tiene que bloquear el envío del formulario.
+              type="text"
               inputMode="decimal"
-              // `any`, no un paso fijo: con step="0.5" el navegador bloqueaba
-              // el envío del formulario (constraint validation nativa) para
-              // cualquier peso que no fuera múltiplo de 0.5 — por ejemplo
-              // 62,3kg. Los kilos siguen siendo decimales igual (`Number()`
-              // en el server ya los soportaba, ver `actions.ts`).
-              step="any"
-              min="0"
+              autoComplete="off"
               name={`peso-${ejercicio.id}-${numeroSerie}`}
               value={valor.peso}
-              onChange={(e) => onCambiarValor(clave, "peso", e.target.value)}
+              onChange={(e) => onCambiarValor(clave, "peso", normalizarDecimal(e.target.value))}
               disabled={ejercicio.sinPeso}
               placeholder={ejercicio.sinPeso ? "—" : sugerido !== null && sugerido > 0 ? String(sugerido) : "kg"}
               aria-label={`Kilos, serie ${numeroSerie} de ${ejercicio.nombre}${esRecord ? " (récord personal)" : ""}`}

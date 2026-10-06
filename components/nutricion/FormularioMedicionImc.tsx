@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { HojaInferior } from "@/components/HojaInferior";
+import { leerDecimal, normalizarDecimal } from "@/lib/numero";
 import type { MedicionImc } from "@/lib/nutricion-imc";
 import { registrarMedicionImcAction } from "@/app/nutricion/imc/actions";
 
@@ -50,8 +51,8 @@ export function FormularioMedicionImc({
     event.preventDefault();
     setError(null);
 
-    const pesoNum = Number(peso.replace(",", "."));
-    const alturaNum = Number(altura.replace(",", "."));
+    const pesoNum = leerDecimal(peso) ?? Number.NaN;
+    const alturaNum = leerDecimal(altura) ?? Number.NaN;
 
     empezarGuardado(async () => {
       const resultado = await registrarMedicionImcAction(pesoNum, alturaNum);
@@ -97,12 +98,10 @@ export function FormularioMedicionImc({
           Peso (kg)
           <input
             value={peso}
-            onChange={(e) => setPeso(e.target.value)}
-            type="number"
+            onChange={(e) => setPeso(normalizarDecimal(e.target.value))}
+            type="text"
             inputMode="decimal"
-            step="0.1"
-            min="20"
-            max="400"
+            autoComplete="off"
             placeholder="Ej. 87"
             required
             className={`${CAMPO} normal-case tracking-normal`}
@@ -113,12 +112,10 @@ export function FormularioMedicionImc({
           Altura (cm)
           <input
             value={altura}
-            onChange={(e) => setAltura(e.target.value)}
-            type="number"
+            onChange={(e) => setAltura(normalizarDecimal(e.target.value))}
+            type="text"
             inputMode="decimal"
-            step="0.1"
-            min="90"
-            max="250"
+            autoComplete="off"
             placeholder="Ej. 183"
             required
             className={`${CAMPO} normal-case tracking-normal`}

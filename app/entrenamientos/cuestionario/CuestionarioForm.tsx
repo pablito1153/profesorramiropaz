@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { AlertCircle, Loader2, Save } from "lucide-react";
+import { normalizarDecimal } from "@/lib/numero";
 import type { PerfilAlumno } from "@/lib/perfil-alumno";
 import { componerFechaNacimiento, MESES, partirFechaNacimiento } from "@/lib/fecha";
 import { guardarPerfilAction, type GuardarPerfilState } from "./actions";
@@ -276,14 +277,13 @@ export function CuestionarioForm({ perfil, desdePerfil = false }: { perfil: Perf
           <label className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Peso (kg)</span>
             <input
-              type="number"
+              type="text"
               inputMode="decimal"
-              step="0.1"
-              min="1"
+              autoComplete="off"
               name="peso"
               required
               value={peso}
-              onChange={(e) => setPeso(e.target.value)}
+              onChange={(e) => setPeso(normalizarDecimal(e.target.value))}
               className={`${CAMPO_CLASE} w-full min-w-0`}
             />
           </label>
@@ -422,15 +422,13 @@ export function CuestionarioForm({ perfil, desdePerfil = false }: { perfil: Perf
           <label className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Horas por semana</span>
             <input
-              type="number"
+              type="text"
               inputMode="decimal"
-              min="0"
-              max="20"
-              step="any"
+              autoComplete="off"
               name="horasDeseadas"
               required
               value={horasDeseadas}
-              onChange={(e) => setHorasDeseadas(e.target.value)}
+              onChange={(e) => setHorasDeseadas(normalizarDecimal(e.target.value))}
               className={`${CAMPO_CLASE} w-full min-w-0`}
             />
           </label>

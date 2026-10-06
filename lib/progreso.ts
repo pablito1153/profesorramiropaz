@@ -10,15 +10,18 @@
  * aparezca como un peso levantado.
  */
 
+import { leerDecimal } from "./numero";
 import { normalizarTexto } from "./texto";
 
 export type SerieConPeso = { numeroSerie: number; peso: number | null; repeticiones: number };
 
-/** El peso que viene de la base (numeric → string en PostgREST) o de un input. Vacío o inválido es `null`. */
+/**
+ * El peso que viene de la base (numeric → string en PostgREST) o de un input,
+ * con coma o con punto ("62,5" y "62.5" son lo mismo). Vacío o inválido es `null`.
+ */
 export function pesoDeFila(valor: unknown): number | null {
-  if (valor === null || valor === undefined || valor === "") return null;
-  const n = Number(valor);
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  const n = typeof valor === "number" ? valor : leerDecimal(valor);
+  return n !== null && Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 /** El peso más alto cargado en estas series, o `null` si no cargó ninguno (o sólo ceros). */
