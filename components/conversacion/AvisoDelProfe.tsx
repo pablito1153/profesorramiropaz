@@ -39,7 +39,19 @@ export function AvisoDelProfe({
   const ultimo = ultimoDelProfeAnclado(estado.mensajes, ancla);
   const peso = conSugerencia && ejercicioId ? estado.pesoSugeridoPara(ejercicioId) : null;
   const texto = ultimo?.texto ?? "";
-  if (!texto && peso === null) return null;
+  // Sin nada del profe en este ejercicio, el alumno igual tiene cómo empezar: escribirle o mostrarle su técnica en video.
+  if (!texto && peso === null) {
+    return (
+      <button
+        type="button"
+        onClick={() => estado.abrirHilo(ancla)}
+        className="flex w-fit items-center gap-1 text-xs font-bold text-blue-light hover:underline"
+      >
+        <MessageSquareReply className="h-3.5 w-3.5" />
+        Escribirle al profe o mandarle un video
+      </button>
+    );
+  }
   // Respuesta del profe que el alumno todavía no vio (se apaga al abrir o ver el hilo del día).
   const sinLeer = Boolean(
     (rutinaEjercicioId && estado.anclasSinLeer.has(rutinaEjercicioId)) ||
