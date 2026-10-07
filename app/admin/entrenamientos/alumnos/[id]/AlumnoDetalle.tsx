@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useConfirm } from "@/components/useConfirm";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
+import type { UsoEjercicios } from "@/lib/ejercicios-recientes";
 import { ConstructorRutina } from "@/app/admin/entrenamientos/constructor/ConstructorRutina";
 import type { Ejercicio, EjercicioCatalogo } from "@/app/admin/entrenamientos/constructor/tipos";
 import type { AlumnoResumen, DiaAdmin, EstadoPeriodo } from "@/lib/rutina-admin";
@@ -75,6 +76,7 @@ export function AlumnoDetalle({
   recientes,
   masUtilizados,
   entrenados,
+  usoEjercicios,
   plantillas,
   plantillasDia,
   rutina,
@@ -98,6 +100,8 @@ export function AlumnoDetalle({
   recientes: Ejercicio[];
   masUtilizados: Ejercicio[];
   entrenados: Ejercicio[];
+  /** Último uso de cada ejercicio por este alumno (ayuda visual del cajón). */
+  usoEjercicios: UsoEjercicios;
   plantillas: Plantilla[];
   plantillasDia: PlantillaDia[];
   rutina: Record<string, BloquePlanificado[]>;
@@ -358,6 +362,7 @@ export function AlumnoDetalle({
           recientes={recientes}
           masUtilizados={masUtilizados}
           entrenados={entrenados}
+          usoEjercicios={usoEjercicios}
           plantillas={plantillas}
           plantillasDia={plantillasDia}
           semanasDisponibles={semanas}

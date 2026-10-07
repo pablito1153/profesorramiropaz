@@ -18,6 +18,14 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { buscarEjercicios, LIMITE_RESULTADOS, partirPorCoincidencia } from "@/lib/buscar-ejercicios";
+import {
+  esReciente,
+  etiquetaUso,
+  fechaDesdeISO,
+  ordenarMenosUsadosPrimero,
+  SEMANAS_RECIENTE,
+  type UsoEjercicios,
+} from "@/lib/ejercicios-recientes";
 import { ultimosCreados } from "@/lib/orden-ejercicios";
 import { ModalNuevoEjercicio } from "./ModalNuevoEjercicio";
 import type { Plantilla } from "@/lib/plantillas-admin";
@@ -25,6 +33,8 @@ import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import type { Ejercicio, EjercicioCatalogo } from "./tipos";
 
 const POR_SECCION = 8;
+
+type InfoUso = { etiqueta: string | null; enRutina: boolean };
 
 type Seccion = { titulo: string; icono: LucideIcon; items: Ejercicio[] };
 
@@ -67,6 +77,8 @@ export function CajonEjercicios({
   recientes,
   masUtilizados,
   entrenados,
+  usoEjercicios,
+  idsEnRutina,
   plantillas,
   onAplicarPlantilla,
   plantillasDia,
@@ -82,6 +94,10 @@ export function CajonEjercicios({
   recientes: Ejercicio[];
   masUtilizados: Ejercicio[];
   entrenados: Ejercicio[];
+  /** Sólo con un alumno adelante; sin esto el cajón se comporta como siempre. */
+  usoEjercicios?: UsoEjercicios;
+  /** Ejercicios que ya tiene el día que se está editando. */
+  idsEnRutina: Set<string>;
   plantillas: Plantilla[];
   onAplicarPlantilla: (plantilla: Plantilla) => void;
   plantillasDia: PlantillaDia[];
@@ -98,6 +114,11 @@ export function CajonEjercicios({
   const [categoria, setCategoria] = useState("todas");
   const [modalNuevoAbierto, setModalNuevoAbierto] = useState(false);
 
+  const [ocultarUsados, setOcultarUsados] = useState(false);
+  const [menosUsadosPrimero, setMenosUsadosPrimero] = useState(false);
+  const mapaUso = usoEjercicios?.ultimoUso;
+  const hoy = useMemo(() => (usoEjercicios ? fechaDesdeISO(usoEjercicios.hoyISO) : null), [usoEjercicios]);
+
   const categoriasDisponibles = useMemo(() => {
     const set = new Set<string>();
     for (const e of catalogo) if (e.categoria) set.add(e.categoria);
@@ -106,14 +127,22 @@ export function CajonEjercicios({
 
   const porCategoria = useMemo(
     () =>
-      <T extends Ejercicio>(lista: T[]): T[] =>
-        categoria === "todas" ? lista : lista.filter((e) => e.categoria === categoria),
-    [categoria],
+      <T extends Ejercicio>(lista: T[]): T[] => {
+        let res = categoria === "todas" ? lista : lista.filter((e) => e.categoria === categoria);
+        if (mapaUso && hoy) {
+          if (ocultarUsados) res = res.filter((e) => !esReciente(mapaUso[e.id], hoy));
+          if (menosUsadosPrimero) res = ordenarMenosUsadosPrimero(res, mapaUso);
+        }
+        return res;
+      },
+    [categoria, mapaUso, hoy, ocultarUsados, menosUsadosPrimero],
   );
 
   const favoritos = useMemo(
-    () => porCategoria(catalogo.filter((e) => e.favorito)).sort((a, b) => a.nombre.localeCompare(b.nombre)),
-    [catalogo, porCategoria],
+    () => porCategoria(catalogo.filter((e) => e.favorito)).sort((a, b) =>
+        menosUsadosPrimero && mapaUso ? 0 : a.nombre.localeCompare(b.nombre),
+      ),
+    [catalogo, porCategoria, menosUsadosPrimero, mapaUso],
   );
   // Sale del catálogo que ya está en memoria, así que un ejercicio creado desde
   // esta misma biblioteca aparece acá al toque, sin volver a pedir nada.
@@ -132,6 +161,11 @@ export function CajonEjercicios({
       ),
     [nuevos, favoritos, recientes, entrenados, masUtilizados, porCategoria],
   );
+
+  function infoUso(id: string): InfoUso | undefined {
+    if (!mapaUso || !hoy) return undefined;
+    return { etiqueta: etiquetaUso(mapaUso[id], hoy), enRutina: idsEnRutina.has(id) };
+  }
 
   const buscando = query.trim().length > 0;
   const resultados = useMemo(
@@ -207,6 +241,29 @@ export function CajonEjercicios({
         </select>
       )}
 
+      {mapaUso && (
+        <div className="flex flex-col gap-1.5 text-xs text-body">
+          <label className="flex cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={menosUsadosPrimero}
+              onChange={(e) => setMenosUsadosPrimero(e.target.checked)}
+              className="h-3.5 w-3.5 accent-blue-light"
+            />
+            Menos usados primero
+          </label>
+          <label className="flex cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={ocultarUsados}
+              onChange={(e) => setOcultarUsados(e.target.checked)}
+              className="h-3.5 w-3.5 accent-blue-light"
+            />
+            Ocultar usados en las últimas {SEMANAS_RECIENTE} semanas
+          </label>
+        </div>
+      )}
+
       {!buscando && (plantillas.length > 0 || plantillasDia.length > 0) && (
         <div className="flex flex-col gap-2 rounded-md border border-dashed border-surface-high p-2.5 xl:flex-row xl:gap-4 xl:divide-x xl:divide-surface-high">
           {plantillas.length > 0 && (
@@ -272,6 +329,7 @@ export function CajonEjercicios({
                   onAgregar={() => onAgregarEjercicio(ej)}
                   onVerDemo={ej.media.length > 0 ? () => onVerDemo(ej) : undefined}
                   atenuada={claveArrastrada === `cajon-${ej.id}`}
+                  uso={infoUso(ej.id)}
                 />
               ))}
               {resultados.total > LIMITE_RESULTADOS && (
@@ -297,6 +355,7 @@ export function CajonEjercicios({
                   onAgregar={() => onAgregarEjercicio(ej)}
                   onVerDemo={ej.media.length > 0 ? () => onVerDemo(ej) : undefined}
                   atenuada={claveArrastrada === `cajon-${ej.id}`}
+                  uso={infoUso(ej.id)}
                 />
               ))}
             </div>
@@ -330,6 +389,7 @@ function FilaEjercicio({
   onAgregar,
   onVerDemo,
   atenuada,
+  uso,
 }: {
   ejercicio: Ejercicio;
   query: string;
@@ -337,6 +397,7 @@ function FilaEjercicio({
   onAgregar: () => void;
   onVerDemo?: () => void;
   atenuada: boolean;
+  uso?: InfoUso;
 }) {
   const { antes, medio, despues } = partirPorCoincidencia(ejercicio.nombre, query);
 
@@ -357,6 +418,11 @@ function FilaEjercicio({
         </span>
         {ejercicio.categoria && (
           <span className="truncate text-[0.65rem] text-muted">{ejercicio.categoria}</span>
+        )}
+        {uso && (uso.enRutina || uso.etiqueta) && (
+          <span className="truncate text-[0.65rem] text-blue-light">
+            {[uso.enRutina ? "ya está en esta rutina" : null, uso.etiqueta].filter(Boolean).join(" · ")}
+          </span>
         )}
       </span>
 

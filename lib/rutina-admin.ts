@@ -17,6 +17,7 @@ import {
   type Modalidad,
 } from "./bloques-cronometrados";
 import { MAX_DIAS_POR_SEMANA } from "./orden-dias";
+import { ultimoUsoPorEjercicio, type FilaUso } from "./ejercicios-recientes";
 
 export type EstadoPeriodo = "vencido" | "proximo" | "activo" | "sin-periodo";
 
@@ -705,6 +706,55 @@ export async function listarEjerciciosEntrenadosAlumno(
     p_limit: limite,
   }));
   return adjuntarMedia(data ?? []);
+}
+
+const SEMANAS_CONSULTA_USO = 12;
+const LIMITE_FILAS_USO = 3000;
+
+/**
+ * ejercicioId → fecha ("AAAA-MM-DD") del último uso de ese alumno, mirando sus
+ * rutinas (`rutina_ejercicios.created_at`) y lo que registró en sesiones
+ * (`sesiones.created_at`) en las últimas 12 semanas. Son dos consultas por
+ * alumno, no una por ejercicio, con sólo las columnas necesarias y tope de
+ * filas. Es ayuda visual: si falla, devuelve un mapa vacío.
+ */
+export async function obtenerUltimoUsoEjerciciosAlumno(alumnoId: string): Promise<Record<string, string>> {
+  if (!supabaseAdmin) return {};
+  const hoy = hoyArgentina();
+  const desde = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - SEMANAS_CONSULTA_USO * 7).toISOString();
+
+  const [rutina, sesiones] = await Promise.all([
+    supabaseAdmin
+      .from("rutina_ejercicios")
+      .select("ejercicio_id, created_at")
+      .eq("alumno_id", alumnoId)
+      .gte("created_at", desde)
+      .order("created_at", { ascending: false })
+      .limit(LIMITE_FILAS_USO),
+    supabaseAdmin
+      .from("sesiones")
+      .select("created_at, sesion_ejercicios(ejercicio_id)")
+      .eq("alumno_id", alumnoId)
+      .gte("created_at", desde)
+      .order("created_at", { ascending: false })
+      .limit(LIMITE_FILAS_USO),
+  ]);
+
+  const filas: FilaUso[] = [];
+  for (const r of (avisar("obtenerUltimoUsoEjerciciosAlumno:rutina", rutina) ?? []) as {
+    ejercicio_id: string;
+    created_at: string;
+  }[]) {
+    filas.push({ ejercicioId: r.ejercicio_id, fecha: fechaISODesdeTimestamp(r.created_at) });
+  }
+  for (const s of (avisar("obtenerUltimoUsoEjerciciosAlumno:sesiones", sesiones) ?? []) as {
+    created_at: string;
+    sesion_ejercicios: { ejercicio_id: string }[] | null;
+  }[]) {
+    const fecha = fechaISODesdeTimestamp(s.created_at);
+    for (const se of s.sesion_ejercicios ?? []) filas.push({ ejercicioId: se.ejercicio_id, fecha });
+  }
+  return ultimoUsoPorEjercicio(filas);
 }
 
 /** Plan de un alumno (bloques con sus ejercicios) agrupado por día (`dia_id`). */

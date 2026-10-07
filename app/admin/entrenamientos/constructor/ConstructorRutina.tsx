@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { AlertCircle, Check, CopyPlus, Loader2, Smartphone } from "lucide-react";
+import type { UsoEjercicios } from "@/lib/ejercicios-recientes";
 import type { BloquePlanificado } from "@/lib/rutinas";
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
@@ -39,6 +40,7 @@ export function ConstructorRutina({
   recientes,
   masUtilizados,
   entrenados,
+  usoEjercicios,
   plantillas: plantillasIniciales,
   plantillasDia: plantillasDiaIniciales,
   semanasDisponibles,
@@ -53,6 +55,7 @@ export function ConstructorRutina({
   recientes: Ejercicio[];
   masUtilizados: Ejercicio[];
   entrenados: Ejercicio[];
+  usoEjercicios: UsoEjercicios;
   plantillas: Plantilla[];
   plantillasDia: PlantillaDia[];
   /** Semanas ya existentes del alumno, para el selector de destino al duplicar. */
@@ -122,6 +125,7 @@ export function ConstructorRutina({
         recientes={recientes}
         masUtilizados={masUtilizados}
         entrenados={entrenados}
+        usoEjercicios={usoEjercicios}
         plantillas={plantillas}
         plantillasDia={plantillasDia}
         formId={ID_FORM}

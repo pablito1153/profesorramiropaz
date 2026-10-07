@@ -44,6 +44,7 @@ import { InputNumeroSerie } from "./InputNumeroSerie";
 import { ManijaRedimensionar } from "@/components/admin/ManijaRedimensionar";
 import { useAnchoRedimensionable } from "@/components/admin/useAnchoRedimensionable";
 import { BotonGuardarBloqueComoPlantilla } from "./BotonesGuardarPlantilla";
+import type { UsoEjercicios } from "@/lib/ejercicios-recientes";
 import { CajonEjercicios } from "./CajonEjercicios";
 import { ModalDemoEjercicio, type DemoEjercicio } from "./ModalDemoEjercicio";
 import { ModalEditarSeriesDia } from "./ModalEditarSeriesDia";
@@ -90,6 +91,7 @@ export function EditorBloques({
   recientes,
   masUtilizados,
   entrenados,
+  usoEjercicios,
   plantillas,
   plantillasDia,
   titulo,
@@ -109,6 +111,8 @@ export function EditorBloques({
   masUtilizados: Ejercicio[];
   /** Ejercicios que el alumno ya entrenó. Va `[]` cuando no hay alumno: el cajón omite las secciones vacías. */
   entrenados: Ejercicio[];
+  /** Sólo al armar la rutina de un alumno: cuándo usó cada ejercicio. En plantillas no viene. */
+  usoEjercicios?: UsoEjercicios;
   plantillas: Plantilla[];
   plantillasDia: PlantillaDia[];
   /** Lo que se lee a la izquierda del contador de ejercicios. */
@@ -132,6 +136,11 @@ export function EditorBloques({
   // biblioteca sin recargar, y si el padre vuelve a traer el catálogo fresco
   // (que ya los incluye) no se pisa nada, sólo quedan duplicados por un
   // instante hasta el próximo montaje. Por eso se de-duplica por id.
+  // Los ejercicios que ya tiene el día que se está editando (para marcarlos en el cajón).
+  const idsEnRutina = useMemo(
+    () => new Set(bloques.flatMap((b) => b.ejercicios.map((e) => e.ejercicioId))),
+    [bloques],
+  );
   const [creados, setCreados] = useState<EjercicioCatalogo[]>([]);
   const catalogo = useMemo(() => {
     if (creados.length === 0) return catalogoBase;
@@ -465,6 +474,8 @@ export function EditorBloques({
           recientes={recientes}
           masUtilizados={masUtilizados}
           entrenados={entrenados}
+          usoEjercicios={usoEjercicios}
+          idsEnRutina={idsEnRutina}
           plantillas={plantillas}
           onAplicarPlantilla={aplicarPlantilla}
           plantillasDia={plantillasDia}

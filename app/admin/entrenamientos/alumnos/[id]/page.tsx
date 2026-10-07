@@ -9,6 +9,7 @@ import {
   listarEjerciciosRecientes,
   listarSemanasAlumno,
   obtenerAlumnoPorId,
+  obtenerUltimoUsoEjerciciosAlumno,
   obtenerHistorialEjerciciosAlumno,
   obtenerPeriodoDelDia,
   obtenerRutinaAlumno,
@@ -81,6 +82,7 @@ export default async function AdminAlumnoDetallePage({
     actividadesExtra,
     sesionesRecientes,
     actividadesFijas,
+    ultimoUso,
   ] = await Promise.all([
     listarEjercicios(),
     listarEjerciciosRecientes(),
@@ -102,6 +104,7 @@ export default async function AdminAlumnoDetallePage({
     listarActividadesParaProfe(id, hace30),
     listarSesionesRecientes(id, hace30, true),
     listarActividadesFijasParaProfe(id),
+    obtenerUltimoUsoEjerciciosAlumno(id),
   ]);
 
   const actividadExtra = {
@@ -125,6 +128,7 @@ export default async function AdminAlumnoDetallePage({
         recientes={recientes}
         masUtilizados={masUtilizados}
         entrenados={entrenados}
+        usoEjercicios={{ ultimoUso, hoyISO }}
         plantillas={plantillas}
         plantillasDia={plantillasDia}
         rutina={rutina}
