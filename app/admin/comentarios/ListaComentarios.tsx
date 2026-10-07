@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { RenglonNotificacion } from "@/components/admin/RenglonNotificacion";
 import { useNotificaciones } from "@/components/admin/ProveedorNotificaciones";
-import { LIMITE_HISTORIAL, type Notificacion } from "@/lib/notificaciones";
+import { LIMITE_HISTORIAL, avisoDolor, ordenarDolorPrimero, type Notificacion } from "@/lib/notificaciones";
 
 type Filtro = "con-comentario" | "todas";
 
@@ -24,13 +24,15 @@ export function ListaComentarios({ historial }: { historial: Notificacion[] }) {
     // límite), cualquiera que no esté ahí ya se leyó, acá o desde el botón.
     const completas = totalNoLeidas <= noLeidas.length;
     const idsNoLeidas = new Set(noLeidas.map((n) => n.id));
-    return [...nuevas, ...historial].map((n) => ({
-      ...n,
-      leida: n.leida || leidasAca.has(n.id) || (completas && !idsNoLeidas.has(n.id)),
-    }));
+    return ordenarDolorPrimero(
+      [...nuevas, ...historial].map((n) => ({
+        ...n,
+        leida: n.leida || leidasAca.has(n.id) || (completas && !idsNoLeidas.has(n.id)),
+      })),
+    );
   }, [historial, noLeidas, totalNoLeidas, leidasAca]);
 
-  const conComentario = todas.filter((n) => n.cuerpo);
+  const conComentario = todas.filter((n) => n.cuerpo || avisoDolor(n));
   const visibles = filtro === "con-comentario" ? conComentario : todas;
   const hayNoLeidas = todas.some((n) => !n.leida);
 

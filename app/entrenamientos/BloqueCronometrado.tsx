@@ -63,7 +63,7 @@ export function BloqueCronometrado({
   comentarioAbierto: boolean;
   onCambiarEjecucion: (ejecucion: EjecucionEnCurso | null) => void;
   onGuardarResultado: (valores: ValoresResultado) => void;
-  onCambiarDetalle: (cambios: Partial<Pick<ResultadoBloque, "rpe" | "comentario">>) => void;
+  onCambiarDetalle: (cambios: Partial<Pick<ResultadoBloque, "rpe" | "comentario" | "ficha">>) => void;
   onBorrarResultado: () => void;
   onToggleComentario: () => void;
   onAmpliarMedia: (media: MediaEjercicio, nombreEjercicio: string, disparador: HTMLElement) => void;
@@ -194,6 +194,9 @@ export function BloqueCronometrado({
             onCambiarRpe={(rpe) => onCambiarDetalle({ rpe })}
             onCambiarComentario={(comentario) => onCambiarDetalle({ comentario })}
             onToggleComentario={onToggleComentario}
+            ficha={resultado.ficha ?? null}
+            onCambiarFicha={(ficha) => onCambiarDetalle({ ficha })}
+            nombreCampoFicha={`${CAMPOS_RESULTADO.ficha}-${bloque.id}`}
             nombreCampoRpe={`${CAMPOS_RESULTADO.rpe}-${bloque.id}`}
             nombreCampoComentario={`${CAMPOS_RESULTADO.comentario}-${bloque.id}`}
           />

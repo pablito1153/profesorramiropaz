@@ -4,6 +4,7 @@ import { MessageSquare } from "lucide-react";
 import { DESCRIPCION_RPE } from "@/lib/rpe";
 import { CaraRpe } from "@/components/CaraRpe";
 import { SliderEsfuerzo } from "@/components/SliderEsfuerzo";
+import { FICHAS, alternarFicha, type Ficha } from "@/lib/fichas";
 
 /**
  * Esfuerzo percibido (1-10) y comentario de UN ejercicio, con sus inputs
@@ -21,8 +22,11 @@ export function BloqueRpe({
   onCambiarRpe,
   onCambiarComentario,
   onToggleComentario,
+  ficha,
+  onCambiarFicha,
   nombreCampoRpe,
   nombreCampoComentario,
+  nombreCampoFicha,
 }: {
   ejercicioId: string;
   etiqueta?: string;
@@ -33,9 +37,13 @@ export function BloqueRpe({
   onCambiarRpe: (valor: number) => void;
   onCambiarComentario: (valor: string) => void;
   onToggleComentario: () => void;
+  /** Ficha rápida elegida (una a la vez); null = ninguna. */
+  ficha: Ficha | null;
+  onCambiarFicha: (ficha: Ficha | null) => void;
   /** Nombres de los campos en el FormData; por defecto los de un ejercicio (`rpe-<id>`, `comentario-<id>`). Un bloque AMRAP/EMOM usa los suyos. */
   nombreCampoRpe?: string;
   nombreCampoComentario?: string;
+  nombreCampoFicha?: string;
 }) {
   return (
     <>
@@ -96,6 +104,25 @@ export function BloqueRpe({
           hidden={!comentarioAbierto}
           className="hover-field w-full rounded-lg bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
         />
+        {/* Fichas rápidas: una a la vez, tocar de nuevo la quita. Solo viaja la elegida. */}
+        <div role="group" aria-label="Cómo te fue con este ejercicio" className="flex flex-wrap gap-1.5">
+          {FICHAS.map((f) => (
+            <button
+              key={f.valor}
+              type="button"
+              aria-pressed={ficha === f.valor}
+              onClick={() => onCambiarFicha(alternarFicha(ficha, f.valor))}
+              className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
+                ficha === f.valor
+                  ? "border-blue bg-blue text-ink"
+                  : "border-surface-high bg-surface text-body hover:border-blue-light hover:text-ink"
+              }`}
+            >
+              {f.etiqueta}
+            </button>
+          ))}
+        </div>
+        {ficha && <input type="hidden" name={nombreCampoFicha ?? `ficha-${ejercicioId}`} value={ficha} />}
       </div>
     </>
   );

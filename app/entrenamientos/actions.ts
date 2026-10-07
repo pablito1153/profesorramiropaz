@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getAlumnoActual } from "@/lib/alumnos";
+import { leerFicha, type Ficha } from "@/lib/fichas";
 import { crearMensajesDeSesion } from "@/lib/conversaciones-server";
 import { notificarEntrenamientoCompletado } from "@/lib/notificaciones-server";
 import { VERSION_NOVEDADES } from "@/lib/novedades";
@@ -85,6 +86,7 @@ export async function guardarSesionAction(
   const seriesPorEjercicio = new Map<string, SerieForm[]>();
   const rpePorEjercicio = new Map<string, number>();
   const comentarioPorEjercicio = new Map<string, string>();
+  const fichaPorEjercicio = new Map<string, Ficha>();
   const porLadoPorEjercicio = new Map<string, boolean>();
   const tipoMedidaPorEjercicio = new Map<string, TipoMedida>();
   const unidadTiempoPorEjercicio = new Map<string, UnidadTiempo>();
@@ -154,6 +156,13 @@ export async function guardarSesionAction(
     const matchComentario = key.match(/^comentario-(.+)$/);
     if (matchComentario) {
       comentarioPorEjercicio.set(matchComentario[1], String(value).trim());
+      continue;
+    }
+
+    const matchFicha = key.match(/^ficha-(.+)$/);
+    if (matchFicha) {
+      const ficha = leerFicha(String(value));
+      if (ficha) fichaPorEjercicio.set(matchFicha[1], ficha);
     }
   }
 
@@ -173,6 +182,7 @@ export async function guardarSesionAction(
       series: series.filter((s) => s.repeticiones > 0).sort((a, b) => a.numeroSerie - b.numeroSerie),
       rpe: rpePorEjercicio.get(rutinaEjercicioId) ?? null,
       comentario: comentarioPorEjercicio.get(rutinaEjercicioId)?.slice(0, 1000) || null,
+      ficha: fichaPorEjercicio.get(rutinaEjercicioId) ?? null,
       // Estos campos se reemplazan por los valores autoritativos del plan
       // antes de escribir. Los del formulario sólo sirven para renderizar.
       porLado: porLadoPorEjercicio.get(rutinaEjercicioId) ?? false,
@@ -362,6 +372,7 @@ export async function guardarSesionAction(
         rutina_ejercicio_id: ejercicio.rutinaEjercicioId,
         rpe: ejercicio.rpe,
         comentario: ejercicio.comentario,
+        ficha: ejercicio.ficha,
         por_lado: ejercicio.porLado,
         tipo_medida: ejercicio.tipoMedida,
         unidad_tiempo: ejercicio.unidadTiempo,
@@ -412,12 +423,19 @@ export async function guardarSesionAction(
   // rompe un guardado que salió bien. Cuentan como comentario el general y los
   // de cada ejercicio o bloque AMRAP/EMOM, en el orden del plan.
   const comentarioPorId = new Map<string, string>();
+  const fichaPorId = new Map<string, Ficha>();
   for (const ejercicio of ejerciciosValidados) {
     if (ejercicio?.comentario) comentarioPorId.set(ejercicio.rutinaEjercicioId, ejercicio.comentario);
+    if (ejercicio?.ficha) fichaPorId.set(ejercicio.rutinaEjercicioId, ejercicio.ficha);
   }
   for (const fila of filasBloques) {
     if (fila.comentario) comentarioPorId.set(fila.rutina_bloque_id, fila.comentario);
+    if (fila.ficha) fichaPorId.set(fila.rutina_bloque_id, fila.ficha);
   }
+  const fichas = ordenDelPlan.flatMap(({ id, nombre }) => {
+    const ficha = fichaPorId.get(id);
+    return ficha ? [{ nombre, ficha }] : [];
+  });
   const comentariosEjercicios = ordenDelPlan.flatMap(({ id, nombre }) => {
     const comentario = comentarioPorId.get(id);
     return comentario ? [{ nombre, comentario }] : [];
@@ -433,6 +451,7 @@ export async function guardarSesionAction(
       duracionSegundos,
       comentarioGeneral: comentarioSesion,
       comentariosEjercicios,
+      fichas,
     });
     await crearMensajesDeSesion(sesion.id);
   });

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import { HojaInferior } from "@/components/HojaInferior";
+import { ordenarDolorPrimero } from "@/lib/notificaciones";
 import { RenglonNotificacion } from "./RenglonNotificacion";
 import { useNotificaciones } from "./ProveedorNotificaciones";
 
@@ -61,7 +62,7 @@ export function BotonNotificaciones() {
             </p>
           ) : (
             <ul className="flex flex-col gap-1">
-              {notificaciones.map((n) => (
+              {ordenarDolorPrimero(notificaciones).map((n) => (
                 <RenglonNotificacion
                   key={n.id}
                   notificacion={n}

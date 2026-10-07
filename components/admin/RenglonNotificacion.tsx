@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { Check, TriangleAlert } from "lucide-react";
 import { momentoRelativo } from "@/lib/fecha";
-import { detalleNotificacion, hrefNotificacion, type Notificacion } from "@/lib/notificaciones";
+import { avisoDolor, detalleNotificacion, hrefNotificacion, type Notificacion } from "@/lib/notificaciones";
 
 /**
  * Una notificación en una lista (el modal del botón verde o la página de
@@ -22,6 +22,7 @@ export function RenglonNotificacion({
   /** En la página (sobre el fondo de la app) las leídas van en tarjeta; en el modal, sin fondo. */
   comoTarjeta?: boolean;
 }) {
+  const molestia = avisoDolor(n);
   const contexto = [detalleNotificacion(n), momentoRelativo(n.creadaEn)].filter(Boolean).join(" · ");
 
   return (
@@ -49,6 +50,12 @@ export function RenglonNotificacion({
           {!n.leida && <span className="sr-only">Sin leer: </span>}
           {n.titulo}
         </span>
+        {molestia && (
+          <span className="flex items-start gap-1.5 text-sm font-bold leading-snug text-amber-300">
+            <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+            {molestia}
+          </span>
+        )}
         {n.cuerpo && <span className="line-clamp-3 text-sm italic leading-snug text-body">“{n.cuerpo}”</span>}
         {/* La hora relativa depende de cuándo se pinta: puede diferir por segundos entre servidor y navegador. */}
         <span className="text-xs text-muted" suppressHydrationWarning>

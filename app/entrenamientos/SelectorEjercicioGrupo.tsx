@@ -1,5 +1,6 @@
 "use client";
 
+import type { DetalleEjercicio } from "@/lib/borrador-sesion";
 import { useState } from "react";
 import type { EjercicioPlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { CarruselDemo } from "@/components/CarruselDemo";
@@ -31,10 +32,10 @@ function PanelEjercicio({
   ejercicio: EjercicioPlanificado;
   ultimoRegistro: UltimoRegistroEjercicio | undefined;
   valores: Record<string, ValorSerie>;
-  detalle: { rpe: number | null; comentario: string };
+  detalle: DetalleEjercicio;
   comentarioAbierto: boolean;
   onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
-  onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario", valor: number | string) => void;
+  onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario" | "ficha", valor: number | string | null) => void;
   onToggleComentario: (ejercicioId: string) => void;
   onAmpliarMedia: (media: MediaEjercicio, nombreEjercicio: string, disparador: HTMLElement) => void;
 }) {
@@ -70,6 +71,8 @@ function PanelEjercicio({
           onCambiarRpe={(valor) => onCambiarDetalle(ejercicio.id, "rpe", valor)}
           onCambiarComentario={(valor) => onCambiarDetalle(ejercicio.id, "comentario", valor)}
           onToggleComentario={() => onToggleComentario(ejercicio.id)}
+          ficha={detalle.ficha ?? null}
+          onCambiarFicha={(valor) => onCambiarDetalle(ejercicio.id, "ficha", valor)}
         />
       </div>
     </>
@@ -106,10 +109,10 @@ export function SelectorEjercicioGrupo({
   grupo: EjercicioPlanificado[];
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   valores: Record<string, ValorSerie>;
-  detalleEjercicio: Record<string, { rpe: number | null; comentario: string }>;
+  detalleEjercicio: Record<string, DetalleEjercicio>;
   comentariosAbiertos: Set<string>;
   onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
-  onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario", valor: number | string) => void;
+  onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario" | "ficha", valor: number | string | null) => void;
   onToggleComentario: (ejercicioId: string) => void;
   onAmpliarMedia: (media: MediaEjercicio, nombreEjercicio: string, disparador: HTMLElement) => void;
 }) {

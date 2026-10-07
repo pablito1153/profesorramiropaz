@@ -1,5 +1,6 @@
 "use client";
 
+import type { DetalleEjercicio } from "@/lib/borrador-sesion";
 import { Repeat } from "lucide-react";
 import type { EjercicioPlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { cantidadDeVueltas, nombreDeGrupo } from "@/lib/agrupamiento";
@@ -35,10 +36,10 @@ export function GrupoAlternado({
   grupo: EjercicioPlanificado[];
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   valores: Record<string, ValorSerie>;
-  detalleEjercicio: Record<string, { rpe: number | null; comentario: string }>;
+  detalleEjercicio: Record<string, DetalleEjercicio>;
   comentariosAbiertos: Set<string>;
   onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
-  onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario", valor: number | string) => void;
+  onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario" | "ficha", valor: number | string | null) => void;
   onToggleComentario: (ejercicioId: string) => void;
   onAmpliarMedia: (media: MediaEjercicio, nombreEjercicio: string, disparador: HTMLElement) => void;
 }) {

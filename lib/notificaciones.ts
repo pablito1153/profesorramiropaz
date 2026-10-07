@@ -1,4 +1,5 @@
 import { formatearDuracion } from "./actividades-extra";
+import { dolorPrimero, leerFichasDeDatos, textoMolestia, type FichaDeEjercicio } from "./fichas";
 
 /**
  * Notificaciones del panel admin (la campana). Genéricas: cada fila tiene un
@@ -30,6 +31,9 @@ export type DatosEntrenamientoCompletado = {
   numeroDia: number;
   nombreDia: string | null;
   duracionSegundos: number | null;
+  /** Fichas rápidas de la sesión (ejercicios y bloques). Las notificaciones anteriores a las fichas no las tienen: []. */
+  fichas: FichaDeEjercicio[];
+  hayDolor: boolean;
 };
 
 /** Un mensaje del alumno en la "Conversación con el profe" de un día (lib/conversaciones.ts). */
@@ -151,6 +155,7 @@ function leerDatosEntrenamiento(datos: unknown): DatosEntrenamientoCompletado | 
   const d = datos as Record<string, unknown>;
   if (typeof d.sesionId !== "string" || typeof d.diaId !== "string") return null;
   if (typeof d.numeroSemana !== "number" || typeof d.numeroDia !== "number") return null;
+  const fichas = leerFichasDeDatos(d.fichas);
   return {
     sesionId: d.sesionId,
     diaId: d.diaId,
@@ -158,6 +163,8 @@ function leerDatosEntrenamiento(datos: unknown): DatosEntrenamientoCompletado | 
     numeroDia: d.numeroDia,
     nombreDia: typeof d.nombreDia === "string" ? d.nombreDia : null,
     duracionSegundos: typeof d.duracionSegundos === "number" ? d.duracionSegundos : null,
+    fichas,
+    hayDolor: fichas.some((f) => f.ficha === "dolor"),
   };
 }
 
@@ -276,4 +283,19 @@ export function actualizarNotificacion(estado: EstadoCampana, cambiada: Notifica
     notificaciones: [cambiada, ...estado.notificaciones.filter((n) => n.id !== cambiada.id)],
     noLeidas: estado.noLeidas,
   };
+}
+
+/** ¿La notificación trae una ficha de molestia? Solo las de entrenamiento completado. */
+export function notificacionConDolor(notificacion: Notificacion): boolean {
+  return notificacion.tipo === "entrenamiento_completado" && notificacion.datos.hayDolor;
+}
+
+/** El aviso sobrio para el profe ("Reportó una molestia en: …"), o null si no hay. */
+export function avisoDolor(notificacion: Notificacion): string | null {
+  return notificacion.tipo === "entrenamiento_completado" ? textoMolestia(notificacion.datos.fichas) : null;
+}
+
+/** Las sin leer con molestia primero, sin cambiar el orden entre las demás. Las leídas ya no urgen. */
+export function ordenarDolorPrimero(notificaciones: Notificacion[]): Notificacion[] {
+  return dolorPrimero(notificaciones, (n) => !n.leida && notificacionConDolor(n));
 }

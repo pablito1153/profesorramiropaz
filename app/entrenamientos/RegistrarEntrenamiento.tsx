@@ -1,5 +1,6 @@
 "use client";
 
+import type { DetalleEjercicio } from "@/lib/borrador-sesion";
 import { useEffect, useRef, useState } from "react";
 import { useActionState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -100,9 +101,9 @@ export function RegistrarEntrenamiento({
     return iniciales;
   });
 
-  const [detalleEjercicio, setDetalleEjercicio] = useState<Record<string, { rpe: number | null; comentario: string }>>(
+  const [detalleEjercicio, setDetalleEjercicio] = useState<Record<string, DetalleEjercicio>>(
     () => {
-      const iniciales: Record<string, { rpe: number | null; comentario: string }> = {};
+      const iniciales: Record<string, DetalleEjercicio> = {};
       for (const bloque of plan) {
         for (const ej of bloque.ejercicios) {
           iniciales[ej.id] = { rpe: null, comentario: "" };
@@ -146,6 +147,7 @@ export function RegistrarEntrenamiento({
         minutosCompletados: null,
         rpe: null,
         comentario: null,
+        ficha: null,
       };
       next[bloqueId] = { ...actual, ...cambios };
       return next;
@@ -206,7 +208,7 @@ export function RegistrarEntrenamiento({
     setDescanso((actual) => (actual ? { ...actual, duracion: segundos } : actual));
   }
 
-  function actualizarDetalle(ejercicioId: string, campo: "rpe" | "comentario", valor: number | string) {
+  function actualizarDetalle(ejercicioId: string, campo: "rpe" | "comentario" | "ficha", valor: number | string | null) {
     setDetalleEjercicio((prev) => ({
       ...prev,
       [ejercicioId]: { ...prev[ejercicioId], [campo]: valor },
@@ -395,6 +397,8 @@ export function RegistrarEntrenamiento({
                       onCambiarRpe={(valor) => actualizarDetalle(ej.id, "rpe", valor)}
                       onCambiarComentario={(valor) => actualizarDetalle(ej.id, "comentario", valor)}
                       onToggleComentario={() => toggleComentario(ej.id)}
+                      ficha={detalle.ficha ?? null}
+                      onCambiarFicha={(valor) => actualizarDetalle(ej.id, "ficha", valor)}
                     />
                   </fieldset>
                 );

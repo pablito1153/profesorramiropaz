@@ -1,9 +1,13 @@
 import type { ValorSerie } from "@/app/entrenamientos/CampoCargaSerie";
+import type { Ficha } from "@/lib/fichas";
 import type { EjecucionEnCurso, ResultadoBloque } from "@/lib/bloques-cronometrados";
+
+/** Esfuerzo, comentario y ficha rápida de un ejercicio. `ficha` es opcional: un borrador viejo no la tiene. */
+export type DetalleEjercicio = { rpe: number | null; comentario: string; ficha?: Ficha | null };
 
 export type BorradorSesion = {
   valores: Record<string, ValorSerie>;
-  detalleEjercicio: Record<string, { rpe: number | null; comentario: string }>;
+  detalleEjercicio: Record<string, DetalleEjercicio>;
   comentarioSesion: string;
   /**
    * AMRAP/EMOM, por id de bloque: el reloj en curso (sobrevive a recargar la

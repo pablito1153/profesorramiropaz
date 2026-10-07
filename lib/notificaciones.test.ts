@@ -3,6 +3,8 @@ import {
   LIMITE_SIN_LEER,
   actualizarNotificacion,
   agregarNotificacion,
+  avisoDolor,
+  ordenarDolorPrimero,
   detalleNotificacion,
   hrefNotificacion,
   mapearFilaNotificacion,
@@ -140,7 +142,7 @@ describe("mapearFilaNotificacion", () => {
       alumnoId: "44444444-4444-4444-8444-444444444444",
       titulo: "Pablo Vozzi terminó su entrenamiento.",
       cuerpo: "Bien",
-      datos: DATOS,
+      datos: { ...DATOS, fichas: [], hayDolor: false },
       leida: true,
       creadaEn: "2026-10-05T12:00:00Z",
     });
@@ -162,6 +164,8 @@ describe("mapearFilaNotificacion", () => {
       ...minimos,
       nombreDia: null,
       duracionSegundos: null,
+      fichas: [],
+      hayDolor: false,
     });
   });
 });
@@ -261,5 +265,33 @@ describe("actualizarNotificacion (UPDATE por Realtime)", () => {
 
   it("una que no estaba cuenta como nueva", () => {
     expect(actualizarNotificacion(base, notificacion("c")).noLeidas).toBe(3);
+  });
+});
+
+describe("fichas en entrenamiento_completado", () => {
+  const conDolor = (id: string, leida = false): Notificacion => ({
+    ...mapearFilaNotificacion(
+      fila({
+        id,
+        datos: { ...DATOS, fichas: [{ nombre: "Sentadilla búlgara", ficha: "dolor" }], hayDolor: true },
+      }),
+    )!,
+    leida,
+  });
+
+  it("una notificación vieja, sin fichas, sigue funcionando", () => {
+    const n = notificacion("a");
+    expect(n.tipo === "entrenamiento_completado" && n.datos.fichas).toEqual([]);
+    expect(n.tipo === "entrenamiento_completado" && n.datos.hayDolor).toBe(false);
+    expect(avisoDolor(n)).toBeNull();
+  });
+
+  it("el aviso de molestia es sobrio y nombra el ejercicio", () => {
+    expect(avisoDolor(conDolor("b"))).toBe("Reportó una molestia en: Sentadilla búlgara");
+  });
+
+  it("las sin leer con molestia salen primero; las leídas no", () => {
+    const orden = ordenarDolorPrimero([notificacion("x"), conDolor("d1"), conDolor("d2", true), notificacion("y")]);
+    expect(orden.map((n) => n.id)).toEqual(["d1", "x", "d2", "y"]);
   });
 });

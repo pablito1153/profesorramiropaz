@@ -327,7 +327,7 @@ describe("leerResultadosBloques", () => {
       ["comentario-e1", "bien"],
     ]);
     expect([...resultados.keys()]).toEqual(["b1"]);
-    expect(resultados.get("b1")).toEqual({ rondas: 4, repsExtra: 8, minutosCompletados: null, rpe: 7, comentario: "Duro" });
+    expect(resultados.get("b1")).toEqual({ rondas: 4, repsExtra: 8, minutosCompletados: null, rpe: 7, comentario: "Duro", ficha: null });
   });
 
   it("los campos vacíos quedan en null", () => {

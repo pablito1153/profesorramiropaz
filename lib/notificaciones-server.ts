@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
+import { hayDolor, type FichaDeEjercicio } from "./fichas";
 import { consultarHistorial, consultarNoLeidas } from "./notificaciones-datos";
 import {
   textoEntrenamientoCompletado,
@@ -55,6 +56,8 @@ export async function notificarEntrenamientoCompletado(params: {
   comentarioGeneral: string | null;
   /** De ejercicios y bloques AMRAP/EMOM, en el orden del plan; solo los que tienen comentario. */
   comentariosEjercicios: { nombre: string; comentario: string }[];
+  /** Fichas rápidas de ejercicios y bloques, en el orden del plan. */
+  fichas: FichaDeEjercicio[];
 }): Promise<void> {
   try {
     if (!supabaseAdmin) return;
@@ -96,6 +99,8 @@ export async function notificarEntrenamientoCompletado(params: {
         numeroDia: dia.numero_dia,
         nombreDia: dia.nombre,
         duracionSegundos: params.duracionSegundos,
+        fichas: params.fichas,
+        hayDolor: hayDolor(params.fichas),
       },
     });
   } catch (error) {

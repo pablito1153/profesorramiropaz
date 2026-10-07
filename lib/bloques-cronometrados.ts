@@ -1,4 +1,5 @@
 import { agruparEnCorridas } from "./agrupamiento";
+import { leerFicha, type Ficha } from "./fichas";
 import {
   aSegundos,
   formatearTiempo,
@@ -280,6 +281,8 @@ export type ResultadoBloque = {
   minutosCompletados: number | null;
   rpe: number | null;
   comentario: string | null;
+  /** Ficha rápida; opcional para que los resultados de borradores viejos sigan valiendo. */
+  ficha?: Ficha | null;
 };
 
 export const RONDAS_MAX = 999;
@@ -416,11 +419,12 @@ export type BloqueRegistrado = {
   minutosCompletados: number | null;
   rpe: number | null;
   comentario: string | null;
+  ficha: Ficha | null;
 };
 
 /** Columnas de `sesion_bloques` que leen el alumno y el admin (embebidas en la consulta de sesiones). */
 export const COLUMNAS_SESION_BLOQUES =
-  "rutina_bloque_id, nombre, orden, modalidad, duracion_segundos, vueltas, configuracion, firma, rondas, reps_extra, minutos_completados, rpe, comentario";
+  "rutina_bloque_id, nombre, orden, modalidad, duracion_segundos, vueltas, configuracion, firma, rondas, reps_extra, minutos_completados, rpe, comentario, ficha";
 
 export type FilaSesionBloque = {
   rutina_bloque_id: string | null;
@@ -436,6 +440,7 @@ export type FilaSesionBloque = {
   minutos_completados: number | null;
   rpe: number | null;
   comentario: string | null;
+  ficha?: string | null;
 };
 
 /** La copia de ejercicios viene de un jsonb: se descarta lo que no tenga la forma esperada en vez de romper la vista. */
@@ -474,6 +479,7 @@ export function mapearSesionBloque(fila: FilaSesionBloque): BloqueRegistrado {
     minutosCompletados: fila.minutos_completados,
     rpe: fila.rpe,
     comentario: fila.comentario,
+    ficha: leerFicha(fila.ficha),
   };
 }
 
@@ -506,6 +512,7 @@ export const CAMPOS_RESULTADO = {
   minutos: "bloqueMinutos",
   rpe: "bloqueRpe",
   comentario: "bloqueComentario",
+  ficha: "bloqueFicha",
 } as const;
 
 function numeroONulo(valor: string | undefined): number | null {
@@ -523,7 +530,7 @@ function numeroONulo(valor: string | undefined): number | null {
 export function leerResultadosBloques(entradas: Iterable<[string, FormDataEntryValue]>): Map<string, ResultadoBloque> {
   const crudo = new Map<string, Record<string, string>>();
   for (const [clave, valor] of entradas) {
-    const match = clave.match(/^(bloque|bloqueRondas|bloqueRepsExtra|bloqueMinutos|bloqueRpe|bloqueComentario)-(.+)$/);
+    const match = clave.match(/^(bloque|bloqueRondas|bloqueRepsExtra|bloqueMinutos|bloqueRpe|bloqueComentario|bloqueFicha)-(.+)$/);
     if (!match) continue;
     const [, campo, bloqueId] = match;
     const campos = crudo.get(bloqueId) ?? {};
@@ -540,6 +547,7 @@ export function leerResultadosBloques(entradas: Iterable<[string, FormDataEntryV
       minutosCompletados: numeroONulo(campos[CAMPOS_RESULTADO.minutos]),
       rpe: numeroONulo(campos[CAMPOS_RESULTADO.rpe]),
       comentario: campos[CAMPOS_RESULTADO.comentario]?.trim().slice(0, 1000) || null,
+      ficha: leerFicha(campos[CAMPOS_RESULTADO.ficha]),
     });
   }
   return resultados;
@@ -568,6 +576,7 @@ export type FilaResultadoNueva = {
   minutos_completados: number | null;
   rpe: number | null;
   comentario: string | null;
+  ficha: Ficha | null;
 };
 
 /**
@@ -602,5 +611,6 @@ export function filaResultado(bloque: BloqueDelPlan, resultado: ResultadoBloque)
     minutos_completados: esAmrap ? null : resultado.minutosCompletados,
     rpe: resultado.rpe,
     comentario: resultado.comentario,
+    ficha: resultado.ficha ?? null,
   };
 }
