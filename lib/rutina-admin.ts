@@ -71,6 +71,8 @@ export type DiaAdmin = {
   numeroDia: number;
   nombre: string | null;
   completado: boolean;
+  /** Mensaje previo del profe ("Antes de empezar"); null si no hay. */
+  mensajePrevio: string | null;
 };
 
 /**
@@ -168,7 +170,7 @@ export async function listarDiasAlumno(
 
   const consultaDias = supabaseAdmin
     .from("entrenamiento_dias")
-    .select("id, numero_semana, numero_dia, nombre")
+    .select("id, numero_semana, numero_dia, nombre, mensaje_previo")
     .eq("alumno_id", alumnoId)
     .order("numero_semana", { ascending: true })
     .order("numero_dia", { ascending: true });
@@ -184,12 +186,13 @@ export async function listarDiasAlumno(
 
   const diasCompletados = new Set((sesionRows ?? []).map((s: { dia_id: string }) => s.dia_id));
 
-  return (diaRows ?? []).map((d: { id: string; numero_semana: number; numero_dia: number; nombre: string | null }) => ({
+  return (diaRows ?? []).map((d: { id: string; numero_semana: number; numero_dia: number; nombre: string | null; mensaje_previo: string | null }) => ({
     id: d.id,
     numeroSemana: d.numero_semana,
     numeroDia: d.numero_dia,
     nombre: d.nombre,
     completado: diasCompletados.has(d.id),
+    mensajePrevio: d.mensaje_previo ?? null,
   }));
 }
 
@@ -275,6 +278,28 @@ export async function renombrarDia(
     .eq("id", diaId)
     .eq("alumno_id", alumnoId);
   if (error) return { error: "No se pudo renombrar el día." };
+  return { ok: true };
+}
+
+/**
+ * Guarda el mensaje previo de un día (null lo borra). El texto ya viene
+ * normalizado (ver lib/mensaje-previo.ts); el CHECK de la base es la red final.
+ * Scopeado por `alumno_id` por el mismo motivo que `renombrarDia`.
+ */
+export async function guardarMensajePrevioDia(
+  alumnoId: string,
+  diaId: string,
+  mensaje: string | null,
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  const { data, error } = await supabaseAdmin
+    .from("entrenamiento_dias")
+    .update({ mensaje_previo: mensaje })
+    .eq("id", diaId)
+    .eq("alumno_id", alumnoId)
+    .select("id");
+  if (error) return { error: "No se pudo guardar el mensaje." };
+  if (!data || data.length === 0) return { error: "Ese día no pertenece a este alumno." };
   return { ok: true };
 }
 

@@ -9,6 +9,7 @@ import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { ConversacionDelDia } from "@/components/conversacion/ConversacionDelDia";
 import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
 import { useConversacionesAlumno } from "@/components/conversacion/ProveedorConversacionesAlumno";
+import { mensajePrevioVisible } from "@/lib/mensaje-previo";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
 
@@ -285,6 +286,16 @@ export function EntrenamientoDashboard({
                   lado="alumno"
                   nombresAncla={nombresAncla}
                 >
+                {/* Mientras el día no esté completado; texto plano (React lo escapa), con los saltos de línea del profe. */}
+                {(() => {
+                  const mensaje = mensajePrevioVisible(diaSeleccionado.mensajePrevio, Boolean(diaSeleccionado.sesion));
+                  return mensaje ? (
+                    <section aria-label="Antes de empezar" className="mb-4 rounded-lg border border-blue-light/40 bg-blue-light/5 p-4">
+                      <h3 className="text-xs font-bold uppercase tracking-wide text-blue-light">Antes de empezar</h3>
+                      <p className="mt-1.5 whitespace-pre-line break-words text-sm text-body">{mensaje}</p>
+                    </section>
+                  ) : null;
+                })()}
                 {!tienePlanContenido ? (
                   <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
