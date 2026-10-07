@@ -23,6 +23,21 @@ export type MensajeConversacion = {
   autor: LadoConversacion;
   texto: string;
   creadoEn: string;
+  /** Ancla: el ejercicio (o el bloque AMRAP/EMOM) del día al que se refiere. Null = del día en general, o el ejercicio se borró. */
+  rutinaEjercicioId: string | null;
+  rutinaBloqueId: string | null;
+  /** Solo lo pone el profe, anclado a un ejercicio. Una referencia: el alumno carga lo que quiera. */
+  pesoSugerido: number | null;
+  /** Ruta del video de técnica del alumno en el bucket privado (ver la parte E del spec). */
+  videoPath: string | null;
+};
+
+/** A qué se ancla un mensaje al enviarlo. Todo opcional; ejercicio y bloque son excluyentes. */
+export type AnclaMensaje = {
+  rutinaEjercicioId?: string;
+  rutinaBloqueId?: string;
+  pesoSugerido?: number;
+  videoPath?: string;
 };
 
 export type Conversacion = {
@@ -44,6 +59,11 @@ export type FilaMensaje = {
   autor_admin_id: string | null;
   texto: string;
   created_at: string;
+  rutina_ejercicio_id: string | null;
+  rutina_bloque_id: string | null;
+  /** numeric(6,2): PostgREST lo puede devolver como número o como texto. */
+  peso_sugerido: number | string | null;
+  video_path: string | null;
 };
 
 export type FilaConversacion = {
@@ -59,7 +79,79 @@ export type FilaConversacion = {
 
 export function mapearMensaje(fila: FilaMensaje): MensajeConversacion | null {
   if (fila.autor !== "alumno" && fila.autor !== "profe") return null;
-  return { id: fila.id, diaId: fila.dia_id, autor: fila.autor, texto: fila.texto, creadoEn: fila.created_at };
+  const peso = fila.peso_sugerido === null || fila.peso_sugerido === undefined ? null : Number(fila.peso_sugerido);
+  return {
+    id: fila.id,
+    diaId: fila.dia_id,
+    autor: fila.autor,
+    texto: fila.texto,
+    creadoEn: fila.created_at,
+    rutinaEjercicioId: fila.rutina_ejercicio_id ?? null,
+    rutinaBloqueId: fila.rutina_bloque_id ?? null,
+    pesoSugerido: peso !== null && Number.isFinite(peso) ? peso : null,
+    videoPath: fila.video_path ?? null,
+  };
+}
+
+/**
+ * Si un mensaje tiene algo que mandar. El texto vacío solo vale si hay ficha,
+ * peso sugerido o video (misma regla que el CHECK y `enviar_mensaje_conversacion`).
+ */
+export function mensajeTieneContenido(m: {
+  texto: string;
+  ficha?: string | null;
+  pesoSugerido?: number | null;
+  videoPath?: string | null;
+}): boolean {
+  if (m.texto.trim().length > 0) return true;
+  return Boolean(m.ficha) || (m.pesoSugerido !== null && m.pesoSugerido !== undefined) || Boolean(m.videoPath);
+}
+
+/**
+ * El peso que el profe sugirió para un ejercicio, si todavía vale: el del
+ * último mensaje del profe con peso para ese `rutinaEjercicioId`, mientras no
+ * haya una sesión posterior a ese mensaje que ya registró el ejercicio.
+ * `sesionesPosteriores` son las fechas (ISO) de las sesiones que registraron
+ * ese ejercicio. El vencimiento del hilo (15 días) ya lo aplica la RLS: lo
+ * vencido no llega en `mensajes`.
+ */
+export function pesoSugeridoVigente(
+  mensajes: MensajeConversacion[],
+  rutinaEjercicioId: string,
+  sesionesPosteriores: string[],
+): number | null {
+  if (!rutinaEjercicioId) return null;
+  let ultimo: MensajeConversacion | null = null;
+  for (const m of mensajes) {
+    if (m.autor !== "profe" || m.pesoSugerido === null || m.rutinaEjercicioId !== rutinaEjercicioId) continue;
+    if (!ultimo || m.creadoEn >= ultimo.creadoEn) ultimo = m;
+  }
+  if (!ultimo) return null;
+  const desde = new Date(ultimo.creadoEn).getTime();
+  if (sesionesPosteriores.some((fecha) => new Date(fecha).getTime() > desde)) return null;
+  return ultimo.pesoSugerido;
+}
+
+/** ¿El mensaje está anclado a ese ejercicio o bloque? Sin ancla indicada, nunca. */
+export function coincideConAncla(
+  mensaje: MensajeConversacion,
+  ancla: { rutinaEjercicioId?: string; rutinaBloqueId?: string },
+): boolean {
+  if (ancla.rutinaEjercicioId) return mensaje.rutinaEjercicioId === ancla.rutinaEjercicioId;
+  if (ancla.rutinaBloqueId) return mensaje.rutinaBloqueId === ancla.rutinaBloqueId;
+  return false;
+}
+
+/** El último mensaje del profe anclado a un ejercicio o bloque, para el renglón "Rami: …". */
+export function ultimoDelProfeAnclado(
+  mensajes: MensajeConversacion[],
+  ancla: { rutinaEjercicioId?: string; rutinaBloqueId?: string },
+): MensajeConversacion | null {
+  let ultimo: MensajeConversacion | null = null;
+  for (const m of mensajes) {
+    if (m.autor === "profe" && coincideConAncla(m, ancla) && (!ultimo || m.creadoEn >= ultimo.creadoEn)) ultimo = m;
+  }
+  return ultimo;
 }
 
 export function mapearConversacion(fila: FilaConversacion): Conversacion {
@@ -94,5 +186,6 @@ export function mensajeDeError(error: string): string {
   if (error.includes("fuera_de_periodo")) return "Solo podés escribir sobre los días de tu período actual.";
   if (error.includes("no_es_responsable")) return "Solo el profe responsable del alumno puede escribir en esta conversación.";
   if (error.includes("texto_invalido")) return `El mensaje tiene que tener entre 1 y ${LARGO_MAXIMO_MENSAJE} caracteres.`;
+  if (error.includes("ancla_invalida")) return "Ese ejercicio ya no está en este día.";
   return "No se pudo mandar el mensaje. Probá de nuevo.";
 }

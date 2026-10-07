@@ -19,6 +19,8 @@ import { esCronometrada, etiquetaBloque, normalizarConfig, prescripcion } from "
 import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
 import { ResumenDia } from "@/components/ResumenDia";
 import { ConversacionDelDia } from "@/components/conversacion/ConversacionDelDia";
+import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
+import { RespuestaPorEjercicio } from "@/components/conversacion/RespuestaPorEjercicio";
 import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
 
 /**
@@ -66,7 +68,15 @@ export function ControlDia({
   const [vistaPreviaAbierta, setVistaPreviaAbierta] = useState(false);
   const titulo = `Semana ${dia.numeroSemana} · Día ${dia.numeroDia}${dia.nombre ? ` · ${dia.nombre}` : ""}`;
 
-  return (
+  // Nombres de cada ejercicio y bloque, para rotular los mensajes anclados.
+  const nombresAncla: Record<string, string> = {};
+  for (const bloque of plan) {
+    nombresAncla[bloque.id] = bloque.nombre;
+    for (const ej of bloque.ejercicios) nombresAncla[ej.id] = ej.nombre;
+  }
+  const nombreAlumno = conversacion?.nombreAlumno ?? "";
+
+  const cuerpo = (
     <div className="flex min-w-0 flex-1 flex-col gap-3">
       {selectorDia}
 
@@ -150,6 +160,7 @@ export function ControlDia({
                         mensajeSinRegistro="No registró este bloque."
                       />
                     )}
+                    <RespuestaPorEjercicio rutinaBloqueId={bloque.id} nombreAlumno={nombreAlumno} />
                   </>
                 ) : agruparEnCorridas(bloque.ejercicios).map((corrida) => {
                   // Biseries/triseries: mismas filas, agrupadas en un recuadro con su rótulo
@@ -166,8 +177,8 @@ export function ControlDia({
                     const tinte = cargado && registrado.rpe != null ? colorTinteRpe(registrado.rpe) : undefined;
 
                     return (
+                      <div key={ej.id} className="flex flex-col gap-1.5">
                       <div
-                        key={ej.id}
                         style={tinte ? { backgroundColor: tinte } : undefined}
                         className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 rounded-md bg-surface-high px-4 py-3 md:grid-cols-[minmax(14rem,26rem)_1fr_auto] md:items-center"
                       >
@@ -253,6 +264,8 @@ export function ControlDia({
                           </p>
                         )}
                       </div>
+                      <RespuestaPorEjercicio rutinaEjercicioId={ej.id} nombreAlumno={nombreAlumno} />
+                      </div>
                     );
                   });
 
@@ -298,5 +311,15 @@ export function ControlDia({
 
       <ModalDemoEjercicio demo={demo} onCerrar={() => setDemo(null)} />
     </div>
+  );
+
+  // Con la conversación habilitada (el que mira es el responsable) los mensajes
+  // se cargan una vez y los comparten cada ejercicio y el hilo general de abajo.
+  return conversacion?.responsable.esElQueMira ? (
+    <ProveedorMensajesDia diaId={dia.id} alumnoId={conversacion.alumnoId} lado="profe" nombresAncla={nombresAncla}>
+      {cuerpo}
+    </ProveedorMensajesDia>
+  ) : (
+    cuerpo
   );
 }

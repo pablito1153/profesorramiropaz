@@ -3,6 +3,7 @@ import {
   mapearConversacion,
   mapearMensaje,
   tieneSinLeer,
+  type AnclaMensaje,
   type Conversacion,
   type FilaConversacion,
   type FilaMensaje,
@@ -20,7 +21,8 @@ import {
 
 const COLUMNAS_CONVERSACION =
   "id, alumno_id, dia_id, ultimo_mensaje_at, ultimo_del_alumno_at, ultimo_del_profe_at, leida_alumno_at, leida_profe_at";
-const COLUMNAS_MENSAJE = "id, conversacion_id, alumno_id, dia_id, autor, autor_admin_id, texto, created_at";
+const COLUMNAS_MENSAJE =
+  "id, conversacion_id, alumno_id, dia_id, autor, autor_admin_id, texto, created_at, rutina_ejercicio_id, rutina_bloque_id, peso_sugerido, video_path";
 
 /** La conversación vigente de un día (o null si no hay) con sus mensajes en orden. */
 export async function consultarConversacionDelDia(
@@ -67,11 +69,16 @@ export async function enviarMensaje(
   diaId: string,
   texto: string,
   como: LadoConversacion,
+  ancla?: AnclaMensaje,
 ): Promise<MensajeConversacion> {
   const { data, error } = await supabase.rpc("enviar_mensaje_conversacion", {
     p_dia_id: diaId,
     p_texto: texto,
     p_como: como,
+    p_rutina_ejercicio_id: ancla?.rutinaEjercicioId ?? null,
+    p_rutina_bloque_id: ancla?.rutinaBloqueId ?? null,
+    p_peso_sugerido: ancla?.pesoSugerido ?? null,
+    p_video_path: ancla?.videoPath ?? null,
   });
   if (error) throw new Error(error.message);
   const mensaje = mapearMensaje(data as FilaMensaje);

@@ -3,6 +3,7 @@ import type { EjercicioPlanificado, UltimoRegistroEjercicio } from "@/lib/rutina
 import { fechaCorta } from "@/lib/fecha";
 import { formatearObjetivo } from "@/lib/repeticiones";
 import { claseTamanioNombre } from "@/lib/texto";
+import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
 
 /**
  * Presentación de UN ejercicio: nombre, observaciones del profe y los chips de
@@ -26,6 +27,10 @@ export function EncabezadoEjercicio({
     unidadTiempo: ejercicio.unidadTiempo,
     alFallo: ejercicio.alFallo,
   });
+
+  // El kilo más alto de la última vez, para compararlo con lo que sugiere el profe.
+  const pesos = ultimoRegistro?.series.map((s) => s.peso).filter((p): p is number => p !== null) ?? [];
+  const ultimoPeso = pesos.length > 0 ? Math.max(...pesos) : null;
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -57,6 +62,8 @@ export function EncabezadoEjercicio({
           <span>{ejercicio.observaciones}</span>
         </p>
       )}
+
+      <AvisoDelProfe rutinaEjercicioId={ejercicio.id} ultimoPeso={ultimoPeso} />
     </div>
   );
 }

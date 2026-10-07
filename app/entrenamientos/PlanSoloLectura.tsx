@@ -10,6 +10,7 @@ import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 import { esCronometrada, etiquetaBloque } from "@/lib/bloques-cronometrados";
 import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
 import { ResumenDia } from "@/components/ResumenDia";
+import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
 
 /**
  * Vista de solo lectura del plan de un día que no es hoy (ayer o mañana,
@@ -60,10 +61,13 @@ export function PlanSoloLectura({
               style={estiloGradienteTarjeta(indice, bloques.length, celeste ? RGB_CELESTE : undefined)}
             >
               {esCronometrada(bloque.modalidad) ? (
-                <ResultadoBloqueCronometrado
-                  registro={sesion?.bloques.find((b) => b.rutinaBloqueId === bloque.id) ?? null}
-                  acento={acento}
-                />
+                <>
+                  <AvisoDelProfe rutinaBloqueId={bloque.id} conSugerencia={false} />
+                  <ResultadoBloqueCronometrado
+                    registro={sesion?.bloques.find((b) => b.rutinaBloqueId === bloque.id) ?? null}
+                    acento={acento}
+                  />
+                </>
               ) : agruparEnCorridas(bloque.ejercicios).map((corrida) => {
                 const tarjetas = corrida.map((ej) => {
                   const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
@@ -82,6 +86,8 @@ export function PlanSoloLectura({
                           })}
                         </span>
                       </div>
+
+                      <AvisoDelProfe rutinaEjercicioId={ej.id} conSugerencia={false} />
 
                       {previa ? (
                           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

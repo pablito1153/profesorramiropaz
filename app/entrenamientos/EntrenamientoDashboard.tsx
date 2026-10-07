@@ -7,6 +7,7 @@ import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroE
 import { fechaCorta } from "@/lib/fecha";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { ConversacionDelDia } from "@/components/conversacion/ConversacionDelDia";
+import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
 import { useConversacionesAlumno } from "@/components/conversacion/ProveedorConversacionesAlumno";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
@@ -97,6 +98,12 @@ export function EntrenamientoDashboard({
 
   const diaSeleccionado: EntrenamientoDia | null =
     semanas.flatMap((s) => s.dias).find((d) => d.id === diaSeleccionadoId) ?? null;
+  // Nombres de cada ejercicio y bloque del día, para rotular los mensajes anclados.
+  const nombresAncla: Record<string, string> = {};
+  for (const bloque of diaSeleccionado?.bloques ?? []) {
+    nombresAncla[bloque.id] = bloque.nombre;
+    for (const ej of bloque.ejercicios) nombresAncla[ej.id] = ej.nombre;
+  }
   const tienePlanContenido = (diaSeleccionado?.bloques ?? []).some((b) => b.ejercicios.length > 0);
 
   const diasParaVencer = periodoFin ? diasHasta(periodoFin, hoyISO) : null;
@@ -262,6 +269,13 @@ export function EntrenamientoDashboard({
                 }}
                 transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
               >
+                {/* Los mensajes del día se cargan una vez y los comparten el renglón "Rami: …" de cada ejercicio y el hilo de abajo. */}
+                <ProveedorMensajesDia
+                  diaId={diaSeleccionado.id}
+                  alumnoId={alumnoId}
+                  lado="alumno"
+                  nombresAncla={nombresAncla}
+                >
                 {!tienePlanContenido ? (
                   <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">
@@ -291,6 +305,7 @@ export function EntrenamientoDashboard({
                     />
                   </div>
                 )}
+                </ProveedorMensajesDia>
               </motion.div>
             )}
           </AnimatePresence>

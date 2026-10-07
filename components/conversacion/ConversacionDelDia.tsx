@@ -1,25 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, MessageCircleHeart, Send } from "lucide-react";
+import { Loader2, MessageCircleHeart, Send, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import {
-  consultarConversacionDelDia,
-  enviarMensaje,
-  marcarConversacionLeida,
-  suscribirMensajesDelAlumno,
-} from "@/lib/conversaciones-datos";
+import { enviarMensaje } from "@/lib/conversaciones-datos";
 import {
   DIAS_DE_VIGENCIA,
   LARGO_MAXIMO_MENSAJE,
-  agregarMensaje,
+  coincideConAncla,
   mensajeDeError,
-  tieneSinLeer,
   type LadoConversacion,
   type MensajeConversacion,
 } from "@/lib/conversaciones";
+import { formatearPeso } from "@/lib/progreso";
 import { momentoRelativo } from "@/lib/fecha";
-import { useConversacionesAlumno } from "./ProveedorConversacionesAlumno";
+import { ID_HILO_DEL_DIA, ProveedorMensajesDia, useMensajesDelDia } from "./MensajesDelDia";
 
 /**
  * "Conversación con el profe" de un día de entrenamiento, para los dos lados:
@@ -32,9 +27,28 @@ import { useConversacionesAlumno } from "./ProveedorConversacionesAlumno";
  * quien corresponde. Mientras está a la vista, lo que llega del otro lado se
  * marca como leído.
  */
-export function ConversacionDelDia({
+export function ConversacionDelDia(props: {
+  diaId: string;
+  alumnoId: string;
+  lado: LadoConversacion;
+  nombreAlumno: string;
+  comentarioInicial: string | null;
+  /** Falso si el alumno ya no puede escribir en este día (período archivado). */
+  puedeEscribir?: boolean;
+}) {
+  // Si el padre ya cargó los mensajes de este día (para los renglones por
+  // ejercicio) se usan esos; si no, esta conversación los carga sola.
+  const compartidos = useMensajesDelDia();
+  if (compartidos && compartidos.diaId === props.diaId) return <HiloDelDia {...props} />;
+  return (
+    <ProveedorMensajesDia diaId={props.diaId} alumnoId={props.alumnoId} lado={props.lado}>
+      <HiloDelDia {...props} />
+    </ProveedorMensajesDia>
+  );
+}
+
+function HiloDelDia({
   diaId,
-  alumnoId,
   lado,
   nombreAlumno,
   comentarioInicial,
@@ -45,63 +59,27 @@ export function ConversacionDelDia({
   lado: LadoConversacion;
   nombreAlumno: string;
   comentarioInicial: string | null;
-  /** Falso si el alumno ya no puede escribir en este día (período archivado). */
   puedeEscribir?: boolean;
 }) {
-  const { alAbrirDia, alLeerDia } = useConversacionesAlumno();
-  const [cargando, setCargando] = useState(true);
-  const [errorCarga, setErrorCarga] = useState(false);
-  const [mensajes, setMensajes] = useState<MensajeConversacion[]>([]);
+  const estado = useMensajesDelDia();
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
   const finRef = useRef<HTMLDivElement>(null);
 
-  // Cada día es una conversación distinta: al cambiar de día se empieza de cero.
+  const cargando = estado?.cargando ?? true;
+  const errorCarga = estado?.errorCarga ?? false;
+  const filtro = estado?.filtro ?? null;
+  // Con un ejercicio elegido ("Responder" desde su renglón) se ve y se escribe solo sobre ese ejercicio.
+  const mensajes = filtro ? (estado?.mensajes ?? []).filter((m) => coincideConAncla(m, filtro)) : (estado?.mensajes ?? []);
+  const nombreFiltro = filtro ? (estado?.nombreDeAncla(filtro) ?? "ese ejercicio") : null;
+
+  // Cada día es una conversación distinta: al cambiar de día se empieza con el cuadro vacío.
   useEffect(() => {
-    const supabase = createClient();
-    if (!supabase) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sin Supabase configurado no hay nada que cargar
-      setCargando(false);
-      return;
-    }
-    let vigente = true;
-    setCargando(true);
-    setErrorCarga(false);
-    setMensajes([]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia el borrador al cambiar de día
     setTexto("");
     setErrorEnvio(null);
-
-    const soltarDia = lado === "alumno" ? alAbrirDia(diaId) : () => {};
-
-    function marcarLeida() {
-      if (!supabase) return;
-      marcarConversacionLeida(supabase, diaId, lado).catch(() => {});
-      if (lado === "alumno") alLeerDia(diaId);
-    }
-
-    consultarConversacionDelDia(supabase, diaId)
-      .then(({ conversacion: c, mensajes: m }) => {
-        if (!vigente) return;
-        setMensajes(m);
-        if (c && tieneSinLeer(c, lado)) marcarLeida();
-      })
-      .catch(() => vigente && setErrorCarga(true))
-      .finally(() => vigente && setCargando(false));
-
-    const dejarDeEscuchar = suscribirMensajesDelAlumno(supabase, alumnoId, (mensaje) => {
-      if (!vigente || mensaje.diaId !== diaId) return;
-      setMensajes((actual) => agregarMensaje(actual, mensaje));
-      // Está a la vista: lo del otro lado se lee al llegar.
-      if (mensaje.autor !== lado) marcarLeida();
-    });
-
-    return () => {
-      vigente = false;
-      soltarDia();
-      dejarDeEscuchar();
-    };
-  }, [diaId, alumnoId, lado, alAbrirDia, alLeerDia]);
+  }, [diaId]);
 
   // Al llegar o mandar un mensaje, la lista baja al último.
   useEffect(() => {
@@ -116,8 +94,8 @@ export function ConversacionDelDia({
     setEnviando(true);
     setErrorEnvio(null);
     try {
-      const nuevo = await enviarMensaje(supabase, diaId, limpio, lado);
-      setMensajes((actual) => agregarMensaje(actual, nuevo));
+      const nuevo = await enviarMensaje(supabase, diaId, limpio, lado, filtro ?? undefined);
+      estado?.agregar(nuevo);
       setTexto("");
     } catch (error) {
       setErrorEnvio(mensajeDeError(error instanceof Error ? error.message : ""));
@@ -127,10 +105,11 @@ export function ConversacionDelDia({
   }
 
   const titulo = lado === "alumno" ? "Conversación con el profe" : `Conversación con ${nombreAlumno}`;
-  const hayAlgo = mensajes.length > 0 || Boolean(comentarioInicial);
+  const hayAlgo = mensajes.length > 0 || (!filtro && Boolean(comentarioInicial));
 
   return (
     <section
+      id={ID_HILO_DEL_DIA}
       aria-label={titulo}
       className="flex flex-col gap-3 rounded-lg border border-surface-high bg-surface p-4"
     >
@@ -138,6 +117,21 @@ export function ConversacionDelDia({
         <MessageCircleHeart className="h-4 w-4 text-blue-light" />
         {titulo}
       </h3>
+
+      {nombreFiltro && (
+        <p className="flex items-center justify-between gap-2 rounded-md bg-blue/15 px-3 py-1.5 text-xs text-ink">
+          <span className="min-w-0 truncate">
+            Sobre: <strong>{nombreFiltro}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => estado?.limpiarFiltro()}
+            className="flex shrink-0 items-center gap-1 font-bold text-blue-light hover:underline"
+          >
+            Ver todo el día <X className="h-3 w-3" />
+          </button>
+        </p>
+      )}
 
       {cargando ? (
         <p className="flex items-center gap-2 text-sm text-muted">
@@ -149,7 +143,7 @@ export function ConversacionDelDia({
         <>
           {hayAlgo ? (
             <ul className="scroll-blue flex max-h-80 flex-col gap-2 overflow-y-auto pr-1">
-              {comentarioInicial && (
+              {!filtro && comentarioInicial && (
                 <li className="flex flex-col gap-1 rounded-lg border border-dashed border-surface-high p-3">
                   <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                     {lado === "alumno" ? "Tu comentario al terminar" : `Comentario de ${nombreAlumno} al terminar`}
@@ -158,14 +152,23 @@ export function ConversacionDelDia({
                 </li>
               )}
               {mensajes.map((m) => (
-                <Burbuja key={m.id} mensaje={m} propio={m.autor === lado} lado={lado} nombreAlumno={nombreAlumno} />
+                <Burbuja
+                  key={m.id}
+                  mensaje={m}
+                  propio={m.autor === lado}
+                  lado={lado}
+                  nombreAlumno={nombreAlumno}
+                  sobre={filtro ? null : (estado?.nombreDeAncla(m) ?? null)}
+                />
               ))}
               <div ref={finRef} />
             </ul>
           ) : (
             <p className="text-sm text-muted">
               {lado === "alumno"
-                ? "¿Tenés una duda sobre este día? Escribísela al profe acá."
+                ? filtro
+                  ? "Todavía no hay mensajes sobre este ejercicio. Escribíselos al profe acá."
+                  : "¿Tenés una duda sobre este día? Escribísela al profe acá."
                 : `Todavía no hay mensajes. Podés escribirle a ${nombreAlumno} sobre este día.`}
             </p>
           )}
@@ -220,11 +223,14 @@ function Burbuja({
   propio,
   lado,
   nombreAlumno,
+  sobre,
 }: {
   mensaje: MensajeConversacion;
   propio: boolean;
   lado: LadoConversacion;
   nombreAlumno: string;
+  /** Nombre del ejercicio o bloque al que se ancla, si corresponde mostrarlo. */
+  sobre: string | null;
 }) {
   const autor = propio ? "Vos" : lado === "alumno" ? "El profe" : nombreAlumno;
   return (
@@ -234,7 +240,11 @@ function Burbuja({
           propio ? "rounded-br-md bg-blue/20 text-ink" : "rounded-bl-md bg-surface-high text-body"
         }`}
       >
-        <p className="whitespace-pre-wrap break-words text-sm leading-snug">{mensaje.texto}</p>
+        {sobre && <p className="mb-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">{sobre}</p>}
+        {mensaje.texto && <p className="whitespace-pre-wrap break-words text-sm leading-snug">{mensaje.texto}</p>}
+        {mensaje.pesoSugerido !== null && (
+          <p className="mt-0.5 text-xs font-bold text-emerald-500">Peso sugerido: {formatearPeso(mensaje.pesoSugerido)}</p>
+        )}
       </div>
       {/* La hora relativa depende de cuándo se pinta: puede diferir por segundos entre servidor y navegador. */}
       <span className="px-1 text-[0.65rem] text-muted" suppressHydrationWarning>

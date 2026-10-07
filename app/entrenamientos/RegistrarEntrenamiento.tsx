@@ -18,6 +18,7 @@ import { SuccessToast } from "@/components/SuccessToast";
 import { PortalCuerpo } from "@/components/PortalCuerpo";
 import { BarraTeclado, manejarEnterEnFormulario } from "@/components/BarraTeclado";
 import { CarruselDemo } from "@/components/CarruselDemo";
+import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
 import { BloqueRpe } from "@/components/BloqueRpe";
 import { GrupoAlternado } from "./GrupoAlternado";
 import { BloqueCronometrado } from "./BloqueCronometrado";
@@ -296,6 +297,8 @@ export function RegistrarEntrenamiento({
             >
               {/* AMRAP/EMOM: una tarjeta con reloj en vez de las series de cada ejercicio. */}
               {esCronometrada(bloque.modalidad) ? (
+                <>
+                <AvisoDelProfe rutinaBloqueId={bloque.id} conSugerencia={false} />
                 <BloqueCronometrado
                   bloque={bloque}
                   ejecucion={ejecuciones[bloque.id] ?? null}
@@ -315,6 +318,7 @@ export function RegistrarEntrenamiento({
                     setMediaAmpliada({ media, nombreEjercicio });
                   }}
                 />
+                </>
               ) : agruparEnCorridas(bloque.ejercicios).map((corrida) => {
                 if (corrida.length > 1) {
                   return (

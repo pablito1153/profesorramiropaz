@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   agregarMensaje,
   mapearConversacion,
+  coincideConAncla,
   mapearMensaje,
   mensajeDeError,
+  ultimoDelProfeAnclado,
+  mensajeTieneContenido,
+  pesoSugeridoVigente,
   tieneSinLeer,
   type FilaConversacion,
   type FilaMensaje,
@@ -20,6 +24,10 @@ function filaMensaje(cambios: Partial<FilaMensaje> = {}): FilaMensaje {
     autor_admin_id: null,
     texto: "¿Va con barra?",
     created_at: "2026-10-05T12:00:00Z",
+    rutina_ejercicio_id: null,
+    rutina_bloque_id: null,
+    peso_sugerido: null,
+    video_path: null,
     ...cambios,
   };
 }
@@ -38,6 +46,21 @@ function filaConversacion(cambios: Partial<FilaConversacion> = {}): FilaConversa
   };
 }
 
+function mensaje(cambios: Partial<MensajeConversacion> = {}): MensajeConversacion {
+  return {
+    id: "m",
+    diaId: "d1",
+    autor: "profe",
+    texto: "ok",
+    creadoEn: "2026-10-05T12:00:00Z",
+    rutinaEjercicioId: null,
+    rutinaBloqueId: null,
+    pesoSugerido: null,
+    videoPath: null,
+    ...cambios,
+  };
+}
+
 describe("mapearMensaje", () => {
   it("pasa la fila a camelCase", () => {
     expect(mapearMensaje(filaMensaje())).toEqual({
@@ -46,7 +69,18 @@ describe("mapearMensaje", () => {
       autor: "alumno",
       texto: "¿Va con barra?",
       creadoEn: "2026-10-05T12:00:00Z",
+      rutinaEjercicioId: null,
+      rutinaBloqueId: null,
+      pesoSugerido: null,
+      videoPath: null,
     });
+  });
+
+  it("trae el ancla, el peso sugerido (numeric llega como texto) y el video", () => {
+    const m = mapearMensaje(
+      filaMensaje({ rutina_ejercicio_id: "e1", peso_sugerido: "42.50" as unknown as number, video_path: "a1/v.mp4" }),
+    );
+    expect(m).toMatchObject({ rutinaEjercicioId: "e1", pesoSugerido: 42.5, videoPath: "a1/v.mp4" });
   });
 
   it("descarta un autor desconocido", () => {
@@ -77,8 +111,8 @@ describe("tieneSinLeer", () => {
 });
 
 describe("agregarMensaje", () => {
-  const a: MensajeConversacion = { id: "a", diaId: "d1", autor: "alumno", texto: "1", creadoEn: "2026-10-05T12:00:00Z" };
-  const b: MensajeConversacion = { id: "b", diaId: "d1", autor: "profe", texto: "2", creadoEn: "2026-10-05T12:01:00Z" };
+  const a = mensaje({ id: "a", autor: "alumno", texto: "1", creadoEn: "2026-10-05T12:00:00Z" });
+  const b = mensaje({ id: "b", autor: "profe", texto: "2", creadoEn: "2026-10-05T12:01:00Z" });
 
   it("agrega en orden de llegada aunque lleguen desordenados", () => {
     expect(agregarMensaje([b], a).map((m) => m.id)).toEqual(["a", "b"]);
@@ -96,5 +130,76 @@ describe("mensajeDeError", () => {
     expect(mensajeDeError("fuera_de_periodo")).toMatch(/período/);
     expect(mensajeDeError("no_es_responsable")).toMatch(/responsable/);
     expect(mensajeDeError("algo raro")).toMatch(/No se pudo mandar/);
+  });
+});
+
+describe("mensajeTieneContenido", () => {
+  it("el texto solo alcanza", () => {
+    expect(mensajeTieneContenido({ texto: "hola" })).toBe(true);
+  });
+
+  it("texto vacío es válido solo con ficha, peso o video", () => {
+    expect(mensajeTieneContenido({ texto: "  " })).toBe(false);
+    expect(mensajeTieneContenido({ texto: "", pesoSugerido: 40 })).toBe(true);
+    expect(mensajeTieneContenido({ texto: "", videoPath: "a/v.mp4" })).toBe(true);
+    expect(mensajeTieneContenido({ texto: "", ficha: "dolor" })).toBe(true);
+  });
+
+  it("un peso en null no cuenta", () => {
+    expect(mensajeTieneContenido({ texto: "", pesoSugerido: null, videoPath: null })).toBe(false);
+  });
+});
+
+describe("pesoSugeridoVigente", () => {
+  const sug = (id: string, peso: number, creadoEn: string, extra: Partial<MensajeConversacion> = {}) =>
+    mensaje({ id, autor: "profe", pesoSugerido: peso, rutinaEjercicioId: "e1", creadoEn, ...extra });
+
+  it("devuelve el peso del último mensaje del profe con peso para ese ejercicio", () => {
+    const lista = [sug("1", 40, "2026-10-05T10:00:00Z"), sug("2", 42.5, "2026-10-05T11:00:00Z")];
+    expect(pesoSugeridoVigente(lista, "e1", [])).toBe(42.5);
+  });
+
+  it("ignora otros ejercicios, mensajes del alumno y mensajes sin peso", () => {
+    const lista = [
+      sug("1", 40, "2026-10-05T10:00:00Z", { rutinaEjercicioId: "e2" }),
+      sug("2", 50, "2026-10-05T10:30:00Z", { autor: "alumno" }),
+      mensaje({ id: "3", rutinaEjercicioId: "e1", creadoEn: "2026-10-05T11:00:00Z" }),
+    ];
+    expect(pesoSugeridoVigente(lista, "e1", [])).toBeNull();
+  });
+
+  it("deja de valer si una sesión posterior ya registró el ejercicio", () => {
+    const lista = [sug("1", 40, "2026-10-05T10:00:00Z")];
+    expect(pesoSugeridoVigente(lista, "e1", ["2026-10-05T12:00:00Z"])).toBeNull();
+  });
+
+  it("una sesión anterior al mensaje no lo anula", () => {
+    const lista = [sug("1", 40, "2026-10-05T10:00:00Z")];
+    expect(pesoSugeridoVigente(lista, "e1", ["2026-10-04T12:00:00Z"])).toBe(40);
+  });
+
+  it("sin ejercicio o sin mensajes, null", () => {
+    expect(pesoSugeridoVigente([], "e1", [])).toBeNull();
+    expect(pesoSugeridoVigente([sug("1", 40, "2026-10-05T10:00:00Z")], "", [])).toBeNull();
+  });
+});
+
+describe("anclas", () => {
+  const a = mensaje({ id: "a", rutinaEjercicioId: "e1", creadoEn: "2026-10-05T10:00:00Z", texto: "viejo" });
+  const b = mensaje({ id: "b", rutinaEjercicioId: "e1", creadoEn: "2026-10-05T11:00:00Z", texto: "nuevo" });
+  const c = mensaje({ id: "c", rutinaBloqueId: "b1", creadoEn: "2026-10-05T12:00:00Z" });
+  const delAlumno = mensaje({ id: "d", autor: "alumno", rutinaEjercicioId: "e1", creadoEn: "2026-10-05T13:00:00Z" });
+
+  it("coincideConAncla compara ejercicio o bloque, y sin ancla nunca", () => {
+    expect(coincideConAncla(a, { rutinaEjercicioId: "e1" })).toBe(true);
+    expect(coincideConAncla(a, { rutinaEjercicioId: "e2" })).toBe(false);
+    expect(coincideConAncla(c, { rutinaBloqueId: "b1" })).toBe(true);
+    expect(coincideConAncla(c, {})).toBe(false);
+  });
+
+  it("ultimoDelProfeAnclado toma el más reciente del profe y no el del alumno", () => {
+    expect(ultimoDelProfeAnclado([a, b, delAlumno], { rutinaEjercicioId: "e1" })?.id).toBe("b");
+    expect(ultimoDelProfeAnclado([delAlumno], { rutinaEjercicioId: "e1" })).toBeNull();
+    expect(ultimoDelProfeAnclado([c], { rutinaBloqueId: "b1" })?.id).toBe("c");
   });
 });
