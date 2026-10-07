@@ -2,6 +2,8 @@ import "server-only";
 import { createClient } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
 import { hayDolor, type FichaDeEjercicio } from "./fichas";
+import { consultarConversacionesDeDias } from "./conversaciones-datos";
+import type { Conversacion } from "./conversaciones";
 import { consultarHistorial, consultarNoLeidas } from "./notificaciones-datos";
 import {
   textoEntrenamientoCompletado,
@@ -132,6 +134,43 @@ export async function obtenerHistorialAdmin(adminId: string): Promise<Notificaci
     return await consultarHistorial(supabase, adminId);
   } catch (error) {
     console.error("[notificaciones] historial:", error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
+/**
+ * Lo que necesita "Sin responder" de la página de Comentarios: las
+ * conversaciones vigentes de los días del historial y los alumnos que ya no
+ * son de este admin (cambió el responsable: no puede contestarles, así que sus
+ * avisos viejos no cuentan como deuda ni ofrecen "Responder"). null = no se
+ * pudo calcular y el filtro se oculta.
+ */
+export async function obtenerContextoSinResponder(
+  adminId: string,
+  historial: Notificacion[],
+): Promise<{ conversaciones: Conversacion[]; alumnosAjenos: string[] } | null> {
+  try {
+    const supabase = await createClient();
+    if (!supabase || !supabaseAdmin) return null;
+    const conversaciones = await consultarConversacionesDeDias(
+      supabase,
+      historial.map((n) => n.datos.diaId),
+    );
+    const alumnoIds = [...new Set(historial.map((n) => n.alumnoId).filter((id): id is string => id !== null))];
+    const alumnosAjenos: string[] = [];
+    for (let i = 0; i < alumnoIds.length; i += 50) {
+      const { data, error } = await supabaseAdmin
+        .from("alumnos")
+        .select("id, owner_admin_id")
+        .in("id", alumnoIds.slice(i, i + 50));
+      if (error) throw new Error(error.message);
+      for (const a of (data ?? []) as { id: string; owner_admin_id: string | null }[]) {
+        if (a.owner_admin_id !== adminId) alumnosAjenos.push(a.id);
+      }
+    }
+    return { conversaciones, alumnosAjenos };
+  } catch (error) {
+    console.error("[notificaciones] sin responder:", error instanceof Error ? error.message : error);
     return null;
   }
 }

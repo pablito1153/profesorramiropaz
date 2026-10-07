@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { getAdminActual } from "@/lib/admin-auth";
-import { obtenerHistorialAdmin } from "@/lib/notificaciones-server";
+import { obtenerContextoSinResponder, obtenerHistorialAdmin } from "@/lib/notificaciones-server";
 import { EncabezadoAdmin } from "@/components/admin/EncabezadoAdmin";
+import Link from "next/link";
 import { ListaComentarios } from "./ListaComentarios";
 
 export default async function ComentariosPage() {
@@ -9,6 +10,7 @@ export default async function ComentariosPage() {
   if (!admin) redirect("/admin/login");
 
   const historial = await obtenerHistorialAdmin(admin.id);
+  const contexto = historial ? await obtenerContextoSinResponder(admin.id, historial) : null;
 
   return (
     <main className="w-full flex-1 px-4 py-8 sm:py-12 lg:px-6">
@@ -16,7 +18,7 @@ export default async function ComentariosPage() {
         <EncabezadoAdmin
           eyebrow="Gestión"
           titulo="Comentarios"
-          descripcion="Los comentarios que te dejaron tus alumnos al terminar un entrenamiento y los mensajes de la conversación de cada día, leídos o no. Tocá uno para ir a ese día y contestar."
+          descripcion="Los comentarios que te dejaron tus alumnos al terminar un entrenamiento y los mensajes de la conversación de cada día, leídos o no. Contestá desde acá o tocá uno para ir a ese día."
         />
 
         {historial === null ? (
@@ -24,7 +26,20 @@ export default async function ComentariosPage() {
             No se pudieron cargar los comentarios. Probá recargar la página.
           </p>
         ) : (
-          <ListaComentarios historial={historial} />
+          <>
+            <Link
+              href="/admin/respuestas"
+              prefetch={false}
+              className="-mt-4 text-center text-sm font-bold text-blue-light hover:underline lg:text-left"
+            >
+              Tus respuestas frecuentes
+            </Link>
+            <ListaComentarios
+              historial={historial}
+              conversaciones={contexto?.conversaciones ?? null}
+              alumnosAjenos={contexto?.alumnosAjenos ?? []}
+            />
+          </>
         )}
       </div>
     </main>

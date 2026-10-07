@@ -194,3 +194,29 @@ export function mensajeDeError(error: string): string {
   if (error.includes("ancla_invalida")) return "Ese ejercicio ya no está en este día.";
   return "No se pudo mandar el mensaje. Probá de nuevo.";
 }
+
+/**
+ * Las conversaciones por día. `respondidosAca` son los días que el profe
+ * contestó en esta pantalla (día -> ISO): se refleja como su último mensaje
+ * sin esperar a recargar.
+ */
+export function mapearConversacionesPorDia(
+  conversaciones: Conversacion[],
+  respondidosAca: Record<string, string> = {},
+): Record<string, Conversacion | undefined> {
+  const porDia: Record<string, Conversacion | undefined> = {};
+  for (const c of conversaciones) porDia[c.diaId] = c;
+  for (const [diaId, cuando] of Object.entries(respondidosAca)) {
+    const base = porDia[diaId];
+    porDia[diaId] = {
+      id: base?.id ?? diaId,
+      diaId,
+      ultimoMensajeAt: cuando,
+      ultimoDelAlumnoAt: base?.ultimoDelAlumnoAt ?? null,
+      ultimoDelProfeAt: cuando,
+      leidaAlumnoAt: base?.leidaAlumnoAt ?? null,
+      leidaProfeAt: base?.leidaProfeAt ?? null,
+    };
+  }
+  return porDia;
+}

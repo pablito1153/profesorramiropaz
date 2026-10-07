@@ -87,6 +87,28 @@ export async function consultarSugerenciasDePeso(
   return { mensajes, sesionesPorEjercicio };
 }
 
+/**
+ * Las conversaciones vigentes de unos días (para "Sin responder" del profe).
+ * La RLS deja afuera las vencidas y las de alumnos que ya no son del admin.
+ * En tandas, para no armar una URL gigante.
+ */
+export async function consultarConversacionesDeDias(
+  supabase: SupabaseClient,
+  diaIds: string[],
+): Promise<Conversacion[]> {
+  const unicos = [...new Set(diaIds)];
+  const resultado: Conversacion[] = [];
+  for (let i = 0; i < unicos.length; i += 50) {
+    const { data, error } = await supabase
+      .from("conversaciones")
+      .select(COLUMNAS_CONVERSACION)
+      .in("dia_id", unicos.slice(i, i + 50));
+    if (error) throw new Error(`No se pudieron cargar las conversaciones: ${error.message}`);
+    resultado.push(...((data ?? []) as FilaConversacion[]).map(mapearConversacion));
+  }
+  return resultado;
+}
+
 /** Los días del alumno con algo del profe que todavía no leyó. */
 export async function consultarDiasSinLeerAlumno(supabase: SupabaseClient, alumnoId: string): Promise<string[]> {
   const { data, error } = await supabase

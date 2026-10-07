@@ -71,6 +71,7 @@ export function BotonNotificaciones() {
                     setAbierto(false);
                   }}
                   onMarcarLeida={() => marcarLeida(n.id)}
+                  onRespondido={() => marcarLeida(n.id)}
                 />
               ))}
             </ul>
