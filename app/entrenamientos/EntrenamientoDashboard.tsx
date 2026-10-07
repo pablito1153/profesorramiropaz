@@ -32,7 +32,10 @@ export function EntrenamientoDashboard({
   hoyISO,
   alumnoId = null,
   nombreAlumno = "",
+  diaInicialId = null,
 }: {
+  /** Día con el que arranca seleccionado (viene de ?dia= en la URL). */
+  diaInicialId?: string | null;
   alumnoId?: string | null;
   nombreAlumno?: string;
   plan: PlanAlumno;
@@ -59,6 +62,12 @@ export function EntrenamientoDashboard({
   // el primer pendiente vive en la semana 2+ (ej. semana 1 ya completa),
   // quedaría un día seleccionado que no es el que se está mostrando.
   const inicial = useMemo(() => {
+    // Un día pedido desde afuera (la tarjeta del Inicio) gana, si está en el plan vigente.
+    if (diaInicialId) {
+      for (const semana of semanas) {
+        if (semana.dias.some((d) => d.id === diaInicialId)) return { diaId: diaInicialId, numeroSemana: semana.numeroSemana };
+      }
+    }
     for (const semana of semanas) {
       const dia = semana.dias.find((d) => !d.sesion);
       if (dia) return { diaId: dia.id, numeroSemana: semana.numeroSemana };
@@ -66,7 +75,7 @@ export function EntrenamientoDashboard({
     const primeraSemana = semanas[0];
     if (!primeraSemana) return null;
     return { diaId: primerPendienteDeSemana(primeraSemana), numeroSemana: primeraSemana.numeroSemana };
-  }, [semanas]);
+  }, [semanas, diaInicialId]);
 
   const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(inicial?.diaId ?? null);
   const [numeroSemanaActual, setNumeroSemanaActual] = useState<number | null>(inicial?.numeroSemana ?? null);

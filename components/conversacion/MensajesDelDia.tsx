@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   consultarConversacionDelDia,
@@ -8,6 +8,7 @@ import {
   marcarConversacionLeida,
   suscribirMensajesDelAlumno,
 } from "@/lib/conversaciones-datos";
+import { anclasSinLeer } from "@/lib/avisos-profe";
 import {
   agregarMensaje,
   pesoSugeridoVigente,
@@ -35,6 +36,14 @@ type Contexto = {
   limpiarFiltro: () => void;
   /** El peso que el profe sugirió para ese ejercicio del catálogo y todavía vale (en cualquier día), o null. */
   pesoSugeridoPara: (ejercicioId: string) => number | null;
+  /**
+   * Ejercicios y bloques (ids de rutina) con una respuesta del profe que el alumno
+   * todavía no vio. No hay lectura por ejercicio: se limpia todo junto cuando el
+   * hilo del día se abre o queda a la vista, igual que el puntito del día.
+   */
+  anclasSinLeer: ReadonlySet<string>;
+  /** El hilo del día está a la vista (o se abrió): se dan por vistas las respuestas. */
+  marcarHiloVisto: () => void;
   /** Nombre del ejercicio o bloque (de un mensaje o del filtro), o null si no tiene ancla (o el ejercicio ya no está). */
   nombreDeAncla: (ancla: { rutinaEjercicioId?: string | null; rutinaBloqueId?: string | null }) => string | null;
 };
@@ -73,6 +82,9 @@ export function ProveedorMensajesDia({
   const [errorCarga, setErrorCarga] = useState(false);
   const [mensajes, setMensajes] = useState<MensajeConversacion[]>([]);
   const [filtro, setFiltro] = useState<AnclaFiltro | null>(null);
+  // Puntitos por ejercicio: se calculan con la lectura anterior, antes de marcar el día como leído.
+  const [sinLeerPorAncla, setSinLeerPorAncla] = useState<ReadonlySet<string>>(() => new Set());
+  const hiloVisto = useRef(false);
   // Sugerencias de peso de TODAS las conversaciones vigentes: la próxima vez que
   // haga el ejercicio, en cualquier día o semana, el alumno las ve.
   const [sugerencias, setSugerencias] = useState<MensajeConversacion[]>([]);
@@ -91,6 +103,8 @@ export function ProveedorMensajesDia({
     setErrorCarga(false);
     setMensajes([]);
     setFiltro(null);
+    setSinLeerPorAncla(new Set());
+    hiloVisto.current = false;
 
     const soltarDia = lado === "alumno" ? alAbrirDia(diaId) : () => {};
 
@@ -104,7 +118,10 @@ export function ProveedorMensajesDia({
       .then(({ conversacion: c, mensajes: m }) => {
         if (!vigente) return;
         setMensajes(m);
-        if (c && tieneSinLeer(c, lado)) marcarLeida();
+        if (c && tieneSinLeer(c, lado)) {
+          if (lado === "alumno" && !hiloVisto.current) setSinLeerPorAncla(anclasSinLeer(m, c.leidaAlumnoAt));
+          marcarLeida();
+        }
       })
       .catch(() => vigente && setErrorCarga(true))
       .finally(() => vigente && setCargando(false));
@@ -127,6 +144,10 @@ export function ProveedorMensajesDia({
       }
       if (mensaje.diaId !== diaId) return;
       setMensajes((actual) => agregarMensaje(actual, mensaje));
+      if (lado === "alumno" && mensaje.autor === "profe" && !hiloVisto.current) {
+        const ancla = mensaje.rutinaEjercicioId ?? mensaje.rutinaBloqueId;
+        if (ancla) setSinLeerPorAncla((actual) => new Set(actual).add(ancla));
+      }
       // Está a la vista: lo del otro lado se lee al llegar.
       if (mensaje.autor !== lado) marcarLeida();
     });
@@ -142,15 +163,21 @@ export function ProveedorMensajesDia({
     setMensajes((actual) => agregarMensaje(actual, mensaje));
   }, []);
 
+  const marcarHiloVisto = useCallback(() => {
+    hiloVisto.current = true;
+    setSinLeerPorAncla((actual) => (actual.size === 0 ? actual : new Set()));
+  }, []);
+
   const abrirHilo = useCallback((ancla: AnclaFiltro) => {
     setFiltro(ancla);
+    marcarHiloVisto();
     // Después de que el hilo se vuelva a pintar con el filtro.
     requestAnimationFrame(() => {
       const hilo = document.getElementById(ID_HILO_DEL_DIA);
       hilo?.scrollIntoView({ block: "center", behavior: "smooth" });
       hilo?.querySelector("textarea")?.focus({ preventScroll: true });
     });
-  }, []);
+  }, [marcarHiloVisto]);
 
   const limpiarFiltro = useCallback(() => setFiltro(null), []);
 
@@ -177,6 +204,8 @@ export function ProveedorMensajesDia({
             abrirHilo,
             limpiarFiltro,
             pesoSugeridoPara,
+            anclasSinLeer: sinLeerPorAncla,
+            marcarHiloVisto,
             nombreDeAncla: (a) =>
               (a.rutinaEjercicioId && nombresAncla[a.rutinaEjercicioId]) ||
               (a.rutinaBloqueId && nombresAncla[a.rutinaBloqueId]) ||
@@ -184,7 +213,7 @@ export function ProveedorMensajesDia({
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- los nombres entran por `claveNombres`
-    [diaId, alumnoId, lado, cargando, errorCarga, mensajes, agregar, filtro, abrirHilo, limpiarFiltro, pesoSugeridoPara, claveNombres],
+    [diaId, alumnoId, lado, cargando, errorCarga, mensajes, agregar, filtro, abrirHilo, limpiarFiltro, pesoSugeridoPara, sinLeerPorAncla, marcarHiloVisto, claveNombres],
   );
 
   return <ContextoMensajes value={valor}>{children}</ContextoMensajes>;

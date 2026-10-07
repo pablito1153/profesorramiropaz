@@ -10,6 +10,7 @@ import {
   type LadoConversacion,
   type MensajeConversacion,
 } from "./conversaciones";
+import { armarAvisosDelProfe, type AvisoProfe } from "./avisos-profe";
 
 /*
  * Lecturas y escrituras de la "Conversación con el profe", compartidas entre
@@ -120,6 +121,38 @@ export async function consultarDiasSinLeerAlumno(supabase: SupabaseClient, alumn
     .map(mapearConversacion)
     .filter((c) => tieneSinLeer(c, "alumno"))
     .map((c) => c.diaId);
+}
+
+/**
+ * Los avisos del Inicio: una entrada por conversación con algo del profe sin
+ * leer, con "Semana X · Día Y" del día. Se puede llamar desde el servidor y
+ * desde el navegador (con la sesión del alumno, la RLS deja ver solo lo suyo).
+ */
+export async function consultarAvisosDelProfe(supabase: SupabaseClient, alumnoId: string): Promise<AvisoProfe[]> {
+  const { data, error } = await supabase
+    .from("conversaciones")
+    .select(COLUMNAS_CONVERSACION)
+    .eq("alumno_id", alumnoId);
+  if (error) throw new Error(`No se pudieron cargar las conversaciones: ${error.message}`);
+  const sinLeer = ((data ?? []) as FilaConversacion[]).map(mapearConversacion).filter((c) => tieneSinLeer(c, "alumno"));
+  if (sinLeer.length === 0) return [];
+
+  const { data: dias, error: errorDias } = await supabase
+    .from("entrenamiento_dias")
+    .select("id, numero_semana, numero_dia")
+    .in(
+      "id",
+      sinLeer.map((c) => c.diaId),
+    );
+  // Sin los días igual se avisa, con la etiqueta genérica.
+  const lista = errorDias
+    ? []
+    : ((dias ?? []) as { id: string; numero_semana: number; numero_dia: number }[]).map((d) => ({
+        id: d.id,
+        numeroSemana: d.numero_semana,
+        numeroDia: d.numero_dia,
+      }));
+  return armarAvisosDelProfe(sinLeer, lista);
 }
 
 /** Manda un mensaje. Si la base lo rechaza, el Error trae su código (ver `mensajeDeError`). */

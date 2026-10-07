@@ -40,9 +40,20 @@ export function AvisoDelProfe({
   const peso = conSugerencia && ejercicioId ? estado.pesoSugeridoPara(ejercicioId) : null;
   const texto = ultimo?.texto ?? "";
   if (!texto && peso === null) return null;
+  // Respuesta del profe que el alumno todavía no vio (se apaga al abrir o ver el hilo del día).
+  const sinLeer = Boolean(
+    (rutinaEjercicioId && estado.anclasSinLeer.has(rutinaEjercicioId)) ||
+      (rutinaBloqueId && estado.anclasSinLeer.has(rutinaBloqueId)),
+  );
 
   return (
     <div className="flex flex-col gap-1.5 rounded-md border-l-2 border-blue-light/70 bg-blue/10 px-3 py-2 text-xs leading-relaxed text-body">
+      {sinLeer && (
+        <p className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-blue-light">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-blue-light" />
+          Respuesta nueva
+        </p>
+      )}
       {peso !== null && (
         <p className="font-bold text-ink">
           Rami sugiere {numeroCorto(peso)} kg{ultimoPeso !== null && ` · tu último fue ${numeroCorto(ultimoPeso)}`}

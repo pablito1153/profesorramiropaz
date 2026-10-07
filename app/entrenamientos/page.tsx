@@ -7,7 +7,13 @@ import { VideoGuia } from "@/components/VideoGuia";
 import { BotonRegistrarActividad } from "@/components/actividades/BotonRegistrarActividad";
 import { EntrenamientoDashboard } from "./EntrenamientoDashboard";
 
-export default async function EntrenamientosPage() {
+export default async function EntrenamientosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ dia?: string | string[] }>;
+}) {
+  // ?dia=<id>: la tarjeta del Inicio ("Rami te respondió sobre…") abre ese día. Si no está en el plan, se ignora.
+  const { dia: diaPedido } = await searchParams;
   const alumno = await getAlumnoActual();
 
   if (alumno && !alumno.activo) {
@@ -62,6 +68,7 @@ export default async function EntrenamientosPage() {
         hoyISO={fechaISO(hoyArgentina())}
         alumnoId={alumno?.id ?? null}
         nombreAlumno={alumno?.nombre ?? ""}
+        diaInicialId={typeof diaPedido === "string" ? diaPedido : null}
       />
 
       {/* Atajo a la misma hoja de Historial: el alumno entra acá todos los días. */}

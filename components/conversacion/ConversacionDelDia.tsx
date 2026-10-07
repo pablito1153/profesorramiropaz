@@ -81,6 +81,22 @@ function HiloDelDia({
     setErrorEnvio(null);
   }, [diaId]);
 
+  // El alumno vio el hilo del día (se lee todo junto): los puntitos por ejercicio se apagan.
+  const marcarHiloVisto = estado?.marcarHiloVisto;
+  useEffect(() => {
+    if (lado !== "alumno" || !marcarHiloVisto || typeof IntersectionObserver === "undefined") return;
+    const hilo = document.getElementById(ID_HILO_DEL_DIA);
+    if (!hilo) return;
+    const observador = new IntersectionObserver(
+      (entradas) => {
+        if (entradas.some((e) => e.isIntersecting)) marcarHiloVisto();
+      },
+      { threshold: 0.4 },
+    );
+    observador.observe(hilo);
+    return () => observador.disconnect();
+  }, [lado, marcarHiloVisto, diaId]);
+
   // Al llegar o mandar un mensaje, la lista baja al último.
   useEffect(() => {
     finRef.current?.scrollIntoView({ block: "nearest" });
