@@ -42,7 +42,7 @@ export async function crearNotificacion<T extends TipoNotificacion>(notificacion
  * vez guardado todo: nunca tira error, porque una falla acá no puede convertir
  * en error un entrenamiento que se guardó bien.
  *
- * No notifica las cuentas `es_prueba` (E2E y pruebas del equipo) ni a nadie si
+ * Las cuentas `es_prueba` también notifican (así se prueba el flujo). No avisa a nadie si
  * el alumno no tiene dueño. Tampoco si la sesión ya no existe: el profe pudo
  * haber reabierto el día en el medio, y el trigger que limpia las
  * notificaciones de sesiones borradas no habría tenido nada que borrar.
@@ -60,7 +60,7 @@ export async function notificarEntrenamientoCompletado(params: {
     if (!supabaseAdmin) return;
 
     const [respuestaAlumno, respuestaDia, respuestaSesion] = await Promise.all([
-      supabaseAdmin.from("alumnos").select("nombre, owner_admin_id, es_prueba").eq("id", params.alumnoId).maybeSingle(),
+      supabaseAdmin.from("alumnos").select("nombre, owner_admin_id").eq("id", params.alumnoId).maybeSingle(),
       supabaseAdmin
         .from("entrenamiento_dias")
         .select("numero_semana, numero_dia, nombre")
@@ -72,9 +72,9 @@ export async function notificarEntrenamientoCompletado(params: {
     const error = respuestaAlumno.error ?? respuestaDia.error ?? respuestaSesion.error;
     if (error) throw new Error(error.message);
 
-    const alumno = respuestaAlumno.data as { nombre: string; owner_admin_id: string | null; es_prueba: boolean } | null;
+    const alumno = respuestaAlumno.data as { nombre: string; owner_admin_id: string | null } | null;
     const dia = respuestaDia.data as { numero_semana: number; numero_dia: number; nombre: string | null } | null;
-    if (!alumno || alumno.es_prueba || !alumno.owner_admin_id) return;
+    if (!alumno || !alumno.owner_admin_id) return;
     if (!dia || !respuestaSesion.data) return;
 
     const { titulo, cuerpo } = textoEntrenamientoCompletado({

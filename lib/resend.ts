@@ -87,7 +87,7 @@ function pasoBienvenida(numero: string, titulo: string, cuerpoHtml: string, padd
 
 /**
  * Mail de bienvenida con la estética de la app (fondo noche, rojo RP,
- * títulos en Bebas): foto del profe, credenciales como "pase de acceso" y
+ * títulos en Bebas): credenciales como "pase de acceso" y
  * los tres pasos del primer día. Es un documento completo, no usa
  * `plantillaBase`, porque necesita el <head> para la fuente y el modo oscuro.
  */
@@ -135,15 +135,10 @@ function plantillaBienvenida({
 
     <tr><td class="px" style="padding:32px 32px 0;">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-        <td width="100" valign="middle"><img src="${URL_IMAGENES}/email/rami.jpg" width="92" height="92" alt="Rami" style="display:block;width:92px;height:92px;border:3px solid #c91725;border-radius:49px;"></td>
-        <td valign="middle" style="padding-left:14px;">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-            <td bgcolor="#c91725" style="background:#c91725;border-radius:6px;padding:5px 10px;font-family:${FUENTE_TEXTO};font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;">Hola, ${escaparHtml(nombre)}</td>
-          </tr></table>
-          <p style="margin:8px 0 0;font-family:${FUENTE_TEXTO};font-size:14px;line-height:1.4;color:#cbd1da;">Profesor Ramiro Paz</p>
-        </td>
+        <td bgcolor="#c91725" style="background:#c91725;border-radius:6px;padding:5px 10px;font-family:${FUENTE_TEXTO};font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#ffffff;">Hola, ${escaparHtml(nombre)}</td>
       </tr></table>
-      <h1 class="titulo" style="margin:24px 0 0;font-family:${FUENTE_TITULO};font-weight:400;font-size:56px;line-height:0.92;letter-spacing:0;color:#f2f5fb;">YA TENÉS ACCESO<br>A LA APP DE<br><span style="color:#ed646e;">RAMIRO&nbsp;PAZ ENTRENAMIENTOS.</span></h1>
+      <p style="margin:8px 0 0;font-family:${FUENTE_TEXTO};font-size:14px;line-height:1.4;color:#cbd1da;">Profesor Ramiro Paz</p>
+      <h1 class="titulo" style="margin:20px 0 0;font-family:${FUENTE_TITULO};font-weight:400;font-size:56px;line-height:0.92;letter-spacing:0;color:#f2f5fb;">YA TENÉS ACCESO<br>A LA APP DE<br><span style="color:#ed646e;">RAMIRO&nbsp;PAZ ENTRENAMIENTOS.</span></h1>
       <p style="margin:18px 0 0;font-family:${FUENTE_TEXTO};font-size:16px;line-height:1.55;color:#cbd1da;">Tu rutina, tus comidas y tu progreso en un solo lugar. Este es tu pase para entrar.</p>
     </td></tr>
 
