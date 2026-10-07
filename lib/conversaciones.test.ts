@@ -26,6 +26,7 @@ function filaMensaje(cambios: Partial<FilaMensaje> = {}): FilaMensaje {
     created_at: "2026-10-05T12:00:00Z",
     rutina_ejercicio_id: null,
     rutina_bloque_id: null,
+    ejercicio_id_ancla: null,
     peso_sugerido: null,
     video_path: null,
     ...cambios,
@@ -55,6 +56,7 @@ function mensaje(cambios: Partial<MensajeConversacion> = {}): MensajeConversacio
     creadoEn: "2026-10-05T12:00:00Z",
     rutinaEjercicioId: null,
     rutinaBloqueId: null,
+    ejercicioIdAncla: null,
     pesoSugerido: null,
     videoPath: null,
     ...cambios,
@@ -71,6 +73,7 @@ describe("mapearMensaje", () => {
       creadoEn: "2026-10-05T12:00:00Z",
       rutinaEjercicioId: null,
       rutinaBloqueId: null,
+      ejercicioIdAncla: null,
       pesoSugerido: null,
       videoPath: null,
     });
@@ -151,35 +154,46 @@ describe("mensajeTieneContenido", () => {
 });
 
 describe("pesoSugeridoVigente", () => {
+  // El ancla de vigencia es el ejercicio del catálogo ("c1"), no el del día: sirve para cualquier día o semana.
   const sug = (id: string, peso: number, creadoEn: string, extra: Partial<MensajeConversacion> = {}) =>
-    mensaje({ id, autor: "profe", pesoSugerido: peso, rutinaEjercicioId: "e1", creadoEn, ...extra });
+    mensaje({ id, autor: "profe", pesoSugerido: peso, rutinaEjercicioId: "e1", ejercicioIdAncla: "c1", creadoEn, ...extra });
 
-  it("devuelve el peso del último mensaje del profe con peso para ese ejercicio", () => {
+  it("devuelve el peso del último mensaje del profe con peso para ese ejercicio del catálogo", () => {
     const lista = [sug("1", 40, "2026-10-05T10:00:00Z"), sug("2", 42.5, "2026-10-05T11:00:00Z")];
-    expect(pesoSugeridoVigente(lista, "e1", [])).toBe(42.5);
+    expect(pesoSugeridoVigente(lista, "c1", [])).toBe(42.5);
+  });
+
+  it("vale aunque el ejercicio de rutina de ese día ya no exista (ancla nula) o sea de otro día", () => {
+    const lista = [sug("1", 40, "2026-10-05T10:00:00Z", { rutinaEjercicioId: null, diaId: "otro-dia" })];
+    expect(pesoSugeridoVigente(lista, "c1", [])).toBe(40);
   });
 
   it("ignora otros ejercicios, mensajes del alumno y mensajes sin peso", () => {
     const lista = [
-      sug("1", 40, "2026-10-05T10:00:00Z", { rutinaEjercicioId: "e2" }),
+      sug("1", 40, "2026-10-05T10:00:00Z", { ejercicioIdAncla: "c2" }),
       sug("2", 50, "2026-10-05T10:30:00Z", { autor: "alumno" }),
-      mensaje({ id: "3", rutinaEjercicioId: "e1", creadoEn: "2026-10-05T11:00:00Z" }),
+      mensaje({ id: "3", ejercicioIdAncla: "c1", creadoEn: "2026-10-05T11:00:00Z" }),
     ];
-    expect(pesoSugeridoVigente(lista, "e1", [])).toBeNull();
+    expect(pesoSugeridoVigente(lista, "c1", [])).toBeNull();
   });
 
   it("deja de valer si una sesión posterior ya registró el ejercicio", () => {
     const lista = [sug("1", 40, "2026-10-05T10:00:00Z")];
-    expect(pesoSugeridoVigente(lista, "e1", ["2026-10-05T12:00:00Z"])).toBeNull();
+    expect(pesoSugeridoVigente(lista, "c1", ["2026-10-05T12:00:00Z"])).toBeNull();
   });
 
   it("una sesión anterior al mensaje no lo anula", () => {
     const lista = [sug("1", 40, "2026-10-05T10:00:00Z")];
-    expect(pesoSugeridoVigente(lista, "e1", ["2026-10-04T12:00:00Z"])).toBe(40);
+    expect(pesoSugeridoVigente(lista, "c1", ["2026-10-04T12:00:00Z"])).toBe(40);
+  });
+
+  it("un mensaje más nuevo revive la sugerencia tras una sesión", () => {
+    const lista = [sug("1", 40, "2026-10-05T10:00:00Z"), sug("2", 45, "2026-10-06T10:00:00Z")];
+    expect(pesoSugeridoVigente(lista, "c1", ["2026-10-05T12:00:00Z"])).toBe(45);
   });
 
   it("sin ejercicio o sin mensajes, null", () => {
-    expect(pesoSugeridoVigente([], "e1", [])).toBeNull();
+    expect(pesoSugeridoVigente([], "c1", [])).toBeNull();
     expect(pesoSugeridoVigente([sug("1", 40, "2026-10-05T10:00:00Z")], "", [])).toBeNull();
   });
 });

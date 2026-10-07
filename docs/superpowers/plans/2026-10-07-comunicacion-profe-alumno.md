@@ -38,7 +38,7 @@
 - `MensajeConversacion` gana `rutinaEjercicioId: string | null`, `rutinaBloqueId: string | null`, `pesoSugerido: number | null`, `videoPath: string | null`.
 - `enviarMensaje(supabase, diaId, texto, como, ancla?: { rutinaEjercicioId?: string; rutinaBloqueId?: string; pesoSugerido?: number; videoPath?: string })`.
 - SQL: `enviar_mensaje_conversacion(p_dia_id, p_texto, p_como, p_rutina_ejercicio_id default null, p_rutina_bloque_id default null, p_peso_sugerido default null, p_video_path default null)`; `crear_mensajes_de_sesion(p_sesion_id uuid)`.
-- `lib/conversaciones.ts`: `pesoSugeridoVigente(mensajes, rutinaEjercicioId, sesionesPosteriores)` puro y testeado.
+- `lib/conversaciones.ts`: `pesoSugeridoVigente(mensajes, ejercicioId /* catálogo */, sesionesPosteriores)` puro y testeado; `MensajeConversacion.ejercicioIdAncla`; migración `20261007130500_peso_sugerido_por_ejercicio.sql`.
 - [ ] Escribir tests puros primero (vigencia del peso sugerido, validación de texto vacío con ficha/peso/video), ver que fallan, implementar, verlos pasar.
 - [ ] Migración aditiva aplicada; verificar con SQL que mensaje anclado y sin ancla funcionan y que borrar el ejercicio deja el ancla en null.
 - [ ] Commit.

@@ -22,7 +22,7 @@ import {
 const COLUMNAS_CONVERSACION =
   "id, alumno_id, dia_id, ultimo_mensaje_at, ultimo_del_alumno_at, ultimo_del_profe_at, leida_alumno_at, leida_profe_at";
 const COLUMNAS_MENSAJE =
-  "id, conversacion_id, alumno_id, dia_id, autor, autor_admin_id, texto, created_at, rutina_ejercicio_id, rutina_bloque_id, peso_sugerido, video_path";
+  "id, conversacion_id, alumno_id, dia_id, autor, autor_admin_id, texto, created_at, rutina_ejercicio_id, rutina_bloque_id, ejercicio_id_ancla, peso_sugerido, video_path";
 
 /** La conversación vigente de un día (o null si no hay) con sus mensajes en orden. */
 export async function consultarConversacionDelDia(
@@ -48,6 +48,43 @@ export async function consultarConversacionDelDia(
     conversacion: mapearConversacion(fila as FilaConversacion),
     mensajes: ((filas ?? []) as FilaMensaje[]).map(mapearMensaje).filter((m): m is MensajeConversacion => m !== null),
   };
+}
+
+/**
+ * Los pesos que el profe sugirió al alumno en TODAS sus conversaciones vigentes
+ * (la RLS deja afuera lo vencido), con las fechas de las sesiones del alumno
+ * que registraron cada ejercicio del catálogo desde el mensaje más viejo. Con
+ * eso `pesoSugeridoVigente` decide qué sugerencia sigue valiendo.
+ */
+export async function consultarSugerenciasDePeso(
+  supabase: SupabaseClient,
+  alumnoId: string,
+): Promise<{ mensajes: MensajeConversacion[]; sesionesPorEjercicio: Record<string, string[]> }> {
+  const { data, error } = await supabase
+    .from("conversacion_mensajes")
+    .select(COLUMNAS_MENSAJE)
+    .eq("alumno_id", alumnoId)
+    .eq("autor", "profe")
+    .not("peso_sugerido", "is", null)
+    .not("ejercicio_id_ancla", "is", null);
+  if (error) throw new Error(`No se pudieron cargar las sugerencias: ${error.message}`);
+  const mensajes = ((data ?? []) as FilaMensaje[]).map(mapearMensaje).filter((m): m is MensajeConversacion => m !== null);
+  const sesionesPorEjercicio: Record<string, string[]> = {};
+  if (mensajes.length === 0) return { mensajes, sesionesPorEjercicio };
+
+  const desde = mensajes.reduce((min, m) => (m.creadoEn < min ? m.creadoEn : min), mensajes[0].creadoEn);
+  const { data: sesiones, error: errorSesiones } = await supabase
+    .from("sesiones")
+    .select("created_at, sesion_ejercicios(ejercicio_id)")
+    .eq("alumno_id", alumnoId)
+    .gte("created_at", desde);
+  if (errorSesiones) throw new Error(`No se pudieron cargar las sesiones: ${errorSesiones.message}`);
+  for (const sesion of (sesiones ?? []) as { created_at: string; sesion_ejercicios: { ejercicio_id: string }[] | null }[]) {
+    for (const e of sesion.sesion_ejercicios ?? []) {
+      (sesionesPorEjercicio[e.ejercicio_id] ??= []).push(sesion.created_at);
+    }
+  }
+  return { mensajes, sesionesPorEjercicio };
 }
 
 /** Los días del alumno con algo del profe que todavía no leyó. */

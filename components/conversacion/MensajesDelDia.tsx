@@ -4,11 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { createClient } from "@/lib/supabase/client";
 import {
   consultarConversacionDelDia,
+  consultarSugerenciasDePeso,
   marcarConversacionLeida,
   suscribirMensajesDelAlumno,
 } from "@/lib/conversaciones-datos";
 import {
   agregarMensaje,
+  pesoSugeridoVigente,
   tieneSinLeer,
   type AnclaMensaje,
   type LadoConversacion,
@@ -31,6 +33,8 @@ type Contexto = {
   filtro: AnclaFiltro | null;
   abrirHilo: (ancla: AnclaFiltro) => void;
   limpiarFiltro: () => void;
+  /** El peso que el profe sugirió para ese ejercicio del catálogo y todavía vale (en cualquier día), o null. */
+  pesoSugeridoPara: (ejercicioId: string) => number | null;
   /** Nombre del ejercicio o bloque (de un mensaje o del filtro), o null si no tiene ancla (o el ejercicio ya no está). */
   nombreDeAncla: (ancla: { rutinaEjercicioId?: string | null; rutinaBloqueId?: string | null }) => string | null;
 };
@@ -69,6 +73,10 @@ export function ProveedorMensajesDia({
   const [errorCarga, setErrorCarga] = useState(false);
   const [mensajes, setMensajes] = useState<MensajeConversacion[]>([]);
   const [filtro, setFiltro] = useState<AnclaFiltro | null>(null);
+  // Sugerencias de peso de TODAS las conversaciones vigentes: la próxima vez que
+  // haga el ejercicio, en cualquier día o semana, el alumno las ve.
+  const [sugerencias, setSugerencias] = useState<MensajeConversacion[]>([]);
+  const [sesionesPorEjercicio, setSesionesPorEjercicio] = useState<Record<string, string[]>>({});
 
   // Cada día es una conversación distinta: al cambiar de día se empieza de cero.
   useEffect(() => {
@@ -101,8 +109,23 @@ export function ProveedorMensajesDia({
       .catch(() => vigente && setErrorCarga(true))
       .finally(() => vigente && setCargando(false));
 
+    if (lado === "alumno") {
+      consultarSugerenciasDePeso(supabase, alumnoId)
+        .then(({ mensajes: m, sesionesPorEjercicio: s }) => {
+          if (!vigente) return;
+          setSugerencias(m);
+          setSesionesPorEjercicio(s);
+        })
+        .catch(() => {});
+    }
+
     const dejarDeEscuchar = suscribirMensajesDelAlumno(supabase, alumnoId, (mensaje) => {
-      if (!vigente || mensaje.diaId !== diaId) return;
+      if (!vigente) return;
+      // Una sugerencia de peso vale en cualquier día, no solo en el que está abierto.
+      if (lado === "alumno" && mensaje.autor === "profe" && mensaje.pesoSugerido !== null && mensaje.ejercicioIdAncla) {
+        setSugerencias((actual) => agregarMensaje(actual, mensaje));
+      }
+      if (mensaje.diaId !== diaId) return;
       setMensajes((actual) => agregarMensaje(actual, mensaje));
       // Está a la vista: lo del otro lado se lee al llegar.
       if (mensaje.autor !== lado) marcarLeida();
@@ -134,6 +157,11 @@ export function ProveedorMensajesDia({
   // `nombresAncla` se arma de nuevo en cada render del padre: se compara por contenido.
   const claveNombres = JSON.stringify(nombresAncla);
 
+  const pesoSugeridoPara = useCallback(
+    (ejercicioId: string) => pesoSugeridoVigente(sugerencias, ejercicioId, sesionesPorEjercicio[ejercicioId] ?? []),
+    [sugerencias, sesionesPorEjercicio],
+  );
+
   const valor = useMemo<Contexto | null>(
     () =>
       alumnoId
@@ -148,6 +176,7 @@ export function ProveedorMensajesDia({
             filtro,
             abrirHilo,
             limpiarFiltro,
+            pesoSugeridoPara,
             nombreDeAncla: (a) =>
               (a.rutinaEjercicioId && nombresAncla[a.rutinaEjercicioId]) ||
               (a.rutinaBloqueId && nombresAncla[a.rutinaBloqueId]) ||
@@ -155,7 +184,7 @@ export function ProveedorMensajesDia({
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- los nombres entran por `claveNombres`
-    [diaId, alumnoId, lado, cargando, errorCarga, mensajes, agregar, filtro, abrirHilo, limpiarFiltro, claveNombres],
+    [diaId, alumnoId, lado, cargando, errorCarga, mensajes, agregar, filtro, abrirHilo, limpiarFiltro, pesoSugeridoPara, claveNombres],
   );
 
   return <ContextoMensajes value={valor}>{children}</ContextoMensajes>;

@@ -63,7 +63,7 @@ export function EncabezadoEjercicio({
         </p>
       )}
 
-      <AvisoDelProfe rutinaEjercicioId={ejercicio.id} ultimoPeso={ultimoPeso} />
+      <AvisoDelProfe rutinaEjercicioId={ejercicio.id} ejercicioId={ejercicio.ejercicioId} ultimoPeso={ultimoPeso} />
     </div>
   );
 }

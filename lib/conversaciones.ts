@@ -26,6 +26,8 @@ export type MensajeConversacion = {
   /** Ancla: el ejercicio (o el bloque AMRAP/EMOM) del día al que se refiere. Null = del día en general, o el ejercicio se borró. */
   rutinaEjercicioId: string | null;
   rutinaBloqueId: string | null;
+  /** El ejercicio del catálogo del ancla, fijado al escribir: sobrevive si el profe saca el ejercicio de la rutina. */
+  ejercicioIdAncla: string | null;
   /** Solo lo pone el profe, anclado a un ejercicio. Una referencia: el alumno carga lo que quiera. */
   pesoSugerido: number | null;
   /** Ruta del video de técnica del alumno en el bucket privado (ver la parte E del spec). */
@@ -61,6 +63,7 @@ export type FilaMensaje = {
   created_at: string;
   rutina_ejercicio_id: string | null;
   rutina_bloque_id: string | null;
+  ejercicio_id_ancla: string | null;
   /** numeric(6,2): PostgREST lo puede devolver como número o como texto. */
   peso_sugerido: number | string | null;
   video_path: string | null;
@@ -88,6 +91,7 @@ export function mapearMensaje(fila: FilaMensaje): MensajeConversacion | null {
     creadoEn: fila.created_at,
     rutinaEjercicioId: fila.rutina_ejercicio_id ?? null,
     rutinaBloqueId: fila.rutina_bloque_id ?? null,
+    ejercicioIdAncla: fila.ejercicio_id_ancla ?? null,
     pesoSugerido: peso !== null && Number.isFinite(peso) ? peso : null,
     videoPath: fila.video_path ?? null,
   };
@@ -108,22 +112,23 @@ export function mensajeTieneContenido(m: {
 }
 
 /**
- * El peso que el profe sugirió para un ejercicio, si todavía vale: el del
- * último mensaje del profe con peso para ese `rutinaEjercicioId`, mientras no
- * haya una sesión posterior a ese mensaje que ya registró el ejercicio.
- * `sesionesPosteriores` son las fechas (ISO) de las sesiones que registraron
- * ese ejercicio. El vencimiento del hilo (15 días) ya lo aplica la RLS: lo
- * vencido no llega en `mensajes`.
+ * El peso que el profe sugirió para un ejercicio del catálogo, si todavía vale:
+ * el del último mensaje del profe con peso cuyo `ejercicioIdAncla` coincide,
+ * en cualquier día o semana, mientras no haya una sesión posterior a ese
+ * mensaje que ya registró el ejercicio. `sesionesPosteriores` son las fechas
+ * (ISO) de las sesiones del alumno que registraron ese ejercicio. El
+ * vencimiento del hilo (15 días) ya lo aplica la RLS: lo vencido no llega en
+ * `mensajes`, que tienen que ser los de TODAS las conversaciones vigentes.
  */
 export function pesoSugeridoVigente(
   mensajes: MensajeConversacion[],
-  rutinaEjercicioId: string,
+  ejercicioId: string,
   sesionesPosteriores: string[],
 ): number | null {
-  if (!rutinaEjercicioId) return null;
+  if (!ejercicioId) return null;
   let ultimo: MensajeConversacion | null = null;
   for (const m of mensajes) {
-    if (m.autor !== "profe" || m.pesoSugerido === null || m.rutinaEjercicioId !== rutinaEjercicioId) continue;
+    if (m.autor !== "profe" || m.pesoSugerido === null || m.ejercicioIdAncla !== ejercicioId) continue;
     if (!ultimo || m.creadoEn >= ultimo.creadoEn) ultimo = m;
   }
   if (!ultimo) return null;

@@ -1,7 +1,7 @@
 "use client";
 
 import { MessageSquareReply } from "lucide-react";
-import { pesoSugeridoVigente, ultimoDelProfeAnclado } from "@/lib/conversaciones";
+import { ultimoDelProfeAnclado } from "@/lib/conversaciones";
 import { useMensajesDelDia } from "./MensajesDelDia";
 
 /** "42,5": el número como lo escribe el alumno, sin unidad. */
@@ -19,11 +19,14 @@ function numeroCorto(n: number): string {
 export function AvisoDelProfe({
   rutinaEjercicioId,
   rutinaBloqueId,
+  ejercicioId,
   ultimoPeso = null,
   conSugerencia = true,
 }: {
   rutinaEjercicioId?: string;
   rutinaBloqueId?: string;
+  /** El ejercicio del catálogo: con él se busca el peso sugerido, que vale en cualquier día. */
+  ejercicioId?: string;
   /** Lo último que el alumno cargó en este ejercicio, para compararlo con la sugerencia. */
   ultimoPeso?: number | null;
   /** Falso en un día ya terminado: la sugerencia era para cargar. */
@@ -34,8 +37,7 @@ export function AvisoDelProfe({
 
   const ancla = { rutinaEjercicioId, rutinaBloqueId };
   const ultimo = ultimoDelProfeAnclado(estado.mensajes, ancla);
-  // Sesiones posteriores: este día todavía no tiene sesión mientras se carga, así que no hay ninguna.
-  const peso = conSugerencia && rutinaEjercicioId ? pesoSugeridoVigente(estado.mensajes, rutinaEjercicioId, []) : null;
+  const peso = conSugerencia && ejercicioId ? estado.pesoSugeridoPara(ejercicioId) : null;
   const texto = ultimo?.texto ?? "";
   if (!texto && peso === null) return null;
 
