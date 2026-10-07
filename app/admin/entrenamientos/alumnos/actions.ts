@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { esPdfValido } from "@/lib/archivo";
 import { getAdminActual, listarAdmins } from "@/lib/admin-auth";
 import { crearAlumno } from "@/lib/alumnos";
-import { desfijarAlumno, fijarAlumno, listarIdsFijados, reordenarFijados } from "@/lib/alumnos-fijados";
+import { desfijarAlumno, fijarAlumno, guardarNotaFijado, listarFijados, reordenarFijados, type Fijado } from "@/lib/alumnos-fijados";
 import { enviarCredencialesAlumno } from "@/lib/resend";
 import {
   eliminarResultadoAntropometria,
@@ -40,16 +40,24 @@ export async function listarUltimaActividadAction() {
 }
 
 /** Los alumnos que el admin actual fijó arriba de la lista, en su orden. */
-export async function listarFijadosAction(): Promise<string[]> {
+export async function listarFijadosAction(): Promise<Fijado[]> {
   const admin = await getAdminActual();
   if (!admin) return [];
-  return listarIdsFijados(admin.id);
+  return listarFijados(admin.id);
 }
 
-export async function cambiarFijadoAction(alumnoId: string, fijado: boolean): Promise<AccionState> {
+export async function guardarNotaFijadoAction(alumnoId: string, nota: string): Promise<AccionState> {
   const admin = await getAdminActual();
   if (!admin) return { ok: false, error: "No autorizado." };
-  const resultado = fijado ? await fijarAlumno(admin.id, alumnoId) : await desfijarAlumno(admin.id, alumnoId);
+  const resultado = await guardarNotaFijado(admin.id, alumnoId, nota);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  return { ok: true };
+}
+
+export async function cambiarFijadoAction(alumnoId: string, fijado: boolean, nota?: string): Promise<AccionState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  const resultado = fijado ? await fijarAlumno(admin.id, alumnoId, nota) : await desfijarAlumno(admin.id, alumnoId);
   if ("error" in resultado) return { ok: false, error: resultado.error };
   return { ok: true };
 }

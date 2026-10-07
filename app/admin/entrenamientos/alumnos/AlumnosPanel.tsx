@@ -7,6 +7,7 @@ import { normalizarTexto } from "@/lib/texto";
 import {
   cambiarEstadoAlumnoAction,
   cambiarFijadoAction,
+  guardarNotaFijadoAction,
   listarAlumnosAction,
   listarFijadosAction,
   listarUltimaActividadAction,
@@ -14,6 +15,7 @@ import {
 } from "./actions";
 import { FormAltaAlumno } from "./FormAltaAlumno";
 import type { Admin } from "@/lib/admin-auth";
+import type { Fijado } from "@/lib/alumnos-fijados";
 import { FiltrosAlumnos } from "./FiltrosAlumnos";
 import { TablaAlumnos } from "./TablaAlumnos";
 import {
@@ -52,7 +54,14 @@ export function AlumnosPanel({
   const [filtro, setFiltro] = useState<Filtro>(filtroInicial);
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL);
   /** Ids de los alumnos que este admin fijó arriba, en su orden. */
-  const [idsFijados, setIdsFijados] = useState<string[]>([]);
+  const [fijadosGuardados, setFijadosGuardados] = useState<Fijado[]>([]);
+  const idsFijados = useMemo(() => fijadosGuardados.map((f) => f.alumnoId), [fijadosGuardados]);
+  const notas = useMemo(
+    () => Object.fromEntries(fijadosGuardados.map((f) => [f.alumnoId, f.nota])) as Record<string, string | null>,
+    [fijadosGuardados],
+  );
+  /** El que se acaba de fijar: su nota arranca abierta para escribir el motivo. */
+  const [notaAbiertaId, setNotaAbiertaId] = useState<string | null>(null);
   const [errorFijados, setErrorFijados] = useState<string | null>(null);
 
   const recargar = useCallback(() => {
@@ -60,7 +69,7 @@ export function AlumnosPanel({
     // por qué demorar la lista.
     listarAlumnosAction().then(setAlumnos);
     listarUltimaActividadAction().then(setUltimaActividad);
-    listarFijadosAction().then(setIdsFijados);
+    listarFijadosAction().then(setFijadosGuardados);
   }, []);
 
   useEffect(() => {
@@ -75,11 +84,15 @@ export function AlumnosPanel({
   /** Fijar o desfijar se ve al toque; si el servidor lo rechaza, se vuelve a pedir la lista guardada. */
   async function fijar(id: string, fijado: boolean) {
     setErrorFijados(null);
-    setIdsFijados((prev) => (fijado ? [...prev.filter((x) => x !== id), id] : prev.filter((x) => x !== id)));
+    setNotaAbiertaId(fijado ? id : null);
+    setFijadosGuardados((prev) => {
+      const sin = prev.filter((f) => f.alumnoId !== id);
+      return fijado ? [...sin, { alumnoId: id, nota: null }] : sin;
+    });
     const res = await cambiarFijadoAction(id, fijado);
     if (!res?.ok) {
       setErrorFijados(res?.error ?? "No se pudo guardar.");
-      listarFijadosAction().then(setIdsFijados);
+      listarFijadosAction().then(setFijadosGuardados);
     }
   }
 
@@ -87,12 +100,24 @@ export function AlumnosPanel({
   async function reordenar(visiblesEnOrden: string[]) {
     setErrorFijados(null);
     const nuevo = reordenarVisibles(idsFijados, visiblesEnOrden);
-    setIdsFijados(nuevo);
+    // Reordena sin perder la nota de cada uno (el servidor tampoco la pisa).
+    setFijadosGuardados((prev) => nuevo.flatMap((id) => prev.filter((f) => f.alumnoId === id)));
     const res = await reordenarFijadosAction(nuevo);
     if (!res?.ok) {
       setErrorFijados(res?.error ?? "No se pudo guardar el orden.");
-      listarFijadosAction().then(setIdsFijados);
+      listarFijadosAction().then(setFijadosGuardados);
     }
+  }
+
+  /** Guarda la nota al toque; devuelve el error para que el campo se reabra si el servidor la rechaza. */
+  async function guardarNota(id: string, texto: string): Promise<string | null> {
+    const anterior = fijadosGuardados;
+    const limpio = texto.trim();
+    setFijadosGuardados((prev) => prev.map((f) => (f.alumnoId === id ? { ...f, nota: limpio || null } : f)));
+    const res = await guardarNotaFijadoAction(id, texto);
+    if (res?.ok) return null;
+    setFijadosGuardados(anterior);
+    return res?.error ?? "No se pudo guardar la nota.";
   }
 
   function ordenarPor(columna: ColumnaOrden) {
@@ -185,6 +210,9 @@ export function AlumnosPanel({
               fijados={fijados}
               resto={resto}
               ultimaActividad={ultimaActividad}
+              notas={notas}
+              notaAbiertaId={notaAbiertaId}
+              onGuardarNota={guardarNota}
               orden={orden}
               onOrdenar={ordenarPor}
               onReordenar={reordenar}

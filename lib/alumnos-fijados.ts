@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizarNotaFijado } from "./nota-fijado";
 import { supabaseAdmin } from "./supabase/admin";
 
 /*
@@ -12,12 +13,14 @@ type Escritura = { ok: true } | { error: string };
 
 const ERROR_GUARDAR = "No se pudo guardar el orden de los fijados.";
 
-/** Los ids de los alumnos fijados por el admin, en su orden. */
-export async function listarIdsFijados(adminId: string): Promise<string[]> {
+export type Fijado = { alumnoId: string; nota: string | null };
+
+/** Los alumnos fijados por el admin con su nota, en su orden. */
+export async function listarFijados(adminId: string): Promise<Fijado[]> {
   if (!supabaseAdmin) return [];
   const { data, error } = await supabaseAdmin
     .from("admin_alumnos_fijados")
-    .select("alumno_id")
+    .select("alumno_id, nota")
     .eq("admin_id", adminId)
     .order("posicion")
     .order("created_at");
@@ -25,22 +28,48 @@ export async function listarIdsFijados(adminId: string): Promise<string[]> {
     console.error(`[alumnos-fijados:listar] ${error.message}`);
     return [];
   }
-  return data.map((f) => f.alumno_id as string);
+  return data.map((f) => ({ alumnoId: f.alumno_id as string, nota: (f.nota as string | null) ?? null }));
+}
+
+/** Los ids de los alumnos fijados por el admin, en su orden. */
+export async function listarIdsFijados(adminId: string): Promise<string[]> {
+  return (await listarFijados(adminId)).map((f) => f.alumnoId);
 }
 
 /** Fija al alumno al final del bloque de fijados. Fijar a uno ya fijado no lo mueve. */
-export async function fijarAlumno(adminId: string, alumnoId: string): Promise<Escritura> {
+export async function fijarAlumno(adminId: string, alumnoId: string, nota?: string): Promise<Escritura> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  const notaNormalizada = normalizarNotaFijado(nota ?? "");
+  if (!notaNormalizada.ok) return { error: notaNormalizada.error };
   const actuales = await listarIdsFijados(adminId);
   if (actuales.includes(alumnoId)) return { ok: true };
 
   const { error } = await supabaseAdmin
     .from("admin_alumnos_fijados")
-    .insert({ admin_id: adminId, alumno_id: alumnoId, posicion: actuales.length });
+    .insert({ admin_id: adminId, alumno_id: alumnoId, posicion: actuales.length, nota: notaNormalizada.valor });
   if (error) {
     console.error(`[alumnos-fijados:fijar] ${error.message}`);
     return { error: "No se pudo fijar al alumno." };
   }
+  return { ok: true };
+}
+
+/** Cambia la nota de un alumno ya fijado por el admin; vacío la borra. No fija de rebote. */
+export async function guardarNotaFijado(adminId: string, alumnoId: string, nota: string): Promise<Escritura> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  const normalizada = normalizarNotaFijado(nota);
+  if (!normalizada.ok) return { error: normalizada.error };
+  const { data, error } = await supabaseAdmin
+    .from("admin_alumnos_fijados")
+    .update({ nota: normalizada.valor })
+    .eq("admin_id", adminId)
+    .eq("alumno_id", alumnoId)
+    .select("alumno_id");
+  if (error) {
+    console.error(`[alumnos-fijados:nota] ${error.message}`);
+    return { error: "No se pudo guardar la nota." };
+  }
+  if (data.length === 0) return { error: "El alumno ya no está fijado." };
   return { ok: true };
 }
 
@@ -61,7 +90,8 @@ export async function desfijarAlumno(adminId: string, alumnoId: string): Promise
 /**
  * Guarda el orden nuevo reescribiendo la posición de cada fijado. Sólo toca
  * filas que ya existen: un id que no estaba fijado se ignora en vez de fijarse
- * de rebote.
+ * de rebote. El upsert manda sólo admin_id, alumno_id y posicion: así la nota de
+ * cada fila no se pisa (PostgREST actualiza únicamente las columnas del payload).
  */
 export async function reordenarFijados(adminId: string, idsEnOrden: string[]): Promise<Escritura> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };

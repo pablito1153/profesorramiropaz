@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Reorder, useDragControls, type DragControls } from "framer-motion";
 import { ArrowDown, ArrowUp, GripVertical, Loader2, Pin, PinOff, UserCheck, UserX } from "lucide-react";
 import { fechaCorta, diasDesde } from "@/lib/fecha";
+import { NotaFijado } from "./NotaFijado";
 import { ESTADO_INFO, type Alumno, type ColumnaOrden, type Orden } from "./tipos";
 
 /** A partir de acá el alumno cuenta como "hace rato que no aparece". */
@@ -22,6 +23,7 @@ const CLASE_FILA = `relative grid grid-cols-[minmax(0,1fr)_auto] items-center ga
 type AccionesFila = {
   onCambiarEstado: (id: string, activo: boolean) => Promise<void>;
   onFijar: (id: string, fijado: boolean) => void;
+  onGuardarNota: (id: string, texto: string) => Promise<string | null>;
 };
 
 /**
@@ -35,10 +37,17 @@ function ContenidoFila({
   arrastre,
   onCambiarEstado,
   onFijar,
+  onGuardarNota,
+  nota = null,
+  notaAbierta = false,
 }: AccionesFila & {
   alumno: Alumno;
   ultimaActividad: Record<string, string>;
   fijado: boolean;
+  /** Nota del admin (sólo tiene sentido en los fijados). */
+  nota?: string | null;
+  /** Recién fijado: la nota arranca abierta para escribir el motivo. */
+  notaAbierta?: boolean;
   /** Sólo los fijados se arrastran, y sólo desde la manija: el resto de la fila es el link a la ficha. */
   arrastre?: DragControls;
 }) {
@@ -80,6 +89,14 @@ function ContenidoFila({
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-bold text-ink">{alumno.nombre}</span>
           <span className="truncate text-xs text-muted">{alumno.email}</span>
+          {fijado && (
+            <NotaFijado
+              nombre={alumno.nombre}
+              nota={nota}
+              abrirAlMontar={notaAbierta}
+              onGuardar={(texto) => onGuardarNota(alumno.id, texto)}
+            />
+          )}
         </span>
       </span>
 
@@ -171,9 +188,17 @@ function ContenidoFila({
 function FilaFijada({
   alumno,
   ultimaActividad,
+  nota,
+  notaAbierta,
   onSoltar,
   ...acciones
-}: AccionesFila & { alumno: Alumno; ultimaActividad: Record<string, string>; onSoltar: () => void }) {
+}: AccionesFila & {
+  alumno: Alumno;
+  ultimaActividad: Record<string, string>;
+  nota: string | null;
+  notaAbierta: boolean;
+  onSoltar: () => void;
+}) {
   const arrastre = useDragControls();
   return (
     <Reorder.Item
@@ -185,7 +210,15 @@ function FilaFijada({
       whileDrag={{ scale: 1.01, zIndex: 20, boxShadow: "0 8px 24px rgb(0 0 0 / 0.35)" }}
       className={`${CLASE_FILA} ring-1 ring-blue-light/25`}
     >
-      <ContenidoFila alumno={alumno} ultimaActividad={ultimaActividad} fijado arrastre={arrastre} {...acciones} />
+      <ContenidoFila
+        alumno={alumno}
+        ultimaActividad={ultimaActividad}
+        fijado
+        nota={nota}
+        notaAbierta={notaAbierta}
+        arrastre={arrastre}
+        {...acciones}
+      />
     </Reorder.Item>
   );
 }
@@ -207,6 +240,8 @@ export function TablaAlumnos({
   fijados,
   resto,
   ultimaActividad,
+  notas,
+  notaAbiertaId,
   orden,
   onOrdenar,
   onReordenar,
@@ -215,6 +250,10 @@ export function TablaAlumnos({
   fijados: Alumno[];
   resto: Alumno[];
   ultimaActividad: Record<string, string>;
+  /** Nota del admin por id de alumno fijado. */
+  notas: Record<string, string | null>;
+  /** El fijado que se acaba de fijar, para abrirle la nota. */
+  notaAbiertaId: string | null;
   orden: Orden;
   onOrdenar: (columna: ColumnaOrden) => void;
   /** Los ids de los fijados visibles en su orden nuevo, al soltar. */
@@ -280,6 +319,8 @@ export function TablaAlumnos({
                       key={id}
                       alumno={alumno}
                       ultimaActividad={ultimaActividad}
+                      nota={notas[id] ?? null}
+                      notaAbierta={notaAbiertaId === id}
                       onSoltar={() => {
                         const nuevo = ordenArrastrado.current;
                         ordenArrastrado.current = null;
