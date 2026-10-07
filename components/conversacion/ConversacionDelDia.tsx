@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, MessageCircleHeart, Send, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { enviarMensaje } from "@/lib/conversaciones-datos";
+import { enviarMensaje, subirVideoConversacion } from "@/lib/conversaciones-datos";
+import { ErrorVideo } from "@/lib/comprimir-video";
 import {
   DIAS_DE_VIGENCIA,
   LARGO_MAXIMO_MENSAJE,
@@ -14,6 +15,8 @@ import {
 } from "@/lib/conversaciones";
 import { formatearPeso } from "@/lib/progreso";
 import { momentoRelativo } from "@/lib/fecha";
+import { AdjuntarVideo } from "./AdjuntarVideo";
+import { VideoMensaje } from "./VideoMensaje";
 import { ID_HILO_DEL_DIA, ProveedorMensajesDia, useMensajesDelDia } from "./MensajesDelDia";
 
 /**
@@ -49,6 +52,7 @@ export function ConversacionDelDia(props: {
 
 function HiloDelDia({
   diaId,
+  alumnoId,
   lado,
   nombreAlumno,
   comentarioInicial,
@@ -65,6 +69,10 @@ function HiloDelDia({
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
+  // Video de técnica (solo el alumno, y solo sobre un ejercicio o bloque). Si la subida
+  // salió bien pero el envío falló, la ruta se guarda para no volver a subirlo.
+  const [video, setVideo] = useState<Blob | null>(null);
+  const [rutaSubida, setRutaSubida] = useState<string | null>(null);
   const finRef = useRef<HTMLDivElement>(null);
 
   const cargando = estado?.cargando ?? true;
@@ -79,6 +87,8 @@ function HiloDelDia({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia el borrador al cambiar de día
     setTexto("");
     setErrorEnvio(null);
+    setVideo(null);
+    setRutaSubida(null);
   }, [diaId]);
 
   // El alumno vio el hilo del día (se lee todo junto): los puntitos por ejercicio se apagan.
@@ -106,15 +116,27 @@ function HiloDelDia({
     evento?.preventDefault();
     const supabase = createClient();
     const limpio = texto.trim();
-    if (!supabase || !limpio || enviando) return;
+    const conVideo = lado === "alumno" && Boolean(filtro) && video !== null;
+    if (!supabase || (!limpio && !conVideo) || enviando) return;
     setEnviando(true);
     setErrorEnvio(null);
     try {
-      const nuevo = await enviarMensaje(supabase, diaId, limpio, lado, filtro ?? undefined);
+      let videoPath = rutaSubida;
+      if (conVideo && !videoPath) {
+        videoPath = await subirVideoConversacion(supabase, alumnoId, video);
+        setRutaSubida(videoPath);
+      }
+      const nuevo = await enviarMensaje(supabase, diaId, limpio, lado, {
+        ...(filtro ?? {}),
+        ...(conVideo && videoPath ? { videoPath } : {}),
+      });
       estado?.agregar(nuevo);
       setTexto("");
+      setVideo(null);
+      setRutaSubida(null);
     } catch (error) {
-      setErrorEnvio(mensajeDeError(error instanceof Error ? error.message : ""));
+      if (error instanceof ErrorVideo) setErrorEnvio(error.message);
+      else setErrorEnvio(mensajeDeError(error instanceof Error ? error.message : ""));
     } finally {
       setEnviando(false);
     }
@@ -203,6 +225,16 @@ function HiloDelDia({
                 aria-label="Mensaje"
                 className="hover-field w-full resize-none rounded-lg bg-surface-high px-3 py-2.5 text-sm text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
               />
+              {lado === "alumno" && filtro && (
+                <AdjuntarVideo
+                  video={video}
+                  alCambiar={(v) => {
+                    setVideo(v);
+                    setRutaSubida(null);
+                  }}
+                  deshabilitado={enviando}
+                />
+              )}
               {errorEnvio && (
                 <p role="alert" className="text-xs text-danger">
                   {errorEnvio}
@@ -217,11 +249,11 @@ function HiloDelDia({
                 </span>
                 <button
                   type="submit"
-                  disabled={enviando || texto.trim().length === 0}
+                  disabled={enviando || (texto.trim().length === 0 && !(lado === "alumno" && filtro && video))}
                   className="flex shrink-0 items-center gap-1.5 rounded-full bg-blue px-4 py-2 text-xs font-bold text-ink transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {enviando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                  Enviar
+                  {enviando && video ? "Subiendo…" : "Enviar"}
                 </button>
               </div>
             </form>
@@ -258,6 +290,7 @@ function Burbuja({
       >
         {sobre && <p className="mb-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">{sobre}</p>}
         {mensaje.texto && <p className="whitespace-pre-wrap break-words text-sm leading-snug">{mensaje.texto}</p>}
+        {mensaje.videoPath && <VideoMensaje ruta={mensaje.videoPath} />}
         {mensaje.pesoSugerido !== null && (
           <p className="mt-0.5 text-xs font-bold text-emerald-500">Peso sugerido: {formatearPeso(mensaje.pesoSugerido)}</p>
         )}

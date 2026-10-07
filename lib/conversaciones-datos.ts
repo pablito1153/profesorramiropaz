@@ -10,6 +10,7 @@ import {
   type LadoConversacion,
   type MensajeConversacion,
 } from "./conversaciones";
+import { BUCKET_VIDEOS, ErrorVideo, rutaVideo } from "./comprimir-video";
 import { armarAvisosDelProfe, type AvisoProfe } from "./avisos-profe";
 
 /*
@@ -226,4 +227,36 @@ export function suscribirMensajesDelAlumno(
     terminado = true;
     if (canal) void supabase.removeChannel(canal);
   };
+}
+
+/** Cuánto vale el link de un video: lo justo para que cargue y se mire; no se guarda en ninguna caché. */
+export const SEGUNDOS_LINK_VIDEO = 300;
+
+/**
+ * Sube el video ya comprimido a la carpeta del alumno y devuelve su ruta. Con
+ * la sesión del alumno: la policy de Storage solo deja escribir en su carpeta
+ * (y hasta 5 archivos sin enviar). Nunca pisa un archivo existente.
+ */
+export async function subirVideoConversacion(supabase: SupabaseClient, alumnoId: string, video: Blob): Promise<string> {
+  const ruta = rutaVideo(alumnoId, crypto.randomUUID());
+  const { error } = await supabase.storage
+    .from(BUCKET_VIDEOS)
+    .upload(ruta, video, { contentType: "video/mp4", upsert: false, cacheControl: "3600" });
+  if (error) {
+    const texto = `${error.message} ${(error as { statusCode?: string }).statusCode ?? ""}`.toLowerCase();
+    // La policy rechaza al pasar el tope de subidas sin enviar: se avisa como cuota.
+    if (texto.includes("row-level security") || texto.includes("403") || texto.includes("unauthorized")) {
+      throw new ErrorVideo("cuota");
+    }
+    if (texto.includes("too large") || texto.includes("413") || texto.includes("size")) throw new ErrorVideo("tamano");
+    throw new ErrorVideo("red");
+  }
+  return ruta;
+}
+
+/** Link firmado de corta vida para mirar un video (alumno dueño o su responsable, según la RLS de Storage). */
+export async function urlFirmadaVideo(supabase: SupabaseClient, ruta: string): Promise<string | null> {
+  const { data, error } = await supabase.storage.from(BUCKET_VIDEOS).createSignedUrl(ruta, SEGUNDOS_LINK_VIDEO);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
 }

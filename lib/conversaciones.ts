@@ -192,6 +192,8 @@ export function mensajeDeError(error: string): string {
   if (error.includes("no_es_responsable")) return "Solo el profe responsable del alumno puede escribir en esta conversación.";
   if (error.includes("texto_invalido")) return `El mensaje tiene que tener entre 1 y ${LARGO_MAXIMO_MENSAJE} caracteres.`;
   if (error.includes("ancla_invalida")) return "Ese ejercicio ya no está en este día.";
+  if (error.includes("cuota_videos")) return "Ya tenés 3 videos enviados que el profe todavía puede ver. Se borran solos a los 15 días.";
+  if (error.includes("video_invalido")) return "No pudimos adjuntar ese video. Probá de nuevo con otro.";
   return "No se pudo mandar el mensaje. Probá de nuevo.";
 }
 

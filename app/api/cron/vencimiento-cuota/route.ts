@@ -4,6 +4,7 @@ import { hoyArgentina, fechaISO } from "@/lib/fecha";
 import { DIAS_AVISO_VENCIMIENTO } from "@/lib/rutina-admin";
 import { enviarAvisoVencimiento } from "@/lib/resend";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { limpiarVideosHuerfanos } from "@/lib/limpiar-videos-server";
 
 function fechaEnNDias(n: number): string {
   const d = hoyArgentina();
@@ -23,6 +24,15 @@ export async function GET(request: Request) {
   }
   if (!supabaseAdmin) {
     return NextResponse.json({ enviados: 0 });
+  }
+
+  // Aprovecha este cron diario (Vercel Hobby limita la cantidad de crons) para
+  // liberar los videos de conversaciones vencidas. Si falla no frena los avisos.
+  try {
+    const limpieza = await limpiarVideosHuerfanos();
+    if (limpieza.error) console.error("[cron vencimiento-cuota] limpieza de videos:", limpieza.error);
+  } catch (error) {
+    console.error("[cron vencimiento-cuota] limpieza de videos:", error);
   }
 
   const objetivo = fechaEnNDias(DIAS_AVISO_VENCIMIENTO);

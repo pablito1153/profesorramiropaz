@@ -9,6 +9,7 @@ import { leerDecimal, normalizarDecimal } from "@/lib/numero";
 import { formatearPeso } from "@/lib/progreso";
 import { momentoRelativo } from "@/lib/fecha";
 import { useMensajesDelDia } from "./MensajesDelDia";
+import { VideoMensaje } from "./VideoMensaje";
 
 /**
  * Lado del profe, en `ControlDia`: los mensajes anclados a UN ejercicio (o
@@ -69,7 +70,8 @@ export function RespuestaPorEjercicio({
   return (
     <div className="flex flex-col gap-1.5 rounded-md border border-surface-high bg-surface px-3 py-2">
       {anclados.map((m) => (
-        <p key={m.id} className="text-xs text-body">
+        <div key={m.id}>
+        <p className="text-xs text-body">
           <span className="font-bold text-ink">{m.autor === "profe" ? "Vos" : nombreAlumno}:</span> {m.texto}
           {m.pesoSugerido !== null && (
             <span className="ml-1 font-bold text-emerald-500">· sugerido {formatearPeso(m.pesoSugerido)}</span>
@@ -78,6 +80,8 @@ export function RespuestaPorEjercicio({
             · {momentoRelativo(m.creadoEn)}
           </span>
         </p>
+        {m.videoPath && <VideoMensaje ruta={m.videoPath} />}
+        </div>
       ))}
 
       {abierto ? (
