@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { esSinResponder } from "./sin-responder";
+import { conversacionesPorAlumno, esSinResponder } from "./sin-responder";
 import type { Conversacion } from "./conversaciones";
 import type { Notificacion } from "./notificaciones";
 
-const AHORA = new Date("2026-10-07T12:00:00Z").getTime();
-const DIA = "dia-1";
-
 const conv = (alumno: string | null, profe: string | null): Conversacion => ({
   id: "c",
-  diaId: DIA,
+  alumnoId: "a",
   ultimoMensajeAt: alumno ?? profe ?? "2026-10-06T00:00:00Z",
   ultimoDelAlumnoAt: alumno,
   ultimoDelProfeAt: profe,
@@ -16,9 +13,7 @@ const conv = (alumno: string | null, profe: string | null): Conversacion => ({
   leidaProfeAt: null,
 });
 
-function entreno(
-  extra: { cuerpo?: string | null; fichas?: boolean; creadaEn?: string; leida?: boolean } = {},
-): Notificacion {
+function entreno(extra: { cuerpo?: string | null; fichas?: boolean; creadaEn?: string } = {}): Notificacion {
   return {
     id: "n",
     tipo: "entrenamiento_completado",
@@ -27,7 +22,7 @@ function entreno(
     cuerpo: extra.cuerpo ?? null,
     datos: {
       sesionId: "s",
-      diaId: DIA,
+      diaId: "d",
       numeroSemana: 1,
       numeroDia: 1,
       nombreDia: null,
@@ -35,64 +30,46 @@ function entreno(
       fichas: extra.fichas ? [{ nombre: "Sentadilla", ficha: "muy_pesado" }] : [],
       hayDolor: false,
     },
-    leida: extra.leida ?? false,
+    leida: false,
     creadaEn: extra.creadaEn ?? "2026-10-06T10:00:00Z",
   };
 }
 
-function mensaje(creadaEn = "2026-10-06T10:00:00Z"): Notificacion {
+function mensaje(): Notificacion {
   return {
-    id: "m",
+    id: "n",
     tipo: "mensaje_alumno",
     alumnoId: "a",
     titulo: "t",
     cuerpo: "hola",
-    datos: { conversacionId: "c", diaId: DIA, numeroSemana: 1, numeroDia: 1, nombreDia: null },
-    leida: false,
-    creadaEn,
+    datos: { conversacionId: "c", diaId: null, numeroSemana: null, numeroDia: null, nombreDia: null },
+    leida: true,
+    creadaEn: "2026-10-06T10:00:00Z",
   };
 }
 
-describe("esSinResponder: conversación del alumno", () => {
-  it("el alumno escribió y el profe nunca", () =>
-    expect(esSinResponder(mensaje(), { [DIA]: conv("2026-10-06T10:00:00Z", null) }, AHORA)).toBe(true));
-  it("el profe contestó después", () =>
-    expect(esSinResponder(mensaje(), { [DIA]: conv("2026-10-06T10:00:00Z", "2026-10-06T11:00:00Z") }, AHORA)).toBe(
-      false,
-    ));
-  it("el alumno volvió a escribir después del profe", () =>
-    expect(esSinResponder(mensaje(), { [DIA]: conv("2026-10-06T12:00:00Z", "2026-10-06T11:00:00Z") }, AHORA)).toBe(
-      true,
-    ));
-  it("sin conversación reciente cuenta (recién llegó); vencida, no", () => {
-    expect(esSinResponder(mensaje(), {}, AHORA)).toBe(true);
-    expect(esSinResponder(mensaje("2026-09-01T00:00:00Z"), {}, AHORA)).toBe(false);
+describe("esSinResponder", () => {
+  it("entrenamiento sin comentario ni ficha no se debe", () => {
+    expect(esSinResponder(entreno(), {})).toBe(false);
   });
-  it("conversación sin mensajes del alumno no es deuda", () =>
-    expect(esSinResponder(mensaje(), { [DIA]: conv(null, "2026-10-06T11:00:00Z") }, AHORA)).toBe(false));
-  it("estar leída no la saca", () => {
-    const leida = { ...mensaje(), leida: true };
-    expect(esSinResponder(leida, { [DIA]: conv("2026-10-06T10:00:00Z", null) }, AHORA)).toBe(true);
+
+  it("entrenamiento con comentario: se debe hasta que el profe escribe después", () => {
+    expect(esSinResponder(entreno({ cuerpo: "Me costó" }), {})).toBe(true);
+    expect(esSinResponder(entreno({ cuerpo: "Me costó" }), { a: conv(null, "2026-10-06T09:00:00Z") })).toBe(true);
+    expect(esSinResponder(entreno({ cuerpo: "Me costó" }), { a: conv(null, "2026-10-06T11:00:00Z") })).toBe(false);
+  });
+
+  it("mensaje: se debe si lo último es del alumno, aunque esté leída", () => {
+    expect(esSinResponder(mensaje(), { a: conv("2026-10-06T10:00:00Z", null) })).toBe(true);
+    expect(esSinResponder(mensaje(), { a: conv("2026-10-06T10:00:00Z", "2026-10-06T11:00:00Z") })).toBe(false);
+    expect(esSinResponder(mensaje(), {})).toBe(false);
   });
 });
 
-describe("esSinResponder: entrenamiento completado", () => {
-  it("sin comentario ni ficha, nunca", () => expect(esSinResponder(entreno(), {}, AHORA)).toBe(false));
-  it("con comentario y sin respuesta del profe", () => {
-    expect(esSinResponder(entreno({ cuerpo: "me costó" }), {}, AHORA)).toBe(true);
-    expect(esSinResponder(entreno({ cuerpo: "me costó" }), { [DIA]: conv(null, null) }, AHORA)).toBe(true);
+describe("conversacionesPorAlumno", () => {
+  it("lo respondido acá cuenta como último del profe", () => {
+    const porAlumno = conversacionesPorAlumno([conv("2026-10-06T10:00:00Z", null)], { a: "2026-10-06T12:00:00Z" });
+    expect(porAlumno.a?.ultimoDelProfeAt).toBe("2026-10-06T12:00:00Z");
+    expect(porAlumno.a?.ultimoDelAlumnoAt).toBe("2026-10-06T10:00:00Z");
   });
-  it("con ficha sola también", () => expect(esSinResponder(entreno({ fichas: true }), {}, AHORA)).toBe(true));
-  it("el profe escribió después de la notificación: respondido", () =>
-    expect(esSinResponder(entreno({ cuerpo: "x" }), { [DIA]: conv(null, "2026-10-06T10:30:00Z") }, AHORA)).toBe(
-      false,
-    ));
-  it("un mensaje del profe anterior a la notificación no cuenta", () =>
-    expect(esSinResponder(entreno({ cuerpo: "x" }), { [DIA]: conv(null, "2026-10-06T09:00:00Z") }, AHORA)).toBe(
-      true,
-    ));
-  it("vieja y sin conversación (vencida): no", () =>
-    expect(esSinResponder(entreno({ cuerpo: "x", creadaEn: "2026-09-01T00:00:00Z" }), {}, AHORA)).toBe(false));
-  it("leída sigue sin responder", () =>
-    expect(esSinResponder(entreno({ cuerpo: "x", leida: true }), {}, AHORA)).toBe(true));
 });

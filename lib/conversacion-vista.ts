@@ -1,0 +1,137 @@
+import { fechaISODesdeTimestamp, horaArgentina } from "./fecha";
+import type { Conversacion, LadoConversacion, MensajeConversacion } from "./conversaciones";
+
+/*
+ * Lógica pura de la vista de la conversación (los dos lados): cómo se unen
+ * las páginas, dónde van los separadores y qué rótulos lleva cada mensaje.
+ */
+
+/** Orden cronológico como el de la base: fecha y, a igual fecha, id. */
+export function compararMensajes(a: MensajeConversacion, b: MensajeConversacion): number {
+  const diferencia = Date.parse(a.creadoEn) - Date.parse(b.creadoEn);
+  if (diferencia !== 0) return diferencia;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * Suma mensajes (una página, lo que avisó Realtime o el propio recién mandado)
+ * sin duplicar: el que llega pisa al que estaba con el mismo id (así el del
+ * servidor reemplaza al optimista) y la lista queda en orden.
+ */
+export function unirMensajes(actual: MensajeConversacion[], nuevos: MensajeConversacion[]): MensajeConversacion[] {
+  const porId = new Map(actual.map((m) => [m.id, m]));
+  for (const m of nuevos) porId.set(m.id, m);
+  return [...porId.values()].sort(compararMensajes);
+}
+
+export function quitarMensaje(lista: MensajeConversacion[], id: string): MensajeConversacion[] {
+  return lista.filter((m) => m.id !== id);
+}
+
+const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** "Hoy", "Ayer", "lun 5 de oct." (y "de 2025" si es de otro año). Fechas "YYYY-MM-DD" de Argentina. */
+export function etiquetaFecha(fecha: string, hoy: string): string {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  const [anioHoy, mesHoy, diaHoy] = hoy.split("-").map(Number);
+  const dias = Math.round((Date.UTC(anioHoy, mesHoy - 1, diaHoy) - Date.UTC(anio, mes - 1, dia)) / 86_400_000);
+  if (dias === 0) return "Hoy";
+  if (dias === 1) return "Ayer";
+  const base = `${DIAS[new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay()]} ${dia} de ${MESES[mes - 1]}.`;
+  return anio === anioHoy ? base : `${base} de ${anio}`;
+}
+
+export type ItemChat =
+  | { tipo: "fecha"; clave: string; etiqueta: string }
+  | { tipo: "sin-leer"; clave: "sin-leer" }
+  | { tipo: "mensaje"; clave: string; mensaje: MensajeConversacion };
+
+/** La lista que se dibuja: un separador cada vez que cambia el día y "Mensajes sin leer" antes del primero nuevo. */
+export function armarItems(
+  mensajes: MensajeConversacion[],
+  opciones: { hoy: string; primerSinLeerId?: string | null },
+): ItemChat[] {
+  const items: ItemChat[] = [];
+  let fechaAnterior: string | null = null;
+  for (const mensaje of mensajes) {
+    const fecha = fechaISODesdeTimestamp(mensaje.creadoEn);
+    if (fecha !== fechaAnterior) {
+      items.push({ tipo: "fecha", clave: `fecha-${fecha}`, etiqueta: etiquetaFecha(fecha, opciones.hoy) });
+      fechaAnterior = fecha;
+    }
+    if (opciones.primerSinLeerId && mensaje.id === opciones.primerSinLeerId) {
+      items.push({ tipo: "sin-leer", clave: "sin-leer" });
+    }
+    items.push({ tipo: "mensaje", clave: mensaje.id, mensaje });
+  }
+  return items;
+}
+
+/** El primer mensaje del otro lado posterior a la última lectura de `lado` (lo importado no cuenta). */
+export function primerSinLeer(
+  mensajes: MensajeConversacion[],
+  lado: LadoConversacion,
+  leidaAt: string | null,
+): string | null {
+  const desde = leidaAt ? Date.parse(leidaAt) : -Infinity;
+  for (const m of mensajes) {
+    if (m.autor !== lado && !m.importado && !m.estadoEnvio && Date.parse(m.creadoEn) > desde) return m.id;
+  }
+  return null;
+}
+
+/**
+ * El rótulo chico de arriba de la burbuja: "Press de banca · Sem 2 · Día 1",
+ * "Entrenamiento del día · Sem 2 · Día 1", "Sobre Press de banca" (o "Sobre
+ * Sem 2 · Día 1") para un mensaje directo con contexto, o null si no tiene.
+ */
+export function etiquetaOrigen(m: MensajeConversacion): string | null {
+  if (m.origen === "mensaje") {
+    if (m.nombreAncla) return `Sobre ${m.nombreAncla}`;
+    return m.dia ? `Sobre Sem ${m.dia.numeroSemana} · Día ${m.dia.numeroDia}` : null;
+  }
+  const que =
+    m.origen === "comentario_general"
+      ? "Entrenamiento del día"
+      : (m.nombreAncla ?? (m.origen === "comentario_bloque" ? "Bloque" : "Ejercicio"));
+  return m.dia ? `${que} · Sem ${m.dia.numeroSemana} · Día ${m.dia.numeroDia}` : que;
+}
+
+/**
+ * La hora del pie. Los comentarios se registran al terminar el entrenamiento;
+ * los importados (anteriores a la conversación única) no tienen una hora de
+ * escritura confiable, así que no se muestra ninguna.
+ */
+export function horaDelMensaje(m: MensajeConversacion): string {
+  if (m.origen === "mensaje") return horaArgentina(m.creadoEn);
+  if (m.importado) return "Al terminar el entrenamiento";
+  return `Al terminar · ${horaArgentina(m.creadoEn)}`;
+}
+
+/** ¿El otro lado ya vio este mensaje propio? */
+export function estaVisto(
+  m: MensajeConversacion,
+  conversacion: Conversacion | null,
+  lado: LadoConversacion,
+): boolean {
+  if (!conversacion || m.autor !== lado || m.estadoEnvio) return false;
+  const leida = lado === "alumno" ? conversacion.leidaProfeAt : conversacion.leidaAlumnoAt;
+  return leida !== null && Date.parse(leida) >= Date.parse(m.creadoEn);
+}
+
+/** Una línea, sin espacios de más, cortada con "…". */
+export function extracto(texto: string | null, largo = 120): string {
+  const limpio = (texto ?? "").replace(/\s+/g, " ").trim();
+  return limpio.length > largo ? `${limpio.slice(0, largo - 1).trimEnd()}…` : limpio;
+}
+
+/** Lo que muestra la bandeja (y una cita) de un mensaje. */
+export function resumenUltimo(m: MensajeConversacion | null): string {
+  if (!m) return "";
+  if (m.archivado) return "Comentario de un entrenamiento reabierto";
+  if (m.texto) return extracto(m.texto);
+  if (m.videoPath || m.videoVencido) return "Video";
+  if (m.pesoSugerido !== null) return `Peso sugerido: ${String(m.pesoSugerido).replace(".", ",")} kg`;
+  return "Comentario no disponible";
+}

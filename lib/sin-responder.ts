@@ -1,44 +1,58 @@
-import { DIAS_DE_VIGENCIA, type Conversacion } from "./conversaciones";
+import type { Conversacion } from "./conversaciones";
 import type { Notificacion } from "./notificaciones";
 
 /**
- * "Sin responder" del profe (filtro de /admin/comentarios):
- * - `mensaje_alumno`: la conversación del día tiene un mensaje del alumno
- *   posterior al último del profe (o el profe nunca escribió).
- * - `entrenamiento_completado` con comentario o ficha: el día no tiene ningún
- *   mensaje del profe posterior a la notificación.
- *
- * Si no hay conversación a la vista (nunca existió o venció: la RLS no deja
- * ver las de más de 15 días), no hay ningún mensaje del profe; pero una
- * notificación de más de 15 días ya no se puede contestar en ese hilo, así que
- * esa no cuenta (si no, quedaría para siempre en la lista).
+ * "Sin responder" del profe (filtro de /admin/comentarios), sobre la
+ * conversación única del alumno:
+ * - `mensaje_alumno`: el último del alumno es posterior al último del profe
+ *   (o el profe nunca escribió).
+ * - `entrenamiento_completado` con comentario o ficha: no hay ningún mensaje
+ *   del profe posterior a la notificación.
  *
  * Que la notificación esté leída NO la saca de "sin responder": "Ya lo vi"
  * limpia la campana, no la deuda con el alumno.
  */
 export function esSinResponder(
   notificacion: Notificacion,
-  conversaciones: Record<string, Conversacion | undefined>,
-  ahora: number = Date.now(),
+  porAlumno: Record<string, Conversacion | undefined>,
 ): boolean {
-  const conversacion = conversaciones[notificacion.datos.diaId];
+  const conversacion = notificacion.alumnoId ? porAlumno[notificacion.alumnoId] : undefined;
   const creada = new Date(notificacion.creadaEn).getTime();
+  const delProfe = conversacion?.ultimoDelProfeAt ?? null;
 
   if (notificacion.tipo === "entrenamiento_completado") {
     const conAlgoQueContestar = Boolean(notificacion.cuerpo) || notificacion.datos.fichas.length > 0;
     if (!conAlgoQueContestar) return false;
-    if (!conversacion) return !vencida(creada, ahora);
-    const delProfe = conversacion.ultimoDelProfeAt;
     return !delProfe || new Date(delProfe).getTime() <= creada;
   }
 
-  if (!conversacion) return !vencida(creada, ahora);
-  const delAlumno = conversacion.ultimoDelAlumnoAt;
+  const delAlumno = conversacion?.ultimoDelAlumnoAt ?? null;
   if (!delAlumno) return false;
-  const delProfe = conversacion.ultimoDelProfeAt;
   return !delProfe || new Date(delAlumno).getTime() > new Date(delProfe).getTime();
 }
 
-function vencida(creada: number, ahora: number): boolean {
-  return ahora - creada > DIAS_DE_VIGENCIA * 24 * 60 * 60 * 1000;
+/**
+ * Las conversaciones por alumno. `respondidosAca` son los alumnos a los que el
+ * profe contestó en esta pantalla (alumno -> ISO): se refleja como su último
+ * mensaje sin esperar a recargar.
+ */
+export function conversacionesPorAlumno(
+  conversaciones: Conversacion[],
+  respondidosAca: Record<string, string> = {},
+): Record<string, Conversacion | undefined> {
+  const porAlumno: Record<string, Conversacion | undefined> = {};
+  for (const c of conversaciones) porAlumno[c.alumnoId] = c;
+  for (const [alumnoId, cuando] of Object.entries(respondidosAca)) {
+    const base = porAlumno[alumnoId];
+    porAlumno[alumnoId] = {
+      id: base?.id ?? alumnoId,
+      alumnoId,
+      ultimoMensajeAt: cuando,
+      ultimoDelAlumnoAt: base?.ultimoDelAlumnoAt ?? null,
+      ultimoDelProfeAt: cuando,
+      leidaAlumnoAt: base?.leidaAlumnoAt ?? null,
+      leidaProfeAt: base?.leidaProfeAt ?? null,
+    };
+  }
+  return porAlumno;
 }

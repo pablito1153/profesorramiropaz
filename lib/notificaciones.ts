@@ -36,12 +36,12 @@ export type DatosEntrenamientoCompletado = {
   hayDolor: boolean;
 };
 
-/** Un mensaje del alumno en la "Conversación con el profe" de un día (lib/conversaciones.ts). */
+/** Un mensaje del alumno en su "Conversación con el profe" (lib/conversaciones.ts). El día solo si lo mandó desde un ejercicio. */
 export type DatosMensajeAlumno = {
   conversacionId: string;
-  diaId: string;
-  numeroSemana: number;
-  numeroDia: number;
+  diaId: string | null;
+  numeroSemana: number | null;
+  numeroDia: number | null;
   nombreDia: string | null;
 };
 
@@ -108,18 +108,18 @@ export const REGISTRO_NOTIFICACIONES: { [T in TipoNotificacion]: DefinicionTipo<
         .filter(Boolean)
         .join(" · "),
   },
-  // La crea enviar_mensaje_conversacion (en la base): una pendiente por
-  // conversación, que se actualiza con el último mensaje mientras no se lea.
+  // La crea conversacion_enviar (en la base): una pendiente por alumno, que se
+  // actualiza con el último mensaje mientras no se lea.
   mensaje_alumno: {
     leerDatos: leerDatosMensaje,
-    href: (alumnoId, datos) =>
-      alumnoId
-        ? `/admin/entrenamientos/alumnos/${alumnoId}?dia=${encodeURIComponent(datos.diaId)}`
-        : "/admin/entrenamientos/alumnos",
+    href: (alumnoId) =>
+      alumnoId ? `/admin/conversaciones?alumno=${encodeURIComponent(alumnoId)}` : "/admin/conversaciones",
     detalle: (datos) =>
-      [`Semana ${datos.numeroSemana}`, `Día ${datos.numeroDia}`, datos.nombreDia?.trim() || null]
-        .filter(Boolean)
-        .join(" · "),
+      datos.numeroSemana !== null && datos.numeroDia !== null
+        ? [`Semana ${datos.numeroSemana}`, `Día ${datos.numeroDia}`, datos.nombreDia?.trim() || null]
+            .filter(Boolean)
+            .join(" · ")
+        : null,
   },
 };
 
@@ -139,13 +139,12 @@ function esTipoNotificacion(tipo: string): tipo is TipoNotificacion {
 function leerDatosMensaje(datos: unknown): DatosMensajeAlumno | null {
   if (typeof datos !== "object" || datos === null) return null;
   const d = datos as Record<string, unknown>;
-  if (typeof d.conversacionId !== "string" || typeof d.diaId !== "string") return null;
-  if (typeof d.numeroSemana !== "number" || typeof d.numeroDia !== "number") return null;
+  if (typeof d.conversacionId !== "string") return null;
   return {
     conversacionId: d.conversacionId,
-    diaId: d.diaId,
-    numeroSemana: d.numeroSemana,
-    numeroDia: d.numeroDia,
+    diaId: typeof d.diaId === "string" ? d.diaId : null,
+    numeroSemana: typeof d.numeroSemana === "number" ? d.numeroSemana : null,
+    numeroDia: typeof d.numeroDia === "number" ? d.numeroDia : null,
     nombreDia: typeof d.nombreDia === "string" ? d.nombreDia : null,
   };
 }

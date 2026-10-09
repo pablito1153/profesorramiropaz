@@ -95,6 +95,11 @@ function fechaYHoraArgentina(instante: Date): { fecha: string; hora: string } {
   };
 }
 
+/** "HH:MM" de un instante en Argentina (la hora de un mensaje). */
+export function horaArgentina(iso: string): string {
+  return fechaYHoraArgentina(new Date(iso)).hora;
+}
+
 const DIAS_ABREVIADOS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 
 /**

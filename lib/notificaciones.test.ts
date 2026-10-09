@@ -237,11 +237,21 @@ describe("mensaje_alumno", () => {
     datos: { conversacionId: "c1", diaId: DATOS.diaId, numeroSemana: 2, numeroDia: 1, nombreDia: null },
   });
 
-  it("se lee, lleva al día y muestra semana y día", () => {
+  it("se lee, lleva a la conversación del alumno y muestra semana y día", () => {
     const n = mapearFilaNotificacion(fila_)!;
     expect(n.tipo).toBe("mensaje_alumno");
-    expect(hrefNotificacion(n)).toBe(`/admin/entrenamientos/alumnos/44444444-4444-4444-8444-444444444444?dia=${DATOS.diaId}`);
+    expect(hrefNotificacion(n)).toBe("/admin/conversaciones?alumno=44444444-4444-4444-8444-444444444444");
     expect(detalleNotificacion(n)).toBe("Semana 2 · Día 1");
+  });
+
+  it("un mensaje directo (sin día) se lee y no muestra detalle", () => {
+    const n = mapearFilaNotificacion({
+      ...fila_,
+      datos: { conversacionId: "c1", diaId: null, numeroSemana: null, numeroDia: null, nombreDia: null },
+    })!;
+    expect(n).not.toBeNull();
+    expect(detalleNotificacion(n)).toBeNull();
+    expect(hrefNotificacion(n)).toBe("/admin/conversaciones?alumno=44444444-4444-4444-8444-444444444444");
   });
 
   it("sin la conversación no se puede mostrar", () => {
