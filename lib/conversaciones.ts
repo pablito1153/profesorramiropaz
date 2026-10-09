@@ -342,3 +342,11 @@ const CODIGOS_DE_REGLA = [
 export function esErrorDeRegla(error: string): boolean {
   return CODIGOS_DE_REGLA.some((codigo) => error.includes(codigo));
 }
+
+/** El prefijo de los avisos de sincronización de comentarios (triggers en Postgres y la app). */
+export const PREFIJO_ERROR_SINCRONIZACION = "conversacion_sync_error";
+
+/** Una línea de log de la sincronización, con el mismo prefijo que los avisos de la base. */
+export function lineaDeLogSincronizacion(que: string, detalle: string): string {
+  return `${PREFIJO_ERROR_SINCRONIZACION} ${que}: ${detalle}`;
+}

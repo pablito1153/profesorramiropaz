@@ -100,9 +100,9 @@ async function medir(db, despues) {
       (select count(*)::int from public.sesiones where btrim(coalesce(comentario, '')) <> '')
         + (select count(*)::int from public.sesion_ejercicios where btrim(coalesce(comentario, '')) <> '')
         + (select count(*)::int from public.sesion_bloques where btrim(coalesce(comentario, '')) <> '') as comentarios,
-      (select count(distinct alumno_id)::int from public.conversaciones
+      (select coalesce(string_agg(distinct alumno_id::text, ',' order by alumno_id::text), '') from public.conversaciones
         where ultimo_del_profe_at > coalesce(leida_alumno_at, '-infinity')) as alumnos_sin_leer_lado_alumno,
-      (select count(distinct alumno_id)::int from public.conversaciones
+      (select coalesce(string_agg(distinct alumno_id::text, ',' order by alumno_id::text), '') from public.conversaciones
         where ultimo_del_alumno_at > coalesce(leida_profe_at, '-infinity')) as alumnos_sin_leer_lado_profe,
       (select count(*)::int from public.notificaciones where tipo = 'mensaje_alumno' and leida_at is null) as notificaciones_pendientes`,
   );
@@ -117,9 +117,16 @@ async function main() {
   await db.exec(leer("supabase/tests/esquema-produccion.sql"));
   const hayDatos = conDatos && (await cargarDatos(db));
   if (!hayDatos) console.log("Sin datos de producción: solo esquema.");
+  // Escenario armado a mano para la parte de datos (se verifica con valores exactos).
+  await db.exec(leer("supabase/tests/escenario-migracion.sql"));
 
   const antes = await medir(db, false);
-  console.log("Antes:", antes);
+  const cuantos = (lista) => (lista ? lista.split(",").length : 0);
+  console.log("Antes:", {
+    ...antes,
+    alumnos_sin_leer_lado_alumno: cuantos(antes.alumnos_sin_leer_lado_alumno),
+    alumnos_sin_leer_lado_profe: cuantos(antes.alumnos_sin_leer_lado_profe),
+  });
 
   // La migración corre en una transacción, como en Supabase.
   const migracion = leer(MIGRACION);
@@ -135,7 +142,12 @@ async function main() {
       (select count(*)::int from public.conversacion_mensajes where origen <> 'mensaje') as renglones_de_comentarios,
       (select count(*)::int from cron.job where jobname = 'limpiar-conversaciones-vencidas') as cron_viejo`,
   );
-  console.log("Después:", { ...despues, ...resumen });
+  console.log("Después:", {
+    ...despues,
+    alumnos_sin_leer_lado_alumno: cuantos(despues.alumnos_sin_leer_lado_alumno),
+    alumnos_sin_leer_lado_profe: cuantos(despues.alumnos_sin_leer_lado_profe),
+    ...resumen,
+  });
 
   console.log("\nMigración");
   revisar(despues.mensajes === antes.mensajes, `no se perdió ni duplicó ningún mensaje (${antes.mensajes})`);
@@ -143,12 +155,18 @@ async function main() {
   revisar(resumen.renglones_de_comentarios === antes.comentarios, `cada comentario tiene su renglón (${antes.comentarios})`);
   revisar(
     despues.alumnos_sin_leer_lado_alumno === antes.alumnos_sin_leer_lado_alumno,
-    `mismos alumnos con algo del profe sin leer (${antes.alumnos_sin_leer_lado_alumno})`,
+    `los mismos alumnos con algo del profe sin leer (${cuantos(antes.alumnos_sin_leer_lado_alumno)})`,
   );
   revisar(
     despues.alumnos_sin_leer_lado_profe === antes.alumnos_sin_leer_lado_profe,
-    `mismos alumnos con algo sin leer para el profe (${antes.alumnos_sin_leer_lado_profe}): lo importado nace leído`,
+    `los mismos alumnos con algo sin leer para el profe (${cuantos(antes.alumnos_sin_leer_lado_profe)}): lo importado nace leído`,
   );
+  try {
+    const escenario = await db.exec(leer("supabase/tests/escenario-migracion-verificar.sql"));
+    revisar(escenario.at(-1)?.rows[0]?.escenario === "ESCENARIO OK", "escenario armado: unión, lectura, copias y notificaciones exactas");
+  } catch (error) {
+    revisar(false, `escenario armado: ${error.message}`);
+  }
   revisar(resumen.cron_viejo === 0, "se desprogramó la limpieza de vencidas");
 
   await db.exec(`begin;\n${migracion}\ncommit;`);

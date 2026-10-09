@@ -443,6 +443,11 @@ begin
   end if;
   v_alumno := public.conversacion_verificar(p_alumno_id, p_como);
 
+  -- Un envío a la vez por conversación (los dos lados). Va ANTES de buscar el
+  -- id: un reintento que llega mientras el original todavía corre espera acá y
+  -- después lo encuentra, en vez de chocar con el ritmo o con la clave.
+  perform pg_advisory_xact_lock(hashtextextended('conversacion-alumno:' || v_alumno.id::text, 0));
+
   -- Reintento del mismo envío (el id lo genera el cliente): se devuelve el que ya está.
   select * into v_previo from public.conversacion_mensajes where id = p_id;
   if found then
@@ -518,9 +523,8 @@ begin
   end if;
 
   -- Ritmo (1 cada 15 s) y cuota de videos (3 vigentes), solo del alumno y solo
-  -- mensajes directos. El lock hace que dos envíos simultáneos se turnen.
+  -- mensajes directos (el lock de arriba hace que dos envíos se turnen).
   if p_como = 'alumno' then
-    perform pg_advisory_xact_lock(hashtextextended('conversacion-alumno:' || v_alumno.id::text, 0));
     if exists (
       select 1 from public.conversacion_mensajes
       where alumno_id = v_alumno.id and autor = 'alumno' and origen = 'mensaje'
@@ -540,15 +544,26 @@ begin
   on conflict (alumno_id) do nothing;
   select id into v_conversacion from public.conversaciones where alumno_id = v_alumno.id;
 
-  insert into public.conversacion_mensajes (
-    id, conversacion_id, alumno_id, dia_id, autor, autor_admin_id, origen, texto,
-    rutina_ejercicio_id, rutina_bloque_id, peso_sugerido, video_path, responde_a_id
-  )
-  values (
-    p_id, v_conversacion, v_alumno.id, p_dia_id, p_como, case when p_como = 'profe' then v_uid end, 'mensaje', v_texto,
-    p_rutina_ejercicio_id, p_rutina_bloque_id, p_peso_sugerido, p_video_path, p_responde_a_id
-  )
-  returning * into v_mensaje;
+  begin
+    insert into public.conversacion_mensajes (
+      id, conversacion_id, alumno_id, dia_id, autor, autor_admin_id, origen, texto,
+      rutina_ejercicio_id, rutina_bloque_id, peso_sugerido, video_path, responde_a_id
+    )
+    values (
+      p_id, v_conversacion, v_alumno.id, p_dia_id, p_como, case when p_como = 'profe' then v_uid end, 'mensaje', v_texto,
+      p_rutina_ejercicio_id, p_rutina_bloque_id, p_peso_sugerido, p_video_path, p_responde_a_id
+    )
+    returning * into v_mensaje;
+  exception when unique_violation then
+    -- Red de seguridad por si el id igual chocó: si es el mismo envío, se
+    -- devuelve el que ya está; si es de otro, es un id inválido.
+    select * into v_previo from public.conversacion_mensajes where id = p_id;
+    if found and v_previo.alumno_id = v_alumno.id and v_previo.autor = p_como and v_previo.origen = 'mensaje' then
+      return query select * from public.conversacion_vista(array[p_id]);
+      return;
+    end if;
+    raise exception 'id_invalido' using errcode = '22023';
+  end;
 
   -- Quien escribe queda con lo suyo leído.
   update public.conversaciones

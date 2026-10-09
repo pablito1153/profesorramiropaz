@@ -142,6 +142,12 @@ begin
   where admin_id = '0a000000-0000-4000-8000-00000000000a' and alumno_id = '0c000000-0000-4000-8000-00000000000c'
     and tipo = 'mensaje_alumno' and leida_at is null;
   if n <> 1 then raise exception 'FALLO 3b: notificaciones pendientes %', n; end if;
+  -- El reintento del profe con el mismo id tampoco duplica ni falla.
+  select * into v from public.conversacion_enviar(
+    '8a000000-0000-4000-8000-000000000003', '0c000000-0000-4000-8000-00000000000c', 'profe',
+    'Sí, lo pasamos al sábado', p_responde_a_id => '8a000000-0000-4000-8000-000000000001');
+  select count(*) into n from public.conversacion_mensajes where id = '8a000000-0000-4000-8000-000000000003';
+  if n <> 1 or v.id <> '8a000000-0000-4000-8000-000000000003' then raise exception 'FALLO 3c: reintento del profe'; end if;
 end $$;
 
 -- 4. Permisos de escritura ---------------------------------------------------

@@ -21,7 +21,7 @@ import {
   type LadoConversacion,
   type MensajeConversacion,
 } from "@/lib/conversaciones";
-import { quitarMensaje, unirMensajes } from "@/lib/conversacion-vista";
+import { quitarMensaje, unirMensajes, unirPagina, unirSueltos, yaConfirmado } from "@/lib/conversacion-vista";
 import { ErrorVideo } from "@/lib/comprimir-video";
 
 export type ManejadoresConversacion = {
@@ -81,6 +81,13 @@ export function useConversacion({
   useEffect(() => {
     alLeerRef.current = alLeer;
   }, [alLeer]);
+  // Lo último que se pintó, para decidir fuera de los setState (reintentos, huecos).
+  const mensajesRef = useRef<MensajeConversacion[]>([]);
+  const hayAnterioresRef = useRef(false);
+  useEffect(() => {
+    mensajesRef.current = mensajes;
+    hayAnterioresRef.current = hayAnteriores;
+  }, [mensajes, hayAnteriores]);
 
   const leer = useCallback(
     (c: Conversacion | null) => {
@@ -93,7 +100,12 @@ export function useConversacion({
     [alumnoId, lado],
   );
 
-  /** Cabecera y última página, unidas a lo que ya hay (no pisa páginas anteriores ni optimistas). */
+  /**
+   * Cabecera y última página, unidas a lo que ya hay. Si entre lo cargado y la
+   * página nueva quedó un hueco (volver después de muchos mensajes), se
+   * reemplaza y lo del medio se carga al subir: nunca una lista que parece
+   * completa y no lo está.
+   */
   const ponerseAlDia = useCallback(async () => {
     const supabase = createClient();
     if (!supabase) return null;
@@ -102,7 +114,8 @@ export function useConversacion({
       listarMensajes(supabase, { alumnoId, como: lado }),
     ]);
     setConversacion(c);
-    setMensajes((actual) => unirMensajes(actual, ultimos));
+    if (unirPagina(mensajesRef.current, ultimos, MENSAJES_POR_PAGINA).recortada) setHayAnteriores(true);
+    setMensajes((actual) => unirPagina(actual, ultimos, MENSAJES_POR_PAGINA).lista);
     return { c, ultimos };
   }, [alumnoId, lado]);
 
@@ -140,7 +153,7 @@ export function useConversacion({
       porPedir = new Set();
       if (!supabase || ids.length === 0) return;
       listarMensajes(supabase, { alumnoId, como: lado, ids })
-        .then((nuevos) => vigente && setMensajes((actual) => unirMensajes(actual, nuevos)))
+        .then((nuevos) => vigente && setMensajes((actual) => unirSueltos(actual, nuevos, hayAnterioresRef.current)))
         .catch(() => {});
     }
     function alDia() {
@@ -232,17 +245,25 @@ export function useConversacion({
         setMensajes((actual) => unirMensajes(actual, [real]));
         return { error: null, quitado: false };
       } catch (error) {
+        // Si Realtime ya trajo el mensaje confirmado (el envío llegó y falló la
+        // respuesta, o un reintento chocó con el original), no hay nada que hacer.
+        if (yaConfirmado(mensajesRef.current, id)) {
+          pendientes.current.delete(id);
+          return { error: null, quitado: false };
+        }
+        const marcarError = (actual: MensajeConversacion[]) =>
+          actual.map((m) => (m.id === id && m.estadoEnvio ? { ...m, estadoEnvio: "error" as const } : m));
         if (error instanceof ErrorVideo) {
-          setMensajes((actual) => actual.map((m) => (m.id === id ? { ...m, estadoEnvio: "error" } : m)));
+          setMensajes(marcarError);
           return { error: error.message, quitado: false };
         }
         const codigo = error instanceof Error ? error.message : "";
         if (esErrorDeRegla(codigo)) {
           pendientes.current.delete(id);
-          setMensajes((actual) => quitarMensaje(actual, id));
+          setMensajes((actual) => (yaConfirmado(actual, id) ? actual : quitarMensaje(actual, id)));
           return { error: mensajeDeError(codigo), quitado: true };
         }
-        setMensajes((actual) => actual.map((m) => (m.id === id ? { ...m, estadoEnvio: "error" } : m)));
+        setMensajes(marcarError);
         return { error: mensajeDeError(codigo), quitado: false };
       }
     },

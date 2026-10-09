@@ -2,7 +2,7 @@ import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import { consultarConversacion } from "./conversaciones-datos";
-import type { Conversacion } from "./conversaciones";
+import { lineaDeLogSincronizacion, type Conversacion } from "./conversaciones";
 
 /**
  * Pone la conversación de acuerdo con los comentarios de los entrenamientos
@@ -22,7 +22,9 @@ export async function reconciliarComentarios(): Promise<{ creados: number; retir
     const r = (data ?? {}) as { creados?: unknown; retirados?: unknown };
     return { creados: Number(r.creados ?? 0), retirados: Number(r.retirados ?? 0) };
   } catch (error) {
-    console.error("[conversaciones] reconciliacion:", error instanceof Error ? error.message : error);
+    console.error(
+      `[conversaciones] ${lineaDeLogSincronizacion("reconciliacion fallida", error instanceof Error ? error.message : String(error))}`,
+    );
     return null;
   }
 }

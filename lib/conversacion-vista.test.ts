@@ -9,6 +9,9 @@ import {
   primerSinLeer,
   resumenUltimo,
   unirMensajes,
+  unirPagina,
+  unirSueltos,
+  yaConfirmado,
 } from "./conversacion-vista";
 import { mapearConversacion, mapearMensaje, type MensajeConversacion } from "./conversaciones";
 import { filaVista } from "./conversaciones.fixtures";
@@ -133,5 +136,52 @@ describe("extracto y resumenUltimo", () => {
     expect(resumenUltimo(m({ archivado: true, texto: "viejo" }))).toBe("Comentario de un entrenamiento reabierto");
     expect(resumenUltimo(m({ texto: null, videoPath: "a/b.mp4" }))).toBe("Video");
     expect(resumenUltimo(m({ texto: null, origen: "comentario_general" }))).toBe("Comentario no disponible");
+  });
+});
+
+describe("unirPagina (ponerse al día sin dejar huecos)", () => {
+  const viejo = (id: string, hora: string) => m({ id, creadoEn: `2026-10-05T${hora}:00Z` });
+
+  it("si la última página comparte mensajes con lo cargado, se unen", () => {
+    const actual = [viejo("1", "10:00"), viejo("2", "11:00")];
+    const r = unirPagina(actual, [viejo("2", "11:00"), viejo("3", "12:00")], 2);
+    expect(r.lista.map((x) => x.id)).toEqual(["1", "2", "3"]);
+    expect(r.recortada).toBe(false);
+  });
+
+  it("si vino llena y no comparte nada, reemplaza (quedan los pendientes) y avisa que hay anteriores", () => {
+    const pendiente = m({ id: "p", estadoEnvio: "error", creadoEn: "2026-10-05T09:00:00Z" });
+    const actual = [viejo("1", "10:00"), pendiente];
+    const r = unirPagina(actual, [viejo("8", "18:00"), viejo("9", "19:00")], 2);
+    expect(r.lista.map((x) => x.id)).toEqual(["p", "8", "9"]);
+    expect(r.recortada).toBe(true);
+  });
+
+  it("una página corta (no hay más mensajes) siempre se une", () => {
+    const r = unirPagina([viejo("1", "10:00")], [viejo("9", "19:00")], 2);
+    expect(r.lista.map((x) => x.id)).toEqual(["1", "9"]);
+    expect(r.recortada).toBe(false);
+  });
+});
+
+describe("unirSueltos (lo que avisa Realtime)", () => {
+  const cargados = [m({ id: "5", creadoEn: "2026-10-05T10:00:00Z" }), m({ id: "6", creadoEn: "2026-10-05T11:00:00Z" })];
+  const anteriorAlRango = m({ id: "1", creadoEn: "2026-10-01T10:00:00Z" });
+  const nuevo = m({ id: "7", creadoEn: "2026-10-05T12:00:00Z" });
+
+  it("si quedan páginas anteriores, no mete un mensaje viejo en el medio (se carga al subir)", () => {
+    expect(unirSueltos(cargados, [anteriorAlRango, nuevo], true).map((x) => x.id)).toEqual(["5", "6", "7"]);
+  });
+
+  it("con todo el historial cargado, lo viejo entra en su lugar", () => {
+    expect(unirSueltos(cargados, [anteriorAlRango], false).map((x) => x.id)).toEqual(["1", "5", "6"]);
+  });
+});
+
+describe("yaConfirmado", () => {
+  it("el mensaje ya llegó del servidor (sin estado de envío)", () => {
+    expect(yaConfirmado([m({ id: "x" })], "x")).toBe(true);
+    expect(yaConfirmado([m({ id: "x", estadoEnvio: "enviando" })], "x")).toBe(false);
+    expect(yaConfirmado([], "x")).toBe(false);
   });
 });

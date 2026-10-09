@@ -28,6 +28,47 @@ export function quitarMensaje(lista: MensajeConversacion[], id: string): Mensaje
   return lista.filter((m) => m.id !== id);
 }
 
+/**
+ * Une la última página (al volver a la pestaña o reconectarse) sin dejar un
+ * hueco silencioso: si vino llena y no comparte ningún mensaje con lo cargado,
+ * entre las dos hay mensajes que no se vieron. En ese caso se reemplaza lo
+ * cargado por la página (conservando los envíos pendientes) y `recortada`
+ * avisa que hay anteriores para cargar al subir.
+ */
+export function unirPagina(
+  actual: MensajeConversacion[],
+  pagina: MensajeConversacion[],
+  tamanoPagina: number,
+): { lista: MensajeConversacion[]; recortada: boolean } {
+  const cargados = new Set(actual.filter((m) => !m.estadoEnvio).map((m) => m.id));
+  const hayHueco = cargados.size > 0 && pagina.length >= tamanoPagina && !pagina.some((m) => cargados.has(m.id));
+  if (!hayHueco) return { lista: unirMensajes(actual, pagina), recortada: false };
+  return { lista: unirMensajes(actual.filter((m) => m.estadoEnvio), pagina), recortada: true };
+}
+
+/**
+ * Suma lo que avisó Realtime. Si todavía hay páginas anteriores sin cargar, un
+ * mensaje más viejo que lo cargado (un comentario que creó la reconciliación
+ * con su fecha real) no se mete en el medio: aparece en su lugar al subir.
+ */
+export function unirSueltos(
+  actual: MensajeConversacion[],
+  nuevos: MensajeConversacion[],
+  hayAnteriores: boolean,
+): MensajeConversacion[] {
+  const primero = actual.find((m) => !m.estadoEnvio);
+  if (!hayAnteriores || !primero) return unirMensajes(actual, nuevos);
+  return unirMensajes(
+    actual,
+    nuevos.filter((m) => compararMensajes(m, primero) >= 0),
+  );
+}
+
+/** Si el mensaje ya llegó confirmado del servidor (por la respuesta o por Realtime). */
+export function yaConfirmado(lista: MensajeConversacion[], id: string): boolean {
+  return lista.some((m) => m.id === id && !m.estadoEnvio);
+}
+
 const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 

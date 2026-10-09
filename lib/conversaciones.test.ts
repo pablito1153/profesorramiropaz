@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   coincideConAncla,
   esErrorDeRegla,
+  lineaDeLogSincronizacion,
   mapearBandeja,
   mapearConversacion,
   mapearEvento,
@@ -181,5 +182,14 @@ describe("esErrorDeRegla", () => {
     expect(esErrorDeRegla("ritmo_limitado")).toBe(true);
     expect(esErrorDeRegla("fuera_de_periodo")).toBe(true);
     expect(esErrorDeRegla("Failed to fetch")).toBe(false);
+  });
+});
+
+describe("lineaDeLogSincronizacion", () => {
+  it("lleva el mismo prefijo que los avisos de los triggers, para buscar todo junto en los logs", () => {
+    expect(lineaDeLogSincronizacion("reconciliacion fallida", "timeout")).toBe(
+      "conversacion_sync_error reconciliacion fallida: timeout",
+    );
+    expect(lineaDeLogSincronizacion("reconciliado", "creados 1, retirados 0")).toMatch(/^conversacion_sync_error /);
   });
 });

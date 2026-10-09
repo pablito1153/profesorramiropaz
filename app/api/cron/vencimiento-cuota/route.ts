@@ -6,6 +6,7 @@ import { enviarAvisoVencimiento } from "@/lib/resend";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { limpiarVideosHuerfanos } from "@/lib/limpiar-videos-server";
 import { reconciliarComentarios } from "@/lib/conversaciones-server";
+import { lineaDeLogSincronizacion } from "@/lib/conversaciones";
 
 function fechaEnNDias(n: number): string {
   const d = hoyArgentina();
@@ -42,7 +43,7 @@ export async function GET(request: Request) {
   const reconciliados = await reconciliarComentarios();
   if (reconciliados && (reconciliados.creados > 0 || reconciliados.retirados > 0)) {
     console.warn(
-      `[cron vencimiento-cuota] conversacion_sync_error reconciliado: creados ${reconciliados.creados}, retirados ${reconciliados.retirados}`,
+      `[cron vencimiento-cuota] ${lineaDeLogSincronizacion("reconciliado", `creados ${reconciliados.creados}, retirados ${reconciliados.retirados}`)}`,
     );
   }
 
