@@ -1,22 +1,11 @@
 import type { Metadata } from "next";
 import { getAlumnoActual } from "@/lib/alumnos";
-import { consultarDiasSinLeerAlumno } from "@/lib/conversaciones-datos";
+import { obtenerConversacionDelAlumno } from "@/lib/conversaciones-server";
 import { novedadesPendientes } from "@/lib/novedades";
-import { createClient } from "@/lib/supabase/server";
 import { BackButton } from "@/components/BackButton";
 import { MotionProvider } from "@/components/MotionProvider";
-import { ProveedorConversacionesAlumno } from "@/components/conversacion/ProveedorConversacionesAlumno";
+import { ProveedorConversacionAlumno } from "@/components/conversacion/ProveedorConversacionAlumno";
 import { NavEntrenamientos } from "./NavEntrenamientos";
-
-/** Si no se puede consultar, no hay puntitos: el resto del layout no se cae por eso. */
-async function obtenerDiasSinLeer(alumnoId: string): Promise<string[]> {
-  try {
-    const supabase = await createClient();
-    return supabase ? await consultarDiasSinLeerAlumno(supabase, alumnoId) : [];
-  } catch {
-    return [];
-  }
-}
 
 /** Va en el layout y no en cada página para que lo hereden las subrutas. */
 export const metadata: Metadata = {
@@ -56,12 +45,12 @@ export default async function EntrenamientosLayout({ children }: { children: Rea
     );
   }
 
-  // Los días donde el profe contestó y el alumno todavía no lo vio (puntitos).
-  const diasSinLeer = await obtenerDiasSinLeer(alumno.id);
+  // La cabecera de la conversación: el puntito del sobre arranca bien desde el servidor.
+  const conversacion = await obtenerConversacionDelAlumno(alumno.id);
 
   return (
     <MotionProvider>
-      <ProveedorConversacionesAlumno alumnoId={alumno.id} diasSinLeerIniciales={diasSinLeer}>
+      <ProveedorConversacionAlumno alumnoId={alumno.id} conversacionInicial={conversacion}>
       <div className="flex w-full flex-1 flex-col lg:flex-row">
         <NavEntrenamientos
           alumno={{ nombre: alumno.nombre, email: alumno.email }}
@@ -82,7 +71,7 @@ export default async function EntrenamientosLayout({ children }: { children: Rea
           <div className="h-20 lg:hidden" aria-hidden="true" />
         </div>
       </div>
-      </ProveedorConversacionesAlumno>
+      </ProveedorConversacionAlumno>
     </MotionProvider>
   );
 }

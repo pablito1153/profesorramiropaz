@@ -4,6 +4,8 @@ import { novedadesPendientes } from "@/lib/novedades";
 import { BackButton } from "@/components/BackButton";
 import { MotionProvider } from "@/components/MotionProvider";
 import { NavEntrenamientos } from "@/app/entrenamientos/NavEntrenamientos";
+import { obtenerConversacionDelAlumno } from "@/lib/conversaciones-server";
+import { ProveedorConversacionAlumno } from "@/components/conversacion/ProveedorConversacionAlumno";
 
 export const metadata: Metadata = { title: "Nutrición" };
 
@@ -19,8 +21,12 @@ export default async function NutricionLayout({ children }: { children: React.Re
     );
   }
 
+  // La conversación con el profe también se abre desde acá (el sobre del dock).
+  const conversacion = await obtenerConversacionDelAlumno(alumno.id);
+
   return (
     <MotionProvider>
+      <ProveedorConversacionAlumno alumnoId={alumno.id} conversacionInicial={conversacion}>
       <div className="flex w-full flex-1 flex-col lg:flex-row">
         <NavEntrenamientos
           alumno={{ nombre: alumno.nombre, email: alumno.email }}
@@ -35,6 +41,7 @@ export default async function NutricionLayout({ children }: { children: React.Re
           <div className="h-20 lg:hidden" aria-hidden="true" />
         </div>
       </div>
+      </ProveedorConversacionAlumno>
     </MotionProvider>
   );
 }

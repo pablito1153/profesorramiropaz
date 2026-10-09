@@ -1,5 +1,8 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
+import { createClient } from "./supabase/server";
+import { consultarConversacion } from "./conversaciones-datos";
+import type { Conversacion } from "./conversaciones";
 
 /**
  * Pone la conversación de acuerdo con los comentarios de los entrenamientos
@@ -20,6 +23,16 @@ export async function reconciliarComentarios(): Promise<{ creados: number; retir
     return { creados: Number(r.creados ?? 0), retirados: Number(r.retirados ?? 0) };
   } catch (error) {
     console.error("[conversaciones] reconciliacion:", error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
+/** La cabecera de la conversación del alumno logueado, para el primer render (el puntito del sobre). Si falla, null: el layout no se cae por eso. */
+export async function obtenerConversacionDelAlumno(alumnoId: string): Promise<Conversacion | null> {
+  try {
+    const supabase = await createClient();
+    return supabase ? await consultarConversacion(supabase, alumnoId) : null;
+  } catch {
     return null;
   }
 }

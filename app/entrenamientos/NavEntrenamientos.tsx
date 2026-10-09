@@ -9,6 +9,7 @@ import {
   History,
   House,
   LogOut,
+  Mail,
   Menu,
   MessageSquare,
   Salad,
@@ -22,7 +23,7 @@ import { logout } from "@/app/login/actions";
 import { glassButtonVariants } from "@/components/ui/glass-button";
 import { PresentacionNovedades, type FinNovedades } from "@/components/novedades/PresentacionNovedades";
 import { abrirNovedadesSola, registrarNovedadesVistas } from "@/components/novedades/vistas-en-pestana";
-import { useConversacionesAlumno } from "@/components/conversacion/ProveedorConversacionesAlumno";
+import { useConversacionAlumno } from "@/components/conversacion/ProveedorConversacionAlumno";
 import { EASE_DRAWER, EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { marcarMensajeVistoAction, marcarNovedadesVistasAction } from "./actions";
 
@@ -416,7 +417,7 @@ function ItemsNav({
   tema: ClaveTema;
 }) {
   const t = TEMAS[tema];
-  const { diasSinLeer } = useConversacionesAlumno();
+  const conversacion = useConversacionAlumno();
   return (
     <>
       {/* Primero de todo y como tarjeta, no como un item más: es lo más "de
@@ -454,6 +455,29 @@ function ItemsNav({
       {mostrarNavPrincipal && (
         <>
           <RotuloGrupo>Secciones</RotuloGrupo>
+          {/* Una acción, no una ruta: abre la conversación en un modal desde cualquier página. */}
+          {conversacion.disponible && (
+            <button
+              type="button"
+              onClick={() => {
+                onNavegar();
+                conversacion.abrir();
+              }}
+              aria-haspopup="dialog"
+              className={ITEM_CLASE(conversacion.abierta, tema)}
+            >
+              <ContenidoItem icono={Mail} activo={conversacion.abierta} tema={tema}>
+                Conversación con el profe
+                {conversacion.sinLeer && (
+                  <span
+                    role="img"
+                    aria-label="Respuesta nueva del profe"
+                    className="ml-2 inline-block h-2 w-2 rounded-full bg-blue-light align-middle"
+                  />
+                )}
+              </ContenidoItem>
+            </button>
+          )}
           <Link
             href="/entrenamientos"
             onClick={onNavegar}
@@ -462,13 +486,6 @@ function ItemsNav({
           >
             <ContenidoItem icono={Dumbbell} activo={pathname === "/entrenamientos"} tema={tema}>
               Entrenamiento
-              {diasSinLeer.size > 0 && (
-                <span
-                  role="img"
-                  aria-label="Respuesta nueva del profe"
-                  className="ml-2 inline-block h-2 w-2 rounded-full bg-blue-light align-middle"
-                />
-              )}
             </ContenidoItem>
           </Link>
           <Link
@@ -525,7 +542,7 @@ function NavegacionInferior({
   menuAbierto: boolean;
   onAbrirMenu: () => void;
 }) {
-  const { diasSinLeer } = useConversacionesAlumno();
+  const conversacion = useConversacionAlumno();
   const items = [
     {
       href: "/nutricion",
@@ -581,6 +598,40 @@ function NavegacionInferior({
     // menú es una píldora aparte, los dos tienen que moverse como una sola
     // pieza.
     <div className="sticky order-last inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit items-center gap-2 lg:hidden">
+      {/* El sobre: a la izquierda del dock, gemelo del botón del menú. Abre la conversación con el profe. */}
+      {conversacion.disponible && (
+        <div className={`mobile-glass-dock mobile-glass-dock-circulo flex items-center p-1 ${dockTema}`}>
+          <div
+            data-active={conversacion.abierta ? "true" : "false"}
+            className={`glass-button-wrap mobile-nav-glass-wrap rounded-full ${wrapMenu}`}
+          >
+            <button
+              type="button"
+              onClick={() => conversacion.abrir()}
+              aria-haspopup="dialog"
+              aria-label={
+                conversacion.sinLeer ? "Conversación con el profe: respuesta nueva" : "Conversación con el profe"
+              }
+              className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[48px] items-center justify-center focus-visible:outline-none focus-visible:ring-2 ${anillo} ${
+                conversacion.abierta ? "text-ink" : "text-muted"
+              }`}
+            >
+              <span className="glass-button-text flex items-center justify-center">
+                <span className="relative inline-flex">
+                  <Mail className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
+                  {conversacion.sinLeer && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-blue-light ring-2 ring-night"
+                    />
+                  )}
+                </span>
+              </span>
+            </button>
+            <span aria-hidden="true" className="glass-button-shadow rounded-full" />
+          </div>
+        </div>
+      )}
       <nav
         aria-label="Secciones principales del alumno"
         className={`mobile-glass-dock flex items-center gap-1 p-1 ${dockTema}`}
@@ -605,13 +656,6 @@ function NavegacionInferior({
               <span className="glass-button-text flex items-center justify-center">
                 <span className="relative inline-flex">
                   <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
-                  {item.href === "/entrenamientos" && diasSinLeer.size > 0 && (
-                    <span
-                      role="img"
-                      aria-label="Respuesta nueva del profe"
-                      className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-blue-light ring-2 ring-night"
-                    />
-                  )}
                 </span>
               </span>
             </Link>

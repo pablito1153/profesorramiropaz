@@ -5,8 +5,8 @@ import { logout } from "@/app/login/actions";
 import { AvisosDelProfe } from "@/components/inicio/AvisosDelProfe";
 import { InstalarApp } from "@/components/inicio/InstalarApp";
 import { CAJA_SECCION, CAJA_TARJETA, TarjetaSeccion } from "@/components/inicio/TarjetaInicio";
-import { consultarAvisosDelProfe } from "@/lib/conversaciones-datos";
-import type { AvisoProfe } from "@/lib/avisos-profe";
+import { consultarConversacion } from "@/lib/conversaciones-datos";
+import type { Conversacion } from "@/lib/conversaciones";
 import { primerNombre, resolverEstadoInicio, seccionesInicio, type EstadoInicio } from "@/lib/inicio";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
  * Turnos de antropometría sigue aparte, en su propia URL (/antropometria).
  */
 export default async function Inicio() {
-  const { estado, alumnoId, avisos } = await leerEstado();
+  const { estado, alumnoId, conversacion } = await leerEstado();
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-10 px-4 py-10 sm:py-14 lg:max-w-5xl lg:gap-12">
@@ -35,7 +35,7 @@ export default async function Inicio() {
         <div className="flex flex-col gap-3">
           {estado.tipo === "baja" && <AvisoBaja />}
           {estado.tipo === "invitado" && <TarjetaIniciarSesion />}
-          {estado.tipo === "alumno" && alumnoId && <AvisosDelProfe alumnoId={alumnoId} avisosIniciales={avisos} />}
+          {estado.tipo === "alumno" && alumnoId && <AvisosDelProfe alumnoId={alumnoId} conversacionInicial={conversacion} />}
           <div className={`grid gap-3 ${estado.tipo === "alumno" ? "sm:grid-cols-2" : "lg:grid-cols-3"}`}>
             {seccionesInicio(estado).map((seccion, i) => (
               <TarjetaSeccion key={seccion.clave} seccion={seccion} retraso={(i + 1) * 60} />
@@ -61,10 +61,10 @@ export default async function Inicio() {
   );
 }
 
-type LecturaInicio = { estado: EstadoInicio; alumnoId: string | null; avisos: AvisoProfe[] };
+type LecturaInicio = { estado: EstadoInicio; alumnoId: string | null; conversacion: Conversacion | null };
 
 async function leerEstado(): Promise<LecturaInicio> {
-  const invitado: LecturaInicio = { estado: { tipo: "invitado" }, alumnoId: null, avisos: [] };
+  const invitado: LecturaInicio = { estado: { tipo: "invitado" }, alumnoId: null, conversacion: null };
   const supabase = await createClient();
   if (!supabase) return invitado;
 
@@ -79,11 +79,11 @@ async function leerEstado(): Promise<LecturaInicio> {
   ]);
 
   const estado = resolverEstadoInicio({ haySesion: true, alumno, admin });
-  if (estado.tipo !== "alumno") return { estado, alumnoId: null, avisos: [] };
+  if (estado.tipo !== "alumno") return { estado, alumnoId: null, conversacion: null };
 
-  // Si no se puede consultar, simplemente no hay tarjetas: el Inicio no se cae por eso.
-  const avisos = await consultarAvisosDelProfe(supabase, user.id).catch(() => []);
-  return { estado, alumnoId: user.id, avisos };
+  // Si no se puede consultar, simplemente no hay tarjeta: el Inicio no se cae por eso.
+  const conversacion = await consultarConversacion(supabase, user.id).catch(() => null);
+  return { estado, alumnoId: user.id, conversacion };
 }
 
 const BOTON_SECUNDARIO =
