@@ -101,10 +101,13 @@ Cambios:
 - `texto` nullable. Regla (CHECK):
   - `origen = 'mensaje'`: sin FKs de sesión, sin `archivado_at`, texto ≤ 1000
     y con contenido (texto, peso o video), como hoy.
-  - comentario: `autor = 'alumno'`, sin peso ni video, y **o bien** apunta a
-    su fuente sin texto propio (`archivado_at is null and texto is null`),
-    **o bien** está archivado con el texto congelado (`archivado_at is not
-    null and texto` entre 1 y 2000).
+  - comentario: `autor = 'alumno'`, sin peso ni video, solo la FK de su
+    origen, y **o bien** sin texto propio (`archivado_at is null and texto is
+    null`: se lee de la fuente), **o bien** archivado con el texto congelado
+    (`archivado_at is not null and texto` entre 1 y 2000). El CHECK no exige
+    que la FK siga puesta: si un archivado fallara, el `set null` de la FK no
+    puede trabar el borrado de la sesión; ese renglón se muestra como
+    "Comentario no disponible".
 - Índices únicos parciales en `sesion_id`, `sesion_ejercicio_id` y
   `sesion_bloque_id` (`where … is not null`): **un comentario no puede tener
   dos renglones**, ni por la migración, ni por un reintento, ni por un
@@ -124,8 +127,10 @@ Triggers `after insert or update of comentario` en `sesiones`,
   (`insert … on conflict (alumno_id) do nothing`) y el renglón puntero con
   `dia_id`, el ancla de rutina (solo si sigue siendo de ese día) y
   `created_at = new.created_at`. Actualiza `ultimo_mensaje_at` y
-  `ultimo_del_alumno_at` (y `leida_alumno_at`, es propio). **No notifica**:
-  ya avisa "terminó su entrenamiento".
+  `ultimo_del_alumno_at`; **no** toca `leida_alumno_at` (terminar un
+  entrenamiento no es haber leído lo que escribió el profe, a diferencia de
+  `crear_mensajes_de_sesion`, que lo marcaba). **No notifica**: ya avisa
+  "terminó su entrenamiento".
 - **Update:** de vacío a texto → crea el puntero; de texto a vacío → mismo
   tratamiento que un borrado; de texto a otro texto → nada (se lee de la
   fuente).
@@ -221,8 +226,11 @@ transaccional, con `if not exists`/bloques `do` para poder correrla dos veces:
    - `ultimo_*_at` = máximo de las del alumno.
    - Lectura conservadora, por lado: si en alguna conversación había algo del
      otro lado sin leer, `leida_*_at` = un microsegundo antes del primero de
-     esos mensajes; si no, el máximo de las lecturas. Nada leído pasa a no
-     leído salvo lo que ya lo era, y nada no leído se pierde.
+     esos mensajes; si no, el máximo de las lecturas. Ningún mensaje sin leer
+     pasa a leído; como contrapartida, algún mensaje ya leído de otro día
+     puede quedar después del separador "sin leer" (una sola marca de
+     lectura no puede representar las dos cosas). Al 2026-10-09 hay 6
+     conversaciones sin leer del lado del alumno y 4 del lado del profe.
    - Los mensajes se mueven a la que queda; las notificaciones
      `mensaje_alumno` se re-apuntan (`datos.conversacionId`) **antes** de borrar
      las cabeceras vacías (si no, el trigger existente las borraría). Recién
