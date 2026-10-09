@@ -13,6 +13,7 @@ import {
   LogOut,
   Menu,
   MessageCircle,
+  MessagesSquare,
   Salad,
   ShieldCheck,
   Users,
@@ -52,6 +53,7 @@ const GRUPOS: { titulo: string; items: Item[] }[] = [
     items: [
       { href: "/admin/estadisticas", etiqueta: "Estadísticas", icono: BarChart3 },
       // Lo que dejan los alumnos al terminar un entrenamiento (las no leídas, en el botón verde).
+      { href: "/admin/conversaciones", etiqueta: "Conversaciones", icono: MessagesSquare },
       { href: "/admin/comentarios", etiqueta: "Comentarios", icono: MessageCircle },
       { href: "/admin/mensajes", etiqueta: "Mensajes", icono: Inbox },
       { href: "/admin/entrenamientos/admins", etiqueta: "Administradores", icono: ShieldCheck },

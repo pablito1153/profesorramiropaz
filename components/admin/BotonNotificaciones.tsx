@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import { HojaInferior } from "@/components/HojaInferior";
 import { ordenarDolorPrimero } from "@/lib/notificaciones";
@@ -17,6 +18,9 @@ import { useNotificaciones } from "./ProveedorNotificaciones";
 export function BotonNotificaciones() {
   const { notificaciones, noLeidas, marcarLeida, marcarTodas } = useNotificaciones();
   const [abierto, setAbierto] = useState(false);
+  const pathname = usePathname();
+  // En la bandeja taparía el botón de enviar, y lo que avisa ya está a la vista.
+  if (pathname.startsWith("/admin/conversaciones")) return null;
 
   return (
     <>

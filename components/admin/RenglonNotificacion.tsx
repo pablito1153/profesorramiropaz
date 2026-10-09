@@ -103,9 +103,10 @@ export function RenglonNotificacion({
           )}
         </div>
       )}
-      {respondiendo && (
+      {respondiendo && n.alumnoId && (
         <div className="pl-[1.125rem]">
           <RespuestaInline
+            alumnoId={n.alumnoId}
             diaId={n.datos.diaId}
             nombreAlumno="tu alumno"
             onCancelar={() => setRespondiendo(false)}

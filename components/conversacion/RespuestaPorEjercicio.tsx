@@ -52,7 +52,12 @@ export function RespuestaPorEjercicio({
     setEnviando(true);
     setError(null);
     try {
-      const nuevo = await enviarMensaje(supabase, estado.diaId, limpio, "profe", {
+      const nuevo = await enviarMensaje(supabase, {
+        id: crypto.randomUUID(),
+        alumnoId: estado.alumnoId,
+        como: "profe",
+        texto: limpio,
+        diaId: estado.diaId,
         ...ancla,
         ...(pesoLeido !== null ? { pesoSugerido: pesoLeido } : {}),
       });
@@ -72,7 +77,11 @@ export function RespuestaPorEjercicio({
       {anclados.map((m) => (
         <div key={m.id}>
         <p className="text-xs text-body">
-          <span className="font-bold text-ink">{m.autor === "profe" ? "Vos" : nombreAlumno}:</span> {m.texto}
+          <span className="font-bold text-ink">{m.autor === "profe" ? "Vos" : nombreAlumno}:</span>{" "}
+          {m.origen !== "mensaje" && (
+            <span className="text-muted">{m.archivado ? "(de un entrenamiento reabierto) " : "(comentario) "}</span>
+          )}
+          {m.texto ?? (m.origen !== "mensaje" ? "Comentario no disponible" : "")}
           {m.pesoSugerido !== null && (
             <span className="ml-1 font-bold text-emerald-500">· sugerido {formatearPeso(m.pesoSugerido)}</span>
           )}{" "}

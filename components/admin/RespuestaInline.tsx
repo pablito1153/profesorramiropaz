@@ -11,20 +11,22 @@ import { insertarFrase, type RespuestaFrecuente } from "@/lib/respuestas-frecuen
 
 /**
  * Cuadro para contestar desde un renglón de notificación o de Comentarios, sin
- * salir de la lista. Usa el mismo envío que el hilo del día (el profe
- * responsable; la base lo verifica). Va siempre al hilo del día: la
- * notificación no sabe a qué ejercicio se refería cada comentario, y anclar a
- * ojo podría contestar sobre el ejercicio equivocado.
+ * salir de la lista. Va a la conversación del alumno (el profe responsable; la
+ * base lo verifica), con el día de contexto si la notificación lo tiene. No se
+ * ancla a un ejercicio: la notificación no sabe a cuál se refería cada
+ * comentario, y anclar a ojo podría contestar sobre el ejercicio equivocado.
  *
  * El selector inserta una respuesta frecuente en el texto, sin enviarla.
  */
 export function RespuestaInline({
+  alumnoId,
   diaId,
   nombreAlumno,
   onEnviado,
   onCancelar,
 }: {
-  diaId: string;
+  alumnoId: string;
+  diaId: string | null;
   nombreAlumno: string;
   onEnviado: () => void;
   onCancelar: () => void;
@@ -55,7 +57,13 @@ export function RespuestaInline({
     setEnviando(true);
     setError(null);
     try {
-      await enviarMensaje(supabase, diaId, limpio, "profe");
+      await enviarMensaje(supabase, {
+        id: crypto.randomUUID(),
+        alumnoId,
+        como: "profe",
+        texto: limpio,
+        ...(diaId ? { diaId } : {}),
+      });
       setTexto("");
       onEnviado();
     } catch (e) {

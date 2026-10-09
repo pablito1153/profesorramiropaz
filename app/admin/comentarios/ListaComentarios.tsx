@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import { RenglonNotificacion } from "@/components/admin/RenglonNotificacion";
 import { useNotificaciones } from "@/components/admin/ProveedorNotificaciones";
-import { mapearConversacionesPorDia, type Conversacion } from "@/lib/conversaciones";
-import { esSinResponder } from "@/lib/sin-responder";
+import type { Conversacion } from "@/lib/conversaciones";
+import { conversacionesPorAlumno, esSinResponder } from "@/lib/sin-responder";
 import { LIMITE_HISTORIAL, avisoDolor, ordenarDolorPrimero, type Notificacion } from "@/lib/notificaciones";
 
 type Filtro = "con-comentario" | "sin-responder" | "todas";
@@ -20,14 +20,12 @@ export function ListaComentarios({
   alumnosAjenos,
 }: {
   historial: Notificacion[];
-  /** Las conversaciones vigentes de los días del historial; null = no se pudieron cargar (sin filtro "Sin responder"). */
+  /** Las conversaciones de los alumnos del historial; null = no se pudieron cargar (sin filtro "Sin responder"). */
   conversaciones: Conversacion[] | null;
   /** Alumnos que ya no son de este admin: no se les puede responder. */
   alumnosAjenos: string[];
 }) {
   const { notificaciones: noLeidas, noLeidas: totalNoLeidas, marcarLeida, marcarTodas } = useNotificaciones();
-  // Para el corte de 15 días de "Sin responder"; alcanza con la hora de apertura.
-  const [ahoraAlAbrir] = useState(() => Date.now());
   const [filtro, setFiltro] = useState<Filtro>("con-comentario");
   // Lo que el profe contestó desde acá, para que "Sin responder" se actualice sin recargar.
   const [respondidosAca, setRespondidosAca] = useState<Record<string, string>>({});
@@ -51,13 +49,13 @@ export function ListaComentarios({
   const conComentario = todas.filter((n) => n.cuerpo || avisoDolor(n));
   const ajenos = useMemo(() => new Set(alumnosAjenos), [alumnosAjenos]);
   const sinResponderIds = useMemo(() => {
-    const porDia = mapearConversacionesPorDia(conversaciones ?? [], respondidosAca);
+    const porAlumno = conversacionesPorAlumno(conversaciones ?? [], respondidosAca);
     return new Set(
       todas
-        .filter((n) => !(n.alumnoId && ajenos.has(n.alumnoId)) && esSinResponder(n, porDia, ahoraAlAbrir))
+        .filter((n) => !(n.alumnoId && ajenos.has(n.alumnoId)) && esSinResponder(n, porAlumno))
         .map((n) => n.id),
     );
-  }, [todas, conversaciones, respondidosAca, ajenos, ahoraAlAbrir]);
+  }, [todas, conversaciones, respondidosAca, ajenos]);
   const sinResponder = todas.filter((n) => sinResponderIds.has(n.id));
   const visibles =
     filtro === "con-comentario" ? conComentario : filtro === "sin-responder" ? sinResponder : todas;
@@ -120,7 +118,8 @@ export function ListaComentarios({
               }}
               onMarcarLeida={() => marcar(n.id)}
               onRespondido={() => {
-                setRespondidosAca((actual) => ({ ...actual, [n.datos.diaId]: new Date().toISOString() }));
+                const alumnoId = n.alumnoId;
+                if (alumnoId) setRespondidosAca((actual) => ({ ...actual, [alumnoId]: new Date().toISOString() }));
                 marcar(n.id);
               }}
               sinResponder={sinResponderIds.has(n.id)}

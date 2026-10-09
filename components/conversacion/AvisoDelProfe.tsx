@@ -12,8 +12,8 @@ function numeroCorto(n: number): string {
 /**
  * Lo que el profe le dijo al alumno sobre UN ejercicio (o bloque AMRAP/EMOM)
  * del día: un renglón "Rami: …" con su último mensaje anclado, el peso que
- * sugirió ("Rami sugiere 42,5 kg · tu último fue 40") y un botón que abre el
- * hilo del día filtrado por ese ejercicio. No muestra nada si el profe no
+ * sugirió ("Rami sugiere 42,5 kg · tu último fue 40") y un botón que abre la
+ * conversación con ese ejercicio elegido. No muestra nada si el profe no
  * escribió sobre él (o fuera del día del alumno, p. ej. la vista previa).
  */
 export function AvisoDelProfe({

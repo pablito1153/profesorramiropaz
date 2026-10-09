@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown, CircleHelp, Moon, Repeat, Smartphone, Trophy } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, CircleHelp, MessageCircleHeart, Moon, Repeat, Smartphone, Trophy } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { DESCRIPCION_RPE, colorTinteRpe } from "@/lib/rpe";
 import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
@@ -18,7 +19,6 @@ import type { DiaAdmin } from "@/lib/rutina-admin";
 import { esCronometrada, etiquetaBloque, normalizarConfig, prescripcion } from "@/lib/bloques-cronometrados";
 import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
 import { ResumenDia } from "@/components/ResumenDia";
-import { ConversacionDelDia } from "@/components/conversacion/ConversacionDelDia";
 import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
 import { RespuestaPorEjercicio } from "@/components/conversacion/RespuestaPorEjercicio";
 import { MensajePrevioDia } from "./MensajePrevioDia";
@@ -301,13 +301,14 @@ export function ControlDia({
 
       {conversacion &&
         (conversacion.responsable.esElQueMira ? (
-          <ConversacionDelDia
-            diaId={dia.id}
-            alumnoId={conversacion.alumnoId}
-            lado="profe"
-            nombreAlumno={conversacion.nombreAlumno}
-            comentarioInicial={sesion?.comentario ?? null}
-          />
+          <Link
+            href={`/admin/conversaciones?alumno=${encodeURIComponent(conversacion.alumnoId)}`}
+            prefetch={false}
+            className="flex items-center justify-center gap-2 rounded-lg border border-surface-high bg-surface p-4 text-sm font-bold text-blue-light transition-colors hover:border-blue-light"
+          >
+            <MessageCircleHeart className="h-4 w-4" />
+            Abrir la conversación con {conversacion.nombreAlumno}
+          </Link>
         ) : (
           <p className="rounded-lg border border-surface-high bg-surface p-4 text-sm text-muted">
             La conversación con el profe es entre {conversacion.nombreAlumno} y su responsable
@@ -320,7 +321,7 @@ export function ControlDia({
   );
 
   // Con la conversación habilitada (el que mira es el responsable) los mensajes
-  // se cargan una vez y los comparten cada ejercicio y el hilo general de abajo.
+  // del día se cargan una vez y los comparten las respuestas por ejercicio.
   return conversacion?.responsable.esElQueMira ? (
     <ProveedorMensajesDia diaId={dia.id} alumnoId={conversacion.alumnoId} lado="profe" nombresAncla={nombresAncla}>
       {cuerpo}
