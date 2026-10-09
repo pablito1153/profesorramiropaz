@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { leerFicha, type Ficha } from "@/lib/fichas";
-import { crearMensajesDeSesion } from "@/lib/conversaciones-server";
 import { notificarEntrenamientoCompletado } from "@/lib/notificaciones-server";
 import { VERSION_NOVEDADES } from "@/lib/novedades";
 import { createClient } from "@/lib/supabase/server";
@@ -440,9 +439,9 @@ export async function guardarSesionAction(
     const comentario = comentarioPorId.get(id);
     return comentario ? [{ nombre, comentario }] : [];
   });
-  // Los comentarios por ejercicio o bloque nacen además como mensajes anclados
-  // del hilo del día. Después de la notificación y por separado: cada uno
-  // atrapa sus propios errores, así que ninguno puede frenar al otro.
+  // Los comentarios ya están en la conversación del alumno: los crean los
+  // triggers de sesiones/sesion_ejercicios/sesion_bloques en la base, en el
+  // mismo guardado (y si fallan, la reconciliación diaria).
   after(async () => {
     await notificarEntrenamientoCompletado({
       alumnoId: user.id,
@@ -453,7 +452,6 @@ export async function guardarSesionAction(
       comentariosEjercicios,
       fichas,
     });
-    await crearMensajesDeSesion(sesion.id);
   });
 
   revalidatePath("/entrenamientos");

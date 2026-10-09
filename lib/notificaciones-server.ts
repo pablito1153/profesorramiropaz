@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
 import { hayDolor, type FichaDeEjercicio } from "./fichas";
-import { consultarConversacionesDeDias } from "./conversaciones-datos";
+import { consultarConversacionesDeAlumnos } from "./conversaciones-datos";
 import type { Conversacion } from "./conversaciones";
 import { consultarHistorial, consultarNoLeidas } from "./notificaciones-datos";
 import {
@@ -140,7 +140,7 @@ export async function obtenerHistorialAdmin(adminId: string): Promise<Notificaci
 
 /**
  * Lo que necesita "Sin responder" de la página de Comentarios: las
- * conversaciones vigentes de los días del historial y los alumnos que ya no
+ * conversaciones de los alumnos del historial y los alumnos que ya no
  * son de este admin (cambió el responsable: no puede contestarles, así que sus
  * avisos viejos no cuentan como deuda ni ofrecen "Responder"). null = no se
  * pudo calcular y el filtro se oculta.
@@ -152,11 +152,8 @@ export async function obtenerContextoSinResponder(
   try {
     const supabase = await createClient();
     if (!supabase || !supabaseAdmin) return null;
-    const conversaciones = await consultarConversacionesDeDias(
-      supabase,
-      historial.map((n) => n.datos.diaId),
-    );
     const alumnoIds = [...new Set(historial.map((n) => n.alumnoId).filter((id): id is string => id !== null))];
+    const conversaciones = await consultarConversacionesDeAlumnos(supabase, alumnoIds);
     const alumnosAjenos: string[] = [];
     for (let i = 0; i < alumnoIds.length; i += 50) {
       const { data, error } = await supabaseAdmin
