@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   coincideConAncla,
+  esErrorDeRegla,
   mapearBandeja,
   mapearConversacion,
   mapearEvento,
@@ -172,5 +173,13 @@ describe("mensajeDeError", () => {
     expect(mensajeDeError("respuesta_invalida")).toMatch(/ya no está/);
     expect(mensajeDeError("fuera_de_periodo")).toMatch(/período/);
     expect(mensajeDeError("cualquier cosa")).toMatch(/Probá de nuevo/);
+  });
+});
+
+describe("esErrorDeRegla", () => {
+  it("las reglas de la base no se reintentan; la red sí", () => {
+    expect(esErrorDeRegla("ritmo_limitado")).toBe(true);
+    expect(esErrorDeRegla("fuera_de_periodo")).toBe(true);
+    expect(esErrorDeRegla("Failed to fetch")).toBe(false);
   });
 });

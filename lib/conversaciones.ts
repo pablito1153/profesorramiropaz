@@ -318,3 +318,27 @@ export function mensajeDeError(error: string): string {
   if (error.includes("video_invalido")) return "No pudimos adjuntar ese video. Probá de nuevo con otro.";
   return "No se pudo mandar el mensaje. Probá de nuevo.";
 }
+
+const CODIGOS_DE_REGLA = [
+  "ritmo_limitado",
+  "fuera_de_periodo",
+  "alumno_inactivo",
+  "no_es_responsable",
+  "no_autorizado",
+  "texto_invalido",
+  "ancla_invalida",
+  "respuesta_invalida",
+  "cuota_videos",
+  "video_invalido",
+  "peso_invalido",
+  "id_invalido",
+];
+
+/**
+ * Si la base rechazó el mensaje por una regla (reintentarlo daría lo mismo):
+ * el texto vuelve al compositor con el aviso. Si no, fue la red: el mensaje
+ * queda en la lista con "Reintentar".
+ */
+export function esErrorDeRegla(error: string): boolean {
+  return CODIGOS_DE_REGLA.some((codigo) => error.includes(codigo));
+}
