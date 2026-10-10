@@ -18,7 +18,12 @@ import { PGlite } from "@electric-sql/pglite";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const leer = (ruta) => readFileSync(path.join(raiz, ruta), "utf8");
-const MIGRACION = "supabase/migrations/20261009120000_conversacion_unica_por_alumno.sql";
+// La migración va en tres archivos que se aplican en orden, cada uno en su transacción.
+const MIGRACIONES = [
+  "supabase/migrations/20261009120000_conversacion_unica_1_columnas_y_funciones.sql",
+  "supabase/migrations/20261009120100_conversacion_unica_2_comentarios.sql",
+  "supabase/migrations/20261009120200_conversacion_unica_3_datos.sql",
+];
 const PRUEBAS = "supabase/tests/conversacion_unica.sql";
 
 // Orden de carga: primero lo que otros referencian.
@@ -128,9 +133,11 @@ async function main() {
     alumnos_sin_leer_lado_profe: cuantos(antes.alumnos_sin_leer_lado_profe),
   });
 
-  // La migración corre en una transacción, como en Supabase.
-  const migracion = leer(MIGRACION);
-  await db.exec(`begin;\n${migracion}\ncommit;`);
+  // Cada archivo de la migración corre en su transacción, como en Supabase.
+  async function migrar() {
+    for (const archivo of MIGRACIONES) await db.exec(`begin;\n${leer(archivo)}\ncommit;`);
+  }
+  await migrar();
   const despues = await medir(db, true);
   const resumen = await fila(
     db,
@@ -169,7 +176,7 @@ async function main() {
   }
   revisar(resumen.cron_viejo === 0, "se desprogramó la limpieza de vencidas");
 
-  await db.exec(`begin;\n${migracion}\ncommit;`);
+  await migrar();
   const otraVez = await fila(
     db,
     `select (select count(*)::int from public.conversaciones) as conversaciones,
@@ -189,6 +196,30 @@ async function main() {
   } catch (error) {
     revisar(false, `falló: ${error.message}`);
     await db.exec("rollback;").catch(() => {});
+  }
+
+  // Transición con el código anterior: en una base aparte, con las funciones
+  // EXACTAS de producción, se aplica la migración archivo por archivo y en el
+  // medio la app vieja manda mensajes y guarda un entrenamiento con comentarios.
+  console.log("\nTransición con el código anterior (supabase/tests/transicion.sql)");
+  try {
+    const vieja = new PGlite();
+    await vieja.exec(leer("supabase/tests/esquema-produccion.sql"));
+    await vieja.exec(leer("supabase/respaldo/funciones-antes-de-conversacion-unica.sql").replace(/^select cron\.schedule[\s\S]*$/m, ""));
+    const bloques = leer("supabase/tests/transicion.sql").split(/^-- @aplicar (\d)\s*$/m);
+    await vieja.exec(bloques[0]);
+    let ultimo;
+    for (let i = 1; i < bloques.length; i += 2) {
+      await vieja.exec(`begin;\n${leer(MIGRACIONES[Number(bloques[i]) - 1])}\ncommit;`);
+      ultimo = await vieja.exec(bloques[i + 1], conAvisos);
+    }
+    revisar(
+      ultimo.filter((r) => r.rows.length > 0).at(-1)?.rows[0]?.transicion === "TRANSICION OK",
+      "la app vieja manda y guarda entre cada archivo, y al final no hay duplicados",
+    );
+    await vieja.close();
+  } catch (error) {
+    revisar(false, `transición: ${error.message}`);
   }
 
   const sincronizacion = avisos.filter((a) => a.includes("conversacion_sync_error"));
