@@ -56,3 +56,6 @@ skills-lock.json
 
 # mockups del companion visual de brainstorming
 .superpowers/
+
+# Respaldos locales de la base (datos personales)
+/respaldos/

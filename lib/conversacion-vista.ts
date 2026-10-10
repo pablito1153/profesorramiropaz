@@ -140,14 +140,14 @@ export function etiquetaOrigen(m: MensajeConversacion): string | null {
 }
 
 /**
- * La hora del pie. Los comentarios se registran al terminar el entrenamiento;
- * los importados (anteriores a la conversación única) no tienen una hora de
+ * La hora del pie. Los comentarios se registran al finalizar el entrenamiento;
+ * los históricos (anteriores a la conversación única) no tienen una hora de
  * escritura confiable, así que no se muestra ninguna.
  */
 export function horaDelMensaje(m: MensajeConversacion): string {
   if (m.origen === "mensaje") return horaArgentina(m.creadoEn);
-  if (m.importado) return "Al terminar el entrenamiento";
-  return `Al terminar · ${horaArgentina(m.creadoEn)}`;
+  if (m.importado) return "Al finalizar el entrenamiento";
+  return `Al finalizar · ${horaArgentina(m.creadoEn)}`;
 }
 
 /** ¿El otro lado ya vio este mensaje propio? */

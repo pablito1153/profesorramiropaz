@@ -91,6 +91,14 @@ export function ProveedorMensajesDia({
       .catch(() => vigente && setErrorCarga(true))
       .finally(() => vigente && setCargando(false));
 
+    // Al reconectarse, lo del día que se haya perdido mientras el canal estuvo cortado.
+    function recargarDia() {
+      if (!supabase || !alumnoId) return;
+      listarMensajes(supabase, { alumnoId, como: lado, diaId })
+        .then((m) => vigente && setMensajes((actual) => unirMensajes(actual, m)))
+        .catch(() => {});
+    }
+
     function cargarSugerencias() {
       if (!supabase || !alumnoId || lado !== "alumno") return;
       consultarSugerenciasDePeso(supabase, alumnoId)
@@ -107,6 +115,7 @@ export function ProveedorMensajesDia({
       ? escucharDelAlumno
       : (m) => suscribirConversacion(supabase, alumnoId, m);
     const soltar = fuente({
+      alConectar: recargarDia,
       alInsertar: (evento) => {
         if (evento.conPeso) cargarSugerencias();
         if (evento.diaId !== diaId || !supabase) return;

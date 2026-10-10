@@ -13,6 +13,7 @@ import {
 import {
   MENSAJES_POR_PAGINA,
   esErrorDeRegla,
+  esPerdidaDeAcceso,
   mensajeDeError,
   tieneSinLeer,
   type AnclaMensaje,
@@ -75,6 +76,8 @@ export function useConversacion({
   const [hayAnteriores, setHayAnteriores] = useState(false);
   const [cargandoAnteriores, setCargandoAnteriores] = useState(false);
   const [leidaAlAbrir, setLeidaAlAbrir] = useState<string | null>(null);
+  // Quien mira dejó de tener acceso (le reasignaron el alumno a otro profe).
+  const [sinAcceso, setSinAcceso] = useState(false);
   const pendientes = useRef(new Map<string, Pendiente>());
   const pidiendoAnteriores = useRef(false);
   const alLeerRef = useRef(alLeer);
@@ -131,7 +134,11 @@ export function useConversacion({
         setHayAnteriores(r.ultimos.length >= MENSAJES_POR_PAGINA);
         leer(r.c);
       })
-      .catch(() => vigente && setErrorCarga(true))
+      .catch((error) => {
+        if (!vigente) return;
+        if (esPerdidaDeAcceso(error instanceof Error ? error.message : "")) setSinAcceso(true);
+        else setErrorCarga(true);
+      })
       .finally(() => vigente && setCargando(false));
     return () => {
       vigente = false;
@@ -143,7 +150,6 @@ export function useConversacion({
     const supabase = createClient();
     if (!supabase) return;
     let vigente = true;
-    let primeraConexion = true;
     let porPedir = new Set<string>();
     let temporizador: ReturnType<typeof setTimeout> | null = null;
 
@@ -159,7 +165,9 @@ export function useConversacion({
     function alDia() {
       ponerseAlDia()
         .then((r) => vigente && r && leer(r.c))
-        .catch(() => {});
+        .catch((error) => {
+          if (vigente && esPerdidaDeAcceso(error instanceof Error ? error.message : "")) setSinAcceso(true);
+        });
     }
 
     const fuente: Escuchar = escuchar ?? ((m) => suscribirConversacion(supabase, alumnoId, m));
@@ -174,25 +182,23 @@ export function useConversacion({
         setConversacion(c);
         leer(c);
       },
-      alConectar: () => {
-        // La primera conexión coincide con la carga inicial: no hace falta pedir dos veces.
-        if (primeraConexion) {
-          primeraConexion = false;
-          return;
-        }
-        alDia();
-      },
+      // Cada vez que el canal queda activo (también al reconectarse) se pide lo
+      // que se haya perdido mientras estuvo cortado. La primera vez cuesta un
+      // pedido de más, y cubre lo que llegó entre la carga inicial y la suscripción.
+      alConectar: alDia,
     });
     function alVolver() {
       if (document.visibilityState === "visible") alDia();
     }
     document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("online", alDia);
 
     return () => {
       vigente = false;
       if (temporizador) clearTimeout(temporizador);
       soltar();
       document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("online", alDia);
     };
   }, [alumnoId, lado, escuchar, leer, ponerseAlDia]);
 
@@ -210,8 +216,9 @@ export function useConversacion({
       });
       setMensajes((actual) => unirMensajes(actual, anteriores));
       setHayAnteriores(anteriores.length >= MENSAJES_POR_PAGINA);
-    } catch {
-      // Se vuelve a intentar al subir de nuevo.
+    } catch (error) {
+      // Se vuelve a intentar al subir de nuevo, salvo que ya no haya acceso.
+      if (esPerdidaDeAcceso(error instanceof Error ? error.message : "")) setSinAcceso(true);
     } finally {
       pidiendoAnteriores.current = false;
       setCargandoAnteriores(false);
@@ -258,6 +265,7 @@ export function useConversacion({
           return { error: error.message, quitado: false };
         }
         const codigo = error instanceof Error ? error.message : "";
+        if (esPerdidaDeAcceso(codigo)) setSinAcceso(true);
         if (esErrorDeRegla(codigo)) {
           pendientes.current.delete(id);
           setMensajes((actual) => (yaConfirmado(actual, id) ? actual : quitarMensaje(actual, id)));
@@ -323,6 +331,7 @@ export function useConversacion({
     hayAnteriores,
     cargandoAnteriores,
     leidaAlAbrir,
+    sinAcceso,
     cargarAnteriores,
     enviar,
     reintentar,

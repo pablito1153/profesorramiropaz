@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   coincideConAncla,
   esErrorDeRegla,
+  esPerdidaDeAcceso,
+  cuantasConversacionesPedir,
   lineaDeLogSincronizacion,
   mapearBandeja,
   mapearConversacion,
@@ -191,5 +193,22 @@ describe("lineaDeLogSincronizacion", () => {
       "conversacion_sync_error reconciliacion fallida: timeout",
     );
     expect(lineaDeLogSincronizacion("reconciliado", "creados 1, retirados 0")).toMatch(/^conversacion_sync_error /);
+  });
+});
+
+describe("esPerdidaDeAcceso", () => {
+  it("el profe ya no es el responsable (reasignaron al alumno) o la sesión no corresponde", () => {
+    expect(esPerdidaDeAcceso("no_es_responsable")).toBe(true);
+    expect(esPerdidaDeAcceso("no_autorizado")).toBe(true);
+    expect(esPerdidaDeAcceso("ritmo_limitado")).toBe(false);
+    expect(esPerdidaDeAcceso("Failed to fetch")).toBe(false);
+  });
+});
+
+describe("cuantasConversacionesPedir", () => {
+  it("al refrescar la bandeja se piden todas las que ya se ven (mínimo una página, máximo 100)", () => {
+    expect(cuantasConversacionesPedir(0)).toBe(30);
+    expect(cuantasConversacionesPedir(45)).toBe(45);
+    expect(cuantasConversacionesPedir(250)).toBe(100);
   });
 });

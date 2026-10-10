@@ -790,9 +790,18 @@ begin
   if (select auth.uid()) = v_alumno_id then
     delete from public.conversacion_mensajes where id = p_mensaje_id;
   elsif btrim(coalesce(p_texto, '')) <> '' then
-    update public.conversacion_mensajes
-    set texto = left(btrim(p_texto), 2000), archivado_at = now()
-    where id = p_mensaje_id;
+    -- Dentro de la cascada de "eliminar día" el día y la rutina ya se están
+    -- borrando: se sueltan acá (después el `set null` lo haría igual), así el
+    -- archivado no choca con sus claves foráneas.
+    update public.conversacion_mensajes m
+    set texto = left(btrim(p_texto), 2000),
+        archivado_at = now(),
+        dia_id = case when exists (select 1 from public.entrenamiento_dias d where d.id = m.dia_id) then m.dia_id end,
+        rutina_ejercicio_id = case when exists (select 1 from public.rutina_ejercicios re where re.id = m.rutina_ejercicio_id)
+                                   then m.rutina_ejercicio_id end,
+        rutina_bloque_id = case when exists (select 1 from public.rutina_bloques rb where rb.id = m.rutina_bloque_id)
+                                then m.rutina_bloque_id end
+    where m.id = p_mensaje_id;
   end if;
 end;
 $$;
@@ -818,8 +827,9 @@ begin
       end if;
     elsif tg_op = 'INSERT' then
       if btrim(coalesce(new.comentario, '')) <> '' then
+        -- now() y no new.created_at: el cliente puede mandar la fecha que quiera.
         perform public.conversacion_agregar_comentario(
-          'comentario_general', new.alumno_id, new.dia_id, new.created_at,
+          'comentario_general', new.alumno_id, new.dia_id, now(),
           new.id, null, null, null, null, null, false
         );
       end if;
@@ -876,7 +886,8 @@ begin
       end if;
     elsif tg_op = 'INSERT' then
       v_agregar := btrim(coalesce(new.comentario, '')) <> '';
-      v_cuando := new.created_at;
+      -- La hora real del guardado, no la que pueda mandar el cliente en created_at.
+      v_cuando := now();
     elsif btrim(coalesce(new.comentario, '')) <> '' then
       v_agregar := btrim(coalesce(old.comentario, '')) = '';
       v_cuando := now();
@@ -939,7 +950,8 @@ begin
       end if;
     elsif tg_op = 'INSERT' then
       v_agregar := btrim(coalesce(new.comentario, '')) <> '';
-      v_cuando := new.created_at;
+      -- La hora real del guardado, no la que pueda mandar el cliente en created_at.
+      v_cuando := now();
     elsif btrim(coalesce(new.comentario, '')) <> '' then
       v_agregar := btrim(coalesce(old.comentario, '')) = '';
       v_cuando := now();
@@ -1049,14 +1061,15 @@ begin
   v_retirados := v_retirados + v_parcial;
 
   for v_fila in
-    select 'comentario_general' as origen, s.alumno_id, s.dia_id, s.created_at,
+    -- least(…, now()): una fecha futura mandada por el cliente no puede dejar el renglón abajo de todo.
+    select 'comentario_general' as origen, s.alumno_id, s.dia_id, least(s.created_at, now()) as created_at,
            s.id as sesion_id, null::uuid as sesion_ejercicio_id, null::uuid as sesion_bloque_id,
            null::uuid as rutina_ejercicio_id, null::uuid as rutina_bloque_id, null::uuid as ejercicio_id
     from public.sesiones s
     where btrim(coalesce(s.comentario, '')) <> ''
       and not exists (select 1 from public.conversacion_mensajes m where m.sesion_id = s.id)
     union all
-    select 'comentario_ejercicio', s.alumno_id, s.dia_id, se.created_at,
+    select 'comentario_ejercicio', s.alumno_id, s.dia_id, least(se.created_at, now()),
            null, se.id, null,
            (select re.id from public.rutina_ejercicios re
               join public.rutina_bloques rb on rb.id = re.bloque_id
@@ -1067,7 +1080,7 @@ begin
     where btrim(coalesce(se.comentario, '')) <> ''
       and not exists (select 1 from public.conversacion_mensajes m where m.sesion_ejercicio_id = se.id)
     union all
-    select 'comentario_bloque', s.alumno_id, s.dia_id, sb.created_at,
+    select 'comentario_bloque', s.alumno_id, s.dia_id, least(sb.created_at, now()),
            null, null, sb.id,
            null,
            (select rb.id from public.rutina_bloques rb where rb.id = sb.rutina_bloque_id and rb.dia_id = s.dia_id),

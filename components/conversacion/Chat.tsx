@@ -38,6 +38,7 @@ export function Chat({
   puedeEscribir = true,
   avisoSinEscritura = "",
   alLeer,
+  alPerderAcceso,
   className = "",
 }: {
   alumnoId: string;
@@ -50,6 +51,8 @@ export function Chat({
   puedeEscribir?: boolean;
   avisoSinEscritura?: string;
   alLeer?: () => void;
+  /** La base dijo que quien mira ya no tiene acceso (reasignaron al alumno a otro profe). */
+  alPerderAcceso?: () => void;
   className?: string;
 }) {
   const estado = useConversacion({ alumnoId, lado, escuchar, alLeer });
@@ -62,6 +65,12 @@ export function Chat({
   const posicionado = useRef(false);
   const ultimoId = useRef<string | null>(null);
   const alturaAntes = useRef<{ alto: number; arriba: number } | null>(null);
+
+  // Sin acceso: se avisa una vez al padre (la bandeja lo saca de la lista).
+  const { sinAcceso } = estado;
+  useEffect(() => {
+    if (sinAcceso) alPerderAcceso?.();
+  }, [sinAcceso, alPerderAcceso]);
 
   const sinLeerId = useMemo(
     () => primerSinLeer(estado.mensajes, lado, estado.leidaAlAbrir),
@@ -161,7 +170,13 @@ export function Chat({
           aria-label="Mensajes"
           className="scroll-blue relative h-full overflow-y-auto px-3 py-3"
         >
-          {estado.cargando ? (
+          {estado.sinAcceso ? (
+            <p className="text-sm text-muted">
+              {lado === "profe"
+                ? `Ya no sos el responsable de ${nombreOtro}: la conversación sigue con su profe actual.`
+                : "No se pudo abrir la conversación. Probá recargar la app."}
+            </p>
+          ) : estado.cargando ? (
             <p className="flex items-center gap-2 text-sm text-muted">
               <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
             </p>
@@ -227,7 +242,7 @@ export function Chat({
         )}
       </div>
 
-      {puedeEscribir ? (
+      {estado.sinAcceso ? null : puedeEscribir ? (
         <Compositor
           lado={lado}
           nombreOtro={nombreOtro}

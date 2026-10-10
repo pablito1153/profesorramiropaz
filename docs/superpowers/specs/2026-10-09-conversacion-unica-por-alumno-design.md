@@ -29,11 +29,14 @@ En la interfaz se sigue llamando "Conversación con el profe" (nunca "chat").
    2026-10-09) entran a la conversación como ya leídos, con su contexto.
 5. **Reabrir un día** no borra el rastro de sus comentarios: quedan archivados
    en la conversación, plegados y marcados como de un entrenamiento reabierto.
-6. **Fechas:** cada comentario lleva la fecha real de su fila de origen
-   (`sesion_ejercicios.created_at`, `sesion_bloques.created_at`,
-   `sesiones.created_at`), que es cuándo se registró. Para los importados se
-   muestra solo la fecha, sin hora, y el rótulo dice "al guardar el
-   entrenamiento", nunca una hora exacta de escritura.
+6. **Fechas:** los comentarios históricos (importados) llevan la fecha real
+   de su fila de origen (`sesion_ejercicios.created_at`,
+   `sesion_bloques.created_at`, `sesiones.created_at`), se muestran solo con
+   la fecha y el rótulo "Al finalizar el entrenamiento", nunca con una hora
+   de escritura inventada. Los nuevos llevan la hora real del guardado según
+   la base (`now()`), no la `created_at` que pueda mandar el cliente por la
+   API; la reconciliación tampoco acepta fechas futuras. (Ajustado el
+   2026-10-10 a pedido del usuario.)
 7. **Guardar un entrenamiento nunca falla por la conversación** (ver
    "Comentarios: sincronización").
 8. **Transición de PWA:** los clientes viejos siguen pudiendo enviar y marcar
@@ -385,7 +388,15 @@ envoltorios y `conversaciones.dia_id`.
   - renovación de período: archivar los días y seguir escribiendo; anclado a
     un día archivado → `fuera_de_periodo`; alumno inactivo → rechazado;
   - envoltorios viejos: un envío y una lectura con la firma vieja.
-- **Después de autorizada la migración:** Playwright con "Alumno de Prueba" y
+- **Agregadas el 2026-10-10:** fechas manipuladas desde la API, eliminar un
+  día (cascada), permisos de las funciones internas (authenticated y anon),
+  reasignación de un alumno (el profe anterior pierde bandeja, mensajes,
+  RPC y avisos; el nuevo los recibe) y un escenario armado con valores
+  exactos para la parte de datos de la migración.
+- **Después de autorizada la migración:** también en el navegador: cortar la
+  red y volver (los mensajes perdidos aparecen solos) y reasignar el alumno
+  con la bandeja abierta (sale de la lista; la conversación abierta muestra el
+  aviso). Playwright con "Alumno de Prueba" y
   "Admin de prueba (Claude)": mensaje en vivo y la bandeja que sube, comentario
   de ejercicio al terminar, cita, visto, paginación, botón de sobre en 390 px
   y desktop, y una pestaña con el código viejo durante la transición.

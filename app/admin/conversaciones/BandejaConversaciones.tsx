@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, MessagesSquare } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { consultarBandeja, suscribirBandeja } from "@/lib/conversaciones-datos";
-import { CONVERSACIONES_POR_PAGINA, type ItemBandeja } from "@/lib/conversaciones";
+import { CONVERSACIONES_POR_PAGINA, cuantasConversacionesPedir, type ItemBandeja } from "@/lib/conversaciones";
 import { etiquetaOrigen, resumenUltimo } from "@/lib/conversacion-vista";
 import { momentoRelativo } from "@/lib/fecha";
 import { Chat } from "@/components/conversacion/Chat";
@@ -49,25 +49,47 @@ export function BandejaConversaciones({
   const [cargandoMas, setCargandoMas] = useState(false);
   const [elegido, setElegido] = useState<AlumnoElegido | null>(elegidoInicial);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cargadas = useRef(items.length);
+  useEffect(() => {
+    cargadas.current = items.length;
+  }, [items.length]);
 
-  // En vivo: cualquier cambio en las conversaciones de mis alumnos → la primera página otra vez.
+  // Se refresca reemplazando la lista entera (tantas como se ven): así un
+  // alumno que le reasignaron a otro profe desaparece en vez de quedar con
+  // datos viejos. Por Realtime (cambios en las conversaciones de mis alumnos;
+  // un alumno reasignado ya no manda eventos), al volver a la pestaña y al
+  // volver la conexión.
   useEffect(() => {
     const supabase = createClient();
     if (!supabase) return;
     let vigente = true;
-    const soltar = suscribirBandeja(supabase, () => {
+    function refrescar() {
       if (temporizador.current) return;
       temporizador.current = setTimeout(() => {
         temporizador.current = null;
-        consultarBandeja(supabase)
-          .then((nuevos) => vigente && setItems((actual) => unirBandeja(actual, nuevos)))
+        if (!supabase) return;
+        const pedidas = cuantasConversacionesPedir(cargadas.current);
+        consultarBandeja(supabase, undefined, pedidas)
+          .then((nuevos) => {
+            if (!vigente) return;
+            setItems(unirBandeja([], nuevos));
+            setHayMas(nuevos.length >= pedidas);
+          })
           .catch(() => {});
       }, MS_AGRUPAR);
-    });
+    }
+    function alVolver() {
+      if (document.visibilityState === "visible") refrescar();
+    }
+    const soltar = suscribirBandeja(supabase, refrescar);
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("online", refrescar);
     return () => {
       vigente = false;
       if (temporizador.current) clearTimeout(temporizador.current);
       soltar();
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("online", refrescar);
     };
   }, []);
 
@@ -112,6 +134,14 @@ export function BandejaConversaciones({
     if (!elegido) return;
     setItems((actual) => actual.map((i) => (i.alumnoId === elegido.id ? { ...i, sinLeer: 0 } : i)));
   }, [elegido]);
+
+  // La base dijo que este alumno ya no es mío (lo reasignaron): sale de la lista
+  // y la conversación abierta muestra el aviso en vez de seguir mostrando mensajes.
+  const elegidoId = elegido?.id ?? null;
+  const alPerderAcceso = useCallback(() => {
+    if (!elegidoId) return;
+    setItems((actual) => actual.filter((i) => i.alumnoId !== elegidoId));
+  }, [elegidoId]);
 
   return (
     <div className="flex h-[calc(100dvh-14rem)] min-h-[28rem] overflow-hidden rounded-lg border border-surface-high bg-surface lg:h-[calc(100dvh-13rem)]">
@@ -203,7 +233,16 @@ export function BandejaConversaciones({
               <h2 className="truncate text-sm font-bold text-ink">{elegido.nombre}</h2>
             </header>
             {elegido.esMio ? (
-              <Chat key={elegido.id} alumnoId={elegido.id} lado="profe" nombreOtro={elegido.nombre} conFrases alLeer={alLeer} className="flex-1" />
+              <Chat
+                key={elegido.id}
+                alumnoId={elegido.id}
+                lado="profe"
+                nombreOtro={elegido.nombre}
+                conFrases
+                alLeer={alLeer}
+                alPerderAcceso={alPerderAcceso}
+                className="flex-1"
+              />
             ) : (
               <p className="p-5 text-sm text-muted">
                 La conversación es entre {elegido.nombre} y su responsable

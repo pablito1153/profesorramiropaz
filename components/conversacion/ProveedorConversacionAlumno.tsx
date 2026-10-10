@@ -84,25 +84,34 @@ export function ProveedorConversacionAlumno({
   useEffect(() => {
     const supabase = createClient();
     if (!supabase) return;
+    // La cabecera (el puntito del sobre), por lo que se haya perdido con la conexión cortada.
+    function refrescarCabecera() {
+      if (!supabase) return;
+      consultarConversacion(supabase, alumnoId)
+        .then((c) => c && setConversacion(c))
+        .catch(() => {});
+    }
     const soltar = suscribirConversacion(supabase, alumnoId, {
       alInsertar: (evento) => oyentes.current.forEach((o) => o.alInsertar?.(evento)),
       alActualizar: (c) => {
         setConversacion(c);
         oyentes.current.forEach((o) => o.alActualizar?.(c));
       },
-      alConectar: () => oyentes.current.forEach((o) => o.alConectar?.()),
+      // También al reconectarse: se pone al día la cabecera y cada oyente pide lo suyo.
+      alConectar: () => {
+        refrescarCabecera();
+        oyentes.current.forEach((o) => o.alConectar?.());
+      },
     });
-    // Al volver a la pestaña, por lo que se haya perdido con la conexión cortada.
     function alVolver() {
-      if (document.visibilityState !== "visible" || !supabase) return;
-      consultarConversacion(supabase, alumnoId)
-        .then((c) => c && setConversacion(c))
-        .catch(() => {});
+      if (document.visibilityState === "visible") refrescarCabecera();
     }
     document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("online", refrescarCabecera);
     return () => {
       soltar();
       document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("online", refrescarCabecera);
     };
   }, [alumnoId]);
 

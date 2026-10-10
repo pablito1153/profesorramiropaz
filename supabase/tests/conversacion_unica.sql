@@ -643,6 +643,180 @@ begin
   -- el renglón no tiene texto propio y se lee de la fuente (prueba 8).
 end $$;
 
+-- 16c. Fechas manipuladas desde la API: el renglón usa la hora real, no la que manda el cliente
+reset role;
+insert into public.entrenamiento_dias (id, alumno_id, numero_semana, numero_dia)
+  values ('2a000000-0000-4000-8000-000000000006', '0c000000-0000-4000-8000-00000000000c', 1, 4);
+select pg_temp.ser('0c000000-0000-4000-8000-00000000000c');
+insert into public.sesiones (id, alumno_id, dia_id, comentario, created_at)
+  values ('5a000000-0000-4000-8000-000000000007', '0c000000-0000-4000-8000-00000000000c',
+          '2a000000-0000-4000-8000-000000000006', 'Fecha futura', '2099-01-01 00:00+00');
+insert into public.sesion_ejercicios (id, sesion_id, ejercicio_id, comentario, created_at)
+  values ('6a000000-0000-4000-8000-000000000007', '5a000000-0000-4000-8000-000000000007',
+          '1a000000-0000-4000-8000-000000000001', 'Fecha vieja', '2000-01-01 00:00+00');
+reset role;
+do $$
+begin
+  if exists (select 1 from public.conversacion_mensajes
+             where (sesion_id = '5a000000-0000-4000-8000-000000000007' or sesion_ejercicio_id = '6a000000-0000-4000-8000-000000000007')
+               and created_at <> now()) then
+    raise exception 'FALLO 16c-a: el renglon tomo la fecha que mando el cliente';
+  end if;
+  if (select count(*) from public.conversacion_mensajes
+      where sesion_id = '5a000000-0000-4000-8000-000000000007' or sesion_ejercicio_id = '6a000000-0000-4000-8000-000000000007') <> 2 then
+    raise exception 'FALLO 16c-b: faltan los renglones';
+  end if;
+  if (select ultimo_mensaje_at from public.conversaciones where alumno_id = '0c000000-0000-4000-8000-00000000000c') > now() then
+    raise exception 'FALLO 16c-c: la conversacion quedo con fecha futura';
+  end if;
+end $$;
+-- Si el trigger falla y la reconciliación lo crea después, tampoco acepta una fecha futura.
+select set_config('zz.falla', 'on', true);
+select pg_temp.ser('0c000000-0000-4000-8000-00000000000c');
+insert into public.sesion_ejercicios (id, sesion_id, ejercicio_id, comentario, created_at)
+  values ('6a000000-0000-4000-8000-000000000008', '5a000000-0000-4000-8000-000000000007',
+          '1a000000-0000-4000-8000-000000000001', 'Futuro reconciliado', '2099-01-01 00:00+00');
+reset role;
+select set_config('zz.falla', 'off', true);
+do $$
+begin
+  perform public.conversacion_reconciliar_comentarios(false);
+  if (select created_at from public.conversacion_mensajes where sesion_ejercicio_id = '6a000000-0000-4000-8000-000000000008') > now() then
+    raise exception 'FALLO 16c-d: la reconciliacion acepto una fecha futura';
+  end if;
+end $$;
+
+-- 16d. Eliminar un día (clave de servicio): la conversación sigue, los comentarios quedan
+-- archivados y los mensajes de ese día pierden el día pero no se borran.
+select pg_temp.correr_reloj('0c000000-0000-4000-8000-00000000000c');
+select pg_temp.ser('0c000000-0000-4000-8000-00000000000c');
+do $$
+begin
+  perform public.conversacion_enviar('8a000000-0000-4000-8000-000000000007', '0c000000-0000-4000-8000-00000000000c', 'alumno',
+    'Sobre el día 4', p_dia_id => '2a000000-0000-4000-8000-000000000006');
+end $$;
+reset role; select pg_temp.ser(null);
+insert into public.rutina_bloques (id, alumno_id, nombre, orden, dia_id, modalidad) values
+  ('3a000000-0000-4000-8000-000000000006', '0c000000-0000-4000-8000-00000000000c', 'Bloque día 4', 1,
+   '2a000000-0000-4000-8000-000000000006', 'normal');
+delete from public.entrenamiento_dias where id = '2a000000-0000-4000-8000-000000000006';
+do $$
+declare n integer;
+begin
+  if not exists (select 1 from public.conversaciones where alumno_id = '0c000000-0000-4000-8000-00000000000c') then
+    raise exception 'FALLO 16d-a: eliminar un dia borro la conversacion';
+  end if;
+  if (select dia_id from public.conversacion_mensajes where id = '8a000000-0000-4000-8000-000000000007') is not null then
+    raise exception 'FALLO 16d-b: el mensaje no perdio el dia borrado';
+  end if;
+  select count(*) into n from public.conversacion_mensajes
+  where texto in ('Fecha futura', 'Fecha vieja', 'Futuro reconciliado') and archivado_at is not null and dia_id is null;
+  if n <> 3 then
+    raise exception 'FALLO 16d-c: esperaba 3 comentarios archivados del dia borrado, hay %: %', n,
+      (select string_agg(format('%s/%s/arch=%s/dia=%s/ses=%s/se=%s', origen, coalesce(texto, '-'), archivado_at is not null,
+         dia_id is not null, sesion_id is not null, sesion_ejercicio_id is not null), ' | ')
+       from public.conversacion_mensajes
+       where alumno_id = '0c000000-0000-4000-8000-00000000000c' and origen <> 'mensaje' and created_at = now());
+  end if;
+end $$;
+
+-- 16e. Las funciones internas no se pueden llamar con sesión (ni como alumno ni como anon).
+select pg_temp.ser('0c000000-0000-4000-8000-00000000000c');
+do $$
+declare
+  llamada text;
+begin
+  foreach llamada in array array[
+    $q$select public.conversacion_texto(null::public.conversacion_mensajes)$q$,
+    $q$select * from public.conversacion_vista(array[gen_random_uuid()])$q$,
+    $q$select public.conversacion_verificar('0c000000-0000-4000-8000-00000000000c', 'alumno')$q$,
+    $q$select public.conversacion_agregar_comentario('comentario_general', '0c000000-0000-4000-8000-00000000000c', null, now(), gen_random_uuid(), null, null, null, null, null, false)$q$,
+    $q$select public.conversacion_retirar_comentario(gen_random_uuid(), 'x')$q$,
+    $q$select public.conversacion_reconciliar_comentarios(false)$q$,
+    $q$select public.crear_mensajes_de_sesion(gen_random_uuid())$q$
+  ] loop
+    begin
+      execute llamada;
+      raise exception 'FALLO 16e: authenticated pudo ejecutar %', llamada;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+end $$;
+reset role;
+set local role anon;
+do $$
+declare
+  llamada text;
+begin
+  foreach llamada in array array[
+    $q$select * from public.conversacion_enviar(gen_random_uuid(), gen_random_uuid(), 'alumno', 'x')$q$,
+    $q$select public.conversacion_marcar_leida(gen_random_uuid(), 'alumno')$q$,
+    $q$select * from public.conversaciones_bandeja()$q$,
+    $q$select public.enviar_mensaje_conversacion(gen_random_uuid(), 'x', 'alumno')$q$,
+    $q$select public.marcar_conversacion_leida(gen_random_uuid(), 'alumno')$q$
+  ] loop
+    begin
+      execute llamada;
+      raise exception 'FALLO 16e: anon pudo ejecutar %', llamada;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+end $$;
+reset role;
+
+-- 16f. Reasignar un alumno a otro profe: el anterior pierde el acceso en el acto.
+update public.alumnos set owner_admin_id = '0b000000-0000-4000-8000-00000000000b'
+where id = '0c000000-0000-4000-8000-00000000000c';
+select pg_temp.ser('0a000000-0000-4000-8000-00000000000a');
+do $$
+declare n integer;
+begin
+  select count(*) into n from public.conversaciones_bandeja() where alumno_id = '0c000000-0000-4000-8000-00000000000c';
+  if n <> 0 then raise exception 'FALLO 16f-a: X sigue en la bandeja del profe anterior'; end if;
+  select count(*) into n from public.conversacion_mensajes where alumno_id = '0c000000-0000-4000-8000-00000000000c';
+  if n <> 0 then raise exception 'FALLO 16f-b: el profe anterior ve % mensajes de X', n; end if;
+  select count(*) into n from public.conversaciones where alumno_id = '0c000000-0000-4000-8000-00000000000c';
+  if n <> 0 then raise exception 'FALLO 16f-c: el profe anterior ve la conversacion de X'; end if;
+  begin
+    perform public.conversacion_listar('0c000000-0000-4000-8000-00000000000c', 'profe');
+    raise exception 'FALLO 16f-d: el profe anterior listo la conversacion';
+  exception when others then if sqlerrm <> 'no_es_responsable' then raise; end if;
+  end;
+  begin
+    perform public.conversacion_enviar(gen_random_uuid(), '0c000000-0000-4000-8000-00000000000c', 'profe', 'hola');
+    raise exception 'FALLO 16f-e: el profe anterior escribio';
+  exception when others then if sqlerrm <> 'no_es_responsable' then raise; end if;
+  end;
+end $$;
+reset role; select pg_temp.ser('0b000000-0000-4000-8000-00000000000b');
+do $$
+declare n integer;
+begin
+  select count(*) into n from public.conversaciones_bandeja() where alumno_id = '0c000000-0000-4000-8000-00000000000c';
+  if n <> 1 then raise exception 'FALLO 16f-f: X no aparece en la bandeja del profe nuevo'; end if;
+  select count(*) into n from public.conversacion_listar('0c000000-0000-4000-8000-00000000000c', 'profe', p_limite => 100);
+  if n < 1 then raise exception 'FALLO 16f-g: el profe nuevo no ve el historial'; end if;
+end $$;
+reset role;
+-- Un mensaje nuevo de X avisa al profe nuevo, no al anterior.
+select pg_temp.correr_reloj('0c000000-0000-4000-8000-00000000000c');
+select pg_temp.ser('0c000000-0000-4000-8000-00000000000c');
+do $$ begin
+  perform public.conversacion_enviar(gen_random_uuid(), '0c000000-0000-4000-8000-00000000000c', 'alumno', 'Hola profe nuevo');
+end $$;
+reset role;
+do $$
+begin
+  if exists (select 1 from public.notificaciones where admin_id = '0a000000-0000-4000-8000-00000000000a'
+             and alumno_id = '0c000000-0000-4000-8000-00000000000c' and tipo = 'mensaje_alumno' and leida_at is null) then
+    raise exception 'FALLO 16f-h: el profe anterior sigue con avisos pendientes de X';
+  end if;
+  if not exists (select 1 from public.notificaciones where admin_id = '0b000000-0000-4000-8000-00000000000b'
+                 and alumno_id = '0c000000-0000-4000-8000-00000000000c' and tipo = 'mensaje_alumno' and leida_at is null) then
+    raise exception 'FALLO 16f-i: el profe nuevo no recibio el aviso';
+  end if;
+end $$;
+
 -- 17. Borrar un alumno entero no rompe (cascadas + triggers) -----------------
 delete from auth.users where id = '0d000000-0000-4000-8000-00000000000d';
 delete from auth.users where id = '0c000000-0000-4000-8000-00000000000c';

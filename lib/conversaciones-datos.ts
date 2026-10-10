@@ -120,13 +120,14 @@ export async function consultarConversacionesDeAlumnos(
   return resultado;
 }
 
-/** Una página de la bandeja del profe, por actividad reciente. */
+/** Una página de la bandeja del profe, por actividad reciente (`limite`: cuántas, hasta 100). */
 export async function consultarBandeja(
   supabase: SupabaseClient,
   antes?: { ultimoMensajeAt: string; alumnoId: string },
+  limite: number = CONVERSACIONES_POR_PAGINA,
 ): Promise<ItemBandeja[]> {
   const { data, error } = await supabase.rpc("conversaciones_bandeja", {
-    p_limite: CONVERSACIONES_POR_PAGINA,
+    p_limite: limite,
     p_antes_at: antes?.ultimoMensajeAt ?? null,
     p_antes_alumno_id: antes?.alumnoId ?? null,
   });

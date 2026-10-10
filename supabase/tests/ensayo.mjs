@@ -193,7 +193,7 @@ async function main() {
 
   const sincronizacion = avisos.filter((a) => a.includes("conversacion_sync_error"));
   revisar(sincronizacion.length > 0, `las fallas forzadas quedaron en el log (${sincronizacion.length} avisos)`);
-  for (const aviso of sincronizacion.slice(0, 3)) console.log(`        ${aviso}`);
+  for (const aviso of sincronizacion.slice(0, process.env.TODOS_LOS_AVISOS ? 99 : 3)) console.log(`        ${aviso}`);
 
   console.log(fallas === 0 ? "\nTodo bien." : `\n${fallas} chequeo(s) fallaron.`);
   await db.close();

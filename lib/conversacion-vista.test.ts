@@ -103,8 +103,9 @@ describe("etiquetaOrigen", () => {
 
 describe("horaDelMensaje", () => {
   it("lo importado no muestra una hora que no es la de escritura", () => {
-    expect(horaDelMensaje(m({ origen: "comentario_general", importado: true }))).toBe("Al terminar el entrenamiento");
-    expect(horaDelMensaje(m({ origen: "comentario_general", creadoEn: "2026-10-05T21:42:00Z" }))).toBe("Al terminar · 18:42");
+    expect(horaDelMensaje(m({ origen: "comentario_general", importado: true }))).toBe("Al finalizar el entrenamiento");
+    expect(horaDelMensaje(m({ origen: "comentario_ejercicio", importado: true, creadoEn: "2026-10-05T21:42:00Z" }))).not.toMatch(/\d{2}:\d{2}/);
+    expect(horaDelMensaje(m({ origen: "comentario_general", creadoEn: "2026-10-05T21:42:00Z" }))).toBe("Al finalizar · 18:42");
     expect(horaDelMensaje(m({ creadoEn: "2026-10-05T21:42:00Z" }))).toBe("18:42");
   });
 });

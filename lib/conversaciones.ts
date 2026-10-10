@@ -350,3 +350,20 @@ export const PREFIJO_ERROR_SINCRONIZACION = "conversacion_sync_error";
 export function lineaDeLogSincronizacion(que: string, detalle: string): string {
   return `${PREFIJO_ERROR_SINCRONIZACION} ${que}: ${detalle}`;
 }
+
+/**
+ * Quien mira ya no tiene acceso a esa conversación (por ejemplo, reasignaron
+ * al alumno a otro profe): se deja de mostrar en vez de reintentar.
+ */
+export function esPerdidaDeAcceso(error: string): boolean {
+  return error.includes("no_es_responsable") || error.includes("no_autorizado");
+}
+
+/**
+ * Cuántas conversaciones pedir al refrescar la bandeja: todas las que ya se
+ * ven (así la lista se reemplaza entera y desaparecen los alumnos que ya no
+ * son de este profe), con el mínimo de una página y el tope de la base (100).
+ */
+export function cuantasConversacionesPedir(cargadas: number): number {
+  return Math.min(Math.max(cargadas, CONVERSACIONES_POR_PAGINA), 100);
+}
