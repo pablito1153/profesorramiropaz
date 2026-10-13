@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { esPdfValido } from "@/lib/archivo";
 import { getAdminActual, listarAdmins } from "@/lib/admin-auth";
 import { crearAlumno } from "@/lib/alumnos";
-import { desfijarAlumno, fijarAlumno, guardarNotaFijado, listarFijados, reordenarFijados, type Fijado } from "@/lib/alumnos-fijados";
+import type { ColorNota } from "@/lib/nota-fijado";
+import { desfijarAlumno, fijarAlumno, guardarColorFijado, guardarNotaFijado, listarFijados, reordenarFijados, type Fijado } from "@/lib/alumnos-fijados";
 import { enviarCredencialesAlumno } from "@/lib/resend";
 import {
   eliminarResultadoAntropometria,
@@ -50,6 +51,14 @@ export async function guardarNotaFijadoAction(alumnoId: string, nota: string): P
   const admin = await getAdminActual();
   if (!admin) return { ok: false, error: "No autorizado." };
   const resultado = await guardarNotaFijado(admin.id, alumnoId, nota);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  return { ok: true };
+}
+
+export async function guardarColorFijadoAction(alumnoId: string, color: ColorNota | null): Promise<AccionState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  const resultado = await guardarColorFijado(admin.id, alumnoId, color);
   if ("error" in resultado) return { ok: false, error: resultado.error };
   return { ok: true };
 }

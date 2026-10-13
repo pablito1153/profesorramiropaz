@@ -7,6 +7,7 @@ import { normalizarTexto } from "@/lib/texto";
 import {
   cambiarEstadoAlumnoAction,
   cambiarFijadoAction,
+  guardarColorFijadoAction,
   guardarNotaFijadoAction,
   listarAlumnosAction,
   listarFijadosAction,
@@ -16,6 +17,7 @@ import {
 import { FormAltaAlumno } from "./FormAltaAlumno";
 import type { Admin } from "@/lib/admin-auth";
 import type { Fijado } from "@/lib/alumnos-fijados";
+import type { ColorNota } from "@/lib/nota-fijado";
 import { FiltrosAlumnos } from "./FiltrosAlumnos";
 import { TablaAlumnos } from "./TablaAlumnos";
 import {
@@ -60,6 +62,10 @@ export function AlumnosPanel({
     () => Object.fromEntries(fijadosGuardados.map((f) => [f.alumnoId, f.nota])) as Record<string, string | null>,
     [fijadosGuardados],
   );
+  const colores = useMemo(
+    () => Object.fromEntries(fijadosGuardados.map((f) => [f.alumnoId, f.color])) as Record<string, ColorNota | null>,
+    [fijadosGuardados],
+  );
   /** El que se acaba de fijar: su nota arranca abierta para escribir el motivo. */
   const [notaAbiertaId, setNotaAbiertaId] = useState<string | null>(null);
   const [errorFijados, setErrorFijados] = useState<string | null>(null);
@@ -87,7 +93,7 @@ export function AlumnosPanel({
     setNotaAbiertaId(fijado ? id : null);
     setFijadosGuardados((prev) => {
       const sin = prev.filter((f) => f.alumnoId !== id);
-      return fijado ? [...sin, { alumnoId: id, nota: null }] : sin;
+      return fijado ? [...sin, { alumnoId: id, nota: null, color: null }] : sin;
     });
     const res = await cambiarFijadoAction(id, fijado);
     if (!res?.ok) {
@@ -118,6 +124,17 @@ export function AlumnosPanel({
     if (res?.ok) return null;
     setFijadosGuardados(anterior);
     return res?.error ?? "No se pudo guardar la nota.";
+  }
+
+  /** El color se ve al toque; si el servidor lo rechaza, vuelve el anterior y avisa arriba de la lista. */
+  async function guardarColor(id: string, color: ColorNota | null) {
+    setErrorFijados(null);
+    const anterior = fijadosGuardados;
+    setFijadosGuardados((prev) => prev.map((f) => (f.alumnoId === id ? { ...f, color } : f)));
+    const res = await guardarColorFijadoAction(id, color);
+    if (res?.ok) return;
+    setFijadosGuardados(anterior);
+    setErrorFijados(res?.error ?? "No se pudo guardar el color.");
   }
 
   function ordenarPor(columna: ColumnaOrden) {
@@ -211,8 +228,10 @@ export function AlumnosPanel({
               resto={resto}
               ultimaActividad={ultimaActividad}
               notas={notas}
+              colores={colores}
               notaAbiertaId={notaAbiertaId}
               onGuardarNota={guardarNota}
+              onCambiarColor={guardarColor}
               orden={orden}
               onOrdenar={ordenarPor}
               onReordenar={reordenar}

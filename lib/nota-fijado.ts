@@ -19,3 +19,22 @@ export function normalizarNotaFijado(texto: string): { ok: true; valor: string |
   }
   return { ok: true, valor: limpio };
 }
+
+/**
+ * Semáforo de urgencia de la nota. Mismos valores que el CHECK de
+ * `admin_alumnos_fijados.nota_color`, de lo más urgente a lo resuelto.
+ */
+export const COLORES_NOTA = ["rojo", "naranja", "amarillo", "verde"] as const;
+export type ColorNota = (typeof COLORES_NOTA)[number];
+
+export const INFO_COLOR_NOTA: Record<ColorNota, { label: string; punto: string; texto: string; borde: string }> = {
+  rojo: { label: "Hay que arrancar", punto: "bg-danger", texto: "text-danger", borde: "border-l-danger" },
+  naranja: { label: "Arrancamos, pero falta", punto: "bg-orange-500", texto: "text-orange-400", borde: "border-l-orange-500" },
+  amarillo: { label: "Vamos bien", punto: "bg-amber-400", texto: "text-amber-400", borde: "border-l-amber-400" },
+  verde: { label: "Listo", punto: "bg-emerald-500", texto: "text-emerald-500", borde: "border-l-emerald-500" },
+};
+
+/** Lo que viene de la base o de un formulario: un color válido, o null. */
+export function aColorNota(valor: unknown): ColorNota | null {
+  return typeof valor === "string" && (COLORES_NOTA as readonly string[]).includes(valor) ? (valor as ColorNota) : null;
+}

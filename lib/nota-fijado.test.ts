@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LARGO_MAXIMO_NOTA_FIJADO, normalizarNotaFijado } from "./nota-fijado";
+import { COLORES_NOTA, LARGO_MAXIMO_NOTA_FIJADO, aColorNota, normalizarNotaFijado } from "./nota-fijado";
 
 describe("normalizarNotaFijado", () => {
   it("recorta los bordes", () => {
@@ -22,5 +22,18 @@ describe("normalizarNotaFijado", () => {
   });
   it("no toca el HTML: se guarda tal cual y se muestra como texto", () => {
     expect(normalizarNotaFijado("<b>hola</b>")).toEqual({ ok: true, valor: "<b>hola</b>" });
+  });
+});
+
+describe("aColorNota", () => {
+  it("acepta los cuatro colores del semáforo", () => {
+    for (const color of COLORES_NOTA) expect(aColorNota(color)).toBe(color);
+  });
+
+  it("cualquier otra cosa es sin color", () => {
+    expect(aColorNota("azul")).toBeNull();
+    expect(aColorNota(null)).toBeNull();
+    expect(aColorNota(undefined)).toBeNull();
+    expect(aColorNota("")).toBeNull();
   });
 });

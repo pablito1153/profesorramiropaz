@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Reorder, useDragControls, type DragControls } from "framer-motion";
 import { ArrowDown, ArrowUp, GripVertical, Loader2, Pin, PinOff, UserCheck, UserX } from "lucide-react";
 import { fechaCorta, diasDesde } from "@/lib/fecha";
+import { INFO_COLOR_NOTA, type ColorNota } from "@/lib/nota-fijado";
 import { NotaFijado } from "./NotaFijado";
 import { ESTADO_INFO, type Alumno, type ColumnaOrden, type Orden } from "./tipos";
 
@@ -24,6 +25,7 @@ type AccionesFila = {
   onCambiarEstado: (id: string, activo: boolean) => Promise<void>;
   onFijar: (id: string, fijado: boolean) => void;
   onGuardarNota: (id: string, texto: string) => Promise<string | null>;
+  onCambiarColor: (id: string, color: ColorNota | null) => void;
 };
 
 /**
@@ -38,7 +40,9 @@ function ContenidoFila({
   onCambiarEstado,
   onFijar,
   onGuardarNota,
+  onCambiarColor,
   nota = null,
+  color = null,
   notaAbierta = false,
 }: AccionesFila & {
   alumno: Alumno;
@@ -46,6 +50,8 @@ function ContenidoFila({
   fijado: boolean;
   /** Nota del admin (sólo tiene sentido en los fijados). */
   nota?: string | null;
+  /** Semáforo de urgencia de la nota. */
+  color?: ColorNota | null;
   /** Recién fijado: la nota arranca abierta para escribir el motivo. */
   notaAbierta?: boolean;
   /** Sólo los fijados se arrastran, y sólo desde la manija: el resto de la fila es el link a la ficha. */
@@ -93,8 +99,10 @@ function ContenidoFila({
             <NotaFijado
               nombre={alumno.nombre}
               nota={nota}
+              color={color}
               abrirAlMontar={notaAbierta}
               onGuardar={(texto) => onGuardarNota(alumno.id, texto)}
+              onCambiarColor={(nuevo) => onCambiarColor(alumno.id, nuevo)}
             />
           )}
         </span>
@@ -189,6 +197,7 @@ function FilaFijada({
   alumno,
   ultimaActividad,
   nota,
+  color,
   notaAbierta,
   onSoltar,
   ...acciones
@@ -196,6 +205,7 @@ function FilaFijada({
   alumno: Alumno;
   ultimaActividad: Record<string, string>;
   nota: string | null;
+  color: ColorNota | null;
   notaAbierta: boolean;
   onSoltar: () => void;
 }) {
@@ -208,13 +218,15 @@ function FilaFijada({
       dragControls={arrastre}
       onDragEnd={onSoltar}
       whileDrag={{ scale: 1.01, zIndex: 20, boxShadow: "0 8px 24px rgb(0 0 0 / 0.35)" }}
-      className={`${CLASE_FILA} ring-1 ring-blue-light/25`}
+      // El semáforo de la nota también se ve de lejos: una franja a la izquierda.
+      className={`${CLASE_FILA} ring-1 ring-blue-light/25 ${color ? `border-l-4 ${INFO_COLOR_NOTA[color].borde}` : ""}`}
     >
       <ContenidoFila
         alumno={alumno}
         ultimaActividad={ultimaActividad}
         fijado
         nota={nota}
+        color={color}
         notaAbierta={notaAbierta}
         arrastre={arrastre}
         {...acciones}
@@ -241,6 +253,7 @@ export function TablaAlumnos({
   resto,
   ultimaActividad,
   notas,
+  colores,
   notaAbiertaId,
   orden,
   onOrdenar,
@@ -252,6 +265,8 @@ export function TablaAlumnos({
   ultimaActividad: Record<string, string>;
   /** Nota del admin por id de alumno fijado. */
   notas: Record<string, string | null>;
+  /** Semáforo de urgencia por id de alumno fijado. */
+  colores: Record<string, ColorNota | null>;
   /** El fijado que se acaba de fijar, para abrirle la nota. */
   notaAbiertaId: string | null;
   orden: Orden;
@@ -320,6 +335,7 @@ export function TablaAlumnos({
                       alumno={alumno}
                       ultimaActividad={ultimaActividad}
                       nota={notas[id] ?? null}
+                      color={colores[id] ?? null}
                       notaAbierta={notaAbiertaId === id}
                       onSoltar={() => {
                         const nuevo = ordenArrastrado.current;

@@ -1,5 +1,5 @@
 import "server-only";
-import { normalizarNotaFijado } from "./nota-fijado";
+import { aColorNota, normalizarNotaFijado, type ColorNota } from "./nota-fijado";
 import { supabaseAdmin } from "./supabase/admin";
 
 /*
@@ -13,14 +13,14 @@ type Escritura = { ok: true } | { error: string };
 
 const ERROR_GUARDAR = "No se pudo guardar el orden de los fijados.";
 
-export type Fijado = { alumnoId: string; nota: string | null };
+export type Fijado = { alumnoId: string; nota: string | null; color: ColorNota | null };
 
-/** Los alumnos fijados por el admin con su nota, en su orden. */
+/** Los alumnos fijados por el admin con su nota y su color, en su orden. */
 export async function listarFijados(adminId: string): Promise<Fijado[]> {
   if (!supabaseAdmin) return [];
   const { data, error } = await supabaseAdmin
     .from("admin_alumnos_fijados")
-    .select("alumno_id, nota")
+    .select("alumno_id, nota, nota_color")
     .eq("admin_id", adminId)
     .order("posicion")
     .order("created_at");
@@ -28,7 +28,11 @@ export async function listarFijados(adminId: string): Promise<Fijado[]> {
     console.error(`[alumnos-fijados:listar] ${error.message}`);
     return [];
   }
-  return data.map((f) => ({ alumnoId: f.alumno_id as string, nota: (f.nota as string | null) ?? null }));
+  return data.map((f) => ({
+    alumnoId: f.alumno_id as string,
+    nota: (f.nota as string | null) ?? null,
+    color: aColorNota(f.nota_color),
+  }));
 }
 
 /** Los ids de los alumnos fijados por el admin, en su orden. */
@@ -73,6 +77,23 @@ export async function guardarNotaFijado(adminId: string, alumnoId: string, nota:
   return { ok: true };
 }
 
+/** Cambia el color de urgencia de un alumno ya fijado por el admin; null lo saca. No fija de rebote. */
+export async function guardarColorFijado(adminId: string, alumnoId: string, color: ColorNota | null): Promise<Escritura> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  const { data, error } = await supabaseAdmin
+    .from("admin_alumnos_fijados")
+    .update({ nota_color: aColorNota(color) })
+    .eq("admin_id", adminId)
+    .eq("alumno_id", alumnoId)
+    .select("alumno_id");
+  if (error) {
+    console.error(`[alumnos-fijados:color] ${error.message}`);
+    return { error: "No se pudo guardar el color." };
+  }
+  if (data.length === 0) return { error: "El alumno ya no está fijado." };
+  return { ok: true };
+}
+
 export async function desfijarAlumno(adminId: string, alumnoId: string): Promise<Escritura> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
   const { error } = await supabaseAdmin
@@ -90,8 +111,8 @@ export async function desfijarAlumno(adminId: string, alumnoId: string): Promise
 /**
  * Guarda el orden nuevo reescribiendo la posición de cada fijado. Sólo toca
  * filas que ya existen: un id que no estaba fijado se ignora en vez de fijarse
- * de rebote. El upsert manda sólo admin_id, alumno_id y posicion: así la nota de
- * cada fila no se pisa (PostgREST actualiza únicamente las columnas del payload).
+ * de rebote. El upsert manda sólo admin_id, alumno_id y posicion: así la nota (y
+ * su color) de cada fila no se pisa (PostgREST actualiza únicamente las columnas del payload).
  */
 export async function reordenarFijados(adminId: string, idsEnOrden: string[]): Promise<Escritura> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
