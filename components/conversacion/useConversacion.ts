@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   consultarConversacion,
+  editarMensaje,
   enviarMensaje,
   listarMensajes,
   marcarLeida,
@@ -22,11 +23,13 @@ import {
   type LadoConversacion,
   type MensajeConversacion,
 } from "@/lib/conversaciones";
-import { quitarMensaje, unirMensajes, unirPagina, unirSueltos, yaConfirmado } from "@/lib/conversacion-vista";
+import { aplicarCambios, quitarMensaje, unirMensajes, unirPagina, unirSueltos, yaConfirmado } from "@/lib/conversacion-vista";
 import { ErrorVideo } from "@/lib/comprimir-video";
 
 export type ManejadoresConversacion = {
   alInsertar?: (evento: EventoMensaje) => void;
+  /** Un mensaje que cambió: una edición o un comentario que se archivó. */
+  alCambiarMensaje?: (evento: EventoMensaje) => void;
   alActualizar?: (conversacion: Conversacion) => void;
   alConectar?: () => void;
 };
@@ -151,16 +154,26 @@ export function useConversacion({
     if (!supabase) return;
     let vigente = true;
     let porPedir = new Set<string>();
+    let cambiados = new Set<string>();
     let temporizador: ReturnType<typeof setTimeout> | null = null;
 
     function pedir() {
       temporizador = null;
       const ids = [...porPedir];
+      const idsCambiados = [...cambiados];
       porPedir = new Set();
-      if (!supabase || ids.length === 0) return;
-      listarMensajes(supabase, { alumnoId, como: lado, ids })
-        .then((nuevos) => vigente && setMensajes((actual) => unirSueltos(actual, nuevos, hayAnterioresRef.current)))
-        .catch(() => {});
+      cambiados = new Set();
+      if (!supabase) return;
+      if (ids.length > 0) {
+        listarMensajes(supabase, { alumnoId, como: lado, ids })
+          .then((nuevos) => vigente && setMensajes((actual) => unirSueltos(actual, nuevos, hayAnterioresRef.current)))
+          .catch(() => {});
+      }
+      if (idsCambiados.length > 0) {
+        listarMensajes(supabase, { alumnoId, como: lado, ids: idsCambiados })
+          .then((cambios) => vigente && setMensajes((actual) => aplicarCambios(actual, cambios)))
+          .catch(() => {});
+      }
     }
     function alDia() {
       ponerseAlDia()
@@ -175,6 +188,12 @@ export function useConversacion({
       alInsertar: (evento) => {
         if (evento.alumnoId !== alumnoId) return;
         porPedir.add(evento.id);
+        temporizador ??= setTimeout(pedir, MS_AGRUPAR_EVENTOS);
+      },
+      // Solo lo que ya está a la vista: lo demás llega bien al cargarlo.
+      alCambiarMensaje: (evento) => {
+        if (evento.alumnoId !== alumnoId || !mensajesRef.current.some((m) => m.id === evento.id)) return;
+        cambiados.add(evento.id);
         temporizador ??= setTimeout(pedir, MS_AGRUPAR_EVENTOS);
       },
       alActualizar: (c) => {
@@ -303,6 +322,7 @@ export function useConversacion({
         respondeA: nuevo.respondeA
           ? { id: nuevo.respondeA.id, autor: nuevo.respondeA.autor, texto: nuevo.respondeA.texto }
           : null,
+        editadoEn: null,
         estadoEnvio: "enviando",
       };
       setMensajes((actual) => unirMensajes(actual, [optimista]));
@@ -316,6 +336,34 @@ export function useConversacion({
       await mandar(id);
     },
     [mandar],
+  );
+
+  /**
+   * Corrige un mensaje propio. Se ve corregido al toque; si la base lo rechaza
+   * (pasaron los 15 minutos, o la red) vuelve a como estaba y avisa.
+   */
+  const editar = useCallback(
+    async (id: string, texto: string): Promise<string | null> => {
+      const supabase = createClient();
+      const antes = mensajesRef.current.find((m) => m.id === id);
+      if (!supabase || !antes) return null;
+      const limpio = texto.trim();
+      if (limpio === (antes.texto ?? "")) return null;
+      setMensajes((actual) =>
+        aplicarCambios(actual, [{ ...antes, texto: limpio || null, editadoEn: new Date().toISOString() }]),
+      );
+      try {
+        const real = await editarMensaje(supabase, { id, alumnoId, como: lado, texto: limpio });
+        setMensajes((actual) => aplicarCambios(actual, [real]));
+        return null;
+      } catch (error) {
+        setMensajes((actual) => aplicarCambios(actual, [antes]));
+        const codigo = error instanceof Error ? error.message : "";
+        if (esPerdidaDeAcceso(codigo)) setSinAcceso(true);
+        return esErrorDeRegla(codigo) ? mensajeDeError(codigo) : "No se pudo editar el mensaje. Probá de nuevo.";
+      }
+    },
+    [alumnoId, lado],
   );
 
   const descartar = useCallback((id: string) => {
@@ -336,5 +384,6 @@ export function useConversacion({
     enviar,
     reintentar,
     descartar,
+    editar,
   };
 }

@@ -93,6 +93,7 @@ export function ProveedorConversacionAlumno({
     }
     const soltar = suscribirConversacion(supabase, alumnoId, {
       alInsertar: (evento) => oyentes.current.forEach((o) => o.alInsertar?.(evento)),
+      alCambiarMensaje: (evento) => oyentes.current.forEach((o) => o.alCambiarMensaje?.(evento)),
       alActualizar: (c) => {
         setConversacion(c);
         oyentes.current.forEach((o) => o.alActualizar?.(c));

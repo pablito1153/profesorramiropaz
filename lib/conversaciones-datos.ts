@@ -86,6 +86,23 @@ export async function enviarMensaje(supabase: SupabaseClient, envio: EnvioMensaj
   return mensaje;
 }
 
+/** Corrige el texto de un mensaje propio (hasta 15 minutos después). Si la base lo rechaza, el Error trae su código. */
+export async function editarMensaje(
+  supabase: SupabaseClient,
+  edicion: { id: string; alumnoId: string; como: LadoConversacion; texto: string },
+): Promise<MensajeConversacion> {
+  const { data, error } = await supabase.rpc("conversacion_editar", {
+    p_id: edicion.id,
+    p_alumno_id: edicion.alumnoId,
+    p_como: edicion.como,
+    p_texto: edicion.texto,
+  });
+  if (error) throw new Error(error.message);
+  const [mensaje] = mapearFilas(data);
+  if (!mensaje) throw new Error("no_editable");
+  return mensaje;
+}
+
 export async function marcarLeida(supabase: SupabaseClient, alumnoId: string, como: LadoConversacion): Promise<void> {
   const { error } = await supabase.rpc("conversacion_marcar_leida", { p_alumno_id: alumnoId, p_como: como });
   if (error) throw new Error(error.message);
@@ -179,7 +196,8 @@ export async function consultarSugerenciasDePeso(
 }
 
 /**
- * Un canal por alumno: los mensajes nuevos (INSERT) y los cambios de su
+ * Un canal por alumno: los mensajes nuevos (INSERT), los que cambiaron
+ * (UPDATE: una edición, o un comentario que se archivó) y los cambios de su
  * cabecera (lecturas, para el "visto"). La RLS hace que solo lleguen si quien
  * escucha es ese alumno o su responsable. Antes de suscribirse le da a
  * Realtime el token de la sesión: si no, se une como `anon` y la base rechaza
@@ -191,6 +209,7 @@ export function suscribirConversacion(
   alumnoId: string,
   manejadores: {
     alInsertar?: (evento: EventoMensaje) => void;
+    alCambiarMensaje?: (evento: EventoMensaje) => void;
     alActualizar?: (conversacion: Conversacion) => void;
     alConectar?: () => void;
   },
@@ -213,6 +232,14 @@ export function suscribirConversacion(
         (payload) => {
           const evento = mapearEvento(payload.new);
           if (evento) manejadores.alInsertar?.(evento);
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "conversacion_mensajes", filter: `alumno_id=eq.${alumnoId}` },
+        (payload) => {
+          const evento = mapearEvento(payload.new);
+          if (evento) manejadores.alCambiarMensaje?.(evento);
         },
       )
       .on(

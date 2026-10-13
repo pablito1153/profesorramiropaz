@@ -12,6 +12,8 @@
 export const LARGO_MAXIMO_MENSAJE = 1000;
 /** Mismo número que el ritmo de `conversacion_enviar` (solo el alumno, solo mensajes directos). */
 export const SEGUNDOS_ENTRE_MENSAJES = 15;
+/** Mismo plazo que `conversacion_editar`: después el mensaje queda como está. */
+export const MINUTOS_PARA_EDITAR = 15;
 /** Cuánto vive el archivo de un video: después el mensaje queda con "Video no disponible". */
 export const DIAS_DE_VIDEO = 15;
 /** Cuántos mensajes trae cada página del historial. */
@@ -54,6 +56,8 @@ export type MensajeConversacion = {
   /** Tenía video y el archivo ya se borró: "Video no disponible". */
   videoVencido: boolean;
   respondeA: { id: string; autor: LadoConversacion | null; texto: string | null } | null;
+  /** Cuándo se corrigió el texto por última vez (la marca "editado"), o null. */
+  editadoEn: string | null;
   /** Solo en el navegador: el envío optimista mientras viaja o si falló. */
   estadoEnvio?: "enviando" | "error";
 };
@@ -84,6 +88,8 @@ export type FilaMensajeVista = {
   responde_a_id: string | null;
   responde_a_autor: string | null;
   responde_a_texto: string | null;
+  /** Falta en las filas de antes de la migración de mensajes editables. */
+  editado_at?: string | null;
 };
 
 function esLado(valor: unknown): valor is LadoConversacion {
@@ -125,6 +131,7 @@ export function mapearMensaje(fila: FilaMensajeVista): MensajeConversacion | nul
     respondeA: fila.responde_a_id
       ? { id: fila.responde_a_id, autor: esLado(fila.responde_a_autor) ? fila.responde_a_autor : null, texto: fila.responde_a_texto ?? null }
       : null,
+    editadoEn: fila.editado_at ?? null,
   };
 }
 
@@ -301,6 +308,15 @@ export function ultimoDelProfeAnclado(
   return ultimo;
 }
 
+/**
+ * Si quien mira puede corregir este mensaje: uno propio, directo, ya
+ * confirmado y dentro de los 15 minutos (la base vuelve a verificar todo).
+ */
+export function puedeEditar(m: MensajeConversacion, lado: LadoConversacion, ahora: number): boolean {
+  if (m.autor !== lado || m.origen !== "mensaje" || m.estadoEnvio) return false;
+  return ahora - Date.parse(m.creadoEn) < MINUTOS_PARA_EDITAR * 60_000;
+}
+
 /** Los errores que levanta `conversacion_enviar`, en palabras del alumno o del profe. */
 export function mensajeDeError(error: string): string {
   if (error.includes("ritmo_limitado")) return "Esperá unos segundos antes de mandar otro mensaje.";
@@ -316,6 +332,8 @@ export function mensajeDeError(error: string): string {
     return `Ya tenés 3 videos enviados que el profe todavía puede ver. Se borran solos a los ${DIAS_DE_VIDEO} días.`;
   }
   if (error.includes("video_invalido")) return "No pudimos adjuntar ese video. Probá de nuevo con otro.";
+  if (error.includes("edicion_vencida")) return `Los mensajes se pueden editar hasta ${MINUTOS_PARA_EDITAR} minutos después de mandarlos.`;
+  if (error.includes("no_editable")) return "Ese mensaje no se puede editar.";
   return "No se pudo mandar el mensaje. Probá de nuevo.";
 }
 
@@ -332,6 +350,8 @@ const CODIGOS_DE_REGLA = [
   "video_invalido",
   "peso_invalido",
   "id_invalido",
+  "edicion_vencida",
+  "no_editable",
 ];
 
 /**

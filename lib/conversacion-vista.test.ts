@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aplicarCambios,
   armarItems,
   estaVisto,
   etiquetaFecha,
@@ -184,5 +185,23 @@ describe("yaConfirmado", () => {
     expect(yaConfirmado([m({ id: "x" })], "x")).toBe(true);
     expect(yaConfirmado([m({ id: "x", estadoEnvio: "enviando" })], "x")).toBe(false);
     expect(yaConfirmado([], "x")).toBe(false);
+  });
+});
+
+describe("aplicarCambios", () => {
+  it("pisa el mensaje editado y actualiza las citas que lo muestran", () => {
+    const original = m({ id: "a", texto: "mañana no pudo ir", creadoEn: "2026-10-05T12:00:00Z" });
+    const respuesta = m({
+      id: "b",
+      autor: "profe",
+      creadoEn: "2026-10-05T12:01:00Z",
+      respondeA: { id: "a", autor: "alumno", texto: "mañana no pudo ir" },
+    });
+    const otra = m({ id: "c", creadoEn: "2026-10-05T12:02:00Z", respondeA: { id: "z", autor: "profe", texto: "otra" } });
+    const editado = { ...original, texto: "mañana no puedo ir", editadoEn: "2026-10-05T12:03:00Z" };
+    const lista = aplicarCambios([original, respuesta, otra], [editado]);
+    expect(lista.find((x) => x.id === "a")?.texto).toBe("mañana no puedo ir");
+    expect(lista.find((x) => x.id === "b")?.respondeA?.texto).toBe("mañana no puedo ir");
+    expect(lista.find((x) => x.id === "c")?.respondeA?.texto).toBe("otra");
   });
 });

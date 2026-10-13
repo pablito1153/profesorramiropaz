@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Loader2 } from "lucide-react";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { armarItems, estaVisto, primerSinLeer } from "@/lib/conversacion-vista";
-import type { LadoConversacion, MensajeConversacion } from "@/lib/conversaciones";
+import { puedeEditar, type LadoConversacion, type MensajeConversacion } from "@/lib/conversaciones";
 import { BurbujaMensaje } from "./BurbujaMensaje";
 import { Compositor } from "./Compositor";
 import { useConversacion, type Escuchar } from "./useConversacion";
@@ -57,7 +57,14 @@ export function Chat({
 }) {
   const estado = useConversacion({ alumnoId, lado, escuchar, alLeer });
   const [respondiendoA, setRespondiendoA] = useState<MensajeConversacion | null>(null);
+  const [editando, setEditando] = useState<MensajeConversacion | null>(null);
   const [nuevosAbajo, setNuevosAbajo] = useState(false);
+  // El reloj de "Editar": el botón se va solo a los 15 minutos (la base igual lo verifica).
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const intervalo = window.setInterval(() => setAhora(Date.now()), 30_000);
+    return () => window.clearInterval(intervalo);
+  }, []);
   const [hoy] = useState(() => fechaISO(hoyArgentina()));
   const lista = useRef<HTMLDivElement>(null);
   const centinela = useRef<HTMLDivElement>(null);
@@ -220,7 +227,16 @@ export function Chat({
                       lado={lado}
                       nombreOtro={nombreOtro}
                       visto={estaVisto(item.mensaje, estado.conversacion, lado)}
-                      alResponder={setRespondiendoA}
+                      editable={puedeEscribir && !estado.sinAcceso && puedeEditar(item.mensaje, lado, ahora)}
+                      editando={editando?.id === item.mensaje.id}
+                      alResponder={(mensaje) => {
+                        setEditando(null);
+                        setRespondiendoA(mensaje);
+                      }}
+                      alEditar={(mensaje) => {
+                        setRespondiendoA(null);
+                        setEditando(mensaje);
+                      }}
                       alReintentar={(id) => void estado.reintentar(id)}
                       alDescartar={estado.descartar}
                       alIrA={irA}
@@ -248,6 +264,14 @@ export function Chat({
           nombreOtro={nombreOtro}
           respondiendoA={respondiendoA}
           alCancelarRespuesta={() => setRespondiendoA(null)}
+          editando={editando}
+          alCancelarEdicion={() => setEditando(null)}
+          alGuardarEdicion={(texto) => {
+            if (!editando) return Promise.resolve(null);
+            const id = editando.id;
+            setEditando(null);
+            return estado.editar(id, texto);
+          }}
           ancla={ancla}
           alQuitarAncla={alQuitarAncla}
           permitirVideo={lado === "alumno" && Boolean(ancla?.rutinaEjercicioId || ancla?.rutinaBloqueId)}

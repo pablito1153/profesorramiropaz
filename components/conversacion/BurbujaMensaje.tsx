@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Check, CheckCheck, Clock, CornerUpLeft } from "lucide-react";
+import { AlertCircle, Check, CheckCheck, Clock, CornerUpLeft, Pencil } from "lucide-react";
 import { formatearPeso } from "@/lib/progreso";
 import { etiquetaOrigen, extracto, horaDelMensaje } from "@/lib/conversacion-vista";
 import type { LadoConversacion, MensajeConversacion } from "@/lib/conversaciones";
@@ -10,14 +10,18 @@ import { VideoMensaje } from "./VideoMensaje";
 /**
  * Una burbuja de la conversación. Los comentarios del entrenamiento llevan
  * borde punteado y su rótulo de origen; uno archivado (día reabierto) queda
- * plegado y apagado: es rastro, no información vigente.
+ * plegado y apagado: es rastro, no información vigente. Un mensaje propio se
+ * puede editar durante 15 minutos y queda con la marca "editado".
  */
 export function BurbujaMensaje({
   mensaje: m,
   lado,
   nombreOtro,
   visto,
+  editable,
+  editando,
   alResponder,
+  alEditar,
   alReintentar,
   alDescartar,
   alIrA,
@@ -27,7 +31,12 @@ export function BurbujaMensaje({
   /** "El profe" del lado del alumno; el nombre del alumno del lado del profe. */
   nombreOtro: string;
   visto: boolean;
+  /** Propio y dentro de los 15 minutos (ver `puedeEditar`). */
+  editable: boolean;
+  /** Es el que se está editando en el compositor. */
+  editando: boolean;
   alResponder: (mensaje: MensajeConversacion) => void;
+  alEditar: (mensaje: MensajeConversacion) => void;
   alReintentar: (id: string) => void;
   alDescartar: (id: string) => void;
   alIrA: (id: string) => void;
@@ -48,7 +57,9 @@ export function BurbujaMensaje({
       <div
         className={`max-w-[85%] rounded-2xl px-3.5 py-2 ${
           propio ? "rounded-br-md bg-blue/20 text-ink" : "rounded-bl-md bg-surface-high text-body"
-        } ${esComentario ? "border border-dashed border-muted/40" : ""} ${m.archivado ? "opacity-70" : ""}`}
+        } ${esComentario ? "border border-dashed border-muted/40" : ""} ${m.archivado ? "opacity-70" : ""} ${
+          editando ? "ring-2 ring-blue-light" : ""
+        }`}
       >
         {etiqueta && (
           <p className="mb-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">{etiqueta}</p>
@@ -90,6 +101,7 @@ export function BurbujaMensaje({
       <div className="flex flex-wrap items-center gap-x-1.5 px-1 text-[0.65rem] text-muted">
         <span>
           {propio ? "Vos" : nombreOtro} · {horaDelMensaje(m)}
+          {m.editadoEn && " · editado"}
         </span>
         {propio && m.estadoEnvio === "enviando" && (
           <span className="flex items-center gap-0.5">
@@ -117,14 +129,26 @@ export function BurbujaMensaje({
           </>
         ) : (
           !m.estadoEnvio && (
-            <button
-              type="button"
-              onClick={() => alResponder(m)}
-              className="flex items-center gap-0.5 font-bold text-blue-light/80 hover:text-blue-light"
-            >
-              <CornerUpLeft className="h-3 w-3" />
-              Responder
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => alResponder(m)}
+                className="flex items-center gap-0.5 font-bold text-blue-light/80 hover:text-blue-light"
+              >
+                <CornerUpLeft className="h-3 w-3" />
+                Responder
+              </button>
+              {editable && (
+                <button
+                  type="button"
+                  onClick={() => alEditar(m)}
+                  className="flex items-center gap-0.5 font-bold text-blue-light/80 hover:text-blue-light"
+                >
+                  <Pencil className="h-3 w-3" />
+                  Editar
+                </button>
+              )}
+            </>
           )
         )}
       </div>

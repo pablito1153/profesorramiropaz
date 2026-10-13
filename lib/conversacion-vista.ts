@@ -24,6 +24,19 @@ export function unirMensajes(actual: MensajeConversacion[], nuevos: MensajeConve
   return [...porId.values()].sort(compararMensajes);
 }
 
+/**
+ * Mensajes que cambiaron (una edición): pisan a los que estaban y las citas
+ * que los muestran pasan al texto nuevo (con el mismo corte que la base).
+ */
+export function aplicarCambios(actual: MensajeConversacion[], cambiados: MensajeConversacion[]): MensajeConversacion[] {
+  const porId = new Map(cambiados.map((m) => [m.id, m]));
+  return unirMensajes(actual, cambiados).map((m) => {
+    const citado = m.respondeA ? porId.get(m.respondeA.id) : undefined;
+    if (!m.respondeA || !citado) return m;
+    return { ...m, respondeA: { ...m.respondeA, texto: citado.texto?.slice(0, 200) ?? null } };
+  });
+}
+
 export function quitarMensaje(lista: MensajeConversacion[], id: string): MensajeConversacion[] {
   return lista.filter((m) => m.id !== id);
 }

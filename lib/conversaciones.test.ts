@@ -12,6 +12,7 @@ import {
   mensajeDeError,
   mensajeTieneContenido,
   pesoSugeridoVigente,
+  puedeEditar,
   tieneSinLeer,
   ultimoDelProfeAnclado,
   type FilaConversacion,
@@ -210,5 +211,36 @@ describe("cuantasConversacionesPedir", () => {
     expect(cuantasConversacionesPedir(0)).toBe(30);
     expect(cuantasConversacionesPedir(45)).toBe(45);
     expect(cuantasConversacionesPedir(250)).toBe(100);
+  });
+});
+
+describe("puedeEditar", () => {
+  const creado = "2026-10-13T12:00:00Z";
+  const ahora = Date.parse(creado) + 14 * 60_000;
+
+  it("deja editar un mensaje propio dentro de los 15 minutos", () => {
+    expect(puedeEditar(mensaje({ autor: "alumno", creadoEn: creado }), "alumno", ahora)).toBe(true);
+  });
+
+  it("no deja pasados los 15 minutos", () => {
+    expect(puedeEditar(mensaje({ autor: "alumno", creadoEn: creado }), "alumno", ahora + 2 * 60_000)).toBe(false);
+  });
+
+  it("no deja editar lo del otro lado, un comentario ni un envío pendiente", () => {
+    expect(puedeEditar(mensaje({ autor: "profe", creadoEn: creado }), "alumno", ahora)).toBe(false);
+    expect(puedeEditar(mensaje({ origen: "comentario_general", creadoEn: creado }), "alumno", ahora)).toBe(false);
+    expect(puedeEditar(mensaje({ creadoEn: creado, estadoEnvio: "error" }), "alumno", ahora)).toBe(false);
+  });
+});
+
+describe("mapearMensaje con edición", () => {
+  it("trae la marca de editado, y null en filas sin la columna", () => {
+    expect(mapearMensaje(filaVista({ editado_at: "2026-10-13T12:05:00Z" }))!.editadoEn).toBe("2026-10-13T12:05:00Z");
+    expect(mapearMensaje(filaVista())!.editadoEn).toBeNull();
+  });
+
+  it("los rechazos de la edición son de regla, con su aviso", () => {
+    expect(esErrorDeRegla("edicion_vencida")).toBe(true);
+    expect(mensajeDeError("edicion_vencida")).toContain("15 minutos");
   });
 });

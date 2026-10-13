@@ -8,6 +8,7 @@ import { unirMensajes } from "@/lib/conversacion-vista";
 import {
   pesoSugeridoVigente,
   type AnclaMensaje,
+  type EventoMensaje,
   type LadoConversacion,
   type MensajeConversacion,
   type SugerenciaPeso,
@@ -99,6 +100,13 @@ export function ProveedorMensajesDia({
         .catch(() => {});
     }
 
+    function traerDelDia(evento: EventoMensaje) {
+      if (evento.diaId !== diaId || !supabase || !alumnoId) return;
+      listarMensajes(supabase, { alumnoId, como: lado, ids: [evento.id] })
+        .then((nuevos) => vigente && setMensajes((actual) => unirMensajes(actual, nuevos)))
+        .catch(() => {});
+    }
+
     function cargarSugerencias() {
       if (!supabase || !alumnoId || lado !== "alumno") return;
       consultarSugerenciasDePeso(supabase, alumnoId)
@@ -118,11 +126,10 @@ export function ProveedorMensajesDia({
       alConectar: recargarDia,
       alInsertar: (evento) => {
         if (evento.conPeso) cargarSugerencias();
-        if (evento.diaId !== diaId || !supabase) return;
-        listarMensajes(supabase, { alumnoId, como: lado, ids: [evento.id] })
-          .then((nuevos) => vigente && setMensajes((actual) => unirMensajes(actual, nuevos)))
-          .catch(() => {});
+        traerDelDia(evento);
       },
+      // Un mensaje editado (o un comentario archivado): se vuelve a pedir.
+      alCambiarMensaje: traerDelDia,
     });
 
     return () => {
