@@ -43,9 +43,10 @@ export function CronometroSesion({
         type="button"
         // Date.now() en el manejador del toque, nunca durante el render.
         onClick={() => onCambiar({ inicioMs: Date.now(), pausadoMs: null })}
-        className="flex items-center justify-center gap-2 rounded-full border border-surface-high bg-surface py-3 text-sm font-bold text-ink transition-[transform,opacity] duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
+        // Contorno verde (el mismo de las series hechas): sin él se perdía y muchos no lo tocaban.
+        className="glow-emerald flex items-center justify-center gap-2 rounded-full border-2 border-emerald-500 bg-emerald-500/10 py-3 text-sm font-bold text-ink transition-[transform,opacity,background-color] duration-200 hover:-translate-y-0.5 hover:bg-emerald-500/15 active:translate-y-0 active:scale-[0.98]"
       >
-        <Play className="h-4 w-4 text-blue-light" />
+        <Play className="h-4 w-4 fill-emerald-400 text-emerald-400" />
         Empezar entrenamiento
       </button>
     );
