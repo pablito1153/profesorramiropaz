@@ -50,3 +50,36 @@ export function parsearDuracionSesion(valor: string | null): number | null {
   const segundos = Number(valor);
   return segundos <= DURACION_SESION_MAX ? segundos : null;
 }
+
+/**
+ * Duración cargada a mano ("cuánto tardé") cuando el alumno no tocó "Empezar".
+ * Horas y minutos vienen de casilleros de texto: vacío cuenta como 0. `null`
+ * si no es un número entero, si da 0 o si pasa el tope de una sesión.
+ */
+export function duracionDesdeHorasMinutos(horas: string, minutos: string): number | null {
+  const leer = (valor: string) => (valor.trim() === "" ? 0 : /^\d+$/.test(valor.trim()) ? Number(valor.trim()) : null);
+  const h = leer(horas);
+  const m = leer(minutos);
+  if (h === null || m === null) return null;
+  const segundos = h * 3600 + m * 60;
+  return segundos > 0 && segundos <= DURACION_SESION_MAX ? segundos : null;
+}
+
+/**
+ * Duración cargada a mano ("a qué hora empecé", `HH:MM` de un input de hora)
+ * hasta `ahoraMs`, en la hora local del dispositivo. Si esa hora todavía no
+ * llegó hoy, se toma la de ayer: empezó antes de medianoche. `null` si la hora
+ * no es válida o si es justo ahora.
+ */
+export function duracionDesdeHoraInicio(hora: string, ahoraMs: number): number | null {
+  const partes = /^(\d{1,2}):(\d{2})$/.exec(hora.trim());
+  if (!partes) return null;
+  const h = Number(partes[1]);
+  const m = Number(partes[2]);
+  if (h > 23 || m > 59) return null;
+  const inicio = new Date(ahoraMs);
+  inicio.setHours(h, m, 0, 0);
+  if (inicio.getTime() > ahoraMs) inicio.setDate(inicio.getDate() - 1);
+  const segundos = Math.floor((ahoraMs - inicio.getTime()) / 1000);
+  return segundos >= 60 ? segundos : null;
+}

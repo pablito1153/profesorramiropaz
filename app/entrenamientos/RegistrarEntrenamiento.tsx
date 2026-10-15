@@ -2,6 +2,7 @@
 
 import type { DetalleEjercicio } from "@/lib/borrador-sesion";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useActionState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, Dumbbell, Loader2, MessageCircleHeart, X } from "lucide-react";
@@ -25,6 +26,7 @@ import { GrupoAlternado } from "./GrupoAlternado";
 import { BloqueCronometrado } from "./BloqueCronometrado";
 import { TemporizadorDescanso } from "./TemporizadorDescanso";
 import { CronometroSesion } from "./CronometroSesion";
+import { HojaDuracionManual } from "./HojaDuracionManual";
 import { descansoEfectivo } from "@/lib/descanso";
 import { prepararSonido } from "@/lib/sonido";
 import {
@@ -119,6 +121,27 @@ export function RegistrarEntrenamiento({
   const [inicioMs, setInicioMs] = useState<number | null>(null);
   // Lo que llevaba el cronómetro (ms) si el alumno lo pausó; null = corriendo.
   const [pausadoMs, setPausadoMs] = useState<number | null>(null);
+  // Sin "Empezar", al terminar se pide el tiempo a mano: los segundos que
+  // cargó, "sin" si eligió terminar sin cargarlo, o null si todavía no se le
+  // preguntó. Si el guardado falla queda, así no se le vuelve a preguntar.
+  const [duracionManual, setDuracionManual] = useState<number | "sin" | null>(null);
+  const [pidiendoDuracion, setPidiendoDuracion] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  function alEnviar(e: React.FormEvent<HTMLFormElement>) {
+    if (inicioMs !== null || duracionManual !== null) return;
+    e.preventDefault();
+    setPidiendoDuracion(true);
+  }
+
+  /** Cierra la hoja y manda el formulario ya con la duración elegida en el DOM. */
+  function terminarCon(duracion: number | "sin") {
+    flushSync(() => {
+      setDuracionManual(duracion);
+      setPidiendoDuracion(false);
+    });
+    formRef.current?.requestSubmit();
+  }
 
   // AMRAP/EMOM, por id de bloque: el reloj en curso y el resultado ya cargado.
   const [ejecuciones, setEjecuciones] = useState<Record<string, EjecucionEnCurso>>({});
@@ -271,6 +294,9 @@ export function RegistrarEntrenamiento({
   const contenido = (
     <>
       <input type="hidden" name="diaId" value={diaId} />
+      {inicioMs === null && typeof duracionManual === "number" && (
+        <input type="hidden" name="duracionSegundos" value={duracionManual} />
+      )}
 
       {!vistaPrevia && (
         <CronometroSesion
@@ -451,7 +477,7 @@ export function RegistrarEntrenamiento({
         {contenido}
       </fieldset>
     ) : (
-      <form action={action} onKeyDown={manejarEnterEnFormulario} className="flex flex-col gap-4">
+      <form ref={formRef} action={action} onSubmit={alEnviar} onKeyDown={manejarEnterEnFormulario} className="flex flex-col gap-4">
         {contenido}
       </form>
     )}
@@ -460,6 +486,14 @@ export function RegistrarEntrenamiento({
     {/* Por portal: el día vive adentro de un contenedor animado con transform,
         que desplaza cualquier `fixed` (el video salía corrido a la derecha). */}
     <PortalCuerpo>
+    {!vistaPrevia && (
+      <HojaDuracionManual
+        abierto={pidiendoDuracion}
+        onConfirmar={terminarCon}
+        onSaltear={() => terminarCon("sin")}
+        onCerrar={() => setPidiendoDuracion(false)}
+      />
+    )}
     <AnimatePresence>
       {descanso && (
         <TemporizadorDescanso

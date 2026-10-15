@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   type CronometroSesion,
   DURACION_SESION_MAX,
+  duracionDesdeHoraInicio,
+  duracionDesdeHorasMinutos,
   formatearDuracion,
   parsearDuracionSesion,
   pausarCronometro,
@@ -91,5 +93,38 @@ describe("pausa y reanudar", () => {
   it("si el reloj del dispositivo retrocede, nunca da negativo", () => {
     expect(pausarCronometro(corriendo, 1_000).pausadoMs).toBe(0);
     expect(segundosDelCronometro(corriendo, 1_000)).toBe(0);
+  });
+});
+
+describe("duracionDesdeHorasMinutos", () => {
+  it("suma horas y minutos; un casillero vacío es 0", () => {
+    expect(duracionDesdeHorasMinutos("1", "5")).toBe(3900);
+    expect(duracionDesdeHorasMinutos("", "45")).toBe(2700);
+    expect(duracionDesdeHorasMinutos(" 2 ", "")).toBe(7200);
+  });
+
+  it("nada, cero, texto raro o más de 24 h no es una duración", () => {
+    expect(duracionDesdeHorasMinutos("", "")).toBeNull();
+    expect(duracionDesdeHorasMinutos("0", "0")).toBeNull();
+    expect(duracionDesdeHorasMinutos("1,5", "")).toBeNull();
+    expect(duracionDesdeHorasMinutos("25", "")).toBeNull();
+  });
+});
+
+describe("duracionDesdeHoraInicio", () => {
+  const a = (h: number, m: number) => new Date(2026, 9, 15, h, m, 30).getTime();
+
+  it("cuenta desde esa hora de hoy hasta ahora", () => {
+    expect(duracionDesdeHoraInicio("18:30", a(19, 35))).toBe(3930);
+  });
+
+  it("si la hora todavía no llegó, empezó ayer (pasó la medianoche)", () => {
+    expect(duracionDesdeHoraInicio("23:40", a(0, 50))).toBe(4230);
+  });
+
+  it("hora inválida o recién ahora no es una duración", () => {
+    expect(duracionDesdeHoraInicio("", a(10, 0))).toBeNull();
+    expect(duracionDesdeHoraInicio("25:00", a(10, 0))).toBeNull();
+    expect(duracionDesdeHoraInicio("10:00", a(10, 0))).toBeNull();
   });
 });
