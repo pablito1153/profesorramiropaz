@@ -30,6 +30,21 @@ export function mejorPeso(series: SerieConPeso[]): number | null {
   return pesos.length > 0 ? Math.max(...pesos) : null;
 }
 
+/**
+ * Mientras entrena: cuál serie de hoy marcar como récord, o `null` si ninguna.
+ * Se marca UNA sola: la de más kilos, si supera el mejor peso histórico. Si
+ * varias empatan en ese máximo, la primera (ahí fue donde lo logró). Sin
+ * marca anterior no hay récord, igual que en `recordsPorSesion`.
+ */
+export function serieRecordDeHoy(series: SerieConPeso[], mejorHistorico: number | null): number | null {
+  if (mejorHistorico === null) return null;
+  let record: SerieConPeso | null = null;
+  for (const s of series) {
+    if (s.peso !== null && s.peso > mejorHistorico && (record === null || s.peso > (record.peso ?? 0))) record = s;
+  }
+  return record?.numeroSerie ?? null;
+}
+
 /** "62,5 kg", o "—" si no hay peso cargado. */
 export function formatearPeso(peso: number | null): string {
   if (peso === null) return "—";

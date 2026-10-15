@@ -4,7 +4,7 @@ import { Check, CopyCheck, Trophy } from "lucide-react";
 import type { EjercicioPlanificado, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { etiquetaColumnaCarga } from "@/lib/repeticiones";
 import { normalizarDecimal } from "@/lib/numero";
-import { pesoDeFila } from "@/lib/progreso";
+import { pesoDeFila, serieRecordDeHoy } from "@/lib/progreso";
 import { CampoCargaSerie, SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
 
 /**
@@ -26,7 +26,8 @@ import { CampoCargaSerie, SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie
  * Kilos (2026-09-24): el de la última vez aparece de placeholder (una ayuda,
  * no un valor: si no escribe nada queda vacío y se guarda "no cargado"), y un
  * botón los copia todos de un toque. Si el kilo supera el mejor que cargó
- * alguna vez en el ejercicio, el casillero lo marca como récord.
+ * alguna vez en el ejercicio, el casillero lo marca como récord (sólo la
+ * serie de más kilos del día, ver `serieRecordDeHoy`).
  */
 export function TablaSeriesEjercicio({
   ejercicio,
@@ -54,6 +55,17 @@ export function TablaSeriesEjercicio({
     return [...series].reverse().find((s) => s.peso !== null)?.peso ?? null;
   };
   const hayPesosAnteriores = !ejercicio.sinPeso && (ultimoRegistro?.series ?? []).some((s) => s.peso !== null && s.peso > 0);
+  // Una sola serie lleva el récord aunque varias superen la marca anterior: la de más kilos.
+  const serieRecord = ejercicio.sinPeso
+    ? null
+    : serieRecordDeHoy(
+        Array.from({ length: ejercicio.series }, (_, idx) => ({
+          numeroSerie: idx + 1,
+          peso: pesoDeFila(valores[`${ejercicio.id}-${idx + 1}`]?.peso),
+          repeticiones: 0,
+        })),
+        ultimoRegistro?.mejorPeso ?? null,
+      );
 
   function repetirKilos() {
     for (let numeroSerie = 1; numeroSerie <= ejercicio.series; numeroSerie++) {
@@ -96,12 +108,7 @@ export function TablaSeriesEjercicio({
         const clave = `${ejercicio.id}-${numeroSerie}`;
         const valor = valores[clave] ?? SERIE_VACIA;
         const pesoAnterior = ultimoRegistro?.series.find((s) => s.numeroSerie === numeroSerie)?.peso;
-        const pesoHoy = pesoDeFila(valor.peso);
-        const esRecord =
-          !ejercicio.sinPeso &&
-          pesoHoy !== null &&
-          ultimoRegistro?.mejorPeso != null &&
-          pesoHoy > ultimoRegistro.mejorPeso;
+        const esRecord = numeroSerie === serieRecord;
         const sugerido = pesoAnteriorDe(numeroSerie);
 
         return (
