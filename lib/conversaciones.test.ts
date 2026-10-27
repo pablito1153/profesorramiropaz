@@ -3,6 +3,7 @@ import {
   coincideConAncla,
   esErrorDeRegla,
   esPerdidaDeAcceso,
+  etiquetaSinLeer,
   cuantasConversacionesPedir,
   lineaDeLogSincronizacion,
   mapearBandeja,
@@ -100,6 +101,15 @@ describe("tieneSinLeer", () => {
 
   it("sin nada del otro lado no hay nada sin leer", () => {
     expect(tieneSinLeer(mapearConversacion(filaConversacion()), "alumno")).toBe(false);
+  });
+});
+
+describe("etiquetaSinLeer", () => {
+  it("muestra el número hasta 9 y después 9+", () => {
+    expect(etiquetaSinLeer(1)).toBe("1");
+    expect(etiquetaSinLeer(9)).toBe("9");
+    expect(etiquetaSinLeer(10)).toBe("9+");
+    expect(etiquetaSinLeer(57)).toBe("9+");
   });
 });
 

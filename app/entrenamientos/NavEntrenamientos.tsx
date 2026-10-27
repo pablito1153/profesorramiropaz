@@ -24,6 +24,7 @@ import { glassButtonVariants } from "@/components/ui/glass-button";
 import { PresentacionNovedades, type FinNovedades } from "@/components/novedades/PresentacionNovedades";
 import { abrirNovedadesSola, registrarNovedadesVistas } from "@/components/novedades/vistas-en-pestana";
 import { useConversacionAlumno } from "@/components/conversacion/ProveedorConversacionAlumno";
+import { etiquetaSinLeer } from "@/lib/conversaciones";
 import { EASE_DRAWER, EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { marcarMensajeVistoAction, marcarNovedadesVistasAction } from "./actions";
 
@@ -132,6 +133,23 @@ function RotuloGrupo({ children }: { children: React.ReactNode }) {
   return (
     <p className="px-3 pb-1 pt-4 text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-muted">{children}</p>
   );
+}
+
+/** Globito rojo con cuántos mensajes del profe hay sin leer ("9+" desde 10), titilando. */
+function GlobitoSinLeer({ cantidad, className = "" }: { cantidad: number; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`aviso-titila flex h-4 min-w-4 items-center justify-center rounded-full bg-blue px-1 text-[0.625rem] font-extrabold leading-none tabular-nums text-ink ring-2 ring-night ${className}`}
+    >
+      {etiquetaSinLeer(cantidad)}
+    </span>
+  );
+}
+
+/** Para el lector de pantalla: "1 mensaje sin leer", "3 mensajes sin leer". */
+function textoSinLeer(cantidad: number): string {
+  return cantidad === 1 ? "1 mensaje sin leer" : `${etiquetaSinLeer(cantidad)} mensajes sin leer`;
 }
 
 /** "Zzzpablo Vozzi" → "ZV". Hasta dos iniciales, para el avatar del pie del nav. */
@@ -468,12 +486,11 @@ function ItemsNav({
             >
               <ContenidoItem icono={Mail} activo={conversacion.abierta} tema={tema}>
                 Conversación con el profe
-                {conversacion.sinLeer && (
-                  <span
-                    role="img"
-                    aria-label="Respuesta nueva del profe"
-                    className="ml-2 inline-block h-2 w-2 rounded-full bg-blue-light align-middle"
-                  />
+                {conversacion.cantidadSinLeer > 0 && (
+                  <>
+                    <GlobitoSinLeer cantidad={conversacion.cantidadSinLeer} className="ml-auto shrink-0" />
+                    <span className="sr-only">: {textoSinLeer(conversacion.cantidadSinLeer)}</span>
+                  </>
                 )}
               </ContenidoItem>
             </button>
@@ -610,7 +627,9 @@ function NavegacionInferior({
               onClick={() => conversacion.abrir()}
               aria-haspopup="dialog"
               aria-label={
-                conversacion.sinLeer ? "Conversación con el profe: respuesta nueva" : "Conversación con el profe"
+                conversacion.cantidadSinLeer > 0
+                  ? `Conversación con el profe: ${textoSinLeer(conversacion.cantidadSinLeer)}`
+                  : "Conversación con el profe"
               }
               className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[48px] items-center justify-center focus-visible:outline-none focus-visible:ring-2 ${anillo} ${
                 conversacion.abierta ? "text-ink" : "text-muted"
@@ -619,11 +638,8 @@ function NavegacionInferior({
               <span className="glass-button-text flex items-center justify-center">
                 <span className="relative inline-flex">
                   <Mail className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
-                  {conversacion.sinLeer && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-blue-light ring-2 ring-night"
-                    />
+                  {conversacion.cantidadSinLeer > 0 && (
+                    <GlobitoSinLeer cantidad={conversacion.cantidadSinLeer} className="absolute -right-2.5 -top-2" />
                   )}
                 </span>
               </span>

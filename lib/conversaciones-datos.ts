@@ -119,6 +119,27 @@ export async function consultarConversacion(supabase: SupabaseClient, alumnoId: 
   return data ? mapearConversacion(data as FilaConversacion) : null;
 }
 
+/**
+ * Cuántos mensajes del profe el alumno todavía no leyó (el número del sobre).
+ * Mismo criterio que el `sin_leer` de la bandeja, del otro lado: lo importado no cuenta.
+ */
+export async function contarSinLeerDelProfe(
+  supabase: SupabaseClient,
+  alumnoId: string,
+  leidaAlumnoAt: string | null,
+): Promise<number> {
+  let consulta = supabase
+    .from("conversacion_mensajes")
+    .select("id", { count: "exact", head: true })
+    .eq("alumno_id", alumnoId)
+    .eq("autor", "profe")
+    .eq("importado", false);
+  if (leidaAlumnoAt) consulta = consulta.gt("created_at", leidaAlumnoAt);
+  const { count, error } = await consulta;
+  if (error) throw new Error(`No se pudieron contar los mensajes sin leer: ${error.message}`);
+  return count ?? 0;
+}
+
 /** Las conversaciones de unos alumnos (para "Sin responder"). En tandas, para no armar una URL gigante. */
 export async function consultarConversacionesDeAlumnos(
   supabase: SupabaseClient,

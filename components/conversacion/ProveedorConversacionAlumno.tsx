@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { consultarConversacion, suscribirConversacion } from "@/lib/conversaciones-datos";
+import { consultarConversacion, contarSinLeerDelProfe, suscribirConversacion } from "@/lib/conversaciones-datos";
 import { tieneSinLeer, type Conversacion } from "@/lib/conversaciones";
 import type { AnclaChat } from "./Chat";
 import type { Escuchar, ManejadoresConversacion } from "./useConversacion";
@@ -14,8 +14,10 @@ type Contexto = {
   disponible: boolean;
   alumnoId: string | null;
   conversacion: Conversacion | null;
-  /** El profe escribió algo que el alumno todavía no vio: puntito del sobre. */
+  /** El profe escribió algo que el alumno todavía no vio. */
   sinLeer: boolean;
+  /** Cuántos mensajes del profe hay sin leer: el globito del sobre. Al menos 1 cuando `sinLeer`. */
+  cantidadSinLeer: number;
   abierta: boolean;
   abrir: (ancla?: AnclaChat) => void;
   cerrar: () => void;
@@ -28,6 +30,7 @@ const VACIO: Contexto = {
   alumnoId: null,
   conversacion: null,
   sinLeer: false,
+  cantidadSinLeer: 0,
   abierta: false,
   abrir: () => {},
   cerrar: () => {},
@@ -132,9 +135,31 @@ export function ProveedorConversacionAlumno({
   }, []);
 
   const sinLeer = conversacion ? tieneSinLeer(conversacion, "alumno") : false;
+
+  // El número del sobre: se vuelve a contar cada vez que cambia la cabecera
+  // (llegó algo del profe o se leyó). Leída, vuelve a 0 sin consultar.
+  const leidaAlumnoAt = conversacion?.leidaAlumnoAt ?? null;
+  const ultimoDelProfeAt = conversacion?.ultimoDelProfeAt ?? null;
+  const [contados, setContados] = useState(0);
+  if (!sinLeer && contados !== 0) setContados(0);
+  useEffect(() => {
+    if (!sinLeer) return;
+    const supabase = createClient();
+    if (!supabase) return;
+    let vigente = true;
+    contarSinLeerDelProfe(supabase, alumnoId, leidaAlumnoAt)
+      .then((n) => vigente && setContados(n))
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [alumnoId, sinLeer, leidaAlumnoAt, ultimoDelProfeAt]);
+  // Mientras llega el conteo (o si falla), la cabecera ya sabe que hay al menos uno.
+  const cantidadSinLeer = sinLeer ? Math.max(contados, 1) : 0;
+
   const valor = useMemo<Contexto>(
-    () => ({ disponible: true, alumnoId, conversacion, sinLeer, abierta, abrir, cerrar, escuchar }),
-    [alumnoId, conversacion, sinLeer, abierta, abrir, cerrar, escuchar],
+    () => ({ disponible: true, alumnoId, conversacion, sinLeer, cantidadSinLeer, abierta, abrir, cerrar, escuchar }),
+    [alumnoId, conversacion, sinLeer, cantidadSinLeer, abierta, abrir, cerrar, escuchar],
   );
 
   return (

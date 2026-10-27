@@ -204,6 +204,11 @@ export function tieneSinLeer(conversacion: Conversacion, lado: LadoConversacion)
   return !leida || new Date(delOtro).getTime() > new Date(leida).getTime();
 }
 
+/** El número del globito del sobre: "1"…"9" y, de ahí para arriba, "9+". */
+export function etiquetaSinLeer(cantidad: number): string {
+  return cantidad > 9 ? "9+" : String(Math.max(cantidad, 0));
+}
+
 /** Un renglón de la bandeja del profe. */
 export type ItemBandeja = {
   alumnoId: string;
