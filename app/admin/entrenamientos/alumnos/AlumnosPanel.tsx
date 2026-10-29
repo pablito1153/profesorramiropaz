@@ -5,18 +5,25 @@ import { AlertCircle, Loader2, Users, X } from "lucide-react";
 import { diasDesde } from "@/lib/fecha";
 import { normalizarTexto } from "@/lib/texto";
 import {
+  borrarListaAction,
   cambiarEstadoAlumnoAction,
   cambiarFijadoAction,
+  cambiarMiembroListaAction,
+  crearListaAction,
   guardarColorFijadoAction,
   guardarNotaFijadoAction,
   listarAlumnosAction,
   listarFijadosAction,
+  listarListasAction,
   listarUltimaActividadAction,
+  renombrarListaAction,
   reordenarFijadosAction,
 } from "./actions";
 import { FormAltaAlumno } from "./FormAltaAlumno";
 import type { Admin } from "@/lib/admin-auth";
 import type { Fijado } from "@/lib/alumnos-fijados";
+import type { ListaAlumnos } from "@/lib/listas-alumnos";
+import { normalizarNombreLista } from "@/lib/nombre-lista-alumnos";
 import type { ColorNota } from "@/lib/nota-fijado";
 import { FiltrosAlumnos } from "./FiltrosAlumnos";
 import { TablaAlumnos } from "./TablaAlumnos";
@@ -69,6 +76,10 @@ export function AlumnosPanel({
   /** El que se acaba de fijar: su nota arranca abierta para escribir el motivo. */
   const [notaAbiertaId, setNotaAbiertaId] = useState<string | null>(null);
   const [errorFijados, setErrorFijados] = useState<string | null>(null);
+  /** Las listas propias del admin ("Por terminar"…). Con una elegida, manda ella y no el chip de estado. */
+  const [listas, setListas] = useState<ListaAlumnos[]>([]);
+  const [listaActivaId, setListaActivaId] = useState<string | null>(null);
+  const listaActiva = listas.find((l) => l.id === listaActivaId) ?? null;
 
   const recargar = useCallback(() => {
     // En paralelo: son dos consultas independientes y la de actividad no tiene
@@ -76,6 +87,7 @@ export function AlumnosPanel({
     listarAlumnosAction().then(setAlumnos);
     listarUltimaActividadAction().then(setUltimaActividad);
     listarFijadosAction().then(setFijadosGuardados);
+    listarListasAction().then(setListas);
   }, []);
 
   useEffect(() => {
@@ -137,6 +149,52 @@ export function AlumnosPanel({
     setErrorFijados(res?.error ?? "No se pudo guardar el color.");
   }
 
+  function filtrar(valor: Filtro) {
+    setListaActivaId(null);
+    setFiltro(valor);
+  }
+
+  async function crearLista(nombre: string): Promise<string | null> {
+    const res = await crearListaAction(nombre);
+    if (!res.ok) return res.error;
+    const normalizado = normalizarNombreLista(nombre);
+    setListas((prev) => [...prev, { id: res.id, nombre: normalizado.ok ? normalizado.valor : nombre.trim(), alumnoIds: [] }]);
+    setListaActivaId(res.id);
+    return null;
+  }
+
+  async function renombrarLista(id: string, nombre: string): Promise<string | null> {
+    const res = await renombrarListaAction(id, nombre);
+    if (!res?.ok) return res?.error ?? "No se pudo renombrar la lista.";
+    listarListasAction().then(setListas);
+    return null;
+  }
+
+  async function borrarLista(id: string): Promise<string | null> {
+    const res = await borrarListaAction(id);
+    if (!res?.ok) return res?.error ?? "No se pudo borrar la lista.";
+    setListaActivaId(null);
+    setListas((prev) => prev.filter((l) => l.id !== id));
+    return null;
+  }
+
+  /** Meter o sacar de una lista se ve al toque; si el servidor lo rechaza, se vuelven a pedir las guardadas. */
+  async function cambiarLista(listaId: string, alumnoId: string, dentro: boolean) {
+    setErrorFijados(null);
+    setListas((prev) =>
+      prev.map((l) => {
+        if (l.id !== listaId) return l;
+        const sin = l.alumnoIds.filter((id) => id !== alumnoId);
+        return { ...l, alumnoIds: dentro ? [...sin, alumnoId] : sin };
+      }),
+    );
+    const res = await cambiarMiembroListaAction(listaId, alumnoId, dentro);
+    if (!res?.ok) {
+      setErrorFijados(res?.error ?? "No se pudo guardar.");
+      listarListasAction().then(setListas);
+    }
+  }
+
   function ordenarPor(columna: ColumnaOrden) {
     // Volver a tocar la misma columna invierte; cambiar de columna arranca
     // ascendente, que es lo que se espera al ordenar por primera vez.
@@ -152,8 +210,9 @@ export function AlumnosPanel({
 
   const visibles = useMemo(() => {
     const termino = normalizarTexto(busqueda.trim());
+    const enLista = listaActiva ? new Set(listaActiva.alumnoIds) : null;
     const lista = (alumnos ?? [])
-      .filter((a) => pasaElFiltro(a, filtro))
+      .filter((a) => (enLista ? enLista.has(a.id) : pasaElFiltro(a, filtro)))
       .filter(
         (a) =>
           termino === "" ||
@@ -178,7 +237,7 @@ export function AlumnosPanel({
       }
       return signo * a.nombre.localeCompare(b.nombre);
     });
-  }, [alumnos, ultimaActividad, busqueda, filtro, orden]);
+  }, [alumnos, ultimaActividad, busqueda, filtro, orden, listaActiva]);
 
   const { fijados, resto } = useMemo(() => separarFijados(visibles, idsFijados), [visibles, idsFijados]);
 
@@ -209,8 +268,20 @@ export function AlumnosPanel({
               busqueda={busqueda}
               onBuscar={setBusqueda}
               filtro={filtro}
-              onFiltrar={setFiltro}
+              onFiltrar={filtrar}
               conteos={conteos}
+              listas={listas.map((l) => ({
+                id: l.id,
+                nombre: l.nombre,
+                // Sólo cuentan los que siguen existiendo (un alumno borrado se va solo por cascade, pero la lista local puede ir atrasada).
+                cantidad: l.alumnoIds.filter((id) => alumnos.some((a) => a.id === id)).length,
+              }))}
+              listaActiva={listaActivaId}
+              // Tocar la lista elegida la suelta y vuelve al chip de estado que estaba.
+              onElegirLista={(id) => setListaActivaId((actual) => (actual === id ? null : id))}
+              onCrearLista={crearLista}
+              onRenombrarLista={renombrarLista}
+              onBorrarLista={borrarLista}
             />
             {errorFijados && (
               <div className="flex items-center justify-between gap-3 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
@@ -237,6 +308,14 @@ export function AlumnosPanel({
               onReordenar={reordenar}
               onCambiarEstado={cambiarEstado}
               onFijar={fijar}
+              listas={listas}
+              listaActiva={listaActiva}
+              onCambiarLista={cambiarLista}
+              mensajeVacio={
+                listaActiva && busqueda.trim() === ""
+                  ? `Todavía no hay nadie en «${listaActiva.nombre}». Sumalos con el botón de listas de cada alumno.`
+                  : undefined
+              }
             />
           </>
         )}

@@ -6,6 +6,7 @@ import { getAdminActual, listarAdmins } from "@/lib/admin-auth";
 import { crearAlumno } from "@/lib/alumnos";
 import type { ColorNota } from "@/lib/nota-fijado";
 import { desfijarAlumno, fijarAlumno, guardarColorFijado, guardarNotaFijado, listarFijados, reordenarFijados, type Fijado } from "@/lib/alumnos-fijados";
+import { borrarLista, cambiarMiembroLista, crearLista, listarListas, renombrarLista, type ListaAlumnos } from "@/lib/listas-alumnos";
 import { enviarCredencialesAlumno } from "@/lib/resend";
 import {
   eliminarResultadoAntropometria,
@@ -75,6 +76,45 @@ export async function reordenarFijadosAction(idsEnOrden: string[]): Promise<Acci
   const admin = await getAdminActual();
   if (!admin) return { ok: false, error: "No autorizado." };
   const resultado = await reordenarFijados(admin.id, idsEnOrden);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  return { ok: true };
+}
+
+/** Las listas propias del admin actual ("Por terminar"…), con sus alumnos. */
+export async function listarListasAction(): Promise<ListaAlumnos[]> {
+  const admin = await getAdminActual();
+  if (!admin) return [];
+  return listarListas(admin.id);
+}
+
+export async function crearListaAction(nombre: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  const resultado = await crearLista(admin.id, nombre);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  return { ok: true, id: resultado.id };
+}
+
+export async function renombrarListaAction(listaId: string, nombre: string): Promise<AccionState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  const resultado = await renombrarLista(admin.id, listaId, nombre);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  return { ok: true };
+}
+
+export async function borrarListaAction(listaId: string): Promise<AccionState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  const resultado = await borrarLista(admin.id, listaId);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  return { ok: true };
+}
+
+export async function cambiarMiembroListaAction(listaId: string, alumnoId: string, dentro: boolean): Promise<AccionState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  const resultado = await cambiarMiembroLista(admin.id, listaId, alumnoId, dentro);
   if ("error" in resultado) return { ok: false, error: resultado.error };
   return { ok: true };
 }

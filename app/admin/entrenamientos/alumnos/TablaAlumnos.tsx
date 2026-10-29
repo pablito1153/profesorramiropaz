@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Reorder, useDragControls, type DragControls } from "framer-motion";
-import { ArrowDown, ArrowUp, GripVertical, Loader2, Pin, PinOff, UserCheck, UserX } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CircleCheck, GripVertical, ListChecks, Loader2, Pin, PinOff, UserCheck, UserX } from "lucide-react";
+import type { ListaAlumnos } from "@/lib/listas-alumnos";
 import { fechaCorta, diasDesde } from "@/lib/fecha";
 import { INFO_COLOR_NOTA, type ColorNota } from "@/lib/nota-fijado";
 import { NotaFijado } from "./NotaFijado";
@@ -18,7 +19,7 @@ const COLUMNAS: { valor: ColumnaOrden; label: string; clase: string }[] = [
   { valor: "actividad", label: "Última actividad", clase: "justify-self-start" },
 ];
 
-const GRILLA = "lg:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem_4.5rem]";
+const GRILLA = "lg:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem_8.5rem]";
 const CLASE_FILA = `relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-md bg-surface-high p-4 transition-colors hover:bg-surface-high/70 ${GRILLA}`;
 
 type AccionesFila = {
@@ -26,6 +27,11 @@ type AccionesFila = {
   onFijar: (id: string, fijado: boolean) => void;
   onGuardarNota: (id: string, texto: string) => Promise<string | null>;
   onCambiarColor: (id: string, color: ColorNota | null) => void;
+  /** Las listas propias del admin ("Por terminar"…), para meter o sacar al alumno. */
+  listas: ListaAlumnos[];
+  /** La lista elegida en los chips, si hay: cada fila muestra el botón para sacarlo de ahí. */
+  listaActiva: ListaAlumnos | null;
+  onCambiarLista: (listaId: string, alumnoId: string, dentro: boolean) => void;
 };
 
 /**
@@ -41,6 +47,9 @@ function ContenidoFila({
   onFijar,
   onGuardarNota,
   onCambiarColor,
+  listas,
+  listaActiva,
+  onCambiarLista,
   nota = null,
   color = null,
   notaAbierta = false,
@@ -142,8 +151,9 @@ function ContenidoFila({
         )}
       </span>
 
-      {/* z-10 para quedar por encima del link estirado. */}
-      <span className="relative z-10 col-start-2 row-start-2 flex items-center justify-self-end lg:col-start-5 lg:row-start-1">
+      {/* z-10 para quedar por encima del link estirado; con el menú de listas
+          abierto sube a z-30, porque si no los botones de la fila de abajo lo tapan. */}
+      <span className="relative z-10 col-start-2 row-start-2 flex items-center justify-self-end has-[[aria-expanded=true]]:z-30 lg:col-start-5 lg:row-start-1">
         {confirmando ? (
           <span className="flex items-center gap-1.5">
             <button
@@ -164,6 +174,23 @@ function ContenidoFila({
           </span>
         ) : (
           <>
+            {listaActiva && (
+              <button
+                type="button"
+                onClick={() => onCambiarLista(listaActiva.id, alumno.id, false)}
+                title={`Listo: sacar a ${alumno.nombre} de «${listaActiva.nombre}»`}
+                aria-label={`Listo: sacar a ${alumno.nombre} de ${listaActiva.nombre}`}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-emerald-500 transition-colors hover:bg-surface hover:text-emerald-400"
+              >
+                <CircleCheck className="h-4 w-4" />
+              </button>
+            )}
+            <MenuListas
+              nombre={alumno.nombre}
+              alumnoId={alumno.id}
+              listas={listas}
+              onCambiarLista={onCambiarLista}
+            />
             <button
               type="button"
               onClick={() => onFijar(alumno.id, !fijado)}
@@ -189,6 +216,91 @@ function ContenidoFila({
         )}
       </span>
     </>
+  );
+}
+
+/**
+ * Botón de listas de la fila: abre un menú con una casilla por lista. Se cierra
+ * tocando afuera o con Escape.
+ */
+function MenuListas({
+  nombre,
+  alumnoId,
+  listas,
+  onCambiarLista,
+}: {
+  nombre: string;
+  alumnoId: string;
+  listas: ListaAlumnos[];
+  onCambiarLista: (listaId: string, alumnoId: string, dentro: boolean) => void;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const caja = useRef<HTMLSpanElement>(null);
+  const enAlguna = listas.some((l) => l.alumnoIds.includes(alumnoId));
+
+  useEffect(() => {
+    if (!abierto) return;
+    function alTocar(e: PointerEvent) {
+      if (caja.current && !caja.current.contains(e.target as Node)) setAbierto(false);
+    }
+    function alTeclear(e: KeyboardEvent) {
+      if (e.key === "Escape") setAbierto(false);
+    }
+    document.addEventListener("pointerdown", alTocar);
+    document.addEventListener("keydown", alTeclear);
+    return () => {
+      document.removeEventListener("pointerdown", alTocar);
+      document.removeEventListener("keydown", alTeclear);
+    };
+  }, [abierto]);
+
+  return (
+    <span ref={caja} className="relative">
+      <button
+        type="button"
+        onClick={() => setAbierto((v) => !v)}
+        aria-expanded={abierto}
+        aria-haspopup="true"
+        title={`Listas de ${nombre}`}
+        aria-label={`Listas de ${nombre}`}
+        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-surface ${
+          enAlguna ? "text-blue-light" : "text-muted hover:text-blue-light"
+        }`}
+      >
+        <ListChecks className="h-4 w-4" />
+      </button>
+      {abierto && (
+        <span className="absolute right-0 top-9 flex w-56 flex-col gap-0.5 rounded-md bg-surface p-2 shadow-xl shadow-night/60 ring-1 ring-surface-high">
+          <span className="px-2 pb-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">Listas</span>
+          {listas.length === 0 ? (
+            <span className="px-2 py-1 text-xs text-muted">Todavía no tenés listas: creá una con «Nueva lista», arriba.</span>
+          ) : (
+            listas.map((l) => {
+              const dentro = l.alumnoIds.includes(alumnoId);
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={dentro}
+                  onClick={() => onCambiarLista(l.id, alumnoId, !dentro)}
+                  className="flex items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-body transition-colors hover:bg-surface-high hover:text-ink"
+                >
+                  <span
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded ${
+                      dentro ? "bg-blue-light text-night" : "ring-1 ring-muted/50"
+                    }`}
+                  >
+                    {dentro && <Check className="h-3 w-3" />}
+                  </span>
+                  <span className="truncate">{l.nombre}</span>
+                </button>
+              );
+            })
+          )}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -258,6 +370,7 @@ export function TablaAlumnos({
   orden,
   onOrdenar,
   onReordenar,
+  mensajeVacio = "No hay alumnos que coincidan con esta búsqueda.",
   ...acciones
 }: AccionesFila & {
   fijados: Alumno[];
@@ -273,6 +386,7 @@ export function TablaAlumnos({
   onOrdenar: (columna: ColumnaOrden) => void;
   /** Los ids de los fijados visibles en su orden nuevo, al soltar. */
   onReordenar: (idsEnOrden: string[]) => void;
+  mensajeVacio?: string;
 }) {
   // Mientras se arrastra, el orden vive acá: framer lo va moviendo y recién al
   // soltar se avisa para guardar. Si cambian los fijados (se fijó o desfijó
@@ -291,7 +405,7 @@ export function TablaAlumnos({
   const porId = new Map(fijados.map((a) => [a.id, a]));
 
   if (fijados.length === 0 && resto.length === 0) {
-    return <p className="p-4 text-sm text-muted">No hay alumnos que coincidan con esta búsqueda.</p>;
+    return <p className="p-4 text-sm text-muted">{mensajeVacio}</p>;
   }
 
   return (
