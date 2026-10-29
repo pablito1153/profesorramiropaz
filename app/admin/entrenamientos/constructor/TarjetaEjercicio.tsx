@@ -32,6 +32,7 @@ import { formatearReloj } from "@/lib/cronometro";
 import { DESCANSO_MAX, DESCANSO_MIN, DESCANSO_POR_DEFECTO, ajustarDescanso, descansoEfectivo } from "@/lib/descanso";
 import { InputNumeroSerie } from "./InputNumeroSerie";
 import { InputTiempoSerie } from "./InputTiempoSerie";
+import { BotonNotaPorDefecto } from "./NotaPorDefecto";
 import type { EjercicioBorrador } from "./tipos";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
@@ -192,6 +193,9 @@ export function TarjetaEjercicio({
             placeholder="Observaciones (ej: bajar lento)"
             className="hover-field ml-6 rounded-md bg-surface px-2.5 py-1.5 text-xs italic text-blue-light outline-none placeholder:not-italic placeholder:text-muted focus:ring-2 focus:ring-blue-light"
           />
+        )}
+        {!flotante && notaAbierta && (
+          <BotonNotaPorDefecto ejercicioId={ejercicio.ejercicioId} nota={ejercicio.observaciones} className="ml-6" />
         )}
         {!flotante && !cronometrado && descansoAbierto && (
           <FilaDescanso

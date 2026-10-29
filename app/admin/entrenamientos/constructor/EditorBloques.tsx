@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -48,6 +48,8 @@ import type { UsoEjercicios } from "@/lib/ejercicios-recientes";
 import { CajonEjercicios } from "./CajonEjercicios";
 import { ModalDemoEjercicio, type DemoEjercicio } from "./ModalDemoEjercicio";
 import { ModalEditarSeriesDia } from "./ModalEditarSeriesDia";
+import { NotasPorDefectoContext, type NotasPorDefecto } from "./NotaPorDefecto";
+import { editarComentarioDefaultAction } from "../ejercicios/actions";
 import { TarjetaEjercicio } from "./TarjetaEjercicio";
 import { useArrastre, type Arrastre } from "./useArrastre";
 import { useArrastreBloque } from "./useArrastreBloque";
@@ -169,6 +171,29 @@ export function EditorBloques({
     () => new Map(catalogo.map((e) => [e.id, e.media])),
     [catalogo],
   );
+  // Comentarios por defecto guardados desde acá en esta sesión: pisan al del
+  // catálogo hasta que la página vuelva a traer los datos del servidor.
+  const [comentariosGuardados, setComentariosGuardados] = useState<Map<string, string>>(new Map());
+  const comentariosCatalogo = useMemo(
+    () => new Map(catalogo.map((e) => [e.id, e.comentarioDefault])),
+    [catalogo],
+  );
+  const comentarioDe = useCallback(
+    (ejercicioId: string) => comentariosGuardados.get(ejercicioId) ?? comentariosCatalogo.get(ejercicioId) ?? null,
+    [comentariosGuardados, comentariosCatalogo],
+  );
+  const notasPorDefecto = useMemo<NotasPorDefecto>(
+    () => ({
+      comentarioDe,
+      guardar: async (ejercicioId, comentario) => {
+        const r = await editarComentarioDefaultAction(ejercicioId, comentario);
+        if (!r || !r.ok) return r?.error ?? "No se pudo guardar.";
+        setComentariosGuardados((prev) => new Map(prev).set(ejercicioId, comentario));
+        return null;
+      },
+    }),
+    [comentarioDe],
+  );
   const [demo, setDemo] = useState<DemoEjercicio>(null);
   const [editorSeriesAbierto, setEditorSeriesAbierto] = useState(false);
 
@@ -282,7 +307,7 @@ export function EditorBloques({
       repeticiones: REPETICIONES_POR_DEFECTO,
       // Copia, no referencia: el profe la sigue editando desde acá (nota de
       // `TarjetaEjercicio`) sin que eso toque el default del catálogo.
-      observaciones: ejercicio.comentarioDefault ?? null,
+      observaciones: comentarioDe(ejercicio.id) ?? ejercicio.comentarioDefault ?? null,
       porLado: POR_LADO_POR_DEFECTO,
       tipoMedida: TIPO_MEDIDA_POR_DEFECTO,
       unidadTiempo: UNIDAD_TIEMPO_POR_DEFECTO,
@@ -347,7 +372,7 @@ export function EditorBloques({
   const totalEjercicios = bloques.reduce((n, b) => n + b.ejercicios.length, 0);
 
   return (
-    <>
+    <NotasPorDefectoContext.Provider value={notasPorDefecto}>
       {/* El form envuelve sólo la grilla: los modales quedan afuera para que
           un Enter dentro de ellos no dispare el guardado. */}
       <form id={formId} action={onGuardar} className="contents">
@@ -502,7 +527,7 @@ export function EditorBloques({
         onCerrar={() => setEditorSeriesAbierto(false)}
         onCambiarEjercicio={actualizarEjercicioEnBloque}
       />
-    </>
+    </NotasPorDefectoContext.Provider>
   );
 }
 

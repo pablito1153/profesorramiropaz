@@ -14,6 +14,7 @@ import {
 } from "@/lib/repeticiones";
 import { InputNumeroSerie } from "./InputNumeroSerie";
 import { InputTiempoSerie } from "./InputTiempoSerie";
+import { BotonNotaPorDefecto } from "./NotaPorDefecto";
 import type { BloqueBorrador, EjercicioBorrador } from "./tipos";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
@@ -415,6 +416,7 @@ function ModalNota({
               placeholder="Ej: bajar lento, sin bloquear el codo"
               className="hover-field w-full rounded-md bg-surface px-3 py-2 text-sm italic text-blue-light outline-none placeholder:not-italic placeholder:text-muted focus:ring-2 focus:ring-blue-light"
             />
+            <BotonNotaPorDefecto ejercicioId={ejercicio.ejercicioId} nota={ejercicio.observaciones} className="-mt-2" />
 
             <button
               type="button"
