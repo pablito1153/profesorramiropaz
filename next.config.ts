@@ -21,6 +21,9 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   // blob: y data: son para las previews de imagen que arma el canvas antes de subir (ver lib/media-client.ts).
   `img-src 'self' data: blob: ${supabaseUrl.origin} https://img.youtube.com`,
+  // Videos y audios de la conversación: links firmados de Storage, y blob: para
+  // escucharlos o verlos antes de mandar. Sin esto caían en default-src y no sonaban.
+  `media-src 'self' blob: ${supabaseUrl.origin}`,
   "font-src 'self'",
   `connect-src 'self' ${supabaseUrl.origin} ${supabaseWsOrigin} https://va.vercel-scripts.com`,
   "frame-src https://www.youtube-nocookie.com",
@@ -71,7 +74,8 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), interest-cohort=()" },
+          // El micrófono, sólo para la propia app: los audios de la conversación.
+          { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), interest-cohort=()" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
         ],
       },

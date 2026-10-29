@@ -8,6 +8,7 @@ import {
   enviarMensaje,
   listarMensajes,
   marcarLeida,
+  subirAudioConversacion,
   subirVideoConversacion,
   suscribirConversacion,
 } from "@/lib/conversaciones-datos";
@@ -25,6 +26,7 @@ import {
 } from "@/lib/conversaciones";
 import { aplicarCambios, quitarMensaje, unirMensajes, unirPagina, unirSueltos, yaConfirmado } from "@/lib/conversacion-vista";
 import { ErrorVideo } from "@/lib/comprimir-video";
+import { ErrorAudio, type AudioGrabado } from "@/lib/grabar-audio";
 
 export type ManejadoresConversacion = {
   alInsertar?: (evento: EventoMensaje) => void;
@@ -38,9 +40,10 @@ export type ManejadoresConversacion = {
 export type Escuchar = (manejadores: ManejadoresConversacion) => () => void;
 
 /** Lo que se manda desde el compositor. */
-export type NuevoMensaje = Omit<AnclaMensaje, "videoPath"> & {
+export type NuevoMensaje = Omit<AnclaMensaje, "videoPath" | "audioPath" | "audioSegundos"> & {
   texto: string;
   video?: Blob | null;
+  audio?: AudioGrabado | null;
   /** Para pintar el optimista con su rótulo y su cita mientras viaja. */
   nombreAncla?: string | null;
   respondeA?: MensajeConversacion | null;
@@ -49,7 +52,7 @@ export type NuevoMensaje = Omit<AnclaMensaje, "videoPath"> & {
 /** `quitado`: la base lo rechazó por una regla y el texto vuelve al compositor. */
 export type ResultadoEnvio = { error: string | null; quitado: boolean };
 
-type Pendiente = { nuevo: NuevoMensaje; videoPath: string | null };
+type Pendiente = { nuevo: NuevoMensaje; videoPath: string | null; audioPath: string | null };
 
 /** Varios INSERT seguidos (los comentarios de una sesión) se piden en una sola llamada. */
 const MS_AGRUPAR_EVENTOS = 150;
@@ -255,6 +258,9 @@ export function useConversacion({
         if (nuevo.video && !pendiente.videoPath) {
           pendiente.videoPath = await subirVideoConversacion(supabase, alumnoId, nuevo.video);
         }
+        if (nuevo.audio && !pendiente.audioPath) {
+          pendiente.audioPath = await subirAudioConversacion(supabase, alumnoId, nuevo.audio);
+        }
         const real = await enviarMensaje(supabase, {
           id,
           alumnoId,
@@ -266,6 +272,8 @@ export function useConversacion({
           pesoSugerido: nuevo.pesoSugerido,
           respondeAId: nuevo.respondeAId,
           videoPath: pendiente.videoPath ?? undefined,
+          audioPath: pendiente.audioPath ?? undefined,
+          audioSegundos: nuevo.audio?.segundos,
         });
         pendientes.current.delete(id);
         setMensajes((actual) => unirMensajes(actual, [real]));
@@ -279,7 +287,7 @@ export function useConversacion({
         }
         const marcarError = (actual: MensajeConversacion[]) =>
           actual.map((m) => (m.id === id && m.estadoEnvio ? { ...m, estadoEnvio: "error" as const } : m));
-        if (error instanceof ErrorVideo) {
+        if (error instanceof ErrorVideo || error instanceof ErrorAudio) {
           setMensajes(marcarError);
           return { error: error.message, quitado: false };
         }
@@ -300,7 +308,7 @@ export function useConversacion({
   const enviar = useCallback(
     async (nuevo: NuevoMensaje): Promise<ResultadoEnvio> => {
       const id = crypto.randomUUID();
-      pendientes.current.set(id, { nuevo, videoPath: null });
+      pendientes.current.set(id, { nuevo, videoPath: null, audioPath: null });
       const optimista: MensajeConversacion = {
         id,
         alumnoId,
@@ -319,6 +327,9 @@ export function useConversacion({
         pesoSugerido: nuevo.pesoSugerido ?? null,
         videoPath: null,
         videoVencido: false,
+        audioPath: null,
+        audioSegundos: nuevo.audio?.segundos ?? null,
+        audioVencido: false,
         respondeA: nuevo.respondeA
           ? { id: nuevo.respondeA.id, autor: nuevo.respondeA.autor, texto: nuevo.respondeA.texto }
           : null,

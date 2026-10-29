@@ -18,6 +18,7 @@ import {
   type SugerenciaPeso,
 } from "./conversaciones";
 import { BUCKET_VIDEOS, ErrorVideo, rutaVideo } from "./comprimir-video";
+import { BUCKET_AUDIOS, ErrorAudio, rutaAudio, type AudioGrabado } from "./grabar-audio";
 
 /*
  * Lecturas y escrituras de la "Conversación con el profe", compartidas entre
@@ -79,6 +80,8 @@ export async function enviarMensaje(supabase: SupabaseClient, envio: EnvioMensaj
     p_peso_sugerido: envio.pesoSugerido ?? null,
     p_video_path: envio.videoPath ?? null,
     p_responde_a_id: envio.respondeAId ?? null,
+    // Solo si hay audio: así un mensaje común no depende de la versión nueva de la función.
+    ...(envio.audioPath ? { p_audio_path: envio.audioPath, p_audio_segundos: envio.audioSegundos ?? null } : {}),
   });
   if (error) throw new Error(error.message);
   const [mensaje] = mapearFilas(data);
@@ -335,6 +338,33 @@ export async function subirVideoConversacion(supabase: SupabaseClient, alumnoId:
     throw new ErrorVideo("red");
   }
   return ruta;
+}
+
+/**
+ * Sube un audio a la carpeta del alumno (lo mande él o su profe: la policy de
+ * Storage deja a los dos) y devuelve su ruta. Nunca pisa un archivo existente.
+ */
+export async function subirAudioConversacion(supabase: SupabaseClient, alumnoId: string, audio: AudioGrabado): Promise<string> {
+  const ruta = rutaAudio(alumnoId, crypto.randomUUID(), audio.formato.extension);
+  const { error } = await supabase.storage
+    .from(BUCKET_AUDIOS)
+    .upload(ruta, audio.blob, { contentType: audio.formato.tipo, upsert: false, cacheControl: "3600" });
+  if (error) {
+    const texto = `${error.message} ${(error as { statusCode?: string }).statusCode ?? ""}`.toLowerCase();
+    if (texto.includes("row-level security") || texto.includes("403") || texto.includes("unauthorized")) {
+      throw new ErrorAudio("cuota");
+    }
+    if (texto.includes("too large") || texto.includes("413") || texto.includes("size")) throw new ErrorAudio("tamano");
+    throw new ErrorAudio("red");
+  }
+  return ruta;
+}
+
+/** Link firmado de corta vida para escuchar un audio (alumno dueño o su responsable, según la RLS de Storage). */
+export async function urlFirmadaAudio(supabase: SupabaseClient, ruta: string): Promise<string | null> {
+  const { data, error } = await supabase.storage.from(BUCKET_AUDIOS).createSignedUrl(ruta, SEGUNDOS_LINK_VIDEO);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
 }
 
 /** Link firmado de corta vida para mirar un video (alumno dueño o su responsable, según la RLS de Storage). */

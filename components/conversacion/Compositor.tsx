@@ -2,20 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Loader2, Send, X } from "lucide-react";
+import { Check, Loader2, Mic, Send, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { LARGO_MAXIMO_MENSAJE, type LadoConversacion, type MensajeConversacion } from "@/lib/conversaciones";
 import { resumenUltimo } from "@/lib/conversacion-vista";
 import { listarRespuestas } from "@/lib/respuestas-frecuentes-datos";
 import { insertarFrase, type RespuestaFrecuente } from "@/lib/respuestas-frecuentes";
+import { DURACION_MAXIMA_AUDIO_SEGUNDOS, formatearDuracionAudio, type AudioGrabado } from "@/lib/grabar-audio";
 import { AdjuntarVideo } from "./AdjuntarVideo";
+import { useGrabadora } from "./useGrabadora";
 import type { AnclaChat } from "./Chat";
 import type { ResultadoEnvio } from "./useConversacion";
 
 /**
  * Caja para escribir: crece hasta 5 renglones, muestra a qué se responde y
- * sobre qué ejercicio, adjunta video (solo el alumno, sobre un ejercicio) e
- * inserta respuestas frecuentes (solo el profe). Al mandar se vacía al toque;
+ * sobre qué ejercicio, adjunta video (solo el alumno, sobre un ejercicio),
+ * graba audios (los dos lados: con la caja vacía, el botón de mandar es un
+ * micrófono) e inserta respuestas frecuentes (solo el profe). Al mandar se vacía al toque;
  * si la base lo rechaza por una regla, el texto vuelve con el aviso. Al
  * editar un mensaje propio, la caja se carga con su texto (lo que se estaba
  * escribiendo vuelve al terminar) y el botón guarda en vez de mandar.
@@ -46,8 +49,9 @@ export function Compositor({
   alQuitarAncla?: () => void;
   permitirVideo: boolean;
   conFrases: boolean;
-  alEnviar: (texto: string, video: Blob | null) => Promise<ResultadoEnvio>;
+  alEnviar: (texto: string, video: Blob | null, audio?: AudioGrabado | null) => Promise<ResultadoEnvio>;
 }) {
+  const grabadora = useGrabadora();
   const [texto, setTexto] = useState("");
   const [video, setVideo] = useState<Blob | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -102,6 +106,19 @@ export function Compositor({
   const editandoConAdjunto =
     editando !== null && (Boolean(editando.videoPath || editando.videoVencido) || editando.pesoSugerido !== null);
   const puedeEnviar = !enviando && (texto.trim().length > 0 || conVideo || editandoConAdjunto);
+  // Con la caja vacía y sin video, el botón redondo graba un audio (como en WhatsApp).
+  const botonGraba = !editando && !conVideo && texto.trim().length === 0;
+  const grabando = grabadora.estado !== "inactiva";
+
+  async function enviarAudio() {
+    const audio = await grabadora.tomar();
+    if (!audio) return;
+    setEnviando(true);
+    setError(null);
+    const resultado = await alEnviar("", null, audio);
+    if (resultado.quitado) setError(resultado.error);
+    setEnviando(false);
+  }
 
   async function guardarEdicion() {
     setEnviando(true);
@@ -181,38 +198,61 @@ export function Compositor({
           )}
         </p>
       )}
-      <div className="flex items-end gap-2">
-        <textarea
-          ref={caja}
-          value={texto}
-          onChange={(e) => setTexto(e.target.value.slice(0, LARGO_MAXIMO_MENSAJE))}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void enviar();
-            if (e.key === "Escape" && editando) alCancelarEdicion();
-          }}
-          rows={1}
-          maxLength={LARGO_MAXIMO_MENSAJE}
-          placeholder={lado === "alumno" ? "Escribile al profe…" : `Escribile a ${nombreOtro}…`}
-          aria-label="Mensaje"
-          // 16px en mobile: con menos, iOS hace zoom al enfocar.
-          className="hover-field max-h-[8.5rem] min-h-11 w-full resize-none rounded-2xl bg-surface-high px-3.5 py-2.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light sm:text-sm"
+      {grabando ? (
+        <BarraGrabacion
+          estado={grabadora.estado}
+          segundos={grabadora.segundos}
+          audio={grabadora.audio}
+          alTirar={grabadora.cancelar}
+          alEnviar={enviarAudio}
         />
-        <button
-          type="submit"
-          disabled={!puedeEnviar}
-          aria-label={editando ? "Guardar cambios" : "Enviar"}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue text-ink transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {enviando ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : editando ? (
-            <Check className="h-4 w-4" />
+      ) : (
+        <div className="flex items-end gap-2">
+          <textarea
+            ref={caja}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value.slice(0, LARGO_MAXIMO_MENSAJE))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void enviar();
+              if (e.key === "Escape" && editando) alCancelarEdicion();
+            }}
+            rows={1}
+            maxLength={LARGO_MAXIMO_MENSAJE}
+            placeholder={lado === "alumno" ? "Escribile al profe…" : `Escribile a ${nombreOtro}…`}
+            aria-label="Mensaje"
+            // 16px en mobile: con menos, iOS hace zoom al enfocar.
+            className="hover-field max-h-[8.5rem] min-h-11 w-full resize-none rounded-2xl bg-surface-high px-3.5 py-2.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light sm:text-sm"
+          />
+          {botonGraba ? (
+            <button
+              type="button"
+              onClick={() => void grabadora.iniciar()}
+              disabled={enviando}
+              aria-label="Grabar un audio"
+              title="Grabar un audio (hasta 1 minuto)"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue text-ink transition-[opacity,transform] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-5 w-5" />}
+            </button>
           ) : (
-            <Send className="h-4 w-4" />
+            <button
+              type="submit"
+              disabled={!puedeEnviar}
+              aria-label={editando ? "Guardar cambios" : "Enviar"}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue text-ink transition-[opacity,transform] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {enviando ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : editando ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+            </button>
           )}
-        </button>
-      </div>
-      {((permitirVideo && !editando) || conFrases || texto.length > LARGO_MAXIMO_MENSAJE * 0.8) && (
+        </div>
+      )}
+      {!grabando && ((permitirVideo && !editando) || conFrases || texto.length > LARGO_MAXIMO_MENSAJE * 0.8) && (
         <div className="flex flex-wrap items-center gap-2">
           {permitirVideo && !editando && <AdjuntarVideo video={video} alCambiar={setVideo} deshabilitado={enviando} />}
           {conFrases &&
@@ -246,11 +286,85 @@ export function Compositor({
           )}
         </div>
       )}
-      {error && (
+      {(error || grabadora.error) && (
         <p role="alert" className="text-xs text-danger">
-          {error}
+          {error ?? grabadora.error}
         </p>
       )}
     </form>
+  );
+}
+
+/**
+ * Lo que reemplaza a la caja mientras se graba: tirar, el reloj y mandar.
+ * Mandar mientras graba para y manda de una. Si llegó al minuto, paró solo y
+ * se puede escuchar antes de mandarlo.
+ */
+function BarraGrabacion({
+  estado,
+  segundos,
+  audio,
+  alTirar,
+  alEnviar,
+}: {
+  estado: "pidiendo" | "grabando" | "lista" | "inactiva";
+  segundos: number;
+  audio: AudioGrabado | null;
+  alTirar: () => void;
+  alEnviar: () => void;
+}) {
+  const [previa, setPrevia] = useState<string | null>(null);
+  useEffect(() => {
+    if (!audio) return;
+    const url = URL.createObjectURL(audio.blob);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- la URL de la vista previa sigue al audio
+    setPrevia(url);
+    return () => {
+      URL.revokeObjectURL(url);
+      setPrevia(null);
+    };
+  }, [audio]);
+
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={alTirar}
+        aria-label="Tirar el audio"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-high hover:text-danger"
+      >
+        <Trash2 className="h-5 w-5" />
+      </button>
+      <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-2xl bg-surface-high px-3.5" aria-live="polite">
+        {estado === "pidiendo" && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted" />}
+        {estado === "grabando" && (
+          <span className="relative flex h-2.5 w-2.5 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-danger opacity-60 motion-reduce:animate-none" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-danger" />
+          </span>
+        )}
+        {estado === "lista" && previa ? (
+          <audio src={previa} controls className="h-9 min-w-0 flex-1" aria-label="Escuchar antes de mandar" />
+        ) : (
+          <>
+            <span className="text-sm font-bold tabular-nums text-ink">{formatearDuracionAudio(segundos)}</span>
+            <span className="truncate text-xs text-muted">
+              {estado === "pidiendo"
+                ? "Pidiendo el micrófono…"
+                : `Grabando · hasta ${formatearDuracionAudio(DURACION_MAXIMA_AUDIO_SEGUNDOS)}`}
+            </span>
+          </>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={alEnviar}
+        disabled={estado === "pidiendo"}
+        aria-label="Mandar el audio"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue text-ink transition-[opacity,transform] active:scale-95 disabled:opacity-50"
+      >
+        <Send className="h-4 w-4" />
+      </button>
+    </div>
   );
 }

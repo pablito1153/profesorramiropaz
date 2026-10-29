@@ -5,6 +5,7 @@ import { AlertCircle, Check, CheckCheck, Clock, CornerUpLeft, Pencil } from "luc
 import { formatearPeso } from "@/lib/progreso";
 import { etiquetaOrigen, extracto, horaDelMensaje } from "@/lib/conversacion-vista";
 import type { LadoConversacion, MensajeConversacion } from "@/lib/conversaciones";
+import { AudioMensaje } from "./AudioMensaje";
 import { VideoMensaje } from "./VideoMensaje";
 
 /**
@@ -55,8 +56,8 @@ export function BurbujaMensaje({
       }`}
     >
       <div
-        className={`max-w-[85%] rounded-2xl px-3.5 py-2 ${
-          propio ? "rounded-br-md bg-blue/20 text-ink" : "rounded-bl-md bg-surface-high text-body"
+        className={`burbuja-entra max-w-[85%] rounded-2xl px-3.5 py-2 ${
+          propio ? "burbuja-propia origin-bottom-right rounded-br-md text-ink" : "burbuja-otra origin-bottom-left rounded-bl-md text-body"
         } ${esComentario ? "border border-dashed border-muted/40" : ""} ${m.archivado ? "opacity-70" : ""} ${
           editando ? "ring-2 ring-blue-light" : ""
         }`}
@@ -94,6 +95,10 @@ export function BurbujaMensaje({
         )}
         {m.videoPath && <VideoMensaje ruta={m.videoPath} />}
         {m.videoVencido && <p className="text-xs italic text-muted">Video no disponible</p>}
+        {(m.audioPath || (m.estadoEnvio && m.audioSegundos !== null)) && (
+          <AudioMensaje ruta={m.audioPath} segundos={m.audioSegundos} propio={propio} />
+        )}
+        {m.audioVencido && <p className="text-xs italic text-muted">Audio no disponible</p>}
         {m.pesoSugerido !== null && (
           <p className="mt-0.5 text-xs font-bold text-emerald-500">Peso sugerido: {formatearPeso(m.pesoSugerido)}</p>
         )}

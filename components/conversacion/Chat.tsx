@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, Loader2 } from "lucide-react";
+import { ArrowDown, Loader2, MessagesSquare } from "lucide-react";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { armarItems, estaVisto, primerSinLeer } from "@/lib/conversacion-vista";
 import { puedeEditar, type LadoConversacion, type MensajeConversacion } from "@/lib/conversaciones";
@@ -175,7 +175,7 @@ export function Chat({
           onScroll={alScrollear}
           role="log"
           aria-label="Mensajes"
-          className="scroll-blue relative h-full overflow-y-auto px-3 py-3"
+          className="scroll-blue fondo-chat relative h-full overflow-y-auto px-3 py-3"
         >
           {estado.sinAcceso ? (
             <p className="text-sm text-muted">
@@ -190,7 +190,12 @@ export function Chat({
           ) : estado.errorCarga ? (
             <p className="text-sm text-danger">No se pudo cargar la conversación. Probá de nuevo en un rato.</p>
           ) : estado.mensajes.length === 0 ? (
-            <p className="text-sm text-muted">{vacio}</p>
+            <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-blue/15 text-blue-light">
+                <MessagesSquare className="h-6 w-6" />
+              </span>
+              <p className="max-w-xs text-sm text-muted">{vacio}</p>
+            </div>
           ) : (
             <>
               <div ref={centinela} aria-hidden="true" className="h-px" />
@@ -206,7 +211,7 @@ export function Chat({
                 {items.map((item) =>
                   item.tipo === "fecha" ? (
                     <li key={item.clave} className="sticky top-0 z-10 flex justify-center py-1">
-                      <span className="rounded-full bg-surface-high/90 px-3 py-0.5 text-[0.7rem] font-bold text-muted backdrop-blur">
+                      <span className="rounded-full bg-surface-high/90 px-3 py-0.5 text-[0.7rem] font-bold text-muted shadow-sm ring-1 ring-white/5 backdrop-blur">
                         {item.etiqueta}
                       </span>
                     </li>
@@ -276,10 +281,11 @@ export function Chat({
           alQuitarAncla={alQuitarAncla}
           permitirVideo={lado === "alumno" && Boolean(ancla?.rutinaEjercicioId || ancla?.rutinaBloqueId)}
           conFrases={conFrases}
-          alEnviar={async (texto, video) => {
+          alEnviar={async (texto, video, audio) => {
             const resultado = await estado.enviar({
               texto,
               video,
+              audio,
               diaId: ancla?.diaId,
               rutinaEjercicioId: ancla?.rutinaEjercicioId,
               rutinaBloqueId: ancla?.rutinaBloqueId,

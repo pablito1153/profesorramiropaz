@@ -186,6 +186,7 @@ export function resumenUltimo(m: MensajeConversacion | null): string {
   if (m.archivado) return "Comentario de un entrenamiento reabierto";
   if (m.texto) return extracto(m.texto);
   if (m.videoPath || m.videoVencido) return "Video";
+  if (m.audioPath || m.audioVencido || m.audioSegundos !== null) return "Audio";
   if (m.pesoSugerido !== null) return `Peso sugerido: ${String(m.pesoSugerido).replace(".", ",")} kg`;
   return "Comentario no disponible";
 }

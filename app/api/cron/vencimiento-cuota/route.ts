@@ -4,7 +4,7 @@ import { hoyArgentina, fechaISO } from "@/lib/fecha";
 import { DIAS_AVISO_VENCIMIENTO } from "@/lib/rutina-admin";
 import { enviarAvisoVencimiento } from "@/lib/resend";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { limpiarVideosHuerfanos } from "@/lib/limpiar-videos-server";
+import { limpiarAudiosHuerfanos, limpiarVideosHuerfanos } from "@/lib/limpiar-videos-server";
 import { reconciliarComentarios } from "@/lib/conversaciones-server";
 import { lineaDeLogSincronizacion } from "@/lib/conversaciones";
 
@@ -36,6 +36,12 @@ export async function GET(request: Request) {
     if (limpieza.error) console.error("[cron vencimiento-cuota] limpieza de videos:", limpieza.error);
   } catch (error) {
     console.error("[cron vencimiento-cuota] limpieza de videos:", error);
+  }
+  try {
+    const limpieza = await limpiarAudiosHuerfanos();
+    if (limpieza.error) console.error("[cron vencimiento-cuota] limpieza de audios:", limpieza.error);
+  } catch (error) {
+    console.error("[cron vencimiento-cuota] limpieza de audios:", error);
   }
 
   // Y para poner la conversación de acuerdo con los comentarios por si un

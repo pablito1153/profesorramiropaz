@@ -55,6 +55,11 @@ export type MensajeConversacion = {
   videoPath: string | null;
   /** Tenía video y el archivo ya se borró: "Video no disponible". */
   videoVencido: boolean;
+  /** Audio grabado por cualquiera de los dos lados: ruta en el bucket privado, solo mientras vive (15 días). */
+  audioPath: string | null;
+  /** Lo que dura el audio, aunque el archivo ya no esté (para el optimista y el "Audio no disponible"). */
+  audioSegundos: number | null;
+  audioVencido: boolean;
   respondeA: { id: string; autor: LadoConversacion | null; texto: string | null } | null;
   /** Cuándo se corrigió el texto por última vez (la marca "editado"), o null. */
   editadoEn: string | null;
@@ -90,6 +95,10 @@ export type FilaMensajeVista = {
   responde_a_texto: string | null;
   /** Falta en las filas de antes de la migración de mensajes editables. */
   editado_at?: string | null;
+  /** Faltan en las filas de antes de la migración de audios. */
+  audio_path?: string | null;
+  audio_vencido?: boolean | null;
+  audio_segundos?: number | null;
 };
 
 function esLado(valor: unknown): valor is LadoConversacion {
@@ -128,6 +137,9 @@ export function mapearMensaje(fila: FilaMensajeVista): MensajeConversacion | nul
     pesoSugerido: numeroONull(fila.peso_sugerido),
     videoPath: fila.video_path ?? null,
     videoVencido: Boolean(fila.video_vencido),
+    audioPath: fila.audio_path ?? null,
+    audioSegundos: numeroONull(fila.audio_segundos),
+    audioVencido: Boolean(fila.audio_vencido),
     respondeA: fila.responde_a_id
       ? { id: fila.responde_a_id, autor: esLado(fila.responde_a_autor) ? fila.responde_a_autor : null, texto: fila.responde_a_texto ?? null }
       : null,
@@ -248,21 +260,30 @@ export type AnclaMensaje = {
   rutinaBloqueId?: string;
   pesoSugerido?: number;
   videoPath?: string;
+  /** Van juntos: la base pide la duración de todo audio. */
+  audioPath?: string;
+  audioSegundos?: number;
   respondeAId?: string;
 };
 
 /**
  * Si un mensaje tiene algo que mandar. El texto vacío solo vale si hay ficha,
- * peso sugerido o video (misma regla que el CHECK y `conversacion_enviar`).
+ * peso sugerido, video o audio (misma regla que el CHECK y `conversacion_enviar`).
  */
 export function mensajeTieneContenido(m: {
   texto: string;
   ficha?: string | null;
   pesoSugerido?: number | null;
   videoPath?: string | null;
+  audioPath?: string | null;
 }): boolean {
   if (m.texto.trim().length > 0) return true;
-  return Boolean(m.ficha) || (m.pesoSugerido !== null && m.pesoSugerido !== undefined) || Boolean(m.videoPath);
+  return (
+    Boolean(m.ficha) ||
+    (m.pesoSugerido !== null && m.pesoSugerido !== undefined) ||
+    Boolean(m.videoPath) ||
+    Boolean(m.audioPath)
+  );
 }
 
 /** Lo que hace falta de un mensaje del profe para saber si su peso sugerido sigue valiendo. */
@@ -337,6 +358,10 @@ export function mensajeDeError(error: string): string {
     return `Ya tenés 3 videos enviados que el profe todavía puede ver. Se borran solos a los ${DIAS_DE_VIDEO} días.`;
   }
   if (error.includes("video_invalido")) return "No pudimos adjuntar ese video. Probá de nuevo con otro.";
+  if (error.includes("cuota_audios")) {
+    return `Ya mandaste muchos audios en estos días. Se borran solos a los ${DIAS_DE_VIDEO} días; mientras, escribile.`;
+  }
+  if (error.includes("audio_invalido")) return "No pudimos mandar ese audio. Probá grabarlo de nuevo.";
   if (error.includes("edicion_vencida")) return `Los mensajes se pueden editar hasta ${MINUTOS_PARA_EDITAR} minutos después de mandarlos.`;
   if (error.includes("no_editable")) return "Ese mensaje no se puede editar.";
   return "No se pudo mandar el mensaje. Probá de nuevo.";
@@ -353,6 +378,8 @@ const CODIGOS_DE_REGLA = [
   "respuesta_invalida",
   "cuota_videos",
   "video_invalido",
+  "cuota_audios",
+  "audio_invalido",
   "peso_invalido",
   "id_invalido",
   "edicion_vencida",
