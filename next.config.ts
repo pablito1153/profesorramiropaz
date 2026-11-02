@@ -36,6 +36,12 @@ const csp = [
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.1.71"],
+  // Exportar rutinas a PDF: se cargan en el servidor sin bundlear...
+  serverExternalPackages: ["@react-pdf/renderer", "sharp"],
+  // ...y las fuentes y el logo se leen del disco, así que tienen que viajar con la función.
+  outputFileTracingIncludes: {
+    "/api/admin/exportar-rutina": ["./lib/exportar-rutina/fuentes/**/*", "./lib/exportar-rutina/assets/**/*"],
+  },
   images: {
     // Las imágenes de recetas y suplementos tienen links firmados estables por
     // 20 días (lib/firma-imagenes.ts): Vercel guarda la versión procesada ese

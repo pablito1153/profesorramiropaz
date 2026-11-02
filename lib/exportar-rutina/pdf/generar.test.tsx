@@ -196,6 +196,12 @@ describe("generación del PDF", () => {
     expect(paginas(nada)).toBe(1);
   }, 60_000);
 
+  it("muestras de entrega (sólo se guardan con MUESTRAS_DIR)", async () => {
+    const dias = [diaCorto(1, 1), diaCompleto(1, 2), diaCorto(1, 3)];
+    await hacer("EJEMPLO-Lectura-facil", dias, facil(3), "semana");
+    await hacer("EJEMPLO-Profesional", dias, pro(3, { anotar: true }), "semana");
+  }, 60_000);
+
   it("Profesional deja que los días cortos compartan página", async () => {
     const dias = [diaCorto(1, 1), diaCorto(1, 3), diaCorto(2, 1)];
     const p = await hacer("compartida-profesional", dias, pro(3, { portada: false }), "personalizado");

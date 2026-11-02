@@ -411,9 +411,15 @@ Vitest (ya configurado). Fixtures sintéticos, **nunca la base real** (el
   lista con letras (AMRAP: 5A, 5B…) o por minuto (EMOM: "Minuto 1", "Minuto 2"…).
   Así el alumno dice "voy por el 3B" sin depender del bloque. (Esto reemplaza la
   notación A1/A2 mencionada en §9.5.)
-- El botón "Exportar PDF" **no se muestra mientras el admin está en modo edición**
-  del día (el estado `modoEdicion` ya vive en `AlumnoDetalle`), para que nunca se
-  exporte sin querer una versión vieja con cambios sin guardar.
+- El botón "Exportar PDF" queda **deshabilitado (con aviso al pasar el cursor)
+  mientras el admin está en "Editar rutina"** (el estado `modoEdicion` ya vive en
+  `AlumnoDetalle`), para que nunca se exporte sin querer una versión vieja con
+  cambios sin guardar. Se exporta el período que se está mirando en la ficha; para
+  otro período se lo cambia arriba como siempre.
+- Implementado: la vista previa dibuja las páginas con pdf.js (sin iframe). Fotos
+  a 420 px (Profesional) / 1000 px (Lectura fácil) en JPEG calidad 72. Un grupo de
+  más de 4 ejercicios puede partirse entre páginas (sin repetir la etiqueta
+  "continúa"). No se usa Inter ExtraBold: el archivo corrompía letras sueltas.
 - **Fotos:** al 2026-11-02 ningún ejercicio del catálogo tiene imagen cargada
   (1.214 de 1.221 tienen sólo video de YouTube, guardado como id del video en
   `ejercicio_media.valor`). Por pedido del usuario no se usan miniaturas de
