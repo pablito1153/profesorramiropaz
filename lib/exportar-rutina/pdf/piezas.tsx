@@ -1,3 +1,4 @@
+/* eslint-disable jsx-a11y/alt-text -- el <Image> de @react-pdf/renderer dibuja en el PDF, no es un <img> de HTML */
 import { Image, Path, Rect, Svg, Text, View } from "@react-pdf/renderer";
 import type { BloqueDoc, EjercicioDoc, MinutoEmom, PasoDoc } from "../modelo";
 import { CRIMSON, FILETE, GRIS, TINTA, TINTA_SUAVE, colorBloquePapel, type Tema } from "./paleta";

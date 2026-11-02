@@ -1,3 +1,4 @@
+/* eslint-disable jsx-a11y/alt-text -- el <Image> de @react-pdf/renderer dibuja en el PDF, no es un <img> de HTML */
 import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import type { DiaDoc, DocumentoModelo, ItemLeyenda, PortadaDoc } from "../modelo";
 import { CRIMSON, FILETE, GRIS, TINTA, TINTA_SUAVE, temaDe } from "./paleta";

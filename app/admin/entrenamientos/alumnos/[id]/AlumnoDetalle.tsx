@@ -19,6 +19,7 @@ import {
   UserX,
 } from "lucide-react";
 import { useConfirm } from "@/components/useConfirm";
+import { ExportarPdf } from "./ExportarPdf";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import type { UsoEjercicios } from "@/lib/ejercicios-recientes";
 import { ConstructorRutina } from "@/app/admin/entrenamientos/constructor/ConstructorRutina";
@@ -252,6 +253,16 @@ export function AlumnoDetalle({
             {modoEdicion ? <Eye className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
             {modoEdicion ? "Ver control" : "Editar rutina"}
           </button>
+          <ExportarPdf
+            alumnoId={id}
+            dias={dias}
+            diaActualId={diaSeleccionadoId}
+            periodoArchivadoId={periodoVisto}
+            numeroPeriodo={periodoArchivadoVisto?.numero ?? null}
+            // El PDF sale de lo guardado: con la edición abierta puede haber cambios sin guardar que no incluiría.
+            deshabilitado={modoEdicion}
+            motivo="Salí de «Editar rutina» para exportar lo que está guardado."
+          />
           <button
             type="button"
             onClick={() => setFichaAbierta((v) => !v)}
