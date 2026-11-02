@@ -11,6 +11,7 @@
     "test:sql": "node supabase/tests/ensayo.mjs"
   },
   "dependencies": {
+    "@react-pdf/renderer": "^4.9.0",
     "@supabase/ssr": "^0.12.3",
     "@supabase/supabase-js": "^2.110.2",
     "@vercel/analytics": "^2.0.1",
@@ -19,15 +20,19 @@
     "lucide-react": "^1.24.0",
     "mp4-muxer": "^5.2.2",
     "next": "16.3.8",
+    "pdfjs-dist": "^5.7.284",
+    "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resend": "^6.17.2",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
