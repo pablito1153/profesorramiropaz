@@ -24,8 +24,11 @@ export type PedidoExport = {
   diaIds: string[];
   alcance: Alcance;
   opciones: OpcionesExport;
+  /** Materiales que se necesitan, uno por renglón. Texto libre que escribe el admin antes de exportar; no se guarda en la base. */
+  materiales: string;
 };
 
+export const MAX_TEXTO_MATERIALES = 2000;
 export const MAX_DIAS_POR_EXPORT = 120;
 
 /**

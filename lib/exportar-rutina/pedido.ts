@@ -1,4 +1,4 @@
-import { MAX_DIAS_POR_EXPORT, type Alcance, type Estilo, type OpcionesExport, type PedidoExport } from "./tipos";
+import { MAX_DIAS_POR_EXPORT, MAX_TEXTO_MATERIALES, type Alcance, type Estilo, type OpcionesExport, type PedidoExport } from "./tipos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALCANCES: readonly Alcance[] = ["dia", "semana", "periodo", "personalizado"];
@@ -42,5 +42,9 @@ export function validarPedido(crudo: unknown): { ok: true; pedido: PedidoExport 
     anotar: o.anotar === true,
   };
 
-  return { ok: true, pedido: { alumnoId, periodoArchivadoId: periodo, diaIds, alcance: alcance as Alcance, opciones } };
+  const materiales = crudo.materiales ?? "";
+  if (typeof materiales !== "string") return { ok: false, error: "Los materiales no son válidos." };
+  if (materiales.length > MAX_TEXTO_MATERIALES) return { ok: false, error: "La lista de materiales es demasiado larga." };
+
+  return { ok: true, pedido: { alumnoId, periodoArchivadoId: periodo, diaIds, alcance: alcance as Alcance, opciones, materiales } };
 }

@@ -5,7 +5,7 @@ import { AlertCircle, ArrowLeft, Download, Eye, FileDown, Loader2, X } from "luc
 import type { DiaAdmin } from "@/lib/rutina-admin";
 import { descargarBlob, pedirPdf, type PdfGenerado } from "@/lib/exportar-rutina/cliente";
 import { alternarSemana, diasParaExportar, semanaInicial, semanasDe } from "@/lib/exportar-rutina/seleccion";
-import { opcionesPorDefecto, type Alcance, type Estilo, type OpcionesExport, type PedidoExport } from "@/lib/exportar-rutina/tipos";
+import { MAX_TEXTO_MATERIALES, opcionesPorDefecto, type Alcance, type Estilo, type OpcionesExport, type PedidoExport } from "@/lib/exportar-rutina/tipos";
 import { VistaPreviaPdf } from "./VistaPreviaPdf";
 
 const ALCANCES: { valor: Alcance; etiqueta: string }[] = [
@@ -26,6 +26,25 @@ const OPCIONES: { clave: Exclude<keyof OpcionesExport, "estilo">; titulo: string
   { clave: "qr", titulo: "Código QR al video", texto: "Para ver el video del ejercicio escaneándolo con el celular." },
   { clave: "anotar", titulo: "Espacios para anotar", texto: "Casilleros para escribir kilos y repeticiones, y un registro al final de cada día." },
 ];
+
+const CLAVE_MATERIALES = (alumnoId: string) => `exportar-materiales:${alumnoId}`;
+
+function leerMateriales(alumnoId: string): string {
+  try {
+    return window.localStorage.getItem(CLAVE_MATERIALES(alumnoId)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function guardarMateriales(alumnoId: string, texto: string): void {
+  try {
+    if (texto.trim()) window.localStorage.setItem(CLAVE_MATERIALES(alumnoId), texto);
+    else window.localStorage.removeItem(CLAVE_MATERIALES(alumnoId));
+  } catch {
+    /* sin almacenamiento (ventana privada): sólo no se recuerda */
+  }
+}
 
 function Interruptor({ activo, onCambio, titulo, texto }: { activo: boolean; onCambio: () => void; titulo: string; texto: string }) {
   return (
@@ -77,6 +96,7 @@ export function ExportarPdf({
   const [estilo, setEstilo] = useState<Estilo>("lectura-facil");
   // Sólo lo que el admin tocó: el resto sigue los valores por defecto del estilo y la cantidad de días.
   const [cambios, setCambios] = useState<Partial<Omit<OpcionesExport, "estilo">>>({});
+  const [materiales, setMateriales] = useState("");
   const [trabajando, setTrabajando] = useState<"previa" | "descarga" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cache, setCache] = useState<{ clave: string; pdf: PdfGenerado } | null>(null);
@@ -92,7 +112,7 @@ export function ExportarPdf({
     () => ({ ...opcionesPorDefecto(estilo, diaIds.length), ...cambios, estilo }),
     [estilo, diaIds.length, cambios],
   );
-  const pedido: PedidoExport = { alumnoId, periodoArchivadoId, diaIds, alcance, opciones };
+  const pedido: PedidoExport = { alumnoId, periodoArchivadoId, diaIds, alcance, opciones, materiales };
   const clave = JSON.stringify(pedido);
 
   function abrir() {
@@ -101,6 +121,8 @@ export function ExportarPdf({
     setAlcance(diaActualId ? "dia" : "semana");
     setMarcados(new Set());
     setCambios({});
+    // Los materiales de un alumno suelen repetirse de una exportación a la siguiente: se recuerdan en este navegador.
+    setMateriales(leerMateriales(alumnoId));
     setError(null);
     setVista("config");
     setAbierto(true);
@@ -343,6 +365,27 @@ export function ExportarPdf({
                         texto={o.texto}
                       />
                     ))}
+                  </section>
+
+                  <section aria-labelledby="exp-mat" className="flex flex-col gap-2">
+                    <h3 id="exp-mat" className="text-sm font-bold text-ink">
+                      Materiales que se necesitan
+                    </h3>
+                    <p className="text-xs text-muted">
+                      Opcional. Escribí uno por renglón y aparecen como una lista para tildar antes del primer día. No se guarda en la rutina del alumno.
+                    </p>
+                    <textarea
+                      value={materiales}
+                      onChange={(e) => {
+                        setMateriales(e.target.value);
+                        guardarMateriales(alumnoId, e.target.value);
+                      }}
+                      maxLength={MAX_TEXTO_MATERIALES}
+                      rows={5}
+                      placeholder={"Colchoneta\nMancuernas de 2 a 5 kg\nBanda elástica\nSilla sin apoyabrazos"}
+                      aria-labelledby="exp-mat"
+                      className="w-full resize-y rounded-lg bg-surface-high px-3 py-2.5 text-sm text-ink placeholder:text-muted/70"
+                    />
                   </section>
                 </div>
               )}

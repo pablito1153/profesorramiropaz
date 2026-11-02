@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const { alumno, periodo, dias } = cargado.datos;
 
   try {
-    const modelo = armarDocumento({ alumno, periodo, dias, alcance: pedido.alcance, opciones: pedido.opciones });
+    const modelo = armarDocumento({ alumno, periodo, dias, alcance: pedido.alcance, opciones: pedido.opciones, materiales: pedido.materiales });
 
     const urls: string[] = [];
     if (pedido.opciones.fotos) {

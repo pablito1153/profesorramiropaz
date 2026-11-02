@@ -78,6 +78,45 @@ function Leyenda({ items, ctx, aparte }: { items: ItemLeyenda[]; ctx: Ctx; apart
 }
 
 // ---------------------------------------------------------------------------
+// Materiales
+// ---------------------------------------------------------------------------
+
+function Materiales({ items, ctx, aparte }: { items: string[]; ctx: Ctx; aparte: boolean }) {
+  const { t } = ctx;
+  const facil = t.estilo === "lectura-facil";
+  const lado = facil ? 15 : 10;
+  return (
+    <View wrap={items.length > 14} style={{ marginBottom: aparte ? 26 : 22 }}>
+      <Text style={{ fontFamily: TEXTO, fontWeight: 700, fontSize: t.eyebrow, letterSpacing: 2.2, color: CRIMSON }}>PARA ENTRENAR</Text>
+      <Text style={{ fontFamily: DISPLAY, fontSize: aparte ? t.tituloDia : t.tituloDia * 0.62, lineHeight: 1, color: TINTA, marginTop: 4 }}>
+        MATERIALES QUE NECESITÁS
+      </Text>
+      <View style={{ marginTop: 12, borderTopWidth: 1.1, borderTopColor: TINTA, flexDirection: "row", flexWrap: "wrap" }}>
+        {items.map((m, i) => (
+          <View
+            key={i}
+            wrap={false}
+            style={{
+              width: facil ? "100%" : "50%",
+              flexDirection: "row",
+              alignItems: "center",
+              columnGap: facil ? 14 : 9,
+              paddingVertical: facil ? 11 : 6,
+              paddingRight: facil ? 0 : 10,
+              borderBottomWidth: 0.6,
+              borderBottomColor: FILETE,
+            }}
+          >
+            <View style={{ width: lado, height: lado, borderWidth: 1, borderColor: TINTA_SUAVE, borderRadius: 3 }} />
+            <Text style={{ flex: 1, fontFamily: TEXTO, fontWeight: facil ? 600 : 500, fontSize: facil ? t.base + 3 : t.base + 0.5, lineHeight: 1.3, color: TINTA }}>{m}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Día
 // ---------------------------------------------------------------------------
 
@@ -135,6 +174,15 @@ export function DocumentoPdf({ modelo, fotos, logo }: { modelo: DocumentoModelo;
   const ctx: Ctx = { t, fotos, anotar: modelo.opciones.anotar, logo };
   const facil = t.estilo === "lectura-facil";
   const hayLeyenda = modelo.leyenda.length > 0;
+  const hayMateriales = modelo.materiales.length > 0;
+  const hayPrevias = hayLeyenda || hayMateriales;
+  /** Lo que va antes del primer día: los materiales primero (lo que hay que preparar) y después cómo leer la guía. */
+  const previas = (aparte: boolean) => (
+    <>
+      {hayMateriales ? <Materiales items={modelo.materiales} ctx={ctx} aparte={aparte} /> : null}
+      {hayLeyenda ? <Leyenda items={modelo.leyenda} ctx={ctx} aparte={aparte} /> : null}
+    </>
+  );
   const estiloPagina = {
     backgroundColor: "#ffffff",
     paddingTop: 52,
@@ -149,7 +197,7 @@ export function DocumentoPdf({ modelo, fotos, logo }: { modelo: DocumentoModelo;
       <Page key={d.id} size="A4" style={estiloPagina}>
         <EncabezadoFijo ctx={ctx} />
         <PieFijo ctx={ctx} alumno={modelo.alumno} dia={`Semana ${d.numeroSemana} · Día ${d.numeroDia}`} />
-        {i === 0 && !modelo.portada && hayLeyenda ? <Leyenda items={modelo.leyenda} ctx={ctx} aparte={false} /> : null}
+        {i === 0 && !modelo.portada ? previas(false) : null}
         <Dia d={d} ctx={ctx} primero />
       </Page>
     ))
@@ -158,7 +206,7 @@ export function DocumentoPdf({ modelo, fotos, logo }: { modelo: DocumentoModelo;
     <Page size="A4" style={estiloPagina}>
       <EncabezadoFijo ctx={ctx} />
       <PieFijo ctx={ctx} alumno={modelo.alumno} dia={null} />
-      {!modelo.portada && hayLeyenda ? <Leyenda items={modelo.leyenda} ctx={ctx} aparte={false} /> : null}
+      {!modelo.portada ? previas(false) : null}
       {modelo.dias.map((d, i) => (
         <Dia key={d.id} d={d} ctx={ctx} primero={i === 0} />
       ))}
@@ -173,11 +221,11 @@ export function DocumentoPdf({ modelo, fotos, logo }: { modelo: DocumentoModelo;
   return (
     <Document title={modelo.nombreArchivo.replace(/\.pdf$/, "")} author="Profesor Ramiro Paz" subject="Plan de entrenamiento" creator="RP Entrenamiento" producer="RP Entrenamiento">
       {modelo.portada ? <Portada p={modelo.portada} ctx={ctx} /> : null}
-      {modelo.portada && hayLeyenda ? (
+      {modelo.portada && hayPrevias ? (
         <Page size="A4" style={estiloPagina}>
           <EncabezadoFijo ctx={ctx} />
           <PieFijo ctx={ctx} alumno={modelo.alumno} dia={null} />
-          <Leyenda items={modelo.leyenda} ctx={ctx} aparte />
+          {previas(true)}
         </Page>
       ) : null}
       {paginasDias}

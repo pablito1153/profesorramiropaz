@@ -144,6 +144,8 @@ export type DocumentoModelo = {
   opciones: OpcionesExport;
   portada: PortadaDoc | null;
   leyenda: ItemLeyenda[];
+  /** Materiales que Rami escribe antes de exportar, ya limpios (uno por renglón). Vacío = no se dibuja la sección. */
+  materiales: string[];
   dias: DiaDoc[];
   nombreArchivo: string;
 };
@@ -468,12 +470,39 @@ export function ordenarDias<T extends { numeroSemana: number; numeroDia: number 
   return [...dias].sort((a, b) => a.numeroSemana - b.numeroSemana || a.numeroDia - b.numeroDia);
 }
 
+export const MAX_MATERIALES = 40;
+export const MAX_LARGO_MATERIAL = 120;
+
+/**
+ * El texto libre del panel, uno por renglón, a una lista limpia: sin viñetas
+ * que el admin haya escrito a mano ("- ", "• "), sin renglones vacíos ni repetidos.
+ */
+export function limpiarMateriales(texto: string | null | undefined): string[] {
+  if (!texto) return [];
+  const vistos = new Set<string>();
+  const lista: string[] = [];
+  for (const crudo of texto.split(/\r\n|\r|\n/)) {
+    const item = crudo
+      .replace(/^\s*(?:[-*•·–—]|\d+[.)])\s*/, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, MAX_LARGO_MATERIAL);
+    const clave = item.toLowerCase();
+    if (!item || vistos.has(clave)) continue;
+    vistos.add(clave);
+    lista.push(item);
+    if (lista.length >= MAX_MATERIALES) break;
+  }
+  return lista;
+}
+
 export function armarDocumento(args: {
   alumno: string;
   periodo: PeriodoEntrada;
   dias: DiaEntrada[];
   alcance: DescripcionSeleccion["alcance"];
   opciones: OpcionesExport;
+  materiales?: string | null;
 }): DocumentoModelo {
   const ordenados = ordenarDias(args.dias);
   const dias = ordenados.map((d) => armarDia(d, args.opciones));
@@ -483,6 +512,7 @@ export function armarDocumento(args: {
     opciones: args.opciones,
     portada: args.opciones.portada ? armarPortada(args.alumno, dias, args.periodo, etiqueta) : null,
     leyenda: armarLeyenda(ordenados, args.opciones),
+    materiales: limpiarMateriales(args.materiales),
     dias,
     nombreArchivo: nombreArchivoPdf(args.alumno, etiqueta),
   };
