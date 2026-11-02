@@ -40,6 +40,18 @@ async function textoDelPdf(pdf: Buffer): Promise<string> {
   return partes.join("\n");
 }
 
+/** Texto de cada página por separado, para saber en qué hoja cayó cada cosa. */
+async function textoPorPagina(pdf: Buffer): Promise<string[]> {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(pdf), useSystemFonts: false, verbosity: 0 }).promise;
+  const paginas: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const contenido = await (await doc.getPage(i)).getTextContent();
+    paginas.push(contenido.items.map((it) => ("str" in it ? it.str : "")).join(" "));
+  }
+  return paginas;
+}
+
 async function fotoSintetica(color: string): Promise<Buffer> {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="700"><rect width="900" height="700" fill="${color}"/><circle cx="450" cy="250" r="110" fill="#ffffff" opacity=".85"/><rect x="330" y="380" width="240" height="260" rx="40" fill="#ffffff" opacity=".85"/></svg>`;
   return sharp(Buffer.from(svg)).jpeg({ quality: 70 }).toBuffer();
@@ -174,6 +186,31 @@ describe("generación del PDF", () => {
       expect(r.paginas).toBeGreaterThanOrEqual(2);
     }
   }, 90_000);
+
+  it("una tarjeta normal nunca se parte entre dos hojas, caiga donde caiga", async () => {
+    const url = "https://ejemplo.test/x.jpg";
+    const fotos = new Map([[url, await fotoSintetica("#5b6b8c")]]);
+    const casos: [string, (n: number) => OpcionesExport][] = [
+      ["facil", (n) => facil(n, { qr: true })],
+      ["profesional", (n) => pro(n, { qr: true, anotar: true })],
+    ];
+    for (const [estilo, opciones] of casos) {
+      // Se corre el punto donde cae la tarjeta probando de 0 a 7 ejercicios de relleno antes.
+      for (let relleno = 0; relleno <= 7; relleno++) {
+        const previos = Array.from({ length: relleno }, (_, i) => ejercicio({ nombre: `Relleno ${i + 1}`, series: 4, observaciones: "Nota corta." }));
+        const objetivo = ejercicio({ nombre: "OBJETIVO", series: 6, repeticiones: "10", observaciones: "Nota de unas pocas líneas para el ejercicio, con indicaciones del profe sobre la técnica y el ritmo de cada repetición.", fotoUrl: url, videoValor: "JZsmBBg_ETQ" });
+        const d = dia({ numeroSemana: 1, numeroDia: 1, bloques: [bloque({ nombre: "Bloque 1", ejercicios: [...previos, objetivo] })] });
+        const { pdf } = await hacer(`tarjeta-${estilo}-${relleno}`, [d], opciones(1), "dia", fotos);
+        const paginas = await textoPorPagina(pdf);
+        const donde = paginas.findIndex((p) => p.includes("OBJETIVO"));
+        const ultimaSerie = paginas.findIndex((p, i) => i >= donde && p.includes("6ª"));
+        expect(donde, `${estilo} relleno=${relleno}`).toBeGreaterThanOrEqual(0);
+        if (estilo === "facil") expect(ultimaSerie, `${estilo} relleno=${relleno}: la tarjeta quedó partida`).toBe(donde);
+        // Profesional pone "S6": se comprueba que esté en la misma hoja.
+        else expect(paginas[donde].includes("S6"), `${estilo} relleno=${relleno}: la tarjeta quedó partida`).toBe(true);
+      }
+    }
+  }, 240_000);
 
   it("saltos de página: un grupo largo y muchas series para anotar", async () => {
     const muchos = Array.from({ length: 9 }, (_, i) => ejercicio({ nombre: `Ejercicio del circuito ${i + 1}`, series: 5, repeticiones: "12", agrupadoConAnterior: i > 0, observaciones: i % 2 ? "Controlá la bajada." : null }));

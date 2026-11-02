@@ -129,7 +129,7 @@ function NotaDelProfe({ texto, ctx }: { texto: string; ctx: Ctx }) {
  * (react-pdf devuelve Infinity). Por eso se estima la altura y, sólo cuando
  * no entra con margen, se permite partir. Una página útil mide ~735 pt.
  */
-const ALTURA_SEGURA = 470;
+const ALTURA_SEGURA = 620;
 
 function lineas(texto: string | null | undefined, anchoEnCaracteres: number): number {
   if (!texto) return 0;
