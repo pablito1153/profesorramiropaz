@@ -393,7 +393,7 @@ export function armarLeyenda(dias: DiaEntrada[], opciones: OpcionesExport): Item
   if (usa.amrap) items.push({ clave: "amrap", titulo: "AMRAP", texto: "Un circuito que repetís las veces que puedas durante el tiempo indicado. Al final anotás cuántas vueltas completaste." });
   if (usa.emom) items.push({ clave: "emom", titulo: "EMOM", texto: "Cada minuto empieza un ejercicio nuevo: hacés lo indicado y descansás lo que te sobre del minuto." });
   if (opciones.anotar) {
-    items.push({ clave: "anotar", titulo: "Anotá lo que hiciste", texto: "Completá los casilleros en cada serie. Después podés sacarle una foto a la hoja y mandársela a tu profe." });
+    items.push({ clave: "anotar", titulo: "Para anotar", texto: "Completá los casilleros en cada serie. Después podés sacarle una foto a la hoja y mandársela a tu profe." });
   }
   if (opciones.qr) items.push({ clave: "qr", titulo: "Video", texto: "Escaneá el código QR con la cámara del celular para ver cómo se hace el ejercicio." });
   return items;
