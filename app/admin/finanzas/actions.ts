@@ -12,9 +12,12 @@ import {
   eliminarCuota,
   eliminarGasto,
   eliminarIngresoExtra,
+  eliminarAhorro,
   esFechaISO,
+  guardarAhorro,
   registrarGasto,
   registrarIngresoExtra,
+  validarAhorro,
   validarGasto,
   validarIngresoExtra,
   type EstadoPago,
@@ -185,6 +188,32 @@ export async function eliminarGastoAction(id: string): Promise<AccionFinanzasSta
   if (!admin) return { ok: false, error: "No autorizado." };
 
   const resultado = await eliminarGasto({ adminId: admin.id, id });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
+function mesValido(anio: number, mes: number): boolean {
+  return Number.isInteger(anio) && anio >= 2000 && anio <= 2100 && Number.isInteger(mes) && mes >= 1 && mes <= 12;
+}
+
+export async function guardarAhorroAction(anio: number, mes: number, formData: FormData): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  if (!mesValido(anio, mes)) return { ok: false, error: "Mes inválido." };
+  const datos = validarAhorro({ monto: String(formData.get("monto") ?? ""), nota: String(formData.get("nota") ?? "") });
+  if (!datos.ok) return { ok: false, error: datos.error };
+  const resultado = await guardarAhorro({ adminId: admin.id, anio, mes, ...datos.data });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
+export async function eliminarAhorroAction(anio: number, mes: number): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  if (!mesValido(anio, mes)) return { ok: false, error: "Mes inválido." };
+  const resultado = await eliminarAhorro({ adminId: admin.id, anio, mes });
   if ("error" in resultado) return { ok: false, error: resultado.error };
   revalidarFinanzas();
   return { ok: true };

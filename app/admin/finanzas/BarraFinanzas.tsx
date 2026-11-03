@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ClipboardList,
   LayoutDashboard,
+  PiggyBank,
   PlusCircle,
   ReceiptText,
   TrendingDown,
@@ -21,6 +22,7 @@ const PESTANAS = [
   { id: "pagos", ruta: `${RAIZ}/pagos`, etiqueta: "Estado de pagos", icono: ClipboardList },
   { id: "ingresos", ruta: `${RAIZ}/ingresos`, etiqueta: "Ingresos extra", icono: ReceiptText },
   { id: "gastos", ruta: `${RAIZ}/gastos`, etiqueta: "Gastos", icono: TrendingDown },
+  { id: "ahorro", ruta: `${RAIZ}/ahorro`, etiqueta: "Ahorro", icono: PiggyBank },
 ] as const;
 
 function mesAdyacente(anio: number, mes: number, delta: 1 | -1): string {
@@ -34,7 +36,7 @@ function mesAdyacente(anio: number, mes: number, delta: 1 | -1): string {
  * dibujar ni se mueve al cambiar de pestaña. Lee la pestaña activa y `?mes=`
  * de la URL, y arrastra el mes de una pestaña a otra.
  *
- * En celular las pestañas van en una sola fila que se desliza (cuatro no
+ * En celular las pestañas van en una sola fila que se desliza (cinco no
  * entran sin partirse en renglones, y cada renglón empuja el contenido).
  */
 export function BarraFinanzas() {

@@ -1154,3 +1154,102 @@ export async function obtenerHistorialFinanciero(
   if (!gastos.ok) return gastos;
   return { ok: true, data: calcularHistorialFinanciero(cobros.data, ingresos.data, gastos.data, claves) };
 }
+
+// ---------------------------------------------------------------------------
+// Ahorro: lo que sobró cada mes, escrito a mano por el admin
+// ---------------------------------------------------------------------------
+
+/*
+ * No se calcula: el profe tiene plata que la app no ve (gastos personales,
+ * cosas que no carga), así que el número real lo escribe él. La cuenta de la
+ * app (cobrado − gastado) se muestra al lado sólo como referencia.
+ */
+
+export const NOTA_AHORRO_MAX = 120;
+
+export type AhorroDatos = { monto: number; nota: string | null };
+/** `mes` es la clave "YYYY-MM". */
+export type Ahorro = AhorroDatos & { mes: string };
+
+/** Valida lo que escribió el admin. Acepta negativos (un mes en que faltó plata) y separadores de miles. */
+export function validarAhorro(crudo: { monto: string; nota: string }): Resultado<AhorroDatos> {
+  const limpio = crudo.monto.trim().replace(/[$\s.]/g, "");
+  const monto = Number(limpio);
+  if (!limpio || !Number.isInteger(monto)) {
+    return { ok: false, error: "Escribí cuánto sobró como un número entero (puede ser negativo)." };
+  }
+  if (Math.abs(monto) > 2_000_000_000) return { ok: false, error: "El monto es demasiado grande." };
+  const nota = crudo.nota.trim();
+  if (nota.length > NOTA_AHORRO_MAX) return { ok: false, error: `La nota puede tener hasta ${NOTA_AHORRO_MAX} caracteres.` };
+  return { ok: true, data: { monto, nota: nota || null } };
+}
+
+export type ResumenAhorros = { total: number; meses: number; promedio: number | null; mejor: Ahorro | null };
+
+/** Lo que se lee arriba del seguimiento: total anotado, cuántos meses y el promedio. */
+export function resumirAhorros(ahorros: Ahorro[]): ResumenAhorros {
+  const total = ahorros.reduce((acc, a) => acc + a.monto, 0);
+  const mejor = ahorros.reduce<Ahorro | null>((m, a) => (m === null || a.monto > m.monto ? a : m), null);
+  return {
+    total,
+    meses: ahorros.length,
+    promedio: ahorros.length ? Math.round(total / ahorros.length) : null,
+    mejor,
+  };
+}
+
+type AhorroRow = { mes: string; monto: number; nota: string | null };
+
+/** Todos los meses anotados por un admin, del más nuevo al más viejo. */
+export async function listarAhorros(
+  adminId: string,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<Ahorro[]>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_ahorros")
+    .select("mes, monto, nota")
+    .eq("admin_id", adminId)
+    .order("mes", { ascending: false });
+  if (error) return falla("listarAhorros", error);
+  return {
+    ok: true,
+    data: ((data ?? []) as AhorroRow[]).map((r) => ({ mes: claveMesFinanzas(r.mes), monto: r.monto, nota: r.nota })),
+  };
+}
+
+/** Anota (o corrige) lo que sobró en un mes. Una fila por admin y mes. */
+export async function guardarAhorro(
+  params: AhorroDatos & { adminId: string; anio: number; mes: number },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { error } = await cliente.from("finanzas_ahorros").upsert(
+    {
+      admin_id: params.adminId,
+      mes: rangoMes(params.anio, params.mes).desde,
+      monto: params.monto,
+      nota: params.nota,
+      updated_at: new Date().toISOString(),
+    },
+    // La unique `finanzas_ahorros_admin_mes_key (admin_id, mes)`.
+    { onConflict: "admin_id,mes" },
+  );
+  if (error) return { error: "No se pudo guardar lo que sobró." };
+  return { ok: true };
+}
+
+/** Borra lo anotado en un mes. */
+export async function eliminarAhorro(
+  params: { adminId: string; anio: number; mes: number },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { error } = await cliente
+    .from("finanzas_ahorros")
+    .delete()
+    .eq("admin_id", params.adminId)
+    .eq("mes", rangoMes(params.anio, params.mes).desde);
+  if (error) return { error: "No se pudo borrar lo anotado." };
+  return { ok: true };
+}
