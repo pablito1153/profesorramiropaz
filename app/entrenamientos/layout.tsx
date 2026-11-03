@@ -5,6 +5,7 @@ import { novedadesPendientes } from "@/lib/novedades";
 import { BackButton } from "@/components/BackButton";
 import { MotionProvider } from "@/components/MotionProvider";
 import { ProveedorConversacionAlumno } from "@/components/conversacion/ProveedorConversacionAlumno";
+import { obtenerFotosConversacion } from "@/lib/fotos-perfil-server";
 import { RecordatorioInstalar } from "@/components/inicio/RecordatorioInstalar";
 import { NavEntrenamientos } from "./NavEntrenamientos";
 
@@ -47,14 +48,17 @@ export default async function EntrenamientosLayout({ children }: { children: Rea
   }
 
   // La cabecera de la conversación: el puntito del sobre arranca bien desde el servidor.
-  const conversacion = await obtenerConversacionDelAlumno(alumno.id);
+  const [conversacion, fotos] = await Promise.all([
+    obtenerConversacionDelAlumno(alumno.id),
+    obtenerFotosConversacion(alumno.id),
+  ]);
 
   return (
     <MotionProvider>
-      <ProveedorConversacionAlumno alumnoId={alumno.id} conversacionInicial={conversacion}>
+      <ProveedorConversacionAlumno alumnoId={alumno.id} conversacionInicial={conversacion} fotos={fotos}>
       <div className="flex w-full flex-1 flex-col lg:flex-row">
         <NavEntrenamientos
-          alumno={{ nombre: alumno.nombre, email: alumno.email }}
+          alumno={{ nombre: alumno.nombre, email: alumno.email, fotoUrl: fotos.alumno }}
           mensajePeriodo={alumno.mensajePeriodo}
           // Sin ver = hay nota y no coincide con la última que el alumno cerró.
           // Se calcula acá, en el server, para que el nav no tenga que decidirlo

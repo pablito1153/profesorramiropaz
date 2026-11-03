@@ -6,6 +6,7 @@ import { MessageCircleHeart, X } from "lucide-react";
 import { EASE_DRAWER, MOTION_DURATION } from "@/lib/motion";
 import { Chat, type AnclaChat } from "./Chat";
 import type { Escuchar } from "./useConversacion";
+import type { FotosConversacion } from "@/lib/fotos-perfil";
 
 /**
  * La "Conversación con el profe" del alumno: pantalla completa en el celular
@@ -20,6 +21,7 @@ export function ModalConversacion({
   alQuitarAncla,
   escuchar,
   alLeer,
+  fotos,
 }: {
   abierta: boolean;
   alCerrar: () => void;
@@ -28,6 +30,7 @@ export function ModalConversacion({
   alQuitarAncla: () => void;
   escuchar: Escuchar;
   alLeer: () => void;
+  fotos?: FotosConversacion;
 }) {
   const prefiereMenosMovimiento = useReducedMotion();
 
@@ -87,6 +90,7 @@ export function ModalConversacion({
               ancla={ancla}
               alQuitarAncla={alQuitarAncla}
               alLeer={alLeer}
+              fotos={fotos}
               className="flex-1"
             />
           </motion.div>

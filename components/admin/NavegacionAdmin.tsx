@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { logout } from "@/app/admin/login/actions";
+import { quitarFotoPerfilAdminAction, subirFotoPerfilAdminAction } from "@/app/foto-perfil/actions";
+import { EditorFotoPerfil } from "@/components/FotoPerfil";
 import { HojaInferior } from "@/components/HojaInferior";
 import { ManijaRedimensionar } from "./ManijaRedimensionar";
 import { useAnchoRedimensionable } from "./useAnchoRedimensionable";
@@ -73,7 +75,7 @@ function estaActivo(pathname: string, item: Item): boolean {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
-type AdminNav = { nombre: string; email: string };
+type AdminNav = { nombre: string; email: string; fotoUrl?: string | null };
 
 /**
  * Navegación de todo el panel admin (la dibuja `app/admin/layout.tsx`, así
@@ -144,9 +146,12 @@ function NavLateral({ admin }: { admin: AdminNav }) {
 
       <div className="mt-auto flex flex-col gap-2 border-t border-surface-high pt-3">
         {!compacto && (
-          <div className="flex min-w-0 flex-col px-2">
-            <span className="truncate text-sm font-bold text-ink">{admin.nombre}</span>
-            <span className="truncate text-xs text-muted">{admin.email}</span>
+          <div className="flex min-w-0 items-center gap-3 px-2">
+            <FotoAdmin admin={admin} />
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-bold text-ink">{admin.nombre}</span>
+              <span className="truncate text-xs text-muted">{admin.email}</span>
+            </div>
           </div>
         )}
         <form action={logout}>
@@ -270,9 +275,12 @@ function NavMovil({ admin }: { admin: AdminNav }) {
           ))}
 
           <div className="flex items-center justify-between gap-3 border-t border-surface pt-4">
-            <div className="flex min-w-0 flex-col">
-              <span className="truncate text-sm font-bold text-ink">{admin.nombre}</span>
-              <span className="truncate text-xs text-muted">{admin.email}</span>
+            <div className="flex min-w-0 items-center gap-3">
+              <FotoAdmin admin={admin} />
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate text-sm font-bold text-ink">{admin.nombre}</span>
+                <span className="truncate text-xs text-muted">{admin.email}</span>
+              </div>
             </div>
             <form action={logout}>
               <button
@@ -287,5 +295,19 @@ function NavMovil({ admin }: { admin: AdminNav }) {
         </div>
       </HojaInferior>
     </>
+  );
+}
+
+/** La cara del admin en el menú: tocarla la cambia. Es la que ven sus alumnos en la conversación. */
+function FotoAdmin({ admin }: { admin: AdminNav }) {
+  return (
+    <EditorFotoPerfil
+      urlInicial={admin.fotoUrl ?? null}
+      nombre={admin.nombre}
+      subir={subirFotoPerfilAdminAction}
+      quitar={quitarFotoPerfilAdminAction}
+      className="h-10 w-10 text-xs"
+      compacto
+    />
   );
 }

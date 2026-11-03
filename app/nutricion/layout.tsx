@@ -6,6 +6,7 @@ import { MotionProvider } from "@/components/MotionProvider";
 import { NavEntrenamientos } from "@/app/entrenamientos/NavEntrenamientos";
 import { obtenerConversacionDelAlumno } from "@/lib/conversaciones-server";
 import { ProveedorConversacionAlumno } from "@/components/conversacion/ProveedorConversacionAlumno";
+import { obtenerFotosConversacion } from "@/lib/fotos-perfil-server";
 import { RecordatorioInstalar } from "@/components/inicio/RecordatorioInstalar";
 
 export const metadata: Metadata = { title: "Nutrición" };
@@ -23,14 +24,17 @@ export default async function NutricionLayout({ children }: { children: React.Re
   }
 
   // La conversación con el profe también se abre desde acá (el sobre del dock).
-  const conversacion = await obtenerConversacionDelAlumno(alumno.id);
+  const [conversacion, fotos] = await Promise.all([
+    obtenerConversacionDelAlumno(alumno.id),
+    obtenerFotosConversacion(alumno.id),
+  ]);
 
   return (
     <MotionProvider>
-      <ProveedorConversacionAlumno alumnoId={alumno.id} conversacionInicial={conversacion}>
+      <ProveedorConversacionAlumno alumnoId={alumno.id} conversacionInicial={conversacion} fotos={fotos}>
       <div className="flex w-full flex-1 flex-col lg:flex-row">
         <NavEntrenamientos
-          alumno={{ nombre: alumno.nombre, email: alumno.email }}
+          alumno={{ nombre: alumno.nombre, email: alumno.email, fotoUrl: fotos.alumno }}
           mensajePeriodo={alumno.mensajePeriodo}
           mensajeSinVer={false}
           novedadesSinVer={novedadesPendientes(alumno.novedadesVistas)}

@@ -5,6 +5,7 @@ import { ArrowDown, Loader2, MessagesSquare } from "lucide-react";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { armarItems, estaVisto, primerSinLeer } from "@/lib/conversacion-vista";
 import { puedeEditar, type LadoConversacion, type MensajeConversacion } from "@/lib/conversaciones";
+import { caraDelProfe, SIN_FOTOS, type FotosConversacion } from "@/lib/fotos-perfil";
 import { BurbujaMensaje } from "./BurbujaMensaje";
 import { Compositor } from "./Compositor";
 import { useConversacion, type Escuchar } from "./useConversacion";
@@ -39,6 +40,7 @@ export function Chat({
   avisoSinEscritura = "",
   alLeer,
   alPerderAcceso,
+  fotos = SIN_FOTOS,
   className = "",
 }: {
   alumnoId: string;
@@ -53,6 +55,8 @@ export function Chat({
   alLeer?: () => void;
   /** La base dijo que quien mira ya no tiene acceso (reasignaron al alumno a otro profe). */
   alPerderAcceso?: () => void;
+  /** Las caras de quienes escriben, para los mensajes del otro lado. */
+  fotos?: FotosConversacion;
   className?: string;
 }) {
   const estado = useConversacion({ alumnoId, lado, escuchar, alLeer });
@@ -231,6 +235,7 @@ export function Chat({
                       mensaje={item.mensaje}
                       lado={lado}
                       nombreOtro={nombreOtro}
+                      {...caraDelOtro(item.mensaje, lado, fotos, nombreOtro)}
                       visto={estaVisto(item.mensaje, estado.conversacion, lado)}
                       editable={puedeEscribir && !estado.sinAcceso && puedeEditar(item.mensaje, lado, ahora)}
                       editando={editando?.id === item.mensaje.id}
@@ -305,4 +310,16 @@ export function Chat({
       )}
     </div>
   );
+}
+
+/** La foto y el nombre (para las iniciales) de quien escribió un mensaje del otro lado. */
+function caraDelOtro(
+  mensaje: MensajeConversacion,
+  lado: LadoConversacion,
+  fotos: FotosConversacion,
+  nombreOtro: string,
+): { fotoOtro: string | null; nombreAvatar: string } {
+  if (lado === "profe") return { fotoOtro: fotos.alumno, nombreAvatar: nombreOtro };
+  const cara = caraDelProfe(fotos, mensaje.autorAdminId ?? null);
+  return { fotoOtro: cara?.url ?? null, nombreAvatar: cara?.nombre ?? nombreOtro };
 }

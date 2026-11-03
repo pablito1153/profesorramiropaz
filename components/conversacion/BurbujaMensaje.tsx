@@ -7,6 +7,7 @@ import { etiquetaOrigen, extracto, horaDelMensaje } from "@/lib/conversacion-vis
 import type { LadoConversacion, MensajeConversacion } from "@/lib/conversaciones";
 import { AudioMensaje } from "./AudioMensaje";
 import { VideoMensaje } from "./VideoMensaje";
+import { Avatar } from "@/components/FotoPerfil";
 
 /**
  * Una burbuja de la conversación. Los comentarios del entrenamiento llevan
@@ -18,6 +19,8 @@ export function BurbujaMensaje({
   mensaje: m,
   lado,
   nombreOtro,
+  fotoOtro = null,
+  nombreAvatar,
   visto,
   editable,
   editando,
@@ -31,6 +34,10 @@ export function BurbujaMensaje({
   lado: LadoConversacion;
   /** "El profe" del lado del alumno; el nombre del alumno del lado del profe. */
   nombreOtro: string;
+  /** La foto de quien escribió este mensaje, si no es propio. */
+  fotoOtro?: string | null;
+  /** Para las iniciales cuando no hay foto ("El profe" no sirve: se usa el nombre real si se sabe). */
+  nombreAvatar?: string;
   visto: boolean;
   /** Propio y dentro de los 15 minutos (ver `puedeEditar`). */
   editable: boolean;
@@ -55,6 +62,9 @@ export function BurbujaMensaje({
         propio ? "items-end" : "items-start"
       }`}
     >
+      {/* Los del otro llevan su cara al lado, abajo, como en cualquier chat; los propios no. */}
+      <div className={`flex w-full items-end gap-2 ${propio ? "justify-end" : "justify-start"}`}>
+      {!propio && <Avatar url={fotoOtro} nombre={nombreAvatar ?? nombreOtro} className="mb-0.5 h-7 w-7 text-[0.6rem]" />}
       <div
         className={`burbuja-entra max-w-[85%] rounded-2xl px-3.5 py-2 ${
           propio ? "burbuja-propia origin-bottom-right rounded-br-md text-ink" : "burbuja-otra origin-bottom-left rounded-bl-md text-body"
@@ -103,7 +113,8 @@ export function BurbujaMensaje({
           <p className="mt-0.5 text-xs font-bold text-emerald-500">Peso sugerido: {formatearPeso(m.pesoSugerido)}</p>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-1.5 px-1 text-[0.65rem] text-muted">
+      </div>
+      <div className={`flex flex-wrap items-center gap-x-1.5 px-1 text-[0.65rem] text-muted ${propio ? "" : "pl-10"}`}>
         <span>
           {propio ? "Vos" : nombreOtro} · {horaDelMensaje(m)}
           {m.editadoEn && " · editado"}

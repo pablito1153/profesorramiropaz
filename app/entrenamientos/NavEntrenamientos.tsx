@@ -22,6 +22,7 @@ import {
 import { logout } from "@/app/login/actions";
 import { glassButtonVariants } from "@/components/ui/glass-button";
 import { PresentacionNovedades, type FinNovedades } from "@/components/novedades/PresentacionNovedades";
+import { Avatar } from "@/components/FotoPerfil";
 import { abrirNovedadesSola, registrarNovedadesVistas } from "@/components/novedades/vistas-en-pestana";
 import { useConversacionAlumno } from "@/components/conversacion/ProveedorConversacionAlumno";
 import { etiquetaSinLeer } from "@/lib/conversaciones";
@@ -152,16 +153,6 @@ function textoSinLeer(cantidad: number): string {
   return cantidad === 1 ? "1 mensaje sin leer" : `${etiquetaSinLeer(cantidad)} mensajes sin leer`;
 }
 
-/** "Zzzpablo Vozzi" → "ZV". Hasta dos iniciales, para el avatar del pie del nav. */
-function iniciales(nombre: string): string {
-  return nombre
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((palabra) => palabra.charAt(0).toUpperCase())
-    .join("");
-}
-
 /**
  * Nav del área del alumno: sidebar fija en desktop (`lg:flex`, siempre
  * visible, pegada al borde izquierdo — mismo tratamiento visual que
@@ -184,7 +175,7 @@ export function NavEntrenamientos({
   novedadesSinVer,
   verde = false,
 }: {
-  alumno: { nombre: string; email: string };
+  alumno: { nombre: string; email: string; fotoUrl?: string | null };
   mensajePeriodo: string | null;
   mensajeSinVer: boolean;
   /** Todavía no vio (ni omitió) la presentación de novedades vigente (lib/novedades.ts). Lo calcula el layout en el server. */
@@ -345,7 +336,7 @@ function ContenidoNav({
   tema,
 }: {
   pathname: string;
-  alumno: { nombre: string; email: string };
+  alumno: { nombre: string; email: string; fotoUrl?: string | null };
   hayMensaje: boolean;
   mensajeNuevo: boolean;
   mostrarNavPrincipal: boolean;
@@ -398,12 +389,7 @@ function ContenidoNav({
 
       <div className="mt-auto p-3">
         <div className="flex items-center gap-3 rounded-lg bg-ink/5 p-2">
-          <span
-            aria-hidden="true"
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${t.avatar}`}
-          >
-            {iniciales(alumno.nombre)}
-          </span>
+          <Avatar url={alumno.fotoUrl ?? null} nombre={alumno.nombre} claseIniciales={t.avatar} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-bold text-ink">{alumno.nombre}</span>
             <span className="truncate text-xs text-muted">{alumno.email}</span>

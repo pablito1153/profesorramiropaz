@@ -8,6 +8,8 @@ import { CONVERSACIONES_POR_PAGINA, cuantasConversacionesPedir, type ItemBandeja
 import { etiquetaOrigen, resumenUltimo } from "@/lib/conversacion-vista";
 import { momentoRelativo } from "@/lib/fecha";
 import { Chat } from "@/components/conversacion/Chat";
+import { Avatar } from "@/components/FotoPerfil";
+import type { CaraAdmin } from "@/lib/fotos-perfil";
 
 export type AlumnoElegido = { id: string; nombre: string; esMio: boolean; responsable: string | null };
 
@@ -22,14 +24,6 @@ function unirBandeja(actual: ItemBandeja[], nuevos: ItemBandeja[]): ItemBandeja[
   );
 }
 
-function iniciales(nombre: string): string {
-  return nombre
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 /**
  * Lista de conversaciones (por actividad, en vivo) y la conversación elegida.
@@ -39,9 +33,12 @@ function iniciales(nombre: string): string {
 export function BandejaConversaciones({
   inicial,
   elegidoInicial,
+  fotos,
 }: {
   inicial: ItemBandeja[] | null;
   elegidoInicial: AlumnoElegido | null;
+  /** Las fotos de mis alumnos (por id) y las caras de los admins. */
+  fotos: { alumnos: Record<string, string>; admins: Record<string, CaraAdmin> };
 }) {
   const [items, setItems] = useState<ItemBandeja[]>(inicial ?? []);
   const [errorCarga] = useState(inicial === null);
@@ -172,9 +169,12 @@ export function BandejaConversaciones({
                       activo ? "bg-surface-high" : ""
                     }`}
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue/20 text-sm font-bold text-ink">
-                      {iniciales(item.nombre)}
-                    </span>
+                    <Avatar
+                      url={fotos.alumnos[item.alumnoId] ?? null}
+                      nombre={item.nombre}
+                      className="h-10 w-10 text-sm"
+                      claseIniciales="bg-blue/20 text-ink"
+                    />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="flex items-center justify-between gap-2">
                         <span className={`truncate text-sm ${item.sinLeer > 0 ? "font-extrabold text-ink" : "font-bold text-body"}`}>
@@ -230,6 +230,7 @@ export function BandejaConversaciones({
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
+              <Avatar url={fotos.alumnos[elegido.id] ?? null} nombre={elegido.nombre} className="h-8 w-8 text-[0.65rem]" claseIniciales="bg-blue/20 text-ink" />
               <h2 className="truncate text-sm font-bold text-ink">{elegido.nombre}</h2>
             </header>
             {elegido.esMio ? (
@@ -241,6 +242,7 @@ export function BandejaConversaciones({
                 conFrases
                 alLeer={alLeer}
                 alPerderAcceso={alPerderAcceso}
+                fotos={{ alumno: fotos.alumnos[elegido.id] ?? null, admins: fotos.admins, responsableId: null }}
                 className="flex-1"
               />
             ) : (

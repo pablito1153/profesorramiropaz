@@ -33,6 +33,8 @@ export type MensajeConversacion = {
   id: string;
   alumnoId: string;
   autor: LadoConversacion;
+  /** Qué admin escribió un mensaje del profe (para su foto); null en los del alumno o en los viejos. */
+  autorAdminId?: string | null;
   origen: OrigenMensaje;
   /** Null en un comentario cuya fuente ya no está (solo por una falla) o en un mensaje que es solo video o peso. */
   texto: string | null;
@@ -123,6 +125,7 @@ export function mapearMensaje(fila: FilaMensajeVista): MensajeConversacion | nul
     id: fila.id,
     alumnoId: fila.alumno_id,
     autor: fila.autor,
+    autorAdminId: fila.autor_admin_id ?? null,
     origen: fila.origen,
     texto: fila.texto ?? null,
     archivado: Boolean(fila.archivado),

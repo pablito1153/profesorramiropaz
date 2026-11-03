@@ -6,6 +6,7 @@ import { MotionProvider } from "@/components/MotionProvider";
 import { NavegacionAdmin } from "@/components/admin/NavegacionAdmin";
 import { ProveedorNotificaciones } from "@/components/admin/ProveedorNotificaciones";
 import { BotonNotificaciones } from "@/components/admin/BotonNotificaciones";
+import { fotoPerfilAdmin } from "@/lib/fotos-perfil-server";
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -30,13 +31,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   // Las no leídas para el botón verde; después se mantienen al día solas (Realtime).
-  const notificaciones = await obtenerNotificacionesAdmin(admin.id);
+  const [notificaciones, fotoUrl] = await Promise.all([
+    obtenerNotificacionesAdmin(admin.id),
+    fotoPerfilAdmin(admin.id),
+  ]);
 
   return (
     <MotionProvider>
       <ProveedorNotificaciones adminId={admin.id} inicial={notificaciones}>
         <div className="flex w-full flex-1 flex-col lg:flex-row">
-          <NavegacionAdmin admin={admin} />
+          <NavegacionAdmin admin={{ ...admin, fotoUrl }} />
           {/* El botón de volver va acá adentro, al fondo de la columna de
               contenido: así el navegador baja a la par en vez de cortarse arriba
               de él, y el footer del layout raíz cruza abajo de los dos. */}

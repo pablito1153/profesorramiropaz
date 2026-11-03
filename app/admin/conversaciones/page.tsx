@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { consultarBandeja } from "@/lib/conversaciones-datos";
 import { EncabezadoAdmin } from "@/components/admin/EncabezadoAdmin";
+import { obtenerFotosBandeja } from "@/lib/fotos-perfil-server";
 import { BandejaConversaciones, type AlumnoElegido } from "./BandejaConversaciones";
 
 export const metadata = { title: "Conversaciones" };
@@ -25,7 +26,10 @@ export default async function ConversacionesPage({
   const { alumno: alumnoPedido } = await searchParams;
 
   const supabase = await createClient();
-  const bandeja = supabase ? await consultarBandeja(supabase).catch(() => null) : null;
+  const [bandeja, fotos] = await Promise.all([
+    supabase ? consultarBandeja(supabase).catch(() => null) : null,
+    obtenerFotosBandeja(admin.id),
+  ]);
 
   let elegido: AlumnoElegido | null = null;
   if (alumnoPedido && supabaseAdmin) {
@@ -52,7 +56,7 @@ export default async function ConversacionesPage({
           titulo="Conversaciones"
           descripcion="Una conversación por alumno, con sus mensajes y los comentarios que deja en los entrenamientos. Las más recientes arriba."
         />
-        <BandejaConversaciones inicial={bandeja} elegidoInicial={elegido} />
+        <BandejaConversaciones inicial={bandeja} elegidoInicial={elegido} fotos={fotos} />
       </div>
     </main>
   );

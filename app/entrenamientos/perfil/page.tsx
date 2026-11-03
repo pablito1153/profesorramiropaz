@@ -26,6 +26,9 @@ import { CambiarPassword } from "../CambiarPassword";
 import { CuestionarioForm } from "../cuestionario/CuestionarioForm";
 import { RUTA_PERFIL, normalizarPantalla } from "@/lib/mensajes-alumnos";
 import { FormularioMensaje } from "./FormularioMensaje";
+import { EditorFotoPerfil } from "@/components/FotoPerfil";
+import { fotoPerfilAlumno } from "@/lib/fotos-perfil-server";
+import { quitarFotoPerfilAlumnoAction, subirFotoPerfilAlumnoAction } from "@/app/foto-perfil/actions";
 
 export const metadata: Metadata = {
   title: "Perfil",
@@ -62,10 +65,11 @@ export default async function PerfilPage({
   if (!alumno) redirect("/");
   if (!alumno.activo) redirect("/entrenamientos");
 
-  const [perfil, { data: filaPerfil }, { guardado, desde }] = await Promise.all([
+  const [perfil, { data: filaPerfil }, { guardado, desde }, foto] = await Promise.all([
     getPerfilAlumno(user.id),
     supabase.from("alumno_perfiles").select("updated_at").eq("alumno_id", user.id).maybeSingle(),
     searchParams,
+    fotoPerfilAlumno(user.id),
   ]);
 
   const plan = resumenPlan(
@@ -81,9 +85,15 @@ export default async function PerfilPage({
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 py-8 sm:py-12 lg:max-w-2xl">
       <header className="inicio-entrar flex flex-col items-center gap-4 text-center lg:flex-row lg:items-center lg:gap-5 lg:text-left">
-        <span className="glow-blue flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-blue text-xl font-extrabold text-ink">
-          {iniciales(alumno.nombre)}
-        </span>
+        {/* Tocar la foto (o "Poner foto") la cambia: es la cara que ve el profe en la conversación. */}
+        <EditorFotoPerfil
+          urlInicial={foto}
+          nombre={alumno.nombre}
+          subir={subirFotoPerfilAlumnoAction}
+          quitar={quitarFotoPerfilAlumnoAction}
+          className="glow-blue h-20 w-20 text-2xl"
+          claseIniciales="bg-blue text-ink"
+        />
         <div className="flex min-w-0 flex-col gap-1.5">
           <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Tu cuenta</p>
           <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
@@ -244,12 +254,3 @@ function Fila({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-/** "Ana María Pérez" → "AM". Hasta dos iniciales, como el avatar del menú. */
-function iniciales(nombre: string): string {
-  return nombre
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((palabra) => palabra.charAt(0).toUpperCase())
-    .join("");
-}

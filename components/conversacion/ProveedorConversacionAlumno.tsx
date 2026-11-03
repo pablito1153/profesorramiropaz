@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { consultarConversacion, contarSinLeerDelProfe, suscribirConversacion } from "@/lib/conversaciones-datos";
 import { tieneSinLeer, type Conversacion } from "@/lib/conversaciones";
+import { SIN_FOTOS, type FotosConversacion } from "@/lib/fotos-perfil";
 import type { AnclaChat } from "./Chat";
 import type { Escuchar, ManejadoresConversacion } from "./useConversacion";
 import { ModalConversacion } from "./ModalConversacion";
@@ -48,10 +49,13 @@ const ContextoConversacion = createContext<Contexto>(VACIO);
 export function ProveedorConversacionAlumno({
   alumnoId,
   conversacionInicial,
+  fotos = SIN_FOTOS,
   children,
 }: {
   alumnoId: string;
   conversacionInicial: Conversacion | null;
+  /** Las caras de la conversación (la del alumno y las de los profes). */
+  fotos?: FotosConversacion;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -173,6 +177,7 @@ export function ProveedorConversacionAlumno({
         alQuitarAncla={() => setAncla(null)}
         escuchar={escuchar}
         alLeer={alLeer}
+        fotos={fotos}
       />
     </ContextoConversacion>
   );

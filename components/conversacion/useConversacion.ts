@@ -313,6 +313,8 @@ export function useConversacion({
         id,
         alumnoId,
         autor: lado,
+        // El propio no muestra foto: no hace falta saber qué admin es.
+        autorAdminId: null,
         origen: "mensaje",
         texto: nuevo.texto.trim() || null,
         archivado: false,
