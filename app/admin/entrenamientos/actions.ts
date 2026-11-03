@@ -20,6 +20,7 @@ import {
   moverDia,
   obtenerEjercicioPorId,
   obtenerRutinaAlumno,
+  pegarSemana,
   reabrirDia,
   renombrarDia,
   type EjercicioCatalogo,
@@ -214,6 +215,30 @@ export async function crearSemanaAction(alumnoId: string): Promise<CrearSemanaSt
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  return { ok: true, numeroSemana: resultado.numeroSemana };
+}
+
+export type PegarSemanaState = { ok: true; numeroSemana: number } | { ok: false; error: string } | undefined;
+
+/** Pega una semana copiada (de este alumno o de otro) en una semana vacía, o en una nueva con `numeroSemanaDestino` null. */
+export async function pegarSemanaAction(
+  alumnoOrigenId: string,
+  diaIdsOrigen: string[],
+  alumnoDestinoId: string,
+  numeroSemanaDestino: number | null,
+): Promise<PegarSemanaState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!alumnoOrigenId || !alumnoDestinoId) return { ok: false, error: "Faltan datos." };
+  if (!Array.isArray(diaIdsOrigen) || diaIdsOrigen.some((d) => typeof d !== "string" || !d)) {
+    return { ok: false, error: "La semana copiada no es válida." };
+  }
+  if (numeroSemanaDestino !== null && (!Number.isInteger(numeroSemanaDestino) || numeroSemanaDestino < 1)) {
+    return { ok: false, error: "Semana inválida." };
+  }
+
+  const resultado = await pegarSemana({ alumnoOrigenId, diaIdsOrigen, alumnoDestinoId, numeroSemanaDestino });
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoDestinoId}`);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
   return { ok: true, numeroSemana: resultado.numeroSemana };
 }
 

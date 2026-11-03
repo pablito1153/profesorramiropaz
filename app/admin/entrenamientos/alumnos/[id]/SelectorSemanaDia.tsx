@@ -1,17 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check, ClipboardPaste, Copy, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { useConfirm } from "@/components/useConfirm";
 import { MAX_DIAS_POR_SEMANA, moverDiaEnLista } from "@/lib/orden-dias";
 import type { DiaAdmin } from "@/lib/rutina-admin";
+import {
+  fotoSemanaCopiada,
+  guardarSemanaCopiada,
+  olvidarSemanaCopiada,
+  parsearSemanaCopiada,
+  suscribirSemanaCopiada,
+  type SemanaCopiada,
+} from "@/lib/semana-copiada";
 import {
   crearDiaAction,
   crearSemanaAction,
   eliminarDiaAction,
   eliminarSemanaAction,
   moverDiaAction,
+  pegarSemanaAction,
   reabrirDiaAction,
 } from "../../actions";
 import { useArrastreDia, type Fantasma } from "./useArrastreDia";
@@ -29,6 +38,7 @@ import { useArrastreDia, type Fantasma } from "./useArrastreDia";
  */
 export function SelectorSemanaDia({
   alumnoId,
+  alumnoNombre,
   dias,
   semanasExistentes,
   diaSeleccionadoId,
@@ -38,12 +48,14 @@ export function SelectorSemanaDia({
   soloLectura = false,
 }: {
   alumnoId: string;
+  /** Para decir de quién es la semana copiada cuando se pega en otro alumno. */
+  alumnoNombre: string;
   dias: DiaAdmin[];
   /** Todos los números de semana que existen, incluidas las vacías (sin días todavía) — ver lib/rutina-admin.ts:listarSemanasAlumno. */
   semanasExistentes: number[];
   diaSeleccionadoId: string | null;
   onSeleccionar: (id: string) => void;
-  onCambio: () => void;
+  onCambio: () => void | Promise<void>;
   /** Pisa la lista de días mientras dura el arrastre, antes de que conteste el servidor. */
   onDiasOptimistas: (dias: DiaAdmin[]) => void;
   /** En un período archivado se puede navegar pero no tocar nada. */
@@ -52,6 +64,8 @@ export function SelectorSemanaDia({
   const { confirm, dialog } = useConfirm();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const copiada = useSemanaCopiada();
 
   const semanas = useMemo(() => {
     const porSemana = new Map<number, DiaAdmin[]>();
@@ -159,6 +173,25 @@ export function SelectorSemanaDia({
     });
   }
 
+  function copiarSemana(numeroSemana: number, diasSemana: DiaAdmin[]) {
+    setError(null);
+    guardarSemanaCopiada({ alumnoId, alumnoNombre, numeroSemana, diaIds: diasSemana.map((d) => d.id) });
+    setAviso(`Semana ${numeroSemana} copiada. Pegala en una semana vacía o como semana nueva, acá o en otro alumno.`);
+  }
+
+  /** `numeroSemana` null = como semana nueva al final. */
+  function pegarSemana(semana: SemanaCopiada, numeroSemana: number | null) {
+    setError(null);
+    setAviso(null);
+    startTransition(async () => {
+      const res = await pegarSemanaAction(semana.alumnoId, semana.diaIds, alumnoId, numeroSemana);
+      // Aun si falló a mitad de camino pudo haber pegado algunos días: se recarga igual.
+      await onCambio();
+      if (res?.ok) setAviso(`Listo: quedó pegada como Semana ${res.numeroSemana}.`);
+      else setError(res?.error ?? "No se pudo pegar la semana.");
+    });
+  }
+
   function borrarSemanaVacia(numeroSemana: number) {
     setError(null);
     startTransition(async () => {
@@ -206,6 +239,7 @@ export function SelectorSemanaDia({
     <section className="flex flex-col gap-3 rounded-lg bg-surface p-3">
       {dialog}
       {error && <p className="text-xs text-danger">{error}</p>}
+      {aviso && !error && <p className="text-xs text-blue-light">{aviso}</p>}
 
       {semanas.map((semana) => (
         <div
@@ -217,6 +251,13 @@ export function SelectorSemanaDia({
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wide text-muted">Semana {semana.numeroSemana}</span>
             <div className="flex items-center gap-3">
+              {semana.dias.length > 0 && (
+                <BotonCopiarSemana
+                  numeroSemana={semana.numeroSemana}
+                  yaCopiada={esLaCopiada(copiada, alumnoId, semana.dias)}
+                  onCopiar={() => copiarSemana(semana.numeroSemana, semana.dias)}
+                />
+              )}
               {semana.dias.length === 0 && !soloLectura && (
                 <button
                   type="button"
@@ -243,9 +284,23 @@ export function SelectorSemanaDia({
             </div>
           </div>
           {semana.dias.length === 0 ? (
-            <p className="rounded-md border border-dashed border-surface-high py-2 text-center text-xs text-muted">
-              {soloLectura ? "Semana sin días." : "Semana vacía — agregale un día o duplicale uno de otra semana."}
-            </p>
+            copiada && !soloLectura ? (
+              <button
+                type="button"
+                onClick={() => pegarSemana(copiada, semana.numeroSemana)}
+                disabled={pending}
+                className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-blue-light/60 px-2 py-2 text-xs font-bold text-blue-light transition-colors hover:bg-blue/10 disabled:opacity-50"
+              >
+                <ClipboardPaste className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Pegar acá la {nombreCopiada(copiada, alumnoId)}</span>
+              </button>
+            ) : (
+              <p className="rounded-md border border-dashed border-surface-high py-2 text-center text-xs text-muted">
+                {soloLectura
+                  ? "Semana sin días."
+                  : "Semana vacía — agregale un día, duplicale uno o pegale una semana copiada."}
+              </p>
+            )
           ) : (
             <div className="grid grid-cols-5 gap-1.5">
               {semana.dias.map((dia, indice) => {
@@ -322,6 +377,32 @@ export function SelectorSemanaDia({
         </button>
       )}
 
+      {!soloLectura && copiada && (
+        <div className="flex items-stretch gap-1.5">
+          <button
+            type="button"
+            onClick={() => pegarSemana(copiada, null)}
+            disabled={pending}
+            className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-dashed border-blue-light/60 px-2 py-2 text-xs font-bold text-blue-light transition-colors hover:bg-blue/10 disabled:opacity-50"
+          >
+            <ClipboardPaste className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Pegar la {nombreCopiada(copiada, alumnoId)} como semana nueva</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              olvidarSemanaCopiada();
+              setAviso(null);
+            }}
+            aria-label="Descartar la semana copiada"
+            title="Descartar la semana copiada"
+            className="rounded-md border border-surface-high px-2 text-muted transition-colors hover:text-danger"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {fantasma && diaFantasma && (
         <FantasmaDia
           fantasma={fantasma}
@@ -331,6 +412,49 @@ export function SelectorSemanaDia({
         />
       )}
     </section>
+  );
+}
+
+/** Lo que hay en el portapapeles de semanas; se actualiza si se copia en otra pestaña. */
+function useSemanaCopiada(): SemanaCopiada | null {
+  const crudo = useSyncExternalStore(suscribirSemanaCopiada, fotoSemanaCopiada, () => null);
+  return useMemo(() => parsearSemanaCopiada(crudo), [crudo]);
+}
+
+/** "Semana 2" si es de este alumno; "Semana 2 de Juan Pérez" si viene de otro. */
+function nombreCopiada(copiada: SemanaCopiada, alumnoId: string): string {
+  return copiada.alumnoId === alumnoId
+    ? `Semana ${copiada.numeroSemana}`
+    : `Semana ${copiada.numeroSemana} de ${copiada.alumnoNombre}`;
+}
+
+function esLaCopiada(copiada: SemanaCopiada | null, alumnoId: string, diasSemana: DiaAdmin[]): boolean {
+  if (!copiada || copiada.alumnoId !== alumnoId) return false;
+  return copiada.diaIds.length === diasSemana.length && diasSemana.every((d) => copiada.diaIds.includes(d.id));
+}
+
+function BotonCopiarSemana({
+  numeroSemana,
+  yaCopiada,
+  onCopiar,
+}: {
+  numeroSemana: number;
+  yaCopiada: boolean;
+  onCopiar: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onCopiar}
+      aria-label={yaCopiada ? `Semana ${numeroSemana} copiada` : `Copiar Semana ${numeroSemana}`}
+      title={yaCopiada ? "Copiada" : "Copiar semana entera"}
+      className={`flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide transition-colors ${
+        yaCopiada ? "text-blue-light" : "text-muted hover:text-blue-light"
+      }`}
+    >
+      {yaCopiada ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+      {yaCopiada ? "Copiada" : "Copiar"}
+    </button>
   );
 }
 

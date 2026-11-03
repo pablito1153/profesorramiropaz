@@ -1038,6 +1038,35 @@ export async function guardarRutinaDia(
 }
 
 /**
+ * La rutina guardada de un día, lista para volver a guardarse como contenido
+ * nuevo en otro día (ids en null: el RPC los crea). La usan duplicar un día y
+ * pegar una semana.
+ */
+export function bloquesAPayload(bloques: BloquePlanificado[]): BloqueBorradorPayload[] {
+  return bloques.map((b) => ({
+    id: null,
+    nombre: b.nombre,
+    modalidad: b.modalidad,
+    duracionSegundos: b.duracionSegundos,
+    vueltas: b.vueltas,
+    ejercicios: b.ejercicios.map((e) => ({
+      id: null,
+      ejercicioId: e.ejercicioId,
+      series: e.series,
+      repeticiones: e.repeticiones,
+      observaciones: e.observaciones,
+      porLado: e.porLado,
+      tipoMedida: e.tipoMedida,
+      unidadTiempo: e.unidadTiempo,
+      sinPeso: e.sinPeso,
+      alFallo: e.alFallo,
+      agrupadoConAnterior: e.agrupadoConAnterior,
+      descansoSegundos: e.descansoSegundos,
+    })),
+  }));
+}
+
+/**
  * Duplica la rutina ya guardada de un día del alumno a otras semanas.
  *
  * "Agregar semana" crea esa semana con un Día 1 vacío (así aparece en el
@@ -1061,27 +1090,7 @@ export async function duplicarRutinaDia(
   const bloquesOrigen = rutina[diaIdOrigen] ?? [];
   if (bloquesOrigen.length === 0) return { error: "Ese día no tiene ninguna rutina cargada para duplicar." };
 
-  const payload: BloqueBorradorPayload[] = bloquesOrigen.map((b) => ({
-    id: null,
-    nombre: b.nombre,
-    modalidad: b.modalidad,
-    duracionSegundos: b.duracionSegundos,
-    vueltas: b.vueltas,
-    ejercicios: b.ejercicios.map((e) => ({
-      id: null,
-      ejercicioId: e.ejercicioId,
-      series: e.series,
-      repeticiones: e.repeticiones,
-      observaciones: e.observaciones,
-      porLado: e.porLado,
-      tipoMedida: e.tipoMedida,
-      unidadTiempo: e.unidadTiempo,
-      sinPeso: e.sinPeso,
-      alFallo: e.alFallo,
-      agrupadoConAnterior: e.agrupadoConAnterior,
-      descansoSegundos: e.descansoSegundos,
-    })),
-  }));
+  const payload = bloquesAPayload(bloquesOrigen);
 
   for (const numeroSemana of numerosSemanaDestino) {
     const diaVacio = diasAlumno.find(
@@ -1102,6 +1111,75 @@ export async function duplicarRutinaDia(
   }
 
   return { ok: true };
+}
+
+/**
+ * Pega una semana entera (sus días, con nombre y rutina) en otra semana, del
+ * mismo alumno o de otro. Lo copiado son los ids de los días de origen: así
+ * sirve también para una semana de un período archivado.
+ *
+ * El destino es una semana vacía que ya existe o, con `numeroSemanaDestino`
+ * null, una semana nueva al final. Nunca se pega encima de días existentes.
+ * Los días pegados arrancan pendientes: lo que el alumno registró no viaja.
+ */
+export async function pegarSemana(params: {
+  alumnoOrigenId: string;
+  diaIdsOrigen: string[];
+  alumnoDestinoId: string;
+  numeroSemanaDestino: number | null;
+}): Promise<{ numeroSemana: number } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  if (params.diaIdsOrigen.length === 0) return { error: "La semana copiada no tiene días." };
+  if (params.diaIdsOrigen.length > MAX_DIAS_POR_SEMANA) return { error: "La semana copiada tiene demasiados días." };
+
+  const respuestaOrigen = await supabaseAdmin
+    .from("entrenamiento_dias")
+    .select("id, numero_dia, nombre")
+    .eq("alumno_id", params.alumnoOrigenId)
+    .in("id", params.diaIdsOrigen)
+    .order("numero_dia", { ascending: true });
+  if (respuestaOrigen.error) {
+    console.error(`[rutina-admin:pegarSemana] ${respuestaOrigen.error.message}`);
+    return { error: "No se pudo leer la semana copiada." };
+  }
+  const diasOrigen = (respuestaOrigen.data ?? []) as { id: string; numero_dia: number; nombre: string | null }[];
+  if (diasOrigen.length === 0) return { error: "La semana copiada ya no existe. Copiala de nuevo." };
+
+  let numeroSemana: number;
+  if (params.numeroSemanaDestino === null) {
+    const nueva = await crearSemana(params.alumnoDestinoId);
+    if ("error" in nueva) return nueva;
+    numeroSemana = nueva.numeroSemana;
+  } else {
+    numeroSemana = params.numeroSemanaDestino;
+    const conteo = await supabaseAdmin
+      .from("entrenamiento_dias")
+      .select("*", { count: "exact", head: true })
+      .eq("alumno_id", params.alumnoDestinoId)
+      .eq("numero_semana", numeroSemana)
+      .is("periodo_archivado_id", null);
+    if (conteo.error) {
+      console.error(`[rutina-admin:pegarSemana] ${conteo.error.message}`);
+      return { error: "No se pudo verificar la semana de destino." };
+    }
+    if ((conteo.count ?? 0) > 0) return { error: `La Semana ${numeroSemana} ya tiene días: pegala en una vacía o en una nueva.` };
+  }
+
+  const rutina = await obtenerRutinaAlumno(params.alumnoOrigenId);
+  for (const [indice, diaOrigen] of diasOrigen.entries()) {
+    const nuevoDia = await crearDia(params.alumnoDestinoId, numeroSemana, indice + 1, diaOrigen.nombre);
+    if ("error" in nuevoDia) {
+      return { error: `Se pegaron ${indice} de ${diasOrigen.length} días: ${nuevoDia.error}` };
+    }
+    const bloques = rutina[diaOrigen.id] ?? [];
+    if (bloques.length === 0) continue;
+    const guardado = await guardarRutinaDia(params.alumnoDestinoId, nuevoDia.id, bloquesAPayload(bloques));
+    if ("error" in guardado) {
+      return { error: `Se pegaron ${indice} de ${diasOrigen.length} días: ${guardado.error}` };
+    }
+  }
+
+  return { numeroSemana };
 }
 
 /**

@@ -195,6 +195,7 @@ export function AlumnoDetalle({
   const selectorDia = (
     <SelectorSemanaDia
       alumnoId={id}
+      alumnoNombre={alumno.nombre}
       dias={dias}
       semanasExistentes={semanas}
       diaSeleccionadoId={diaSeleccionadoId}
