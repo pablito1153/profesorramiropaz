@@ -121,19 +121,25 @@ export async function guardarFotoPerfil(quien: QuienFoto, id: string, archivo: u
     return { ok: false, error: "No se pudo subir la foto. Probá de nuevo." };
   }
 
-  const { data: fila, error } = await supabaseAdmin
-    .from(quien)
-    .update({ foto_perfil_path: path })
-    .eq("id", id)
+  // Sólo pisa la foto que se leyó: si otra subida (otra pestaña) ganó en el
+  // medio, ésta no actualiza nada y se descarta, en vez de dejar un archivo huérfano.
+  const vieja = anterior?.foto_perfil_path ?? null;
+  const actualizacion = supabaseAdmin.from(quien).update({ foto_perfil_path: path }).eq("id", id);
+  const { data: fila, error } = await (vieja === null
+    ? actualizacion.is("foto_perfil_path", null)
+    : actualizacion.eq("foto_perfil_path", vieja)
+  )
     .select("id")
     .maybeSingle();
   if (error || !fila) {
     await supabaseAdmin.storage.from(BUCKET_FOTOS_PERFIL).remove([path]);
-    console.error("[fotos-perfil] guardar fila:", error?.message);
-    return { ok: false, error: "No se pudo guardar la foto. Probá de nuevo." };
+    if (error) console.error("[fotos-perfil] guardar fila:", error.message);
+    return {
+      ok: false,
+      error: error ? "No se pudo guardar la foto. Probá de nuevo." : "La foto cambió mientras se subía. Probá de nuevo.",
+    };
   }
 
-  const vieja = anterior?.foto_perfil_path;
   if (vieja && vieja !== path && rutaFotoPerfilValida(quien, id, vieja)) {
     await supabaseAdmin.storage.from(BUCKET_FOTOS_PERFIL).remove([vieja]);
   }

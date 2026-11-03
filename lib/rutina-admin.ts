@@ -759,16 +759,30 @@ export async function obtenerUltimoUsoEjerciciosAlumno(alumnoId: string): Promis
 
 /** Plan de un alumno (bloques con sus ejercicios) agrupado por día (`dia_id`). */
 export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<string, BloquePlanificado[]>> {
-  if (!supabaseAdmin) return {};
+  return (await leerRutinaAlumno(alumnoId)) ?? {};
+}
 
-  const data = avisar("obtenerRutinaAlumno", await supabaseAdmin
+/**
+ * Como `obtenerRutinaAlumno`, pero distingue "no tiene rutina" (mapa vacío)
+ * de "no se pudo leer" (null). Lo usa pegar una semana: con un mapa vacío por
+ * error pegaría los días sin ejercicios y diría que salió bien.
+ */
+async function leerRutinaAlumno(alumnoId: string): Promise<Record<string, BloquePlanificado[]> | null> {
+  if (!supabaseAdmin) return null;
+
+  const respuesta = await supabaseAdmin
     .from("rutina_bloques")
     .select(
       "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, ejercicio_id, ejercicios(nombre))",
     )
     .eq("alumno_id", alumnoId)
     .order("orden", { ascending: true })
-    .order("orden", { referencedTable: "rutina_ejercicios", ascending: true }));
+    .order("orden", { referencedTable: "rutina_ejercicios", ascending: true });
+  if (respuesta.error) {
+    console.error(`[rutina-admin:obtenerRutinaAlumno] ${respuesta.error.message}`);
+    return null;
+  }
+  const data = respuesta.data;
 
   type EjercicioRow = {
     id: string;
@@ -1144,12 +1158,21 @@ export async function pegarSemana(params: {
   }
   const diasOrigen = (respuestaOrigen.data ?? []) as { id: string; numero_dia: number; nombre: string | null }[];
   if (diasOrigen.length === 0) return { error: "La semana copiada ya no existe. Copiala de nuevo." };
+  // Si borraron o movieron un día desde que se copió, pegar "lo que quede" sería engañoso.
+  if (diasOrigen.length !== new Set(params.diaIdsOrigen).size) {
+    return { error: "La semana copiada cambió desde que la copiaste. Copiala de nuevo." };
+  }
+  // Se lee antes de crear nada: si falla, no queda ninguna semana a medio pegar.
+  const rutina = await leerRutinaAlumno(params.alumnoOrigenId);
+  if (rutina === null) return { error: "No se pudo leer la rutina de la semana copiada. Probá de nuevo." };
 
   let numeroSemana: number;
+  let semanaCreada = false;
   if (params.numeroSemanaDestino === null) {
     const nueva = await crearSemana(params.alumnoDestinoId);
     if ("error" in nueva) return nueva;
     numeroSemana = nueva.numeroSemana;
+    semanaCreada = true;
   } else {
     numeroSemana = params.numeroSemanaDestino;
     const conteo = await supabaseAdmin
@@ -1165,18 +1188,30 @@ export async function pegarSemana(params: {
     if ((conteo.count ?? 0) > 0) return { error: `La Semana ${numeroSemana} ya tiene días: pegala en una vacía o en una nueva.` };
   }
 
-  const rutina = await obtenerRutinaAlumno(params.alumnoOrigenId);
+  // Todo o nada: si un día falla, se deshace lo pegado (los días creados y la
+  // semana, si era nueva) para que la semana quede como estaba y se pueda reintentar.
+  const creados: string[] = [];
+  async function deshacer(motivo: string): Promise<{ error: string }> {
+    const cliente = supabaseAdmin;
+    if (cliente && creados.length > 0) {
+      const { error } = await cliente.from("entrenamiento_dias").delete().in("id", creados);
+      if (error) {
+        console.error(`[rutina-admin:pegarSemana/deshacer] ${error.message}`);
+        return { error: `No se pudo pegar la semana (${motivo}) y quedaron días a medio pegar en la Semana ${numeroSemana}: borralos y probá de nuevo.` };
+      }
+    }
+    if (semanaCreada) await eliminarSemana(params.alumnoDestinoId, numeroSemana);
+    return { error: `No se pudo pegar la semana: ${motivo}` };
+  }
+
   for (const [indice, diaOrigen] of diasOrigen.entries()) {
     const nuevoDia = await crearDia(params.alumnoDestinoId, numeroSemana, indice + 1, diaOrigen.nombre);
-    if ("error" in nuevoDia) {
-      return { error: `Se pegaron ${indice} de ${diasOrigen.length} días: ${nuevoDia.error}` };
-    }
+    if ("error" in nuevoDia) return deshacer(nuevoDia.error);
+    creados.push(nuevoDia.id);
     const bloques = rutina[diaOrigen.id] ?? [];
     if (bloques.length === 0) continue;
     const guardado = await guardarRutinaDia(params.alumnoDestinoId, nuevoDia.id, bloquesAPayload(bloques));
-    if ("error" in guardado) {
-      return { error: `Se pegaron ${indice} de ${diasOrigen.length} días: ${guardado.error}` };
-    }
+    if ("error" in guardado) return deshacer(guardado.error);
   }
 
   return { numeroSemana };

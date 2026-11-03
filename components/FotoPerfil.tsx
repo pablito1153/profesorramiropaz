@@ -75,6 +75,14 @@ export function EditorFotoPerfil({
   compacto?: boolean;
 }) {
   const [url, setUrl] = useState(urlInicial);
+  // Si la foto cambia desde otro lado (el menú del celular y el de escritorio
+  // son dos editores; al guardar se revalida), éste se pone al día.
+  // Ajustado durante el render, mismo patrón que el resto de la app.
+  const [urlPrevia, setUrlPrevia] = useState(urlInicial);
+  if (urlInicial !== urlPrevia) {
+    setUrlPrevia(urlInicial);
+    setUrl(urlInicial);
+  }
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement>(null);
