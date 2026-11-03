@@ -6,6 +6,7 @@ import { MotionProvider } from "@/components/MotionProvider";
 import { NavEntrenamientos } from "@/app/entrenamientos/NavEntrenamientos";
 import { obtenerConversacionDelAlumno } from "@/lib/conversaciones-server";
 import { ProveedorConversacionAlumno } from "@/components/conversacion/ProveedorConversacionAlumno";
+import { RecordatorioInstalar } from "@/components/inicio/RecordatorioInstalar";
 
 export const metadata: Metadata = { title: "Nutrición" };
 
@@ -36,6 +37,7 @@ export default async function NutricionLayout({ children }: { children: React.Re
           verde
         />
         <div className="flex min-w-0 flex-1 flex-col">
+          <RecordatorioInstalar verde />
           {children}
           <BackButton conNavLateral />
           <div className="h-20 lg:hidden" aria-hidden="true" />

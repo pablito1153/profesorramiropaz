@@ -3,8 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Lock, LogIn, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { AvisosDelProfe } from "@/components/inicio/AvisosDelProfe";
-import { InstalarApp } from "@/components/inicio/InstalarApp";
-import { CAJA_SECCION, CAJA_TARJETA, TarjetaSeccion } from "@/components/inicio/TarjetaInicio";
+import { InstalarApp } from "@/components/inicio/InstalarApp";import { CAJA_SECCION, CAJA_TARJETA, TarjetaSeccion } from "@/components/inicio/TarjetaInicio";
 import { consultarConversacion } from "@/lib/conversaciones-datos";
 import type { Conversacion } from "@/lib/conversaciones";
 import { primerNombre, resolverEstadoInicio, seccionesInicio, type EstadoInicio } from "@/lib/inicio";
@@ -36,6 +35,8 @@ export default async function Inicio() {
           {estado.tipo === "baja" && <AvisoBaja />}
           {estado.tipo === "invitado" && <TarjetaIniciarSesion />}
           {estado.tipo === "alumno" && alumnoId && <AvisosDelProfe alumnoId={alumnoId} conversacionInicial={conversacion} />}
+          {/* Con sesión va antes de las secciones, para que sea lo primero que se vea; se oculta sola si ya está instalada. */}
+          {estado.tipo === "alumno" && <InstalarApp />}
           <div className={`grid gap-3 ${estado.tipo === "alumno" ? "sm:grid-cols-2" : "lg:grid-cols-3"}`}>
             {seccionesInicio(estado).map((seccion, i) => (
               <TarjetaSeccion key={seccion.clave} seccion={seccion} retraso={(i + 1) * 60} />
@@ -45,8 +46,7 @@ export default async function Inicio() {
         </div>
       )}
 
-      {estado.tipo !== "admin" && <InstalarApp />}
-
+      {estado.tipo === "invitado" && <InstalarApp />}
       {estado.tipo !== "invitado" && (
         <div className="flex justify-center lg:justify-start">
           <form action={logout}>

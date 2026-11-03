@@ -5,6 +5,7 @@ import { novedadesPendientes } from "@/lib/novedades";
 import { BackButton } from "@/components/BackButton";
 import { MotionProvider } from "@/components/MotionProvider";
 import { ProveedorConversacionAlumno } from "@/components/conversacion/ProveedorConversacionAlumno";
+import { RecordatorioInstalar } from "@/components/inicio/RecordatorioInstalar";
 import { NavEntrenamientos } from "./NavEntrenamientos";
 
 /** Va en el layout y no en cada página para que lo hereden las subrutas. */
@@ -66,6 +67,7 @@ export default async function EntrenamientosLayout({ children }: { children: Rea
             contenido: así el nav baja a la par en vez de cortarse arriba de él,
             y el footer del layout raíz cruza abajo de los dos. */}
         <div className="flex min-w-0 flex-1 flex-col">
+          <RecordatorioInstalar />
           {children}
           <BackButton conNavLateral />
           <div className="h-20 lg:hidden" aria-hidden="true" />

@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
+import { iniciarCapturaInstalacion } from "@/lib/instalacion";
 
 export function ServiceWorkerRegister() {
   useEffect(() => {
+    // Va primero y también en desarrollo: el ofrecimiento de instalar llega una sola vez, al cargar.
+    iniciarCapturaInstalacion();
     if (!("serviceWorker" in navigator)) return;
     // Solo en producción: en desarrollo los archivos de /_next/static/
     // cambian de contenido en cada reinicio del servidor sin que la URL
