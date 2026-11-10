@@ -19,11 +19,14 @@ import {
 import type { MediaEjercicio } from "@/lib/rutinas";
 import {
   PASOS_DE_PROGRESION,
+  PASOS_DE_PROGRESION_SEMANAL,
+  aplicaProgresionSemanal,
   arregloARepeticiones,
   conCantidadDeSeriesCambiada,
   conValorDeSerieCambiado,
   aSegundos,
   escalera,
+  etiquetaProgresionSemanal,
   pasoDeEscalera,
   formatearRepeticiones,
   sufijoMedida,
@@ -141,6 +144,11 @@ export function TarjetaEjercicio({
               tipoMedida={ejercicio.tipoMedida}
               unidadTiempo={ejercicio.unidadTiempo}
               alFallo={ejercicio.alFallo}
+              progresionSemanal={
+                aplicaProgresionSemanal({ tipoMedida: ejercicio.tipoMedida, alFallo: ejercicio.alFallo, cronometrado })
+                  ? ejercicio.progresionSemanal
+                  : 0
+              }
               onAbrir={() => setSeriesAbierta(true)}
             />
           )}
@@ -223,10 +231,12 @@ export function TarjetaEjercicio({
           unidadTiempo={ejercicio.unidadTiempo}
           sinPeso={ejercicio.sinPeso}
           alFallo={cronometrado ? false : ejercicio.alFallo}
+          progresionSemanal={ejercicio.progresionSemanal}
           cronometrado={cronometrado}
           onCerrar={() => setSeriesAbierta(false)}
           onCambiar={(cambios) => onCambiar?.(cambios)}
           onCambiarMedida={(cambios) => onCambiar?.(cambios)}
+          onCambiarProgresionSemanal={(progresionSemanal) => onCambiar?.({ progresionSemanal })}
         />
       )}
     </>
@@ -281,6 +291,7 @@ function BadgeRepeticiones({
   tipoMedida,
   unidadTiempo,
   alFallo,
+  progresionSemanal,
   onAbrir,
 }: {
   nombreEjercicio: string;
@@ -290,8 +301,11 @@ function BadgeRepeticiones({
   tipoMedida: TipoMedida;
   unidadTiempo: UnidadTiempo;
   alFallo: boolean;
+  /** Si progresa entre semanas, se agrega "· +1/sem" para verlo sin abrir el modal. */
+  progresionSemanal: number;
   onAbrir: () => void;
 }) {
+  const semanal = etiquetaProgresionSemanal(progresionSemanal);
   return (
     <button
       type="button"
@@ -300,6 +314,7 @@ function BadgeRepeticiones({
       className="flex shrink-0 items-center gap-1 rounded-md bg-surface px-2 py-1 text-xs text-ink transition-colors hover:text-blue-light"
     >
       {formatearRepeticiones(series, repeticiones, { porLado, tipoMedida, unidadTiempo, alFallo })}
+      {semanal && <span className="font-bold text-blue-light">· {semanal}</span>}
       <Rows3 className="h-3 w-3" />
     </button>
   );
@@ -326,10 +341,12 @@ function ModalRepeticiones({
   unidadTiempo,
   sinPeso,
   alFallo,
+  progresionSemanal,
   cronometrado = false,
   onCerrar,
   onCambiar,
   onCambiarMedida,
+  onCambiarProgresionSemanal,
 }: {
   abierto: boolean;
   nombreEjercicio: string;
@@ -340,6 +357,8 @@ function ModalRepeticiones({
   unidadTiempo: UnidadTiempo;
   sinPeso: boolean;
   alFallo: boolean;
+  /** Repeticiones que suma por semana al copiar el día o la semana hacia adelante. */
+  progresionSemanal: number;
   /** AMRAP/EMOM: un solo valor, sin series que agregar ni "al fallo". */
   cronometrado?: boolean;
   onCerrar: () => void;
@@ -351,6 +370,7 @@ function ModalRepeticiones({
     sinPeso?: boolean;
     alFallo?: boolean;
   }) => void;
+  onCambiarProgresionSemanal: (progresionSemanal: number) => void;
 }) {
   const valores = cronometrado ? valoresPorSerie(series, repeticiones).slice(0, 1) : valoresPorSerie(series, repeticiones);
   const esPorTiempo = tipoMedida === "tiempo";
@@ -550,6 +570,41 @@ function ModalRepeticiones({
                 </div>
                 {pasoActivo !== null && valores.length > 1 && (
                   <p className="text-[0.7rem] text-muted">Escribí la serie 1 y el resto se acomoda solo.</p>
+                )}
+              </div>
+            )}
+
+            {/* Entre semanas: no cambia nada ahora, actúa al duplicar el día o
+                pegar la semana hacia adelante. Mismas condiciones que la
+                progresión por serie (sólo repeticiones, normal, sin "al fallo"). */}
+            {progresionDisponible && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">Por semana</span>
+                <div className="flex gap-1">
+                  {PASOS_DE_PROGRESION_SEMANAL.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => onCambiarProgresionSemanal(p)}
+                      aria-pressed={progresionSemanal === p}
+                      aria-label={
+                        p === 0
+                          ? "Igual todas las semanas"
+                          : `${p > 0 ? "Sumar" : "Restar"} ${Math.abs(p)} por semana`
+                      }
+                      className={`flex-1 rounded-md px-1.5 py-1.5 text-xs font-bold tabular-nums transition-colors ${
+                        progresionSemanal === p ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
+                      }`}
+                    >
+                      {p === 0 ? "Igual" : p > 0 ? `+${p}` : `−${Math.abs(p)}`}
+                    </button>
+                  ))}
+                </div>
+                {progresionSemanal !== 0 && (
+                  <p className="text-[0.7rem] text-muted">
+                    Al duplicar este día o pegar la semana más adelante, {progresionSemanal > 0 ? "suma" : "resta"}{" "}
+                    {Math.abs(progresionSemanal)} por semana.
+                  </p>
                 )}
               </div>
             )}

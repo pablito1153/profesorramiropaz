@@ -2,6 +2,7 @@ import type { BloqueBorradorPayload } from "./rutina-admin";
 import { esModalidad, normalizarConfig, type ConfigModalidad } from "./bloques-cronometrados";
 import { parsearDescanso } from "./descanso";
 import {
+  parsearProgresionSemanal,
   parsearTipoMedida,
   parsearUnidadTiempo,
   repeticionesValidas,
@@ -97,6 +98,8 @@ export function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
       if (typeof e.agrupadoConAnterior !== "boolean") return null;
       const descansoSegundos = parsearDescanso(e.descansoSegundos);
       if (descansoSegundos === "invalido") return null;
+      const progresionSemanal = parsearProgresionSemanal(e.progresionSemanal);
+      if (progresionSemanal === "invalido") return null;
 
       ejercicios.push({
         id: (e.id as string | null) ?? null,
@@ -112,6 +115,7 @@ export function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
         agrupadoConAnterior: e.agrupadoConAnterior,
         // undefined (no vino) viaja como clave ausente y el RPC conserva lo guardado.
         descansoSegundos,
+        progresionSemanal,
       });
     }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   aSegundos,
   combinarTiempo,
+  conProgresionSemanal,
   escalera,
   etiquetaColumnaCarga,
   pasoDeEscalera,
@@ -9,6 +10,7 @@ import {
   formatearRepeticiones,
   formatearTiempo,
   formatearValorRegistrado,
+  parsearProgresionSemanal,
   parsearUnidadTiempo,
   partirTiempo,
   sufijoMedida,
@@ -210,5 +212,47 @@ describe("pasoDeEscalera", () => {
 
   it("null si las series no siguen una escalera", () => {
     expect(pasoDeEscalera([8, 8, 6, 4])).toBeNull();
+  });
+});
+
+describe("conProgresionSemanal", () => {
+  it("suma el paso una vez por cada semana de distancia", () => {
+    expect(conProgresionSemanal("10", 1, 1)).toBe("11");
+    expect(conProgresionSemanal("10", 1, 3)).toBe("13");
+    expect(conProgresionSemanal("10", -2, 2)).toBe("6");
+  });
+
+  it("mueve todas las series de una escalera por igual", () => {
+    expect(conProgresionSemanal("8-9-10", 1, 2)).toBe("10-11-12");
+  });
+
+  it("nunca baja de 1 y conserva una entrada por serie", () => {
+    expect(conProgresionSemanal("3-2-1", -1, 1)).toBe("2-1-1");
+    expect(conProgresionSemanal("5", -2, 4)).toBe("1");
+  });
+
+  it("sin paso o sin distancia no cambia nada", () => {
+    expect(conProgresionSemanal("8-8-6", 0, 3)).toBe("8-8-6");
+    expect(conProgresionSemanal("8-8-6", 2, 0)).toBe("8-8-6");
+    expect(conProgresionSemanal("8-8-6", 2, -1)).toBe("8-8-6");
+  });
+});
+
+describe("parsearProgresionSemanal", () => {
+  it("acepta enteros entre -2 y 2", () => {
+    expect(parsearProgresionSemanal(1)).toBe(1);
+    expect(parsearProgresionSemanal(-2)).toBe(-2);
+    expect(parsearProgresionSemanal(0)).toBe(0);
+  });
+
+  it("ausente es undefined: el RPC conserva lo guardado", () => {
+    expect(parsearProgresionSemanal(undefined)).toBeUndefined();
+  });
+
+  it("cualquier otra cosa es inválida", () => {
+    expect(parsearProgresionSemanal(3)).toBe("invalido");
+    expect(parsearProgresionSemanal(1.5)).toBe("invalido");
+    expect(parsearProgresionSemanal("1")).toBe("invalido");
+    expect(parsearProgresionSemanal(null)).toBe("invalido");
   });
 });

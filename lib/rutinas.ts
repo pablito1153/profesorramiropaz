@@ -38,6 +38,12 @@ export type EjercicioPlanificado = {
   agrupadoConAnterior: boolean;
   /** Descanso entre series en segundos, o null = el de siempre (1:30). Sólo lo usa el temporizador al marcar una serie. */
   descansoSegundos: number | null;
+  /**
+   * Repeticiones que suma por semana al copiar la rutina hacia adelante (ver
+   * `conProgresionSemanal`). Sólo lo carga el panel de admin: al alumno no le
+   * llega, ve directamente los números de su semana.
+   */
+  progresionSemanal?: number;
 };
 
 export type BloquePlanificado = {

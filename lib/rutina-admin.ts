@@ -8,7 +8,8 @@ import type {
   MediaEjercicio,
   SesionRegistrada,
 } from "./rutinas";
-import type { TipoMedida, UnidadTiempo } from "./repeticiones";
+import { aplicaProgresionSemanal, conProgresionSemanal, type TipoMedida, type UnidadTiempo } from "./repeticiones";
+import { esCronometrada } from "./bloques-cronometrados";
 import { mejorPeso, pesoDeFila, recordsPorSesion } from "./progreso";
 import {
   COLUMNAS_SESION_BLOQUES,
@@ -773,7 +774,7 @@ async function leerRutinaAlumno(alumnoId: string): Promise<Record<string, Bloque
   const respuesta = await supabaseAdmin
     .from("rutina_bloques")
     .select(
-      "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, ejercicio_id, ejercicios(nombre))",
+      "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, progresion_semanal, ejercicio_id, ejercicios(nombre))",
     )
     .eq("alumno_id", alumnoId)
     .order("orden", { ascending: true })
@@ -797,6 +798,7 @@ async function leerRutinaAlumno(alumnoId: string): Promise<Record<string, Bloque
     al_fallo: boolean;
     agrupado_con_anterior: boolean;
     descanso_segundos: number | null;
+    progresion_semanal: number | null;
     ejercicio_id: string;
     ejercicios: { nombre: string } | { nombre: string }[] | null;
   };
@@ -832,6 +834,7 @@ async function leerRutinaAlumno(alumnoId: string): Promise<Record<string, Bloque
           alFallo: re.al_fallo,
           agrupadoConAnterior: re.agrupado_con_anterior,
           descansoSegundos: re.descanso_segundos ?? null,
+          progresionSemanal: re.progresion_semanal ?? 0,
           media: [], // el calendario de admin no necesita mostrar fotos/videos acá
         };
       })
@@ -951,6 +954,8 @@ export type EjercicioBorradorPayload = {
    * clave y el RPC conserva lo guardado: es lo que pasa con un bundle viejo.
    */
   descansoSegundos?: number | null;
+  /** Repeticiones que suma por semana al copiarse hacia adelante. Ausente = el RPC conserva lo guardado. */
+  progresionSemanal?: number;
 };
 
 export type BloqueBorradorPayload = {
@@ -1019,6 +1024,7 @@ export async function guardarRutinaDia(
       alFallo: boolean;
       agrupadoConAnterior: boolean;
       descansoSegundos: number | null;
+      progresionSemanal?: number | null;
     }[];
   };
 
@@ -1044,6 +1050,7 @@ export async function guardarRutinaDia(
       alFallo: e.alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
       descansoSegundos: e.descansoSegundos,
+      progresionSemanal: e.progresionSemanal ?? 0,
       media: [],
     })),
   }));
@@ -1055,8 +1062,12 @@ export async function guardarRutinaDia(
  * La rutina guardada de un día, lista para volver a guardarse como contenido
  * nuevo en otro día (ids en null: el RPC los crea). La usan duplicar un día y
  * pegar una semana.
+ *
+ * `semanasAdelante` es la distancia entre la semana de origen y la de destino:
+ * los ejercicios con progresión semanal avanzan esa cantidad de pasos. La
+ * marca viaja con la copia, así que copiar de nuevo desde ahí sigue sumando.
  */
-export function bloquesAPayload(bloques: BloquePlanificado[]): BloqueBorradorPayload[] {
+export function bloquesAPayload(bloques: BloquePlanificado[], semanasAdelante = 0): BloqueBorradorPayload[] {
   return bloques.map((b) => ({
     id: null,
     nombre: b.nombre,
@@ -1067,7 +1078,13 @@ export function bloquesAPayload(bloques: BloquePlanificado[]): BloqueBorradorPay
       id: null,
       ejercicioId: e.ejercicioId,
       series: e.series,
-      repeticiones: e.repeticiones,
+      repeticiones: aplicaProgresionSemanal({
+        tipoMedida: e.tipoMedida,
+        alFallo: e.alFallo,
+        cronometrado: esCronometrada(b.modalidad),
+      })
+        ? conProgresionSemanal(e.repeticiones, e.progresionSemanal ?? 0, semanasAdelante)
+        : e.repeticiones,
       observaciones: e.observaciones,
       porLado: e.porLado,
       tipoMedida: e.tipoMedida,
@@ -1076,6 +1093,7 @@ export function bloquesAPayload(bloques: BloquePlanificado[]): BloqueBorradorPay
       alFallo: e.alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
       descansoSegundos: e.descansoSegundos,
+      progresionSemanal: e.progresionSemanal ?? 0,
     })),
   }));
 }
@@ -1091,6 +1109,9 @@ export function bloquesAPayload(bloques: BloquePlanificado[]): BloqueBorradorPay
  * día vacío disponible (ya tiene contenido, o el único día está
  * completado), se crea un día nuevo en el próximo número libre, como antes.
  * Nunca se sobreescribe un día con contenido propio o ya completado.
+ *
+ * Los ejercicios con progresión semanal avanzan según cuántas semanas hay
+ * entre el día de origen y cada destino (hacia atrás se copian sin cambios).
  */
 export async function duplicarRutinaDia(
   alumnoId: string,
@@ -1104,9 +1125,11 @@ export async function duplicarRutinaDia(
   const bloquesOrigen = rutina[diaIdOrigen] ?? [];
   if (bloquesOrigen.length === 0) return { error: "Ese día no tiene ninguna rutina cargada para duplicar." };
 
-  const payload = bloquesAPayload(bloquesOrigen);
+  const semanaOrigen = diasAlumno.find((d) => d.id === diaIdOrigen)?.numeroSemana ?? null;
 
   for (const numeroSemana of numerosSemanaDestino) {
+    const semanasAdelante = semanaOrigen === null ? 0 : Math.max(0, numeroSemana - semanaOrigen);
+    const payload = bloquesAPayload(bloquesOrigen, semanasAdelante);
     const diaVacio = diasAlumno.find(
       (d) => d.numeroSemana === numeroSemana && !d.completado && (rutina[d.id]?.length ?? 0) === 0,
     );
@@ -1148,7 +1171,7 @@ export async function pegarSemana(params: {
 
   const respuestaOrigen = await supabaseAdmin
     .from("entrenamiento_dias")
-    .select("id, numero_dia, nombre")
+    .select("id, numero_dia, numero_semana, periodo_archivado_id, nombre")
     .eq("alumno_id", params.alumnoOrigenId)
     .in("id", params.diaIdsOrigen)
     .order("numero_dia", { ascending: true });
@@ -1156,7 +1179,13 @@ export async function pegarSemana(params: {
     console.error(`[rutina-admin:pegarSemana] ${respuestaOrigen.error.message}`);
     return { error: "No se pudo leer la semana copiada." };
   }
-  const diasOrigen = (respuestaOrigen.data ?? []) as { id: string; numero_dia: number; nombre: string | null }[];
+  const diasOrigen = (respuestaOrigen.data ?? []) as {
+    id: string;
+    numero_dia: number;
+    numero_semana: number;
+    periodo_archivado_id: string | null;
+    nombre: string | null;
+  }[];
   if (diasOrigen.length === 0) return { error: "La semana copiada ya no existe. Copiala de nuevo." };
   // Si borraron o movieron un día desde que se copió, pegar "lo que quede" sería engañoso.
   if (diasOrigen.length !== new Set(params.diaIdsOrigen).size) {
@@ -1204,13 +1233,20 @@ export async function pegarSemana(params: {
     return { error: `No se pudo pegar la semana: ${motivo}` };
   }
 
+  // La progresión semanal sólo tiene sentido dentro de la misma planificación:
+  // mismo alumno y período vigente. A otro alumno, o desde un período
+  // archivado, el número de semana de origen no dice nada sobre el de destino.
+  const mismaPlanificacion =
+    params.alumnoOrigenId === params.alumnoDestinoId && diasOrigen.every((d) => d.periodo_archivado_id === null);
+  const semanasAdelante = mismaPlanificacion ? Math.max(0, numeroSemana - diasOrigen[0].numero_semana) : 0;
+
   for (const [indice, diaOrigen] of diasOrigen.entries()) {
     const nuevoDia = await crearDia(params.alumnoDestinoId, numeroSemana, indice + 1, diaOrigen.nombre);
     if ("error" in nuevoDia) return deshacer(nuevoDia.error);
     creados.push(nuevoDia.id);
     const bloques = rutina[diaOrigen.id] ?? [];
     if (bloques.length === 0) continue;
-    const guardado = await guardarRutinaDia(params.alumnoDestinoId, nuevoDia.id, bloquesAPayload(bloques));
+    const guardado = await guardarRutinaDia(params.alumnoDestinoId, nuevoDia.id, bloquesAPayload(bloques, semanasAdelante));
     if ("error" in guardado) return deshacer(guardado.error);
   }
 

@@ -57,6 +57,8 @@ export type EjercicioBorrador = {
   agrupadoConAnterior: boolean;
   /** Descanso entre series en segundos; null = el de siempre (1:30). Ver lib/descanso.ts. */
   descansoSegundos: number | null;
+  /** Repeticiones que suma (o resta) por semana al copiar el día o la semana hacia adelante; 0 = igual. Ver lib/repeticiones.ts. */
+  progresionSemanal: number;
 };
 
 export type BloqueBorrador = {
@@ -87,6 +89,7 @@ export function ejercicioParaModalidad<T extends EjercicioBorrador>(ejercicio: T
     alFallo: false,
     agrupadoConAnterior: modalidad === "amrap" ? false : ejercicio.agrupadoConAnterior,
     descansoSegundos: null,
+    progresionSemanal: 0,
   };
 }
 
@@ -162,6 +165,7 @@ export function bloquesDesdePlan(bloques: BloquePlanificado[]): BloqueBorrador[]
           alFallo: e.alFallo,
           agrupadoConAnterior: e.agrupadoConAnterior,
           descansoSegundos: e.descansoSegundos,
+          progresionSemanal: e.progresionSemanal ?? 0,
         })),
     }));
 }
@@ -190,6 +194,8 @@ function ejercicioDesdePlantilla(e: EjercicioPlantilla | EjercicioPlantillaDia):
     alFallo: e.alFallo,
     agrupadoConAnterior: e.agrupadoConAnterior,
     descansoSegundos: e.descansoSegundos,
+    // Las plantillas no guardan la progresión: es de la planificación de un alumno.
+    progresionSemanal: 0,
   };
 }
 
@@ -295,6 +301,7 @@ export function serializarBorrador(bloques: BloqueBorrador[]) {
       alFallo: e.alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
       descansoSegundos: e.descansoSegundos,
+      progresionSemanal: e.progresionSemanal,
     })),
   }));
 }

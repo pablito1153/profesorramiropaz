@@ -167,6 +167,7 @@ function tarjeta(nombre: string, extra: Partial<EjercicioBorrador> = {}): Ejerci
     alFallo: false,
     agrupadoConAnterior: false,
     descansoSegundos: null,
+    progresionSemanal: 0,
     ...extra,
   };
 }

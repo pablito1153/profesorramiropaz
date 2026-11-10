@@ -231,3 +231,52 @@ export function pasoDeEscalera(valores: number[]): number | null {
   const paso = valores[1] - valores[0];
   return valores.every((v, i) => i === 0 || v - valores[i - 1] === paso) ? paso : null;
 }
+
+/**
+ * Progresión entre semanas: cuántas repeticiones suma (o resta) el ejercicio
+ * por cada semana que avanza. Se guarda en el ejercicio y sólo actúa al copiar
+ * la rutina a una semana posterior (duplicar un día, pegar una semana): las
+ * semanas ya cargadas no se tocan solas. 0 = igual todas las semanas.
+ */
+export const PROGRESION_SEMANAL_MIN = -2;
+export const PROGRESION_SEMANAL_MAX = 2;
+/** En el orden en que se muestran: de la que más baja a la que más sube. */
+export const PASOS_DE_PROGRESION_SEMANAL: readonly number[] = [-2, -1, 0, 1, 2];
+
+/** Valida lo que llega del cliente: undefined si no vino la clave, "invalido" si vino mal. */
+export function parsearProgresionSemanal(valor: unknown): number | undefined | "invalido" {
+  if (valor === undefined) return undefined;
+  if (typeof valor !== "number" || !Number.isInteger(valor)) return "invalido";
+  if (valor < PROGRESION_SEMANAL_MIN || valor > PROGRESION_SEMANAL_MAX) return "invalido";
+  return valor;
+}
+
+/**
+ * La progresión semanal es de repeticiones: no aplica a un objetivo por
+ * tiempo, ni "al fallo" (no hay número), ni dentro de un AMRAP/EMOM.
+ */
+export function aplicaProgresionSemanal(opciones: {
+  tipoMedida: TipoMedida;
+  alFallo: boolean;
+  cronometrado: boolean;
+}): boolean {
+  return opciones.tipoMedida === "repeticiones" && !opciones.alFallo && !opciones.cronometrado;
+}
+
+/** "+1/sem", "−2/sem"; "" si no progresa. */
+export function etiquetaProgresionSemanal(paso: number): string {
+  if (paso === 0) return "";
+  return `${paso > 0 ? "+" : "−"}${Math.abs(paso)}/sem`;
+}
+
+/**
+ * Las repeticiones del mismo ejercicio `semanas` semanas más adelante. Mueve
+ * todas las series por igual (una escalera sigue siendo escalera) y nunca baja
+ * de 1. Conserva una entrada por serie: la cantidad de series no cambia.
+ */
+export function conProgresionSemanal(repeticiones: string, pasoPorSemana: number, semanas: number): string {
+  if (pasoPorSemana === 0 || semanas <= 0) return repeticiones;
+  return parsearRepeticiones(repeticiones)
+    .map((v) => Math.max(1, v + pasoPorSemana * semanas))
+    .join("-");
+}
