@@ -205,3 +205,29 @@ export function conCantidadDeSeriesCambiada(
   const nuevos = Array.from({ length: cantidad }, (_, i) => valores[i] ?? ultimo);
   return { series: nuevos.length, repeticiones: arregloARepeticiones(nuevos) };
 }
+
+/**
+ * Los pasos que se ofrecen como atajo en el constructor: 0 es "todas iguales",
+ * el resto suma o resta esa cantidad serie a serie.
+ */
+export const PASOS_DE_PROGRESION: readonly number[] = [0, 1, 2, -1, -2];
+
+/**
+ * Las repeticiones de una progresión: arranca en `primero` y suma `paso` en
+ * cada serie ("8, +1, 4 series" → 8-9-10-11). Nunca baja de 1, porque una
+ * serie de 0 repeticiones no es válida (ver `repeticionesValidas`).
+ */
+export function escalera(primero: number, paso: number, cantidad: number): number[] {
+  const largo = Math.max(1, Math.floor(cantidad) || 1);
+  return Array.from({ length: largo }, (_, i) => Math.max(1, primero + paso * i));
+}
+
+/**
+ * El paso de una progresión ya armada: la diferencia entre series si es la
+ * misma en todas (0 si son iguales o hay una sola), null si no siguen ninguna.
+ */
+export function pasoDeEscalera(valores: number[]): number | null {
+  if (valores.length < 2) return 0;
+  const paso = valores[1] - valores[0];
+  return valores.every((v, i) => i === 0 || v - valores[i - 1] === paso) ? paso : null;
+}

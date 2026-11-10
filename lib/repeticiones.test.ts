@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   aSegundos,
   combinarTiempo,
+  escalera,
   etiquetaColumnaCarga,
+  pasoDeEscalera,
   formatearObjetivo,
   formatearRepeticiones,
   formatearTiempo,
@@ -169,5 +171,44 @@ describe("parsearUnidadTiempo", () => {
   it("rechaza cualquier otra cosa", () => {
     expect(parsearUnidadTiempo("horas")).toBeNull();
     expect(parsearUnidadTiempo(undefined)).toBeNull();
+  });
+});
+
+describe("escalera", () => {
+  it("suma el paso serie a serie desde la primera", () => {
+    expect(escalera(8, 1, 4)).toEqual([8, 9, 10, 11]);
+    expect(escalera(6, 2, 3)).toEqual([6, 8, 10]);
+  });
+
+  it("con paso negativo baja", () => {
+    expect(escalera(12, -2, 3)).toEqual([12, 10, 8]);
+  });
+
+  it("con paso 0 repite la primera", () => {
+    expect(escalera(10, 0, 4)).toEqual([10, 10, 10, 10]);
+  });
+
+  it("nunca baja de 1: una serie de 0 repeticiones no es válida", () => {
+    expect(escalera(3, -2, 4)).toEqual([3, 1, 1, 1]);
+  });
+
+  it("devuelve al menos una serie", () => {
+    expect(escalera(10, 1, 0)).toEqual([10]);
+  });
+});
+
+describe("pasoDeEscalera", () => {
+  it("reconoce la diferencia constante entre series", () => {
+    expect(pasoDeEscalera([8, 9, 10, 11])).toBe(1);
+    expect(pasoDeEscalera([12, 10, 8])).toBe(-2);
+  });
+
+  it("todas iguales (o una sola serie) es paso 0", () => {
+    expect(pasoDeEscalera([10, 10, 10])).toBe(0);
+    expect(pasoDeEscalera([10])).toBe(0);
+  });
+
+  it("null si las series no siguen una escalera", () => {
+    expect(pasoDeEscalera([8, 8, 6, 4])).toBeNull();
   });
 });

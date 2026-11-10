@@ -18,9 +18,13 @@ import {
 } from "lucide-react";
 import type { MediaEjercicio } from "@/lib/rutinas";
 import {
+  PASOS_DE_PROGRESION,
+  arregloARepeticiones,
   conCantidadDeSeriesCambiada,
   conValorDeSerieCambiado,
   aSegundos,
+  escalera,
+  pasoDeEscalera,
   formatearRepeticiones,
   sufijoMedida,
   valoresPorSerie,
@@ -352,6 +356,34 @@ function ModalRepeticiones({
   const esPorTiempo = tipoMedida === "tiempo";
   const sufijo = sufijoMedida({ porLado, tipoMedida, unidadTiempo });
 
+  /**
+   * Progresión elegida: 0 = todas iguales, ±N = sube o baja N por serie,
+   * null = cada serie a mano. Mientras hay una, alcanza con escribir la serie 1
+   * y el resto se acomoda solo; tocar otra serie la apaga. No se guarda: al
+   * abrir el modal se deduce de lo que ya está cargado.
+   */
+  const [paso, setPaso] = useState<number | null>(null);
+  const [abiertoPrevio, setAbiertoPrevio] = useState(false);
+  if (abierto !== abiertoPrevio) {
+    setAbiertoPrevio(abierto);
+    if (abierto) {
+      const detectado = pasoDeEscalera(valores);
+      setPaso(detectado !== null && PASOS_DE_PROGRESION.includes(detectado) ? detectado : null);
+    }
+  }
+  const progresionDisponible = !cronometrado && !esPorTiempo && !alFallo;
+  const pasoActivo = progresionDisponible ? paso : null;
+
+  function aplicarEscalera(primero: number, pasoElegido: number, cantidad: number) {
+    const nuevos = escalera(primero, pasoElegido, cantidad);
+    onCambiar({ series: nuevos.length, repeticiones: arregloARepeticiones(nuevos) });
+  }
+
+  function elegirPaso(pasoElegido: number) {
+    setPaso(pasoElegido);
+    aplicarEscalera(valores[0] ?? 1, pasoElegido, valores.length);
+  }
+
   useEffect(() => {
     if (!abierto) return;
     function alTeclear(e: KeyboardEvent) {
@@ -366,6 +398,11 @@ function ModalRepeticiones({
       onCambiar({ series: 1, repeticiones: String(nuevoValor) });
       return;
     }
+    if (indice === 0 && pasoActivo !== null) {
+      aplicarEscalera(nuevoValor, pasoActivo, valores.length);
+      return;
+    }
+    setPaso(null);
     const cambio = conValorDeSerieCambiado(series, repeticiones, indice, nuevoValor);
     onCambiar(cambio);
   }
@@ -380,11 +417,16 @@ function ModalRepeticiones({
       onCambiar({ series: 1, repeticiones: String(segundos), unidadTiempo: "segundos" });
       return;
     }
+    setPaso(null);
     const cambio = conValorDeSerieCambiado(series, repeticiones, indice, segundos);
     onCambiar({ ...cambio, unidadTiempo: "segundos" });
   }
 
   function agregarSerie() {
+    if (pasoActivo !== null) {
+      aplicarEscalera(valores[0] ?? 1, pasoActivo, valores.length + 1);
+      return;
+    }
     onCambiar(conCantidadDeSeriesCambiada(series, repeticiones, valores.length + 1));
   }
 
@@ -482,6 +524,35 @@ function ModalRepeticiones({
                 Al fallo
               </button>
             </div>
+
+            {progresionDisponible && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">Progresión por serie</span>
+                <div className="flex gap-1">
+                  {PASOS_DE_PROGRESION.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => elegirPaso(p)}
+                      aria-pressed={pasoActivo === p}
+                      aria-label={
+                        p === 0
+                          ? "Todas las series iguales"
+                          : `${p > 0 ? "Sumar" : "Restar"} ${Math.abs(p)} por serie`
+                      }
+                      className={`flex-1 rounded-md px-1.5 py-1.5 text-xs font-bold tabular-nums transition-colors ${
+                        pasoActivo === p ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
+                      }`}
+                    >
+                      {p === 0 ? "Iguales" : p > 0 ? `+${p}` : `−${Math.abs(p)}`}
+                    </button>
+                  ))}
+                </div>
+                {pasoActivo !== null && valores.length > 1 && (
+                  <p className="text-[0.7rem] text-muted">Escribí la serie 1 y el resto se acomoda solo.</p>
+                )}
+              </div>
+            )}
 
             {esPorTiempo && !alFallo && (
               <div className="flex items-center justify-end gap-1 pr-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
