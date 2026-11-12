@@ -1,13 +1,13 @@
 import "server-only";
 import { Resend } from "resend";
 import { fechaLegible } from "./turnos";
+import { URL_SITIO } from "./texto-acceso";
 
 const apiKey = process.env.RESEND_API_KEY;
 const remitente = process.env.RESEND_FROM_EMAIL ?? "onboarding@resend.dev";
 
 const resend = apiKey ? new Resend(apiKey) : null;
 
-const URL_SITIO = "https://ramiropaz.com.ar";
 // Las imágenes van directo a www: el dominio sin www responde con un 308 y
 // algunos clientes de correo no siguen redirecciones al cargar imágenes.
 const URL_IMAGENES = "https://www.ramiropaz.com.ar";
@@ -225,9 +225,10 @@ function plantillaBienvenida({
 }
 
 /**
- * Manda el acceso a un alumno recién dado de alta. Server-only, best-effort:
- * si no hay RESEND_API_KEY o el envío falla, el alumno igual puede entrar
- * con la contraseña que el admin le pase a mano (WhatsApp, Instagram, etc).
+ * Manda el acceso a un alumno: al darlo de alta (ahí es best-effort, el
+ * llamador ignora el error y el profe puede pasarlo por WhatsApp) o cuando el
+ * profe lo reenvía desde la ficha (ahí necesita saber si salió). Por eso tira
+ * error en vez de tragárselo.
  */
 export async function enviarCredencialesAlumno({
   nombre,
@@ -237,15 +238,17 @@ export async function enviarCredencialesAlumno({
   nombre: string;
   email: string;
   password: string;
-}) {
-  if (!resend) return;
+}): Promise<void> {
+  if (!resend) throw new Error("Falta configurar RESEND_API_KEY.");
 
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: `Profesor Ramiro Paz <${remitente}>`,
     to: email,
     subject: "Ya tenés acceso a la app de Ramiro Paz Entrenamientos",
     html: plantillaBienvenida({ nombre, email, password }),
   });
+
+  if (error) throw new Error(error.message);
 }
 
 /**

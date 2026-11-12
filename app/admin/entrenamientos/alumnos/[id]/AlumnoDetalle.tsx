@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useConfirm } from "@/components/useConfirm";
 import { ExportarPdf } from "./ExportarPdf";
+import { AccesoAlumno } from "./AccesoAlumno";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import type { UsoEjercicios } from "@/lib/ejercicios-recientes";
 import { ConstructorRutina } from "@/app/admin/entrenamientos/constructor/ConstructorRutina";
@@ -836,6 +837,9 @@ function InfoPersonal({
           {alumno.nombre} — {alumno.email}
         </p>
       )}
+
+      {/* Con key por email: si el profe corrige el mail, el acceso se vuelve a pedir con el nuevo. */}
+      <AccesoAlumno key={alumno.email} alumnoId={alumno.id} />
 
       <div className="flex flex-col gap-2 border-t border-surface-high pt-4">
         <span className="text-xs font-bold uppercase tracking-wide text-muted">Período de acceso</span>

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { esPdfValido } from "@/lib/archivo";
 import { getAdminActual, listarAdmins } from "@/lib/admin-auth";
 import { crearAlumno } from "@/lib/alumnos";
+import { obtenerAccesoTemporal } from "@/lib/accesos-temporales";
 import type { ColorNota } from "@/lib/nota-fijado";
 import { desfijarAlumno, fijarAlumno, guardarColorFijado, guardarNotaFijado, listarFijados, reordenarFijados, type Fijado } from "@/lib/alumnos-fijados";
 import { borrarLista, cambiarMiembroLista, crearLista, listarListas, renombrarLista, type ListaAlumnos } from "@/lib/listas-alumnos";
@@ -173,6 +174,36 @@ export async function crearAlumnoAction(
 }
 
 export type AccionState = { ok: true; aviso?: string } | { ok: false; error: string } | undefined;
+
+export type AccesoAlumnoState =
+  | { ok: true; nombre: string; email: string; password: string | null }
+  | { ok: false; error: string };
+
+/**
+ * El acceso del alumno para reenviárselo. `password` null = ya eligió su
+ * propia clave (o la cuenta es anterior a 2.46): no hay nada para mandar.
+ */
+export async function obtenerAccesoAlumnoAction(alumnoId: string): Promise<AccesoAlumnoState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  const alumno = await obtenerAlumnoPorId(alumnoId);
+  if (!alumno) return { ok: false, error: "No se encontró el alumno." };
+  const acceso = await obtenerAccesoTemporal(alumnoId);
+  if (!acceso.ok) return { ok: false, error: acceso.error };
+  return { ok: true, nombre: alumno.nombre, email: alumno.email, password: acceso.password };
+}
+
+/** Vuelve a mandar el mail de bienvenida con la clave temporal vigente. */
+export async function reenviarAccesoPorMailAction(alumnoId: string): Promise<AccionState> {
+  const acceso = await obtenerAccesoAlumnoAction(alumnoId);
+  if (!acceso.ok) return acceso;
+  if (!acceso.password) return { ok: false, error: "El alumno ya cambió la clave: no hay acceso para reenviar." };
+  try {
+    await enviarCredencialesAlumno({ nombre: acceso.nombre, email: acceso.email, password: acceso.password });
+  } catch {
+    return { ok: false, error: "No se pudo mandar el mail. Probá de nuevo o pasáselo por WhatsApp." };
+  }
+  return { ok: true };
+}
 
 export async function actualizarAlumnoAction(
   id: string,

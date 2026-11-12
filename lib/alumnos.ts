@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
 import { generarPassword } from "./password";
+import { guardarAccesoTemporal } from "./accesos-temporales";
 import { VERSION_NOVEDADES } from "./novedades";
 
 export type Alumno = {
@@ -112,6 +113,10 @@ export async function crearAlumno(
     await supabaseAdmin.auth.admin.deleteUser(data.user.id);
     throw new Error(errorPerfil.message);
   }
+
+  // Best-effort: si no se guarda, el alta igual sirve; sólo no se va a poder
+  // reenviar el acceso desde la ficha.
+  await guardarAccesoTemporal(data.user.id, password);
 
   return { password };
 }

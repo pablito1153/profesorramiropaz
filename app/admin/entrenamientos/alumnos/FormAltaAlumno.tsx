@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { AlertCircle, CheckCircle2, Copy, Loader2, UserPlus } from "lucide-react";
+import { useActionState } from "react";
+import { AlertCircle, CheckCircle2, Loader2, UserPlus } from "lucide-react";
+import { CompartirAcceso } from "@/components/admin/CompartirAcceso";
 import { crearAlumnoAction, type CrearAlumnoState } from "./actions";
 import type { Admin } from "@/lib/admin-auth";
 
 /**
- * Alta de una cuenta nueva y, si sale bien, las credenciales para pasárselas a
- * mano por si el mail no llega.
+ * Alta de una cuenta nueva y, si sale bien, el acceso listo para pasárselo por
+ * WhatsApp por si el mail no llega.
  *
  * En desktop vive en la columna derecha pegada al scroll, así que el alta no
  * cuesta abrir nada; abajo de `lg` vuelve arriba de la lista, como estaba.
@@ -29,18 +30,6 @@ export function FormAltaAlumno({
     },
     undefined,
   );
-  const [copiado, setCopiado] = useState(false);
-
-  async function copiar(texto: string) {
-    try {
-      await navigator.clipboard.writeText(texto);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 1500);
-    } catch {
-      // Sin permiso de portapapeles: no pasa nada, la contraseña sigue visible.
-    }
-  }
-
   return (
     <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
       <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
@@ -112,25 +101,10 @@ export function FormAltaAlumno({
             <span className="font-bold">Cuenta creada para {state.nombre}</span>
           </div>
           <p className="text-sm text-muted">
-            Le mandamos las credenciales por mail. Si no le llega, pasáselas vos:
+            Le mandamos el acceso por mail. Si no le llega, pasáselo por WhatsApp. Lo vas a poder volver a ver en
+            su ficha mientras no cambie la clave.
           </p>
-          <div className="flex flex-col gap-2 rounded-md bg-surface p-3 text-sm">
-            <span className="text-ink">
-              <span className="text-muted">Email:</span> {state.email}
-            </span>
-            <span className="text-ink">
-              <span className="text-muted">Contraseña:</span>{" "}
-              <span className="font-bold tracking-wide">{state.password}</span>
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => copiar(`Email: ${state.email}\nContraseña: ${state.password}`)}
-            className="flex items-center justify-center gap-2 rounded-full border border-blue-light bg-transparent py-2.5 text-sm font-bold text-ink transition-colors hover:bg-blue"
-          >
-            <Copy className="h-4 w-4" />
-            {copiado ? "Copiado" : "Copiar credenciales"}
-          </button>
+          <CompartirAcceso nombre={state.nombre} email={state.email} password={state.password} />
         </div>
       )}
     </section>
