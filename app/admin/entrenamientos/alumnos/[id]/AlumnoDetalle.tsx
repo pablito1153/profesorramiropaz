@@ -13,6 +13,7 @@ import {
   Loader2,
   Pencil,
   Eraser,
+  Trash2,
   Trophy,
   User,
   UserCheck,
@@ -63,6 +64,7 @@ import {
   subirResultadoAntropometriaAction,
   vaciarRutinasDelPeriodoAction,
 } from "../actions";
+import { confirmacionEliminarAlumno } from "../tipos";
 import { listarDiasAlumnoAction, listarSemanasAlumnoAction } from "../../actions";
 
 const ESTADO_INFO: Record<EstadoPeriodo, { label: string; className: string }> = {
@@ -763,11 +765,7 @@ function InfoPersonal({
   }
 
   async function eliminar() {
-    const ok = await confirm({
-      title: "¿Eliminar alumno?",
-      description: `Se va a borrar la cuenta de "${alumno.nombre}" junto con toda su rutina e historial. No se puede deshacer.`,
-      confirmLabel: "Eliminar",
-    });
+    const ok = await confirm(confirmacionEliminarAlumno(alumno.nombre));
     if (!ok) return;
     startTransition(async () => {
       const res = await eliminarAlumnoAction(alumno.id);
@@ -958,6 +956,7 @@ function InfoPersonal({
           disabled={pending}
           className="flex items-center justify-center gap-2 rounded-full border border-danger/40 px-4 py-2 text-sm font-bold text-danger transition-colors hover:border-danger disabled:opacity-50"
         >
+          <Trash2 className="h-4 w-4" />
           Eliminar alumno
         </button>
       </div>

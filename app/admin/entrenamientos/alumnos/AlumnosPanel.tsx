@@ -10,6 +10,7 @@ import {
   cambiarFijadoAction,
   cambiarMiembroListaAction,
   crearListaAction,
+  eliminarAlumnoAction,
   guardarColorFijadoAction,
   guardarNotaFijadoAction,
   listarAlumnosAction,
@@ -20,6 +21,7 @@ import {
   reordenarFijadosAction,
 } from "./actions";
 import { FormAltaAlumno } from "./FormAltaAlumno";
+import { useConfirm } from "@/components/useConfirm";
 import type { Admin } from "@/lib/admin-auth";
 import type { Fijado } from "@/lib/alumnos-fijados";
 import type { ListaAlumnos } from "@/lib/listas-alumnos";
@@ -28,6 +30,7 @@ import type { ColorNota } from "@/lib/nota-fijado";
 import { FiltrosAlumnos } from "./FiltrosAlumnos";
 import { TablaAlumnos } from "./TablaAlumnos";
 import {
+  confirmacionEliminarAlumno,
   FILTROS,
   ORDEN_INICIAL,
   pasaElFiltro,
@@ -97,6 +100,22 @@ export function AlumnosPanel({
   async function cambiarEstado(id: string, activo: boolean) {
     await cambiarEstadoAlumnoAction(id, activo);
     recargar();
+  }
+
+  const { confirm, dialog } = useConfirm();
+
+  /** Borra para siempre, previa confirmación. Se saca de la lista recién cuando el servidor confirma. */
+  async function eliminar(alumno: Alumno) {
+    if (!(await confirm(confirmacionEliminarAlumno(alumno.nombre)))) return;
+    setErrorFijados(null);
+    const res = await eliminarAlumnoAction(alumno.id);
+    if (!res?.ok) {
+      setErrorFijados(res?.error ?? "No se pudo eliminar al alumno.");
+      return;
+    }
+    setAlumnos((prev) => prev?.filter((a) => a.id !== alumno.id) ?? null);
+    setFijadosGuardados((prev) => prev.filter((f) => f.alumnoId !== alumno.id));
+    setListas((prev) => prev.map((l) => ({ ...l, alumnoIds: l.alumnoIds.filter((id) => id !== alumno.id) })));
   }
 
   /** Fijar o desfijar se ve al toque; si el servidor lo rechaza, se vuelve a pedir la lista guardada. */
@@ -307,6 +326,7 @@ export function AlumnosPanel({
               onOrdenar={ordenarPor}
               onReordenar={reordenar}
               onCambiarEstado={cambiarEstado}
+              onEliminar={eliminar}
               onFijar={fijar}
               listas={listas}
               listaActiva={listaActiva}
@@ -320,6 +340,7 @@ export function AlumnosPanel({
           </>
         )}
       </section>
+      {dialog}
     </div>
   );
 }

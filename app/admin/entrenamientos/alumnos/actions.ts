@@ -249,6 +249,8 @@ export async function eliminarAlumnoAction(id: string): Promise<AccionState> {
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath("/admin/entrenamientos/alumnos");
+  // Sus cuotas siguen en Finanzas, pero ya sin link a la ficha.
+  revalidatePath("/admin/finanzas", "layout");
   return { ok: true };
 }
 

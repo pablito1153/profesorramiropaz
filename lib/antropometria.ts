@@ -13,7 +13,8 @@ export type ResultadoAntropometriaConsultable = ResultadoAntropometria & {
   url: string | null;
 };
 
-const BUCKET = "antropometria-resultados";
+export const BUCKET_ANTROPOMETRIA = "antropometria-resultados";
+const BUCKET = BUCKET_ANTROPOMETRIA;
 
 export async function listarResultadosAntropometria(alumnoId: string): Promise<ResultadoAntropometria[]> {
   if (!supabaseAdmin) return [];

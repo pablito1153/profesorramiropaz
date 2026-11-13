@@ -1,5 +1,8 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
+import { BUCKET_ANTROPOMETRIA } from "./antropometria";
+import { BUCKET_FOTOS_PERFIL } from "./fotos-perfil-server";
+import { BUCKET_PROGRESO } from "./fotos-progreso-server";
 import { hoyArgentina, fechaISO, fechaISODesdeTimestamp } from "./fecha";
 import type {
   BloquePlanificado,
@@ -603,12 +606,51 @@ export async function cambiarEstadoAlumno(id: string, activo: boolean): Promise<
   return { ok: true };
 }
 
-/** Elimina al alumno y, en cascada, toda su rutina/historial. No se puede deshacer. */
+/**
+ * Elimina al alumno y, en cascada, toda su rutina/historial. No se puede deshacer.
+ *
+ * La cascada de la base no llega a Storage: las fotos de progreso, los PDFs de
+ * antropometría y la foto de perfil se juntan ANTES de borrar (después las filas
+ * que los nombran ya no existen) y se borran recién cuando el borrado salió.
+ * Videos y audios de la conversación no hace falta: el cron diario borra los
+ * que ningún mensaje referencia. Las cuotas de Finanzas quedan, con
+ * `alumno_id` en null y el nombre guardado en `alumno_nombre`.
+ */
 export async function eliminarAlumnoPermanente(id: string): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
 
-  const { error } = await supabaseAdmin.auth.admin.deleteUser(id);
-  if (error) return { error: "No se pudo eliminar al alumno." };
+  const [fotos, pdfs, alumno] = await Promise.all([
+    supabaseAdmin.from("progreso_fotos").select("storage_path").eq("alumno_id", id),
+    supabaseAdmin.from("antropometria_resultados").select("storage_path").eq("alumno_id", id),
+    supabaseAdmin.from("alumnos").select("foto_perfil_path").eq("id", id).maybeSingle(),
+  ]);
+  const error = fotos.error ?? pdfs.error ?? alumno.error;
+  if (error) {
+    console.error("[eliminar alumno] leer archivos:", error.message);
+    return { error: "No se pudo eliminar al alumno." };
+  }
+
+  const { error: errorBorrado } = await supabaseAdmin.auth.admin.deleteUser(id);
+  if (errorBorrado) {
+    console.error("[eliminar alumno]", errorBorrado.message);
+    return { error: "No se pudo eliminar al alumno." };
+  }
+
+  const archivos: [string, string[]][] = [
+    [BUCKET_PROGRESO, (fotos.data ?? []).map((f) => f.storage_path)],
+    [BUCKET_ANTROPOMETRIA, (pdfs.data ?? []).map((p) => p.storage_path)],
+    [BUCKET_FOTOS_PERFIL, alumno.data?.foto_perfil_path ? [alumno.data.foto_perfil_path] : []],
+  ];
+  // El alumno ya no existe: si algún archivo no se puede borrar se avisa en el
+  // log, pero no se le devuelve error al profe por algo que ya no puede rehacer.
+  await Promise.all(
+    archivos
+      .filter(([, rutas]) => rutas.length > 0)
+      .map(async ([bucket, rutas]) => {
+        const { error: errorStorage } = await supabaseAdmin!.storage.from(bucket).remove(rutas);
+        if (errorStorage) console.error(`[eliminar alumno] storage ${bucket}:`, errorStorage.message);
+      }),
+  );
 
   return { ok: true };
 }

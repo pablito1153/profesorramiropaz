@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Reorder, useDragControls, type DragControls } from "framer-motion";
-import { ArrowDown, ArrowUp, Check, CircleCheck, GripVertical, ListChecks, Loader2, Pin, PinOff, UserCheck, UserX } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CircleCheck, GripVertical, ListChecks, Loader2, Pin, PinOff, Trash2, UserCheck, UserX } from "lucide-react";
 import type { ListaAlumnos } from "@/lib/listas-alumnos";
 import { fechaCorta, diasDesde } from "@/lib/fecha";
 import { INFO_COLOR_NOTA, type ColorNota } from "@/lib/nota-fijado";
@@ -19,11 +19,13 @@ const COLUMNAS: { valor: ColumnaOrden; label: string; clase: string }[] = [
   { valor: "actividad", label: "Última actividad", clase: "justify-self-start" },
 ];
 
-const GRILLA = "lg:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem_8.5rem]";
+const GRILLA = "lg:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem_10.5rem]";
 const CLASE_FILA = `relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-md bg-surface-high p-4 transition-colors hover:bg-surface-high/70 ${GRILLA}`;
 
 type AccionesFila = {
   onCambiarEstado: (id: string, activo: boolean) => Promise<void>;
+  /** Pide confirmación y borra al alumno para siempre. */
+  onEliminar: (alumno: Alumno) => void;
   onFijar: (id: string, fijado: boolean) => void;
   onGuardarNota: (id: string, texto: string) => Promise<string | null>;
   onCambiarColor: (id: string, color: ColorNota | null) => void;
@@ -44,6 +46,7 @@ function ContenidoFila({
   fijado,
   arrastre,
   onCambiarEstado,
+  onEliminar,
   onFijar,
   onGuardarNota,
   onCambiarColor,
@@ -211,6 +214,15 @@ function ContenidoFila({
               className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-blue-light"
             >
               {alumno.activo ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => onEliminar(alumno)}
+              title={`Eliminar a ${alumno.nombre}`}
+              aria-label={`Eliminar a ${alumno.nombre}`}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-danger"
+            >
+              <Trash2 className="h-4 w-4" />
             </button>
           </>
         )}

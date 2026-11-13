@@ -11,6 +11,15 @@ export type Alumno = {
   esPrueba: boolean;
 };
 
+/** La confirmación de borrar un alumno, igual desde la lista que desde la ficha. */
+export function confirmacionEliminarAlumno(nombre: string) {
+  return {
+    title: "¿Eliminar alumno?",
+    description: `Se borra la cuenta de "${nombre}" con su rutina, historial, conversación y fotos. Sus cuotas quedan en Finanzas. No se puede deshacer: si sólo dejó de venir, mejor darlo de baja.`,
+    confirmLabel: "Eliminar",
+  };
+}
+
 export const ESTADO_INFO: Record<EstadoPeriodo, { label: string; className: string }> = {
   vencido: { label: "Inactivo", className: "bg-danger/15 text-danger" },
   proximo: { label: "Vence pronto", className: "bg-amber-500/15 text-amber-500" },
