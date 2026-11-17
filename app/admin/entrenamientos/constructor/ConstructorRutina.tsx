@@ -7,8 +7,14 @@ import type { BloquePlanificado } from "@/lib/rutinas";
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import type { DiaAdmin } from "@/lib/rutina-admin";
+import { useConexion } from "@/components/admin/useConexion";
+import { useAvisoSalida } from "@/components/admin/useAvisoSalida";
+import { conProteccionDeRed } from "@/components/admin/proteccion-de-red";
 import { duplicarRutinaDiaAction, guardarRutinaDiaAction, renombrarDiaAction } from "../actions";
+import { AvisoBorradorRecuperable } from "./AvisoBorradorRecuperable";
 import { BarraGuardado } from "./BarraGuardado";
+import { baseDe, claveBorradorLocal } from "./borrador-local";
+import { useBorradorLocal } from "./useBorradorLocal";
 import { BotonGuardarDiaComoPlantilla } from "./BotonesGuardarPlantilla";
 import { EditorBloques } from "./EditorBloques";
 import { ModalVistaPreviaDia } from "./ModalVistaPreviaDia";
@@ -24,6 +30,9 @@ import {
 
 const ID_FORM = "constructor-rutina";
 
+// Fuera del componente: `useActionState` necesita una función estable.
+const guardarSeguro = conProteccionDeRed(guardarRutinaDiaAction);
+
 /**
  * El editor de bloques puesto al servicio de un día de la rutina de un alumno:
  * le agrega el guardado contra `rutina_ejercicios` y las acciones que sólo
@@ -32,6 +41,7 @@ const ID_FORM = "constructor-rutina";
  * `EditorBloques`, que también usa el editor de plantillas.
  */
 export function ConstructorRutina({
+  adminId,
   alumnoId,
   diaId,
   dia,
@@ -47,6 +57,8 @@ export function ConstructorRutina({
   selectorDia,
   onRenombrado,
 }: {
+  /** Con quién se firma el borrador local: dos admins en el mismo navegador no se mezclan. */
+  adminId: string;
   alumnoId: string;
   diaId: string;
   dia: DiaAdmin;
@@ -76,7 +88,7 @@ export function ConstructorRutina({
   const [referencia, setReferencia] = useState<BloqueBorrador[]>(guardado);
   const [borrador, setBorrador] = useState<BloqueBorrador[]>(guardado);
 
-  const [estado, enviar, guardando] = useActionState(guardarRutinaDiaAction, undefined);
+  const [estado, enviar, guardando] = useActionState(guardarSeguro, undefined);
 
   // Al volver del server action con los ids reales, el borrador local se
   // sincroniza: lo que era `id: null` pasa a tener su id de rutina_ejercicios.
@@ -94,15 +106,21 @@ export function ConstructorRutina({
 
   const hayCambios = !mismoContenido(borrador, referencia);
 
-  useEffect(() => {
-    if (!hayCambios) return;
-    function interceptar(e: BeforeUnloadEvent) {
-      e.preventDefault();
-      e.returnValue = "";
-    }
-    window.addEventListener("beforeunload", interceptar);
-    return () => window.removeEventListener("beforeunload", interceptar);
-  }, [hayCambios]);
+  const { enLinea, recuperada } = useConexion();
+  const base = useMemo(() => baseDe(referencia), [referencia]);
+  const local = useBorradorLocal({
+    clave: claveBorradorLocal({ adminId, tipo: "dia", id: diaId }),
+    bloques: borrador,
+    base,
+    hayCambios,
+  });
+
+  useAvisoSalida(
+    hayCambios,
+    local.copia === "guardada"
+      ? "Tus cambios están conservados en este dispositivo, pero todavía no se guardaron en el servidor. ¿Salir igual?"
+      : "Tenés cambios sin guardar. ¿Salir igual?",
+  );
 
   const totalEjercicios = borrador.reduce((n, b) => n + b.ejercicios.length, 0);
 
@@ -116,7 +134,22 @@ export function ConstructorRutina({
         error={estado && !estado.ok ? estado.error : null}
         onDescartar={() => setBorrador(referencia)}
         formId={ID_FORM}
+        enLinea={enLinea}
+        conexionRecuperada={recuperada}
+        copiaLocal={local.copia}
       />
+
+      {local.pendiente && (
+        <AvisoBorradorRecuperable
+          guardadoEn={local.pendiente.guardadoEn}
+          conflicto={local.conflicto}
+          onRecuperar={() => {
+            const recuperado = local.recuperar();
+            if (recuperado) setBorrador(recuperado.bloques);
+          }}
+          onDescartar={local.descartar}
+        />
+      )}
 
       <EditorBloques
         bloques={borrador}

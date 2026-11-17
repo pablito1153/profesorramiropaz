@@ -369,6 +369,7 @@ export function AlumnoDetalle({
       ) : modoEdicion ? (
         <ConstructorRutina
           key={diaSeleccionadoId}
+          adminId={adminId}
           alumnoId={id}
           diaId={diaSeleccionadoId}
           dia={diaActual}

@@ -68,6 +68,8 @@ export default async function EditorPlantillaPage({
   return (
     <main className="flex w-full flex-1 flex-col px-4 py-5 lg:px-6">
       <EditorPlantilla
+        adminId={admin.id}
+        origenId={desde && !id ? desde : null}
         tipo={tipo}
         plantillaId={id ?? null}
         nombreInicial={nombreInicial}

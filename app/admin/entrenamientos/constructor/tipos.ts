@@ -138,6 +138,19 @@ export function nuevaClave(prefijo: string): string {
   return `${prefijo}-local-${contadorClaves}`;
 }
 
+/**
+ * Un borrador recuperado del disco trae claves locales (`ej-local-3`) de una
+ * sesión anterior, y el contador arranca de cero al recargar: sin esto, la
+ * próxima tarjeta nueva podría repetir una clave y React mezclaría las dos.
+ */
+export function reservarClaves(bloques: BloqueBorrador[]): void {
+  const usadas = [bloques.map((b) => b.clave), ...bloques.map((b) => b.ejercicios.map((e) => e.clave))].flat();
+  for (const clave of usadas) {
+    const n = Number(/-local-(\d+)$/.exec(clave)?.[1]);
+    if (Number.isFinite(n) && n > contadorClaves) contadorClaves = n;
+  }
+}
+
 export function bloquesDesdePlan(bloques: BloquePlanificado[]): BloqueBorrador[] {
   return bloques
     .slice()
