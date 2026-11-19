@@ -73,15 +73,24 @@ export function mapearFilaEjercicio(fila: FilaEjercicio): EjercicioConMedia {
 export async function listarEjerciciosConMedia(): Promise<EjercicioConMedia[]> {
   if (!supabaseAdmin) return [];
 
-  const { data } = await supabaseAdmin
-    .from("ejercicios")
-    .select(
-      "id, nombre, favorito, created_at, comentario_default, categorias(id, nombre), ejercicio_media(id, tipo, valor, orden)",
-    )
-    // Más nuevos primero, que es el orden con el que abre la planilla.
-    .order("created_at", { ascending: false });
+  // PostgREST corta en 1000 filas por pedido: se pide por páginas.
+  const PAGINA = 1000;
+  const filas: unknown[] = [];
+  for (let desde = 0; ; desde += PAGINA) {
+    const { data } = await supabaseAdmin
+      .from("ejercicios")
+      .select(
+        "id, nombre, favorito, created_at, comentario_default, categorias(id, nombre), ejercicio_media(id, tipo, valor, orden)",
+      )
+      // Más nuevos primero, que es el orden con el que abre la planilla.
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(desde, desde + PAGINA - 1);
+    filas.push(...(data ?? []));
+    if (!data || data.length < PAGINA) break;
+  }
 
-  return (data ?? []).map((row) => mapearFilaEjercicio(row as never));
+  return filas.map((row) => mapearFilaEjercicio(row as never));
 }
 
 export async function crearEjercicio(

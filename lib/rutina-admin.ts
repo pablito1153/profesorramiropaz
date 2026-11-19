@@ -667,12 +667,22 @@ type EjercicioRowConMedia = {
 
 export async function listarEjercicios(): Promise<EjercicioCatalogo[]> {
   if (!supabaseAdmin) return [];
-  const data = avisar("listarEjercicios", await supabaseAdmin
-    .from("ejercicios")
-    .select("id, nombre, categoria, favorito, created_at, comentario_default, ejercicio_media(id, tipo, valor, orden)")
-    .order("categoria", { nullsFirst: false })
-    .order("nombre"));
-  return ((data ?? []) as EjercicioRowConMedia[]).map((r) => ({
+  // PostgREST corta en 1000 filas por pedido: hay que ir pidiendo por páginas
+  // o los ejercicios del final del orden desaparecen del buscador.
+  const PAGINA = 1000;
+  const data: EjercicioRowConMedia[] = [];
+  for (let desde = 0; ; desde += PAGINA) {
+    const pagina = avisar("listarEjercicios", await supabaseAdmin
+      .from("ejercicios")
+      .select("id, nombre, categoria, favorito, created_at, comentario_default, ejercicio_media(id, tipo, valor, orden)")
+      .order("categoria", { nullsFirst: false })
+      .order("nombre")
+      .order("id")
+      .range(desde, desde + PAGINA - 1)) as EjercicioRowConMedia[] | null;
+    data.push(...(pagina ?? []));
+    if (!pagina || pagina.length < PAGINA) break;
+  }
+  return data.map((r) => ({
     id: r.id,
     nombre: r.nombre,
     categoria: r.categoria,
