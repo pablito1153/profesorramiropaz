@@ -20,3 +20,7 @@ body{font-family:Inter,system-ui,sans-serif;color:var(--body);-webkit-font-smoot
 .tick{position:absolute;height:3px;background:var(--coral);opacity:.85}
 .tag{position:absolute;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--coral);font-size:22px;white-space:nowrap}
 .dot{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 6px rgba(237,100,110,.25)}
+.con{position:absolute;display:flex;align-items:center;gap:22px}
+.con img{display:block}
+.con .t{font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.25;color:var(--body)}
+.con .t b{display:block;color:var(--ink)}
