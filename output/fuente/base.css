@@ -1,0 +1,22 @@
+/* Identidad tomada de DESIGN.md / app/globals.css de la app */
+@font-face{font-family:"Bebas Neue";src:url(assets/BebasNeue-Regular.ttf)}
+@font-face{font-family:"Inter";font-weight:400;src:url(assets/Inter-Regular.ttf)}
+@font-face{font-family:"Inter";font-weight:500;src:url(assets/Inter-Medium.ttf)}
+@font-face{font-family:"Inter";font-weight:700;src:url(assets/Inter-Bold.ttf)}
+:root{--night:#060d19;--surface:#0f1927;--surface-high:#1a2434;--ink:#f2f5fb;--body:#cbd1da;--muted:#8e96a2;--crimson:#c91725;--coral:#ed646e}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:var(--night)}
+body{font-family:Inter,system-ui,sans-serif;color:var(--body);-webkit-font-smoothing:antialiased}
+.canvas{position:relative;width:1080px;overflow:hidden;background:var(--night)}
+.glow{position:absolute;border-radius:50%;background:radial-gradient(closest-side,rgba(201,23,37,.55),rgba(201,23,37,0));pointer-events:none}
+.sil{position:absolute;object-fit:contain}
+.eyebrow{font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--coral)}
+.display{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;text-transform:uppercase;line-height:.92;letter-spacing:-.01em;color:var(--ink)}
+.red{color:var(--crimson)}
+.logo{display:block}
+.card{background:var(--surface);border-radius:24px}
+.price-old{font-family:"Bebas Neue";color:var(--muted);text-decoration:line-through;text-decoration-color:var(--coral);text-decoration-thickness:6px}
+.pill{display:inline-flex;align-items:center;background:var(--crimson);color:var(--ink);border-radius:999px;font-weight:700;box-shadow:0 8px 24px -8px rgba(201,23,37,.45),0 0 60px -10px rgba(201,23,37,.6);text-transform:uppercase;letter-spacing:.04em}
+.tick{position:absolute;height:3px;background:var(--coral);opacity:.85}
+.tag{position:absolute;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--coral);font-size:22px;white-space:nowrap}
+.dot{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 6px rgba(237,100,110,.25)}

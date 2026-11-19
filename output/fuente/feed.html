@@ -1,0 +1,45 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+.canvas{height:1350px}
+.sil{left:640px;top:150px;width:360px;height:650px}
+.top{position:absolute;left:70px;top:60px;right:70px;display:flex;justify-content:space-between;align-items:center}
+.top img{width:190px}
+.badge{font-size:22px;padding:12px 22px;border-radius:999px;background:var(--surface);border:1.5px solid var(--surface-high)}
+h1{position:absolute;left:70px;top:200px;font-size:178px;line-height:.9}
+.servicio{position:absolute;left:70px;top:590px;font-size:28px}
+.sub{position:absolute;left:70px;top:640px;width:520px;font-size:32px;line-height:1.35}
+.sub b{color:var(--ink)}
+.panel{position:absolute;left:50px;right:50px;top:850px;height:420px;background:var(--surface);border-radius:24px;padding:38px 50px}
+.excl{font-size:24px}
+.cols{display:flex;align-items:flex-end;gap:44px;margin-top:22px}
+.lbl{font-size:26px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--coral);margin-bottom:4px}
+.price-old{font-size:100px;line-height:.9}
+.price-new{font-size:200px;line-height:.82;color:var(--ink);font-family:"Bebas Neue"}
+.price-new small{font-size:100px;color:var(--coral);display:inline-block;vertical-align:top;line-height:1.1;margin-right:4px}
+.div{width:2px;align-self:stretch;background:var(--surface-high)}
+.save{position:absolute;right:50px;bottom:38px;font-size:34px;padding:20px 40px}
+.foot{position:absolute;left:0;right:0;bottom:0;height:80px;display:flex;align-items:center;justify-content:center}
+.foot p{font-size:26px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.foot span{color:var(--coral)}
+</style></head><body>
+<div class="canvas">
+ <div class="glow" style="left:430px;top:30px;width:900px;height:900px"></div>
+ <img class="sil" src="assets/silueta.svg" alt="">
+<div class="tick" style="left:770px;top:275px;width:260px"></div><div class="dot" style="left:763px;top:269px"></div><div class="tag" style="right:50px;top:241px;font-size:20px">Perímetros</div>
+<div class="tick" style="left:790px;top:410px;width:240px"></div><div class="dot" style="left:783px;top:404px"></div><div class="tag" style="right:50px;top:376px;font-size:20px">% grasa</div>
+<div class="tick" style="left:770px;top:500px;width:260px"></div><div class="dot" style="left:763px;top:494px"></div><div class="tag" style="right:50px;top:466px;font-size:20px">Masa muscular</div>
+ <div class="top"><img src="assets/logo-chino-workout.png" alt="Chino Workout"><div class="badge eyebrow">Beneficio alumnos</div></div>
+ <h1 class="display">Conocé<br>tu <span class="red">cuerpo.</span></h1>
+ <div class="eyebrow servicio">Evaluación antropométrica</div>
+ <p class="sub"><b>Potenciá tus resultados</b> con datos reales de tu composición corporal.</p>
+ <div class="panel">
+  <div class="eyebrow excl">Exclusivo para alumnos de Chino Workout</div>
+  <div class="cols">
+   <div><div class="lbl">Antes</div><div class="price-old">$70.000</div></div>
+   <div class="div"></div>
+   <div><div class="lbl">Ahora</div><div class="price-new"><small>$</small>50.000</div></div>
+  </div>
+  <div class="pill save">Ahorrás $20.000</div>
+ </div>
+ <div class="foot"><p>Medí tu progreso. <span>Entrená con información.</span></p></div>
+</div></body></html>
