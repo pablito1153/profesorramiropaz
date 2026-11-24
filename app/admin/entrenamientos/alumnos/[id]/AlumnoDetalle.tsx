@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ClipboardList,
   Eye,
+  HeartPulse,
   FileText,
   Loader2,
   Pencil,
@@ -39,7 +40,7 @@ import type {
   PerfilAlumno as PerfilAlumnoData,
 } from "@/lib/perfil-alumno";
 import type { ResultadoAntropometria } from "@/lib/antropometria";
-import { fechaCorta, fechaFinDesdeSemanas } from "@/lib/fecha";
+import { fechaCorta, fechaCortaConAnio, fechaFinDesdeSemanas, fechaISODesdeTimestamp } from "@/lib/fecha";
 import type { PeriodoArchivado } from "@/lib/periodos";
 import type { Admin } from "@/lib/admin-auth";
 import { esMontoAtipico } from "@/lib/finanzas-montos";
@@ -1063,13 +1064,45 @@ function Dato({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
+/**
+ * Condición médica y lesiones: si la respuesta es Sí, van en un recuadro
+ * que se ve primero, para que el profe no las pase por alto al armar el plan.
+ */
+function DatoSalud({
+  label,
+  destacado,
+  children,
+}: {
+  label: string;
+  destacado: boolean;
+  children: React.ReactNode;
+}) {
+  if (!destacado) return <Dato label={label}>{children}</Dato>;
+  return (
+    <div className="flex gap-3 rounded-md border border-danger/30 bg-danger/10 p-3">
+      <HeartPulse className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-bold uppercase tracking-wide text-danger">{label}</span>
+        <div className="text-sm text-ink">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 function PerfilAlumnoCard({ perfil }: { perfil: PerfilAlumnoData | null }) {
   return (
     <section className="flex flex-col gap-4 rounded-lg bg-surface p-5 lg:col-span-2">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-        <ClipboardList className="h-5 w-5 text-blue-light" />
-        Cuestionario inicial
-      </h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+          <ClipboardList className="h-5 w-5 text-blue-light" />
+          Cuestionario inicial
+        </h2>
+        {perfil && (
+          <span className="text-xs text-muted">
+            Actualizado el {fechaCortaConAnio(fechaISODesdeTimestamp(perfil.actualizadoEn))}
+          </span>
+        )}
+      </div>
 
       {!perfil ? (
         <p className="text-sm text-muted">Todavía no completó el cuestionario.</p>
@@ -1082,13 +1115,19 @@ function PerfilAlumnoCard({ perfil }: { perfil: PerfilAlumnoData | null }) {
             {perfil.peso} kg — {perfil.altura} cm
           </Dato>
 
-          <Dato label="Enfermedad o condición médica">
+          <DatoSalud label="Enfermedad o condición médica" destacado={perfil.condicionMedica}>
             {perfil.condicionMedica ? perfil.condicionMedicaDetalle || "Sí (sin detalle)" : "No"}
-          </Dato>
-          <Dato label="Lesiones">{perfil.lesion ? perfil.lesionDetalle || "Sí (sin detalle)" : "No"}</Dato>
+          </DatoSalud>
+          <DatoSalud label="Lesiones" destacado={perfil.lesion}>
+            {perfil.lesion ? perfil.lesionDetalle || "Sí (sin detalle)" : "No"}
+          </DatoSalud>
 
-          <Dato label="Limitación física">
-            <Badge {...LIMITACION_INFO[perfil.limitacionFisica]} />
+          <Dato label={perfil.limitacionesFisicas.length > 1 ? "Limitaciones físicas" : "Limitación física"}>
+            <div className="flex flex-wrap gap-1.5">
+              {perfil.limitacionesFisicas.map((l) => (
+                <Badge key={l} {...LIMITACION_INFO[l]} />
+              ))}
+            </div>
             {perfil.limitacionFisicaOtro && <p className="mt-1.5">{perfil.limitacionFisicaOtro}</p>}
           </Dato>
           <Dato label="Nivel de entrenamiento">

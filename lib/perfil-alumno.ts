@@ -2,9 +2,9 @@ import "server-only";
 import { createClient } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
 
-export type LimitacionFisica = "ninguna" | "rigidez" | "articular" | "fatiga";
-export type NivelEntrenamiento = "principiante" | "intermedio" | "avanzado" | "retomando";
-export type DiasEntrenamientoActual = "uno_dos" | "tres_cuatro" | "cinco_mas" | "no_entrena";
+import type { DiasEntrenamientoActual, LimitacionFisica, NivelEntrenamiento } from "./cuestionario";
+
+export type { DiasEntrenamientoActual, LimitacionFisica, NivelEntrenamiento };
 
 export type PerfilAlumno = {
   fechaNacimiento: string;
@@ -14,7 +14,8 @@ export type PerfilAlumno = {
   condicionMedicaDetalle: string | null;
   lesion: boolean;
   lesionDetalle: string | null;
-  limitacionFisica: LimitacionFisica;
+  /** Una o varias; "ninguna" siempre va sola. */
+  limitacionesFisicas: LimitacionFisica[];
   limitacionFisicaOtro: string | null;
   nivelEntrenamiento: NivelEntrenamiento;
   diasEntrenamientoActual: DiasEntrenamientoActual;
@@ -26,6 +27,7 @@ export type PerfilAlumno = {
   horasDeseadas: number;
   comentariosAdicionales: string | null;
   completadoEn: string;
+  actualizadoEn: string;
 };
 
 type FilaPerfil = {
@@ -36,7 +38,7 @@ type FilaPerfil = {
   condicion_medica_detalle: string | null;
   lesion: boolean;
   lesion_detalle: string | null;
-  limitacion_fisica: LimitacionFisica;
+  limitaciones_fisicas: LimitacionFisica[];
   limitacion_fisica_otro: string | null;
   nivel_entrenamiento: NivelEntrenamiento;
   dias_entrenamiento_actual: DiasEntrenamientoActual;
@@ -48,12 +50,13 @@ type FilaPerfil = {
   horas_deseadas: number;
   comentarios_adicionales: string | null;
   completado_at: string;
+  updated_at: string;
 };
 
 const COLUMNAS =
   "fecha_nacimiento, peso, altura, condicion_medica, condicion_medica_detalle, lesion, lesion_detalle, " +
-  "limitacion_fisica, limitacion_fisica_otro, nivel_entrenamiento, dias_entrenamiento_actual, estado_fisico, " +
-  "calidad_sueno, nivel_energia, objetivos, dias_deseados, horas_deseadas, comentarios_adicionales, completado_at";
+  "limitaciones_fisicas, limitacion_fisica_otro, nivel_entrenamiento, dias_entrenamiento_actual, estado_fisico, " +
+  "calidad_sueno, nivel_energia, objetivos, dias_deseados, horas_deseadas, comentarios_adicionales, completado_at, updated_at";
 
 function mapear(fila: FilaPerfil): PerfilAlumno {
   return {
@@ -64,7 +67,7 @@ function mapear(fila: FilaPerfil): PerfilAlumno {
     condicionMedicaDetalle: fila.condicion_medica_detalle,
     lesion: fila.lesion,
     lesionDetalle: fila.lesion_detalle,
-    limitacionFisica: fila.limitacion_fisica,
+    limitacionesFisicas: fila.limitaciones_fisicas,
     limitacionFisicaOtro: fila.limitacion_fisica_otro,
     nivelEntrenamiento: fila.nivel_entrenamiento,
     diasEntrenamientoActual: fila.dias_entrenamiento_actual,
@@ -76,6 +79,7 @@ function mapear(fila: FilaPerfil): PerfilAlumno {
     horasDeseadas: Number(fila.horas_deseadas),
     comentariosAdicionales: fila.comentarios_adicionales,
     completadoEn: fila.completado_at,
+    actualizadoEn: fila.updated_at,
   };
 }
 

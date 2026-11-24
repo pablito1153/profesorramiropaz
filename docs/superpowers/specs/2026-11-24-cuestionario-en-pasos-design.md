@@ -68,8 +68,8 @@ Se mostraron tres bocetos en el navegador:
 
 ### Reglas de validación (cliente y servidor iguales, en un helper compartido)
 
-- Peso: 25–300 kg.
-- Altura: si el valor es < 3 se toma como metros y se multiplica por 100 (en el cliente al salir del campo, con un aviso "Lo pasamos a cm"; el servidor hace lo mismo por las dudas). Después: 100–230 cm.
+- Peso: 20–400 kg y altura 90–250 cm — **cambio en la implementación:** se reusan los rangos de `lib/imc.ts` (los de una medición de IMC) en vez de los 25–300 / 100–230 de este borrador, así todo cuestionario válido genera el IMC inicial.
+- Altura: si el valor es < 3 se toma como metros y se multiplica por 100 (en el cliente al salir del campo, con un aviso; el servidor hace lo mismo por las dudas).
 - Horas por semana deseadas: > 0 y ≤ 20.
 - Escalas: 1–10 obligatorias.
 - Limitaciones: al menos una; valores válidos; "ninguna" sólo sola.
@@ -85,12 +85,17 @@ Se mostraron tres bocetos en el navegador:
 ### Admin
 
 - "Enfermedad o condición médica" y "Lesiones": si es Sí, el dato va en un recuadro destacado (fondo de alerta suave + ícono), para que se vea primero.
-- "Limitación física": un badge por cada limitación (neutros, sin el semáforo actual).
+- "Limitación física": un badge por cada limitación, con los mismos colores de siempre (el usuario pidió no tocar nada fuera del cuestionario).
 - En el encabezado de la tarjeta: "Actualizado el {fecha}" a partir de `updated_at`.
 
 ### Versión
 
 Sumar la versión siguiente en `lib/version.ts` (2.50) al subirlo.
+
+## Notas de la implementación
+
+- El envío es manual (`onSubmit` + `startTransition(() => action(datos))`), sin `<form action>`: con `action`, React reinicia el form después de cada respuesta y el `<select>` del mes (controlado) quedaba vacío en el DOM. Ese problema ya existía en el formulario viejo.
+- Migración `20261124120000_limitaciones_fisicas_multiples.sql` aplicada a producción el 2026-11-24, antes del push.
 
 ## Lo que queda al criterio de quien lo construye
 
