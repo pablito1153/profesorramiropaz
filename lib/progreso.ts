@@ -13,7 +13,30 @@
 import { leerDecimal } from "./numero";
 import { normalizarTexto } from "./texto";
 
-export type SerieConPeso = { numeroSerie: number; peso: number | null; repeticiones: number };
+/** `bajada`: en un drop set, a qué bajada de la serie corresponde (1, 2…); null o ausente en una serie normal. */
+export type SerieConPeso = { numeroSerie: number; bajada?: number | null; peso: number | null; repeticiones: number };
+
+/** Las columnas de `sesion_series` que leen todas las consultas de lo registrado. */
+export const COLUMNAS_SESION_SERIES = "numero_serie, bajada, peso, repeticiones";
+
+export type FilaSesionSerie = {
+  numero_serie: number;
+  bajada?: number | null;
+  peso: number | string | null;
+  repeticiones: number;
+};
+
+/** Una fila de `sesion_series` como serie registrada. */
+export function serieDeFila(fila: FilaSesionSerie): { numeroSerie: number; bajada: number | null; peso: number | null; repeticiones: number } {
+  return { numeroSerie: fila.numero_serie, bajada: fila.bajada ?? null, peso: pesoDeFila(fila.peso), repeticiones: fila.repeticiones };
+}
+
+/** Las filas de un ejercicio, en orden de lectura (serie y, adentro, bajada). */
+export function seriesDeFilas(filas: FilaSesionSerie[] | null | undefined) {
+  return (filas ?? [])
+    .map(serieDeFila)
+    .sort((a, b) => a.numeroSerie - b.numeroSerie || (a.bajada ?? 0) - (b.bajada ?? 0));
+}
 
 /**
  * El peso que viene de la base (numeric → string en PostgREST) o de un input,
@@ -111,13 +134,19 @@ export function resumenSesion(ejercicios: EjercicioParaResumen[], records: Set<s
   let seriesConPeso = 0;
   let volumenKg = 0;
   for (const ejercicio of ejercicios) {
+    // Las bajadas de un drop set son UNA serie (mismo numeroSerie), pero cada
+    // una suma su volumen.
+    const todas = new Set<number>();
+    const conPeso = new Set<number>();
     for (const serie of ejercicio.series) {
-      series += 1;
+      todas.add(serie.numeroSerie);
       if (serie.peso !== null && serie.peso > 0) {
-        seriesConPeso += 1;
+        conPeso.add(serie.numeroSerie);
         if (ejercicio.tipoMedida === "repeticiones") volumenKg += serie.peso * serie.repeticiones;
       }
     }
+    series += todas.size;
+    seriesConPeso += conPeso.size;
   }
 
   const rpes = ejercicios.map((e) => e.rpe).filter((r): r is number => r !== null);

@@ -57,7 +57,7 @@ export function GestionPlantillasDia({
                     <li key={ej.id}>
                       {ej.nombre}{" "}
                       <span className="text-muted">
-                        ({formatearRepeticiones(ej.series, ej.repeticiones, { porLado: ej.porLado, tipoMedida: ej.tipoMedida })}
+                        ({formatearRepeticiones(ej.series, ej.repeticiones, { porLado: ej.porLado, tipoMedida: ej.tipoMedida, alFallo: ej.alFallo, bajadas: ej.bajadas })}
                         {ej.sinPeso ? ", sin peso" : ""})
                       </span>
                     </li>

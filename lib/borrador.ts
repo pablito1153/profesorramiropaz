@@ -1,6 +1,7 @@
 import type { BloqueBorradorPayload } from "./rutina-admin";
 import { esModalidad, normalizarConfig, type ConfigModalidad } from "./bloques-cronometrados";
 import { parsearDescanso } from "./descanso";
+import { parsearBajadasPayload } from "./drop-set";
 import {
   parsearProgresionSemanal,
   parsearTipoMedida,
@@ -100,6 +101,8 @@ export function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
       if (descansoSegundos === "invalido") return null;
       const progresionSemanal = parsearProgresionSemanal(e.progresionSemanal);
       if (progresionSemanal === "invalido") return null;
+      const bajadas = parsearBajadasPayload(e.bajadas);
+      if (bajadas === "invalido") return null;
 
       ejercicios.push({
         id: (e.id as string | null) ?? null,
@@ -116,6 +119,7 @@ export function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
         // undefined (no vino) viaja como clave ausente y el RPC conserva lo guardado.
         descansoSegundos,
         progresionSemanal,
+        bajadas,
       });
     }
 
@@ -136,6 +140,7 @@ export type EjercicioPlantillaParseado = {
   alFallo: boolean;
   agrupadoConAnterior: boolean;
   descansoSegundos: number | null;
+  bajadas: string | null;
 };
 
 /** Valida la lista de ejercicios de un bloque que se quiere guardar como plantilla. */
@@ -169,6 +174,8 @@ export function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaPar
     if (typeof e.agrupadoConAnterior !== "boolean") return null;
     const descansoSegundos = parsearDescanso(e.descansoSegundos);
     if (descansoSegundos === "invalido") return null;
+    const bajadas = parsearBajadasPayload(e.bajadas);
+    if (bajadas === "invalido") return null;
     ejercicios.push({
       ejercicioId: e.ejercicioId,
       series,
@@ -182,6 +189,7 @@ export function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaPar
       agrupadoConAnterior: e.agrupadoConAnterior,
       // Una plantilla siempre crea filas nuevas: si no vino, es el de siempre.
       descansoSegundos: descansoSegundos ?? null,
+      bajadas: bajadas ?? null,
     });
   }
   return ejercicios;
@@ -206,6 +214,7 @@ export function bloquesParaPlantilla(bloques: BloqueBorradorPayload[]) {
       alFallo: e.alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
       descansoSegundos: e.descansoSegundos ?? null,
+      bajadas: e.bajadas ?? null,
     })),
   }));
 }

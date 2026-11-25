@@ -7,6 +7,8 @@
  * actions.
  */
 
+import { formatearBajadas, parsearBajadas } from "./drop-set";
+
 export type TipoMedida = "repeticiones" | "tiempo";
 
 /**
@@ -44,6 +46,8 @@ type OpcionesMedida = {
   unidadTiempo?: UnidadTiempo;
   /** El objetivo no es un número: el alumno hace las que le salgan. Ver `formatearRepeticiones`. */
   alFallo?: boolean;
+  /** Drop set: repeticiones de cada bajada ("8-6-10"), o null si no es. Ver lib/drop-set.ts. */
+  bajadas?: string | null;
 };
 
 const SEGUNDOS_POR_MINUTO = 60;
@@ -136,8 +140,15 @@ export function seriesCoincideConRepeticiones(series: number, repeticiones: stri
  * el objetivo justamente no es un número.
  */
 export function formatearRepeticiones(series: number, repeticiones: string, opciones?: OpcionesMedida): string {
-  if (opciones?.alFallo) return `${series}x fallo`;
   const lado = sufijoMedida(opciones);
+  // Drop set: las bajadas reemplazan a las repeticiones por serie, que quedan
+  // guardadas pero no aplican (mismo criterio que al fallo).
+  const bajadas = parsearBajadas(opciones?.bajadas);
+  if (bajadas) {
+    const detalle = opciones?.alFallo ? `${bajadas.length} bajadas al fallo` : formatearBajadas(bajadas);
+    return `${series}x drop set (${detalle})${lado}`;
+  }
+  if (opciones?.alFallo) return `${series}x fallo`;
 
   if (opciones?.tipoMedida === "tiempo") {
     const duraciones = parsearRepeticiones(repeticiones).map((v) =>
@@ -155,6 +166,14 @@ export function formatearRepeticiones(series: number, repeticiones: string, opci
 
 /** Igual pero en palabras, para el "Objetivo:" que lee el alumno. */
 export function formatearObjetivo(series: number, repeticiones: string, opciones?: OpcionesMedida): string {
+  const bajadas = parsearBajadas(opciones?.bajadas);
+  if (bajadas) {
+    const cuantas = `${series} serie${series === 1 ? "" : "s"} en drop set`;
+    const lado = opciones?.porLado ? " por lado" : "";
+    return opciones?.alFallo
+      ? `${cuantas}${lado}: ${bajadas.length} bajadas, cada una al fallo`
+      : `${cuantas}${lado}: ${formatearBajadas(bajadas)}`;
+  }
   if (opciones?.alFallo) return `${series} serie${series === 1 ? "" : "s"} al fallo`;
   return formatearRepeticiones(series, repeticiones, opciones);
 }
@@ -259,8 +278,10 @@ export function aplicaProgresionSemanal(opciones: {
   tipoMedida: TipoMedida;
   alFallo: boolean;
   cronometrado: boolean;
+  /** Un drop set tampoco: sus repeticiones son las de las bajadas. */
+  bajadas?: string | null;
 }): boolean {
-  return opciones.tipoMedida === "repeticiones" && !opciones.alFallo && !opciones.cronometrado;
+  return opciones.tipoMedida === "repeticiones" && !opciones.alFallo && !opciones.cronometrado && !opciones.bajadas;
 }
 
 /** "+1/sem", "−2/sem"; "" si no progresa. */

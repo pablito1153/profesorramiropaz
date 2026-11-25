@@ -53,7 +53,7 @@ export function GestionPlantillas({
                 <li key={ej.id} className="rounded-md bg-surface-high px-3 py-2 text-ink">
                   {ej.nombre}{" "}
                   <span className="text-muted">
-                    ({formatearRepeticiones(ej.series, ej.repeticiones, { porLado: ej.porLado, tipoMedida: ej.tipoMedida })}
+                    ({formatearRepeticiones(ej.series, ej.repeticiones, { porLado: ej.porLado, tipoMedida: ej.tipoMedida, alFallo: ej.alFallo, bajadas: ej.bajadas })}
                     {ej.sinPeso ? ", sin peso" : ""})
                   </span>
                 </li>

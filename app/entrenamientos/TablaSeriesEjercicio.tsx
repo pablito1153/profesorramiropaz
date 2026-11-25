@@ -6,6 +6,7 @@ import { etiquetaColumnaCarga } from "@/lib/repeticiones";
 import { normalizarDecimal } from "@/lib/numero";
 import { pesoDeFila, serieRecordDeHoy } from "@/lib/progreso";
 import { CampoCargaSerie, SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
+import { TablaDropSet } from "./TablaDropSet";
 
 /**
  * La grilla donde el alumno carga UN ejercicio: una fila por serie, con lo que
@@ -40,6 +41,12 @@ export function TablaSeriesEjercicio({
   ultimoRegistro: UltimoRegistroEjercicio | undefined;
   onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
 }) {
+  if (ejercicio.bajadas) {
+    return (
+      <TablaDropSet ejercicio={ejercicio} valores={valores} ultimoRegistro={ultimoRegistro} onCambiarValor={onCambiarValor} />
+    );
+  }
+
   // Por tiempo la columna de carga lleva dos casilleros y el botón del
   // cronómetro, así que se le da bastante más lugar que a un campo de
   // repeticiones.

@@ -26,6 +26,7 @@ export function EncabezadoEjercicio({
     tipoMedida: ejercicio.tipoMedida,
     unidadTiempo: ejercicio.unidadTiempo,
     alFallo: ejercicio.alFallo,
+    bajadas: ejercicio.bajadas,
   });
 
   // El kilo más alto de la última vez, para compararlo con lo que sugiere el profe.

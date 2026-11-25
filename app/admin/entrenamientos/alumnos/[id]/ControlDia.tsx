@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown, CircleHelp, MessageCircleHeart, Moon, Repeat, Smartphone, Trophy } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { DESCRIPCION_RPE, colorTinteRpe } from "@/lib/rpe";
+import { agruparPorSerie } from "@/lib/drop-set";
 import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
 import { CaraRpe } from "@/components/CaraRpe";
 import { IconoBloque } from "@/components/IconoBloque";
@@ -223,6 +224,7 @@ export function ControlDia({
                               tipoMedida: ej.tipoMedida,
                               unidadTiempo: ej.unidadTiempo,
                               alFallo: ej.alFallo,
+                              bajadas: ej.bajadas,
                             })}{" "}
                             objetivo
                           </span>
@@ -235,13 +237,19 @@ export function ControlDia({
                                 mínimo fijo es lo que las alinea en columna entre
                                 filas, que es de dónde sale la lectura rápida. */}
                             <div className="col-span-2 col-start-1 row-start-2 flex flex-wrap gap-2 md:col-span-1 md:col-start-2 md:row-start-1">
-                              {registrado.series.map((s) => (
+                              {/* Un drop set es UNA caja por serie con sus bajadas en fila. */}
+                              {agruparPorSerie(registrado.series).map(({ numeroSerie, tramos }) => (
                                 <span
-                                  key={s.numeroSerie}
+                                  key={numeroSerie}
                                   className="min-w-[5.5rem] rounded-md bg-surface px-2.5 py-1.5 text-center text-sm text-body"
                                 >
-                                  {registrado.sinPeso ? "" : s.peso === null ? "— kg × " : `${s.peso}kg × `}
-                                  {formatearValorRegistrado(s.repeticiones, registrado)}
+                                  {tramos.map((s, i) => (
+                                    <span key={s.bajada ?? 0}>
+                                      {i > 0 && <span className="px-1 text-blue-light">→</span>}
+                                      {registrado.sinPeso ? "" : s.peso === null ? "— kg × " : `${s.peso}kg × `}
+                                      {formatearValorRegistrado(s.repeticiones, registrado)}
+                                    </span>
+                                  ))}
                                 </span>
                               ))}
                             </div>

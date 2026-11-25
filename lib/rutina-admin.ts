@@ -13,7 +13,7 @@ import type {
 } from "./rutinas";
 import { aplicaProgresionSemanal, conProgresionSemanal, type TipoMedida, type UnidadTiempo } from "./repeticiones";
 import { esCronometrada } from "./bloques-cronometrados";
-import { mejorPeso, pesoDeFila, recordsPorSesion } from "./progreso";
+import { COLUMNAS_SESION_SERIES, mejorPeso, recordsPorSesion, seriesDeFilas, type FilaSesionSerie } from "./progreso";
 import {
   COLUMNAS_SESION_BLOQUES,
   mapearSesionBloque,
@@ -826,7 +826,7 @@ async function leerRutinaAlumno(alumnoId: string): Promise<Record<string, Bloque
   const respuesta = await supabaseAdmin
     .from("rutina_bloques")
     .select(
-      "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, progresion_semanal, ejercicio_id, ejercicios(nombre))",
+      "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, progresion_semanal, bajadas, ejercicio_id, ejercicios(nombre))",
     )
     .eq("alumno_id", alumnoId)
     .order("orden", { ascending: true })
@@ -851,6 +851,7 @@ async function leerRutinaAlumno(alumnoId: string): Promise<Record<string, Bloque
     agrupado_con_anterior: boolean;
     descanso_segundos: number | null;
     progresion_semanal: number | null;
+    bajadas: string | null;
     ejercicio_id: string;
     ejercicios: { nombre: string } | { nombre: string }[] | null;
   };
@@ -887,6 +888,7 @@ async function leerRutinaAlumno(alumnoId: string): Promise<Record<string, Bloque
           agrupadoConAnterior: re.agrupado_con_anterior,
           descansoSegundos: re.descanso_segundos ?? null,
           progresionSemanal: re.progresion_semanal ?? 0,
+          bajadas: re.bajadas ?? null,
           media: [], // el calendario de admin no necesita mostrar fotos/videos acá
         };
       })
@@ -919,7 +921,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
   const data = avisar("obtenerSesionesAlumno", await supabaseAdmin
     .from("sesiones")
     .select(
-      `dia_id, comentario, duracion_segundos, created_at, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones)), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`,
+      `dia_id, comentario, duracion_segundos, created_at, sesion_ejercicios(ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(${COLUMNAS_SESION_SERIES})), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`,
     )
     .eq("alumno_id", alumnoId)
     // De la más vieja a la más nueva: el orden que necesitan los récords.
@@ -941,7 +943,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
       sin_peso: boolean;
       al_fallo: boolean;
       ejercicios: { nombre: string } | { nombre: string }[] | null;
-      sesion_series: { numero_serie: number; peso: number | string | null; repeticiones: number }[] | null;
+      sesion_series: FilaSesionSerie[] | null;
     }[];
     sesion_bloques: FilaSesionBloque[] | null;
   };
@@ -965,13 +967,7 @@ export async function obtenerSesionesAlumno(alumnoId: string): Promise<Record<st
           unidadTiempo: se.unidad_tiempo,
           sinPeso: se.sin_peso,
           alFallo: se.al_fallo,
-          series: (se.sesion_series ?? [])
-            .map((ss) => ({
-              numeroSerie: ss.numero_serie,
-              peso: pesoDeFila(ss.peso),
-              repeticiones: ss.repeticiones,
-            }))
-            .sort((a, b) => a.numeroSerie - b.numeroSerie),
+          series: seriesDeFilas(se.sesion_series),
         };
       }),
       bloques: (row.sesion_bloques ?? []).map(mapearSesionBloque).sort((a, b) => a.orden - b.orden),
@@ -1008,6 +1004,8 @@ export type EjercicioBorradorPayload = {
   descansoSegundos?: number | null;
   /** Repeticiones que suma por semana al copiarse hacia adelante. Ausente = el RPC conserva lo guardado. */
   progresionSemanal?: number;
+  /** Drop set: reps por bajada ("8-6-10"), null = no es. Ausente = el RPC conserva lo guardado. */
+  bajadas?: string | null;
 };
 
 export type BloqueBorradorPayload = {
@@ -1077,6 +1075,7 @@ export async function guardarRutinaDia(
       agrupadoConAnterior: boolean;
       descansoSegundos: number | null;
       progresionSemanal?: number | null;
+      bajadas?: string | null;
     }[];
   };
 
@@ -1103,6 +1102,7 @@ export async function guardarRutinaDia(
       agrupadoConAnterior: e.agrupadoConAnterior,
       descansoSegundos: e.descansoSegundos,
       progresionSemanal: e.progresionSemanal ?? 0,
+      bajadas: e.bajadas ?? null,
       media: [],
     })),
   }));
@@ -1134,6 +1134,7 @@ export function bloquesAPayload(bloques: BloquePlanificado[], semanasAdelante = 
         tipoMedida: e.tipoMedida,
         alFallo: e.alFallo,
         cronometrado: esCronometrada(b.modalidad),
+        bajadas: e.bajadas,
       })
         ? conProgresionSemanal(e.repeticiones, e.progresionSemanal ?? 0, semanasAdelante)
         : e.repeticiones,
@@ -1146,6 +1147,7 @@ export function bloquesAPayload(bloques: BloquePlanificado[], semanasAdelante = 
       agrupadoConAnterior: e.agrupadoConAnterior,
       descansoSegundos: e.descansoSegundos,
       progresionSemanal: e.progresionSemanal ?? 0,
+      bajadas: e.bajadas,
     })),
   }));
 }
@@ -1316,7 +1318,7 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
   const data = avisar("obtenerHistorialEjerciciosAlumno", await supabaseAdmin
     .from("sesiones")
     .select(
-      "created_at, sesion_ejercicios(ejercicio_id, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+      `created_at, sesion_ejercicios(ejercicio_id, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(${COLUMNAS_SESION_SERIES}))`,
     )
     .eq("alumno_id", alumnoId)
     .order("created_at", { ascending: false }));
@@ -1331,7 +1333,7 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
       sin_peso: boolean;
       al_fallo: boolean;
       ejercicios: { nombre: string } | { nombre: string }[] | null;
-      sesion_series: { numero_serie: number; peso: number | string | null; repeticiones: number }[] | null;
+      sesion_series: FilaSesionSerie[] | null;
     }[];
   };
 
@@ -1340,9 +1342,7 @@ export async function obtenerHistorialEjerciciosAlumno(alumnoId: string): Promis
   for (const row of (data ?? []) as Row[]) {
     const fecha = fechaISODesdeTimestamp(row.created_at);
     for (const se of row.sesion_ejercicios ?? []) {
-      const series = (se.sesion_series ?? [])
-        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: pesoDeFila(ss.peso), repeticiones: ss.repeticiones }))
-        .sort((a, b) => a.numeroSerie - b.numeroSerie);
+      const series = seriesDeFilas(se.sesion_series);
       if (series.length === 0) continue;
 
       const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;

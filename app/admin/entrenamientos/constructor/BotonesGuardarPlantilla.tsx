@@ -25,6 +25,7 @@ function ejercicioParaPayload(e: EjercicioParaPlantilla) {
     alFallo: e.alFallo,
     agrupadoConAnterior: e.agrupadoConAnterior,
     descansoSegundos: e.descansoSegundos,
+    bajadas: e.bajadas,
   };
 }
 

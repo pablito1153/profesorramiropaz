@@ -3,7 +3,7 @@ import { createClient } from "./supabase/server";
 import type { Alumno } from "./alumnos";
 import { hoyArgentina, fechaISODesdeTimestamp, numeroSemanaActiva } from "./fecha";
 import type { TipoMedida, UnidadTiempo } from "./repeticiones";
-import { mejorPeso, pesoDeFila, recordsPorSesion } from "./progreso";
+import { COLUMNAS_SESION_SERIES, mejorPeso, recordsPorSesion, seriesDeFilas, type FilaSesionSerie } from "./progreso";
 import {
   COLUMNAS_SESION_BLOQUES,
   mapearSesionBloque,
@@ -44,6 +44,11 @@ export type EjercicioPlanificado = {
    * llega, ve directamente los números de su semana.
    */
   progresionSemanal?: number;
+  /**
+   * Drop set: repeticiones de cada bajada ("8-6-10"), iguales para todas las
+   * series; null si no es drop set. Ver lib/drop-set.ts.
+   */
+  bajadas: string | null;
 };
 
 export type BloquePlanificado = {
@@ -59,8 +64,12 @@ export type BloquePlanificado = {
   ejercicios: EjercicioPlanificado[];
 };
 
-/** `peso` null = no lo cargó (desde 2026-09-24; antes un vacío quedaba como 0). */
-export type SerieRegistrada = { numeroSerie: number; peso: number | null; repeticiones: number };
+/**
+ * `peso` null = no lo cargó (desde 2026-09-24; antes un vacío quedaba como 0).
+ * `bajada`: en un drop set, cuál bajada de la serie es (1, 2…); null en una
+ * serie normal. Las bajadas de una misma serie comparten `numeroSerie`.
+ */
+export type SerieRegistrada = { numeroSerie: number; bajada?: number | null; peso: number | null; repeticiones: number };
 
 export type EjercicioRegistrado = {
   rutinaEjercicioId: string | null;
@@ -130,9 +139,9 @@ function estadoDeSemana(numeroSemana: number, semanaActiva: number): EstadoSeman
 type ClienteSupabase = Awaited<ReturnType<typeof createClient>>;
 
 const SELECT_BLOQUES =
-  "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))";
+  "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, bajadas, ejercicio_id, ejercicios(nombre, ejercicio_media(id, tipo, valor)))";
 
-const SELECT_SESIONES = `dia_id, comentario, duracion_segundos, created_at,sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones)), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`;
+const SELECT_SESIONES = `dia_id, comentario, duracion_segundos, created_at,sesion_ejercicios(id, ejercicio_id, rutina_ejercicio_id, rpe, comentario, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(${COLUMNAS_SESION_SERIES})), sesion_bloques(${COLUMNAS_SESION_BLOQUES})`;
 
 type EjercicioRow = {
   id: string;
@@ -147,6 +156,7 @@ type EjercicioRow = {
   al_fallo: boolean;
   agrupado_con_anterior: boolean;
   descanso_segundos: number | null;
+  bajadas: string | null;
   ejercicio_id: string;
   ejercicios:
     | { nombre: string; ejercicio_media: { id: string; tipo: "imagen" | "youtube"; valor: string }[] | null }
@@ -181,7 +191,7 @@ type SesionRow = {
     sin_peso: boolean;
     al_fallo: boolean;
     ejercicios: { nombre: string } | { nombre: string }[] | null;
-    sesion_series: { numero_serie: number; peso: number | string | null; repeticiones: number }[] | null;
+    sesion_series: FilaSesionSerie[] | null;
   }[];
   sesion_bloques: FilaSesionBloque[] | null;
 };
@@ -211,6 +221,7 @@ function agruparBloquesPorDia(filas: unknown[], supabase: ClienteSupabase): Map<
           alFallo: re.al_fallo,
           agrupadoConAnterior: re.agrupado_con_anterior,
           descansoSegundos: re.descanso_segundos ?? null,
+          bajadas: re.bajadas ?? null,
           media: (ejercicio?.ejercicio_media ?? []).map((m) => ({
             id: m.id,
             tipo: m.tipo,
@@ -259,9 +270,7 @@ function agruparSesionesPorDia(filas: unknown[]): Map<string, SesionRegistrada> 
           unidadTiempo: se.unidad_tiempo,
           sinPeso: se.sin_peso,
           alFallo: se.al_fallo,
-          series: (se.sesion_series ?? [])
-            .map((ss) => ({ numeroSerie: ss.numero_serie, peso: pesoDeFila(ss.peso), repeticiones: ss.repeticiones }))
-            .sort((a, b) => a.numeroSerie - b.numeroSerie),
+          series: seriesDeFilas(se.sesion_series),
         };
       }),
       bloques: (row.sesion_bloques ?? []).map(mapearSesionBloque).sort((a, b) => a.orden - b.orden),
@@ -476,7 +485,7 @@ export async function getUltimosRegistros(
 
   const { data } = await supabase
     .from("sesiones")
-    .select("created_at, sesion_ejercicios(ejercicio_id, sesion_series(numero_serie, peso, repeticiones))")
+    .select(`created_at, sesion_ejercicios(ejercicio_id, sesion_series(${COLUMNAS_SESION_SERIES}))`)
     .eq("alumno_id", alumnoId)
     .order("created_at", { ascending: false });
 
@@ -484,7 +493,7 @@ export async function getUltimosRegistros(
     created_at: string;
     sesion_ejercicios: {
       ejercicio_id: string;
-      sesion_series: { numero_serie: number; peso: number | string | null; repeticiones: number }[] | null;
+      sesion_series: FilaSesionSerie[] | null;
     }[];
   };
 
@@ -495,9 +504,7 @@ export async function getUltimosRegistros(
   for (const row of (data ?? []) as Row[]) {
     for (const se of row.sesion_ejercicios ?? []) {
       if (!idsBuscados.has(se.ejercicio_id)) continue;
-      const series = (se.sesion_series ?? [])
-        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: pesoDeFila(ss.peso), repeticiones: ss.repeticiones }))
-        .sort((a, b) => a.numeroSerie - b.numeroSerie);
+      const series = seriesDeFilas(se.sesion_series);
       if (series.length === 0) continue;
       const mejorDelDia = mejorPeso(series);
       if (mejorDelDia !== null) mejores.set(se.ejercicio_id, Math.max(mejorDelDia, mejores.get(se.ejercicio_id) ?? 0));
@@ -513,7 +520,7 @@ export async function getUltimosRegistros(
   return resultado;
 }
 
-export type SerieHistorial = { numeroSerie: number; peso: number | null; repeticiones: number };
+export type SerieHistorial = { numeroSerie: number; bajada?: number | null; peso: number | null; repeticiones: number };
 export type SesionHistorial = {
   fecha: string;
   series: SerieHistorial[];
@@ -543,7 +550,7 @@ export async function getHistorialEjercicios(alumnoId: string): Promise<Historia
   const { data } = await supabase
     .from("sesiones")
     .select(
-      "created_at, sesion_ejercicios(ejercicio_id, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(numero_serie, peso, repeticiones))",
+      `created_at, sesion_ejercicios(ejercicio_id, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, ejercicios(nombre), sesion_series(${COLUMNAS_SESION_SERIES}))`,
     )
     .eq("alumno_id", alumnoId)
     .order("created_at", { ascending: false });
@@ -558,7 +565,7 @@ export async function getHistorialEjercicios(alumnoId: string): Promise<Historia
       sin_peso: boolean;
       al_fallo: boolean;
       ejercicios: { nombre: string } | { nombre: string }[] | null;
-      sesion_series: { numero_serie: number; peso: number | string | null; repeticiones: number }[] | null;
+      sesion_series: FilaSesionSerie[] | null;
     }[];
   };
 
@@ -567,9 +574,7 @@ export async function getHistorialEjercicios(alumnoId: string): Promise<Historia
   for (const row of (data ?? []) as Row[]) {
     const fecha = fechaISODesdeTimestamp(row.created_at);
     for (const se of row.sesion_ejercicios ?? []) {
-      const series = (se.sesion_series ?? [])
-        .map((ss) => ({ numeroSerie: ss.numero_serie, peso: pesoDeFila(ss.peso), repeticiones: ss.repeticiones }))
-        .sort((a, b) => a.numeroSerie - b.numeroSerie);
+      const series = seriesDeFilas(se.sesion_series);
       if (series.length === 0) continue;
 
       const ejercicio = Array.isArray(se.ejercicios) ? se.ejercicios[0] : se.ejercicios;

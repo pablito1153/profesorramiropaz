@@ -2,6 +2,7 @@ import { agruparEnCorridas, cantidadDeVueltas, nombreDeGrupo } from "../agrupami
 import { DESCANSO_POR_DEFECTO, descansoEfectivo } from "../descanso";
 import { aSegundos, formatearTiempo, parsearRepeticiones, partirTiempo, type TipoMedida, type UnidadTiempo } from "../repeticiones";
 import { minutosDelCiclo, type Modalidad } from "../bloques-cronometrados";
+import { parsearBajadas } from "../drop-set";
 import type { OpcionesExport } from "./tipos";
 
 /**
@@ -27,6 +28,8 @@ export type EjercicioEntrada = {
   alFallo: boolean;
   agrupadoConAnterior: boolean;
   descansoSegundos: number | null;
+  /** Drop set: repeticiones de cada bajada ("8-6-10"), o null. Ver lib/drop-set.ts. */
+  bajadas?: string | null;
   /** URL de una imagen real del ejercicio (nunca una miniatura de YouTube), o null. */
   fotoUrl: string | null;
   /** Id o URL del video de YouTube, o null. */
@@ -77,8 +80,10 @@ export type EjercicioDoc = {
   descanso: string | null;
   fotoUrl: string | null;
   videoUrl: string | null;
-  /** Filas para anotar (una por serie). 0 en circuitos cronometrados. */
+  /** Filas para anotar (una por serie, o una por bajada en un drop set). 0 en circuitos cronometrados. */
   seriesParaAnotar: number;
+  /** Drop set: bajadas por serie, para numerar los casilleros 1.1, 1.2…; 0 si no es. */
+  bajadasParaAnotar: number;
   anotarPeso: boolean;
   anotarMedida: CasilleroMedida;
   porLado: boolean;
@@ -172,7 +177,7 @@ function duracionLarga(segundos: number): string {
 
 type Medibles = Pick<
   EjercicioEntrada,
-  "series" | "repeticiones" | "porLado" | "tipoMedida" | "unidadTiempo" | "alFallo"
+  "series" | "repeticiones" | "porLado" | "tipoMedida" | "unidadTiempo" | "alFallo" | "bajadas"
 >;
 
 function valoresCortos(e: Medibles): string[] {
@@ -184,6 +189,10 @@ function valoresCortos(e: Medibles): string[] {
 /** Título de la tarjeta: lo primero que lee el alumno. */
 export function prescripcionCorta(e: Medibles): string {
   const lado = e.porLado ? " c/lado" : "";
+  const bajadas = parsearBajadas(e.bajadas);
+  if (bajadas) {
+    return `${e.series} ${MULTIPLICAR} drop set ${e.alFallo ? `al fallo (${bajadas.length} bajadas)` : bajadas.join(" · ")}${lado}`;
+  }
   if (e.alFallo) return `${e.series} ${MULTIPLICAR} fallo${lado}`;
   const valores = valoresCortos(e);
   if (valores.length > 1) return `${valores.join(" · ")}${lado}`;
@@ -194,6 +203,13 @@ export function prescripcionCorta(e: Medibles): string {
 export function prescripcionEnPalabras(e: Medibles): string {
   const lado = e.porLado ? ", de cada lado" : "";
   const series = `${e.series} serie${e.series === 1 ? "" : "s"}`;
+  const bajadas = parsearBajadas(e.bajadas);
+  if (bajadas) {
+    const como = e.alFallo
+      ? `${bajadas.length} bajadas de peso, cada una al fallo`
+      : `${bajadas.slice(0, -1).join(", ")} y ${bajadas[bajadas.length - 1]} repeticiones, bajando el peso sin descansar`;
+    return `${series} en drop set${lado}: ${como}`;
+  }
   if (e.alFallo) return `${series} al fallo${lado}`;
   const valores = parsearRepeticiones(e.repeticiones);
   if (valores.length > 1) {
@@ -241,6 +257,7 @@ function armarEjercicio(
   circuito: boolean,
 ): EjercicioDoc {
   const facil = opciones.estilo === "lectura-facil";
+  const cantidadBajadas = parsearBajadas(e.bajadas)?.length ?? 0;
   return {
     etiqueta,
     nombre: e.nombre,
@@ -250,7 +267,8 @@ function armarEjercicio(
     descanso: circuito ? null : textoDescanso(e.descansoSegundos, facil),
     fotoUrl: opciones.fotos ? e.fotoUrl : null,
     videoUrl: opciones.qr ? urlVideo(e.videoValor) : null,
-    seriesParaAnotar: circuito ? 0 : Math.max(0, e.series),
+    seriesParaAnotar: circuito ? 0 : Math.max(0, e.series) * (cantidadBajadas || 1),
+    bajadasParaAnotar: circuito ? 0 : cantidadBajadas,
     anotarPeso: !e.sinPeso,
     anotarMedida: e.tipoMedida === "tiempo" ? "tiempo" : "reps",
     porLado: e.porLado,
@@ -361,7 +379,7 @@ export function armarDia(dia: DiaEntrada, opciones: OpcionesExport): DiaDoc {
 
 /** Lo que aparece en el documento decide qué se explica en "Cómo leer esta guía". */
 export function armarLeyenda(dias: DiaEntrada[], opciones: OpcionesExport): ItemLeyenda[] {
-  const usa = { lado: false, fallo: false, tiempo: false, grupo: false, amrap: false, emom: false, variable: false, normal: false };
+  const usa = { lado: false, fallo: false, tiempo: false, grupo: false, amrap: false, emom: false, variable: false, normal: false, dropSet: false };
   for (const d of dias) {
     for (const b of d.bloques) {
       if (b.ejercicios.length === 0) continue;
@@ -375,7 +393,8 @@ export function armarLeyenda(dias: DiaEntrada[], opciones: OpcionesExport): Item
         if (e.porLado) usa.lado = true;
         if (e.alFallo) usa.fallo = true;
         if (e.tipoMedida === "tiempo") usa.tiempo = true;
-        if (e.repeticiones.includes("-")) usa.variable = true;
+        if (e.bajadas) usa.dropSet = true;
+        else if (e.repeticiones.includes("-")) usa.variable = true;
       }
     }
   }
@@ -385,6 +404,9 @@ export function armarLeyenda(dias: DiaEntrada[], opciones: OpcionesExport): Item
   }
   if (usa.variable) {
     items.push({ clave: "variable", titulo: "8 · 8 · 6", texto: "Cada número es una serie: en cada una hacés una cantidad distinta de repeticiones." });
+  }
+  if (usa.dropSet) {
+    items.push({ clave: "drop-set", titulo: "Drop set", texto: "Cada serie se hace en bajadas seguidas: hacés las repeticiones del primer número, bajás el peso y seguís con el siguiente, sin descansar. Descansás recién al terminar la serie." });
   }
   if (usa.lado) items.push({ clave: "lado", titulo: "c/lado", texto: "Se hace de los dos lados: la cantidad indicada es para cada lado." });
   if (usa.fallo) items.push({ clave: "fallo", titulo: "Al fallo", texto: "Hacé las repeticiones que puedas con buena técnica, sin llegar a perder el control del movimiento." });

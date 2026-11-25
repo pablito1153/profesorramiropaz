@@ -10,7 +10,8 @@ import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from 
 import { vibrar } from "@/lib/haptics";
 import { borrarBorradorSesion, guardarBorradorSesion, leerBorradorSesion } from "@/lib/borrador-sesion";
 import { aSegundos, partirTiempo, repeticionesDeLaSerie } from "@/lib/repeticiones";
-import { type ValorSerie } from "./CampoCargaSerie";
+import { SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
+import { parsearBajadas, sufijoBajada } from "@/lib/drop-set";
 import { TablaSeriesEjercicio } from "./TablaSeriesEjercicio";
 import { agruparEnCorridas } from "@/lib/agrupamiento";
 import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
@@ -97,6 +98,15 @@ export function RegistrarEntrenamiento({
             segundos: duracion && porTiempo ? String(duracion.segundos) : "",
             completa: "",
           };
+          // Drop set: cada bajada tiene su propia carga (kilos y reps). La
+          // entrada de la serie de arriba sigue existiendo para la marca de
+          // "hecha", que es la que arranca el descanso.
+          (parsearBajadas(ej.bajadas) ?? []).forEach((objetivoBajada, indice) => {
+            iniciales[`${ej.id}-${sufijoBajada(numeroSerie, indice + 1)}`] = {
+              ...SERIE_VACIA,
+              repeticiones: ej.alFallo ? "" : String(objetivoBajada),
+            };
+          });
         }
       }
     }

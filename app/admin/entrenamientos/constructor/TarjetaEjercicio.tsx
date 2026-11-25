@@ -14,6 +14,7 @@ import {
   StickyNote,
   Timer,
   Trash2,
+  TrendingDown,
   X,
 } from "lucide-react";
 import type { MediaEjercicio } from "@/lib/rutinas";
@@ -35,6 +36,15 @@ import {
   type UnidadTiempo,
 } from "@/lib/repeticiones";
 import { prescripcion } from "@/lib/bloques-cronometrados";
+import {
+  BAJADAS_MAX,
+  BAJADAS_MIN,
+  bajadasPorDefecto,
+  conBajadaCambiada,
+  conCantidadDeBajadas,
+  formatearBajadas,
+  parsearBajadas,
+} from "@/lib/drop-set";
 import { formatearReloj } from "@/lib/cronometro";
 import { DESCANSO_MAX, DESCANSO_MIN, DESCANSO_POR_DEFECTO, ajustarDescanso, descansoEfectivo } from "@/lib/descanso";
 import { InputNumeroSerie } from "./InputNumeroSerie";
@@ -123,6 +133,7 @@ export function TarjetaEjercicio({
                 tipoMedida: ejercicio.tipoMedida,
                 unidadTiempo: ejercicio.unidadTiempo,
                 alFallo: ejercicio.alFallo,
+                bajadas: ejercicio.bajadas,
               })}
             </span>
           ) : cronometrado ? (
@@ -144,8 +155,14 @@ export function TarjetaEjercicio({
               tipoMedida={ejercicio.tipoMedida}
               unidadTiempo={ejercicio.unidadTiempo}
               alFallo={ejercicio.alFallo}
+              bajadas={ejercicio.bajadas}
               progresionSemanal={
-                aplicaProgresionSemanal({ tipoMedida: ejercicio.tipoMedida, alFallo: ejercicio.alFallo, cronometrado })
+                aplicaProgresionSemanal({
+                  tipoMedida: ejercicio.tipoMedida,
+                  alFallo: ejercicio.alFallo,
+                  cronometrado,
+                  bajadas: ejercicio.bajadas,
+                })
                   ? ejercicio.progresionSemanal
                   : 0
               }
@@ -231,6 +248,7 @@ export function TarjetaEjercicio({
           unidadTiempo={ejercicio.unidadTiempo}
           sinPeso={ejercicio.sinPeso}
           alFallo={cronometrado ? false : ejercicio.alFallo}
+          bajadas={cronometrado ? null : ejercicio.bajadas}
           progresionSemanal={ejercicio.progresionSemanal}
           cronometrado={cronometrado}
           onCerrar={() => setSeriesAbierta(false)}
@@ -291,6 +309,7 @@ function BadgeRepeticiones({
   tipoMedida,
   unidadTiempo,
   alFallo,
+  bajadas,
   progresionSemanal,
   onAbrir,
 }: {
@@ -301,6 +320,7 @@ function BadgeRepeticiones({
   tipoMedida: TipoMedida;
   unidadTiempo: UnidadTiempo;
   alFallo: boolean;
+  bajadas: string | null;
   /** Si progresa entre semanas, se agrega "· +1/sem" para verlo sin abrir el modal. */
   progresionSemanal: number;
   onAbrir: () => void;
@@ -313,7 +333,7 @@ function BadgeRepeticiones({
       aria-label={`Editar series y repeticiones de ${nombreEjercicio}`}
       className="flex shrink-0 items-center gap-1 rounded-md bg-surface px-2 py-1 text-xs text-ink transition-colors hover:text-blue-light"
     >
-      {formatearRepeticiones(series, repeticiones, { porLado, tipoMedida, unidadTiempo, alFallo })}
+      {formatearRepeticiones(series, repeticiones, { porLado, tipoMedida, unidadTiempo, alFallo, bajadas })}
       {semanal && <span className="font-bold text-blue-light">· {semanal}</span>}
       <Rows3 className="h-3 w-3" />
     </button>
@@ -341,6 +361,7 @@ function ModalRepeticiones({
   unidadTiempo,
   sinPeso,
   alFallo,
+  bajadas,
   progresionSemanal,
   cronometrado = false,
   onCerrar,
@@ -357,6 +378,8 @@ function ModalRepeticiones({
   unidadTiempo: UnidadTiempo;
   sinPeso: boolean;
   alFallo: boolean;
+  /** Drop set: repeticiones de cada bajada ("8-6-10"), o null si no es. */
+  bajadas: string | null;
   /** Repeticiones que suma por semana al copiar el día o la semana hacia adelante. */
   progresionSemanal: number;
   /** AMRAP/EMOM: un solo valor, sin series que agregar ni "al fallo". */
@@ -369,6 +392,7 @@ function ModalRepeticiones({
     unidadTiempo?: UnidadTiempo;
     sinPeso?: boolean;
     alFallo?: boolean;
+    bajadas?: string | null;
   }) => void;
   onCambiarProgresionSemanal: (progresionSemanal: number) => void;
 }) {
@@ -391,7 +415,26 @@ function ModalRepeticiones({
       setPaso(detectado !== null && PASOS_DE_PROGRESION.includes(detectado) ? detectado : null);
     }
   }
-  const progresionDisponible = !cronometrado && !esPorTiempo && !alFallo;
+  const valoresBajadas = parsearBajadas(bajadas);
+  const esDropSet = valoresBajadas !== null;
+  const progresionDisponible = !cronometrado && !esPorTiempo && !alFallo && !esDropSet;
+
+  /**
+   * Drop set: va por repeticiones y con kilos (las bajadas son de peso), así
+   * que prenderlo apaga "por tiempo" y "sin peso", y prender cualquiera de
+   * esos dos lo apaga a él. "Al fallo" sí convive: cada bajada al fallo.
+   */
+  function cambiarDropSet() {
+    if (esDropSet) {
+      onCambiarMedida({ bajadas: null });
+      return;
+    }
+    onCambiarMedida({
+      bajadas: bajadasPorDefecto(valores[0] ?? 0),
+      tipoMedida: "repeticiones",
+      sinPeso: false,
+    });
+  }
   const pasoActivo = progresionDisponible ? paso : null;
 
   function aplicarEscalera(primero: number, pasoElegido: number, cantidad: number) {
@@ -507,7 +550,9 @@ function ModalRepeticiones({
                 type="button"
                 onClick={() =>
                   onCambiarMedida(
-                    esPorTiempo ? { tipoMedida: "repeticiones" } : { tipoMedida: "tiempo", alFallo: false },
+                    esPorTiempo
+                      ? { tipoMedida: "repeticiones" }
+                      : { tipoMedida: "tiempo", alFallo: false, bajadas: null },
                   )
                 }
                 aria-pressed={esPorTiempo}
@@ -520,7 +565,7 @@ function ModalRepeticiones({
               </button>
               <button
                 type="button"
-                onClick={() => onCambiarMedida({ sinPeso: !sinPeso })}
+                onClick={() => onCambiarMedida(sinPeso ? { sinPeso: false } : { sinPeso: true, bajadas: null })}
                 aria-pressed={sinPeso}
                 className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
                   sinPeso ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
@@ -543,7 +588,28 @@ function ModalRepeticiones({
                 <Flame className="h-3.5 w-3.5" />
                 Al fallo
               </button>
+              <button
+                type="button"
+                hidden={cronometrado}
+                onClick={cambiarDropSet}
+                aria-pressed={esDropSet}
+                className={`col-span-2 flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
+                  esDropSet ? "bg-blue text-ink" : "bg-surface text-muted hover:text-blue-light"
+                }`}
+              >
+                <TrendingDown className="h-3.5 w-3.5" />
+                Drop set
+              </button>
             </div>
+
+            {bajadas && (
+              <EditorBajadas
+                nombreEjercicio={nombreEjercicio}
+                bajadas={bajadas}
+                alFallo={alFallo}
+                onCambiar={(nuevas) => onCambiarMedida({ bajadas: nuevas })}
+              />
+            )}
 
             {progresionDisponible && (
               <div className="flex flex-col gap-1.5">
@@ -624,7 +690,13 @@ function ModalRepeticiones({
                   <span className="text-sm text-muted">
                     {cronometrado ? (esPorTiempo ? "Tiempo" : "Repeticiones") : `Serie ${indice + 1}`}
                   </span>
-                  {alFallo ? (
+                  {valoresBajadas ? (
+                    // En drop set cada serie son las bajadas de arriba; las
+                    // repeticiones por serie quedan guardadas pero no aplican.
+                    <span className="text-sm font-bold text-blue-light">
+                      {alFallo ? `${valoresBajadas.length} bajadas al fallo` : formatearBajadas(valoresBajadas)}
+                    </span>
+                  ) : alFallo ? (
                     // El número por serie sigue guardado (vuelve si se apaga el
                     // toggle) pero no se edita: acá el objetivo no es un número.
                     <span className="text-sm font-bold text-blue-light">Al fallo</span>
@@ -684,5 +756,71 @@ function ModalRepeticiones({
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/**
+ * Las bajadas de un drop set: cuántas y las repeticiones de cada una, iguales
+ * para todas las series. Los kilos no se planifican: los anota el alumno.
+ */
+function EditorBajadas({
+  nombreEjercicio,
+  bajadas,
+  alFallo,
+  onCambiar,
+}: {
+  nombreEjercicio: string;
+  bajadas: string;
+  alFallo: boolean;
+  onCambiar: (bajadas: string) => void;
+}) {
+  const valores = parsearBajadas(bajadas) ?? [];
+  const boton =
+    "flex items-center gap-1 rounded-md bg-surface px-3 py-1.5 text-xs text-muted transition-colors disabled:cursor-not-allowed disabled:opacity-30";
+
+  return (
+    <div className="flex flex-col gap-2 rounded-md bg-surface/60 p-3">
+      <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">Bajadas de cada serie</span>
+      {valores.map((valor, indice) => (
+        <div key={indice} className="flex items-center justify-between gap-3">
+          <span className="text-sm text-muted">Bajada {indice + 1}</span>
+          {alFallo ? (
+            <span className="text-sm font-bold text-blue-light">Al fallo</span>
+          ) : (
+            <InputNumeroSerie
+              valor={valor}
+              onCommit={(n) => onCambiar(conBajadaCambiada(bajadas, indice, n))}
+              ariaLabel={`Repeticiones de la bajada ${indice + 1} de ${nombreEjercicio}`}
+              className="hover-field w-16 rounded-md bg-surface px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
+            />
+          )}
+        </div>
+      ))}
+      <div className="flex items-center justify-center gap-2">
+        <button
+          type="button"
+          onClick={() => onCambiar(conCantidadDeBajadas(bajadas, valores.length - 1))}
+          disabled={valores.length <= BAJADAS_MIN}
+          aria-label="Quitar última bajada"
+          className={`${boton} hover:text-danger`}
+        >
+          <Minus className="h-3.5 w-3.5" />
+          Bajada
+        </button>
+        <button
+          type="button"
+          onClick={() => onCambiar(conCantidadDeBajadas(bajadas, valores.length + 1))}
+          disabled={valores.length >= BAJADAS_MAX}
+          aria-label="Agregar bajada"
+          className={`${boton} hover:text-blue-light`}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Bajada
+        </button>
+      </div>
+      <p className="text-[0.7rem] text-muted">
+        Sin descanso entre bajadas: baja el peso y sigue. Los kilos de cada bajada los anota el alumno.
+      </p>
+    </div>
   );
 }

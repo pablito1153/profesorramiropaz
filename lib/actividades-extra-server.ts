@@ -1,4 +1,5 @@
 import "server-only";
+import { cantidadDeSeries } from "./drop-set";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
@@ -146,7 +147,7 @@ type FilaSesion = {
   created_at: string;
   duracion_segundos: number | null;
   dia: Uno<{ numero_semana: number; numero_dia: number; nombre: string | null }>;
-  sesion_ejercicios: { ejercicios: Uno<{ nombre: string }>; sesion_series: { count: number }[] | null }[] | null;
+  sesion_ejercicios: { ejercicios: Uno<{ nombre: string }>; sesion_series: { numero_serie: number }[] | null }[] | null;
 };
 
 const primero = <T,>(valor: Uno<T>): T | null => (Array.isArray(valor) ? (valor[0] ?? null) : valor);
@@ -168,7 +169,7 @@ export async function listarSesionesRecientes(
   let consulta = cliente
     .from("sesiones")
     .select(
-      "id, created_at, duracion_segundos, dia:entrenamiento_dias(numero_semana, numero_dia, nombre), sesion_ejercicios(ejercicios(nombre), sesion_series(count))",
+      "id, created_at, duracion_segundos, dia:entrenamiento_dias(numero_semana, numero_dia, nombre), sesion_ejercicios(ejercicios(nombre), sesion_series(numero_serie))",
     )
     .eq("alumno_id", alumnoId);
   if (desdeISO) consulta = consulta.gte("created_at", `${desdeISO}T00:00:00-03:00`);
@@ -188,7 +189,8 @@ export async function listarSesionesRecientes(
       duracionSegundos: fila.duracion_segundos,
       ejercicios: (fila.sesion_ejercicios ?? []).map((se) => ({
         nombre: primero(se.ejercicios)?.nombre ?? "Ejercicio",
-        series: se.sesion_series?.[0]?.count ?? 0,
+        // Las bajadas de un drop set comparten numero_serie: cuentan como una serie.
+        series: cantidadDeSeries((se.sesion_series ?? []).map((s) => ({ numeroSerie: s.numero_serie }))),
       })),
     };
   });

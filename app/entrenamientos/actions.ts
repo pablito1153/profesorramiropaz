@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { TipoMedida, UnidadTiempo } from "@/lib/repeticiones";
 import { pesoDeFila } from "@/lib/progreso";
+import { compararSeries, parsearBajadas } from "@/lib/drop-set";
 import { parsearDuracionSesion } from "@/lib/cronometro-sesion";
 import { obtenerErrorPassword } from "@/lib/password";
 import {
@@ -55,14 +56,18 @@ export type GuardarSesionState =
   | { ok: false; error: string }
   | undefined;
 
-/** `peso` null = el alumno no lo cargó (antes de 2026-09-24 se guardaba 0 y no se podía distinguir de un 0 real). */
-type SerieForm = { numeroSerie: number; peso: number | null; repeticiones: number };
+/**
+ * `peso` null = el alumno no lo cargó (antes de 2026-09-24 se guardaba 0 y no se podía distinguir de un 0 real).
+ * `bajada`: en un drop set, cuál bajada de la serie es (1, 2…); null en una serie normal.
+ */
+type SerieForm = { numeroSerie: number; bajada: number | null; peso: number | null; repeticiones: number };
 
 /**
  * Guarda el registro de un día de entrenamiento: crea la sesión y carga
  * peso/repeticiones reales por ejercicio y serie. Los campos vienen
  * nombrados `ejercicio-<rutinaEjercicioId>` y
- * `peso|reps-<rutinaEjercicioId>-<numeroSerie>` (ver RegistrarEntrenamiento).
+ * `peso|reps-<rutinaEjercicioId>-<numeroSerie>` (ver RegistrarEntrenamiento);
+ * en un drop set, cada bajada agrega `-b<bajada>` (ver TablaDropSet).
  *
  * Un día ya completado no se puede volver a guardar: es un insert, no un
  * upsert. La unique constraint en sesiones.dia_id es la última línea de
@@ -129,14 +134,15 @@ export async function guardarSesionAction(
       continue;
     }
 
-    const matchSerie = key.match(/^(peso|reps)-(.+)-(\d+)$/);
+    const matchSerie = key.match(/^(peso|reps)-(.+)-(\d+)(?:-b(\d+))?$/);
     if (matchSerie) {
-      const [, tipo, rutinaEjercicioId, numeroSerieStr] = matchSerie;
+      const [, tipo, rutinaEjercicioId, numeroSerieStr, bajadaStr] = matchSerie;
       const numeroSerie = Number(numeroSerieStr);
+      const bajada = bajadaStr === undefined ? null : Number(bajadaStr);
       const lista = seriesPorEjercicio.get(rutinaEjercicioId) ?? [];
-      let entry = lista.find((s) => s.numeroSerie === numeroSerie);
+      let entry = lista.find((s) => s.numeroSerie === numeroSerie && s.bajada === bajada);
       if (!entry) {
-        entry = { numeroSerie, peso: null, repeticiones: 0 };
+        entry = { numeroSerie, bajada, peso: null, repeticiones: 0 };
         lista.push(entry);
       }
       if (tipo === "peso") entry.peso = pesoDeFila(value);
@@ -178,7 +184,7 @@ export async function guardarSesionAction(
       // entrenamiento, simplemente esa serie no se registra. `repeticiones`
       // filtra en > 0 porque así lo exige el check de sesion_series en la
       // base (`peso` sí admite 0).
-      series: series.filter((s) => s.repeticiones > 0).sort((a, b) => a.numeroSerie - b.numeroSerie),
+      series: series.filter((s) => s.repeticiones > 0).sort(compararSeries),
       rpe: rpePorEjercicio.get(rutinaEjercicioId) ?? null,
       comentario: comentarioPorEjercicio.get(rutinaEjercicioId)?.slice(0, 1000) || null,
       ficha: fichaPorEjercicio.get(rutinaEjercicioId) ?? null,
@@ -238,6 +244,7 @@ export async function guardarSesionAction(
     unidad_tiempo: UnidadTiempo;
     sin_peso: boolean;
     al_fallo: boolean;
+    bajadas: string | null;
   };
   type EjercicioPlanCompleto = EjercicioPlan & {
     repeticiones: string;
@@ -260,7 +267,7 @@ export async function guardarSesionAction(
   const { data: bloquesPlan, error: errorPlan } = await supabase
     .from("rutina_bloques")
     .select(
-      "id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, ejercicio_id, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, repeticiones, orden, agrupado_con_anterior, ejercicios(nombre))",
+      "id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, ejercicio_id, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, bajadas, repeticiones, orden, agrupado_con_anterior, ejercicios(nombre))",
     )
     .eq("dia_id", diaId);
   if (errorPlan) {
@@ -315,6 +322,18 @@ export async function guardarSesionAction(
   const ejerciciosValidados = ejercicios.map((ejercicio) => {
     const plan = planPorId.get(ejercicio.rutinaEjercicioId);
     if (!plan || plan.ejercicio_id !== ejercicio.ejercicioId) return null;
+    // Drop set: toda fila es una bajada que existe en el plan; si no lo es,
+    // ninguna fila puede traer bajada.
+    const cantidadBajadas = parsearBajadas(plan.bajadas)?.length ?? 0;
+    if (
+      ejercicio.series.some((serie) =>
+        cantidadBajadas === 0
+          ? serie.bajada !== null
+          : serie.bajada === null || !Number.isInteger(serie.bajada) || serie.bajada < 1 || serie.bajada > cantidadBajadas,
+      )
+    ) {
+      return null;
+    }
     if (
       ejercicio.series.some(
         (serie) =>
@@ -396,6 +415,7 @@ export async function guardarSesionAction(
       ejercicio.series.map((s) => ({
         sesion_ejercicio_id: sesionEjercicio.id,
         numero_serie: s.numeroSerie,
+        bajada: s.bajada,
         peso: s.peso,
         repeticiones: s.repeticiones,
       })),

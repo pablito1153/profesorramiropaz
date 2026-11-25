@@ -3,6 +3,7 @@
 import { CheckCircle2, Dumbbell, Eye, Repeat } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { claseTamanioNombre } from "@/lib/texto";
+import { agruparPorSerie } from "@/lib/drop-set";
 import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
 import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
 import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
@@ -83,6 +84,7 @@ export function PlanSoloLectura({
                             tipoMedida: ej.tipoMedida,
                             unidadTiempo: ej.unidadTiempo,
                             alFallo: ej.alFallo,
+                            bajadas: ej.bajadas,
                           })}
                         </span>
                       </div>
@@ -91,31 +93,59 @@ export function PlanSoloLectura({
 
                       {previa ? (
                           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                            {previa.series.map((s) => (
-                              <div
-                                key={s.numeroSerie}
-                                className="flex flex-col items-center gap-1 rounded-md bg-surface p-2.5"
-                              >
-                                <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                                  <CheckCircle2 className={`h-3 w-3 shrink-0 ${acento}`} />
-                                  Serie {s.numeroSerie}
-                                </span>
-                                {previa.sinPeso ? (
-                                  <span className="text-lg font-extrabold text-ink">
-                                    {formatearValorRegistrado(s.repeticiones, previa)}
+                            {agruparPorSerie(previa.series).map(({ numeroSerie, tramos }) =>
+                              tramos.length > 1 ? (
+                                // Drop set: la serie ocupa todo el ancho, con sus bajadas en fila.
+                                <div
+                                  key={numeroSerie}
+                                  className="col-span-full flex flex-col items-center gap-1 rounded-md bg-surface p-2.5"
+                                >
+                                  <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                                    <CheckCircle2 className={`h-3 w-3 shrink-0 ${acento}`} />
+                                    Serie {numeroSerie} · drop set
                                   </span>
-                                ) : (
-                                  <>
-                                    <span className={`text-lg font-extrabold ${s.peso === null ? "text-muted" : "text-ink"}`}>
-                                      {s.peso === null ? "Sin kg" : `${s.peso}kg`}
+                                  <span className="flex flex-wrap items-baseline justify-center gap-x-1.5 text-ink">
+                                    {tramos.map((s, i) => (
+                                      <span key={s.bajada ?? i} className="flex items-baseline gap-1">
+                                        {i > 0 && <span className={`text-sm ${acento}`}>→</span>}
+                                        <span className={`text-base font-extrabold ${s.peso === null ? "text-muted" : ""}`}>
+                                          {s.peso === null ? "Sin kg" : `${s.peso}kg`}
+                                        </span>
+                                        <span className="text-xs text-muted">
+                                          × {formatearValorRegistrado(s.repeticiones, previa)}
+                                        </span>
+                                      </span>
+                                    ))}
+                                  </span>
+                                </div>
+                              ) : (
+                                tramos.map((s) => (
+                                  <div
+                                    key={numeroSerie}
+                                    className="flex flex-col items-center gap-1 rounded-md bg-surface p-2.5"
+                                  >
+                                    <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                                      <CheckCircle2 className={`h-3 w-3 shrink-0 ${acento}`} />
+                                      Serie {s.numeroSerie}
                                     </span>
-                                    <span className="text-xs text-muted">
-                                      × {formatearValorRegistrado(s.repeticiones, previa)}
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-                            ))}
+                                    {previa.sinPeso ? (
+                                      <span className="text-lg font-extrabold text-ink">
+                                        {formatearValorRegistrado(s.repeticiones, previa)}
+                                      </span>
+                                    ) : (
+                                      <>
+                                        <span className={`text-lg font-extrabold ${s.peso === null ? "text-muted" : "text-ink"}`}>
+                                          {s.peso === null ? "Sin kg" : `${s.peso}kg`}
+                                        </span>
+                                        <span className="text-xs text-muted">
+                                          × {formatearValorRegistrado(s.repeticiones, previa)}
+                                        </span>
+                                      </>
+                                    )}
+                                  </div>
+                                ))
+                              ),
+                            )}
                           </div>
                         ) : (
                           <p className="text-sm text-muted">No registraste este entrenamiento.</p>

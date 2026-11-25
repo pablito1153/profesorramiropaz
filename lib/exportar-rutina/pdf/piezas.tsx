@@ -101,7 +101,11 @@ function Anotar({ e, ctx }: { e: EjercicioDoc; ctx: Ctx }) {
       {Array.from({ length: e.seriesParaAnotar }, (_, i) => (
         <View key={i} style={{ flexDirection: "row", alignItems: "center", columnGap: 4 }}>
           <Text style={{ fontFamily: TEXTO, fontWeight: 700, fontSize: t.casillero.texto + (facil ? 1 : 0.5), color: TINTA, width: facil ? 24 : 16 }}>
-            {facil ? `${i + 1}ª` : `S${i + 1}`}
+            {e.bajadasParaAnotar > 0
+              ? `${Math.floor(i / e.bajadasParaAnotar) + 1}.${(i % e.bajadasParaAnotar) + 1}`
+              : facil
+                ? `${i + 1}ª`
+                : `S${i + 1}`}
           </Text>
           {e.anotarPeso ? <Casillero ctx={ctx} unidad="kg" /> : null}
           <Casillero ctx={ctx} unidad={unidadMedida} />

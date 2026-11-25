@@ -178,7 +178,7 @@ function FilaEjercicio({
   onCambiar: (cambios: Partial<EjercicioBorrador>) => void;
   onAbrirNota: () => void;
 }) {
-  const { series, repeticiones, porLado, tipoMedida, unidadTiempo, sinPeso, alFallo } = ejercicio;
+  const { series, repeticiones, porLado, tipoMedida, unidadTiempo, sinPeso, alFallo, bajadas } = ejercicio;
   const valores = valoresPorSerie(series, repeticiones);
   const esPorTiempo = tipoMedida === "tiempo";
 
@@ -206,10 +206,11 @@ function FilaEjercicio({
     onCambiar({ series: valores.length, repeticiones: String(valores[0] ?? 0), unidadTiempo: "segundos" });
   }
 
-  // "Por tiempo" y "al fallo" son excluyentes, igual que en la tarjeta.
+  // "Por tiempo" y "al fallo" son excluyentes, igual que en la tarjeta. Un
+  // drop set va por repeticiones y con kilos: por tiempo o sin peso lo apagan.
   function cambiarTipoMedida(activo: boolean) {
     const tipoMedida: TipoMedida = activo ? "tiempo" : "repeticiones";
-    onCambiar(activo ? { tipoMedida, alFallo: false } : { tipoMedida });
+    onCambiar(activo ? { tipoMedida, alFallo: false, bajadas: null } : { tipoMedida });
   }
 
   function cambiarAlFallo(activo: boolean) {
@@ -229,7 +230,12 @@ function FilaEjercicio({
         className="hover-field w-14 justify-self-center rounded-md bg-surface-high px-2 py-1.5 text-center text-ink outline-none focus:ring-2 focus:ring-blue-light"
       />
 
-      {alFallo ? (
+      {bajadas ? (
+        // Las bajadas se editan en la tarjeta del ejercicio; acá sólo se leen.
+        <span className="text-xs font-bold text-blue-light">
+          {formatearRepeticiones(series, repeticiones, { alFallo, bajadas })}
+        </span>
+      ) : alFallo ? (
         <span className="text-xs font-bold text-blue-light">Al fallo</span>
       ) : esPorTiempo ? (
         // Por tiempo los casilleros van en su propio renglón (abajo): son el
@@ -268,7 +274,7 @@ function FilaEjercicio({
 
       <CasilleroMedida
         activo={sinPeso}
-        onCambiar={(activo) => onCambiar({ sinPeso: activo })}
+        onCambiar={(activo) => onCambiar(activo ? { sinPeso: true, bajadas: null } : { sinPeso: false })}
         ariaLabel={`¿${ejercicio.nombre} es sin peso?`}
         Icono={Feather}
       />

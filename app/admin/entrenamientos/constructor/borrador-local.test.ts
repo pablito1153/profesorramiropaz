@@ -46,6 +46,7 @@ function ejercicio(clave: string, extra: Partial<BloqueBorrador["ejercicios"][nu
     agrupadoConAnterior: false,
     descansoSegundos: 90,
     progresionSemanal: 2,
+    bajadas: null,
     ...extra,
   };
 }

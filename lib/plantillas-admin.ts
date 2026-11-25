@@ -19,6 +19,8 @@ export type EjercicioPlantilla = {
   alFallo: boolean;
   agrupadoConAnterior: boolean;
   descansoSegundos: number | null;
+  /** Drop set: reps por bajada ("8-6-10"), null si no es. Ver lib/drop-set.ts. */
+  bajadas: string | null;
 };
 
 export type Plantilla = {
@@ -32,7 +34,7 @@ export type Plantilla = {
 };
 
 const SELECT_PLANTILLA =
-  "id, nombre, modalidad, duracion_segundos, vueltas, plantilla_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, ejercicio_id, ejercicios(nombre))";
+  "id, nombre, modalidad, duracion_segundos, vueltas, plantilla_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, bajadas, ejercicio_id, ejercicios(nombre))";
 
 type EjercicioRow = {
   id: string;
@@ -47,6 +49,7 @@ type EjercicioRow = {
   al_fallo: boolean;
   agrupado_con_anterior: boolean;
   descanso_segundos: number | null;
+  bajadas: string | null;
   ejercicio_id: string;
   ejercicios: { nombre: string } | { nombre: string }[] | null;
 };
@@ -77,6 +80,7 @@ function mapearFilaPlantilla(row: {
         alFallo: pe.al_fallo,
         agrupadoConAnterior: pe.agrupado_con_anterior,
         descansoSegundos: pe.descanso_segundos ?? null,
+        bajadas: pe.bajadas ?? null,
       };
     })
     .sort((a, b) => a.orden - b.orden);
@@ -129,6 +133,8 @@ export type EjercicioPlantillaPayload = {
   alFallo: boolean;
   agrupadoConAnterior: boolean;
   descansoSegundos: number | null;
+  /** Drop set: reps por bajada ("8-6-10"), null si no es. Ver lib/drop-set.ts. */
+  bajadas: string | null;
 };
 
 /** Inserta los ejercicios de una plantilla numerando el orden por posición. Lo comparten crear y reemplazar. */
@@ -150,6 +156,7 @@ async function insertarEjerciciosPlantilla(
     al_fallo: e.alFallo,
     agrupado_con_anterior: e.agrupadoConAnterior,
     descanso_segundos: e.descansoSegundos ?? null,
+    bajadas: e.bajadas ?? null,
   }));
 
   const { error } = await supabaseAdmin!.from("plantilla_ejercicios").insert(filas);

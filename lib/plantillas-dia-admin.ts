@@ -19,6 +19,8 @@ export type EjercicioPlantillaDia = {
   alFallo: boolean;
   agrupadoConAnterior: boolean;
   descansoSegundos: number | null;
+  /** Drop set: reps por bajada ("8-6-10"), null si no es. Ver lib/drop-set.ts. */
+  bajadas: string | null;
 };
 
 export type BloquePlantillaDia = {
@@ -39,7 +41,7 @@ export type PlantillaDia = {
 };
 
 const SELECT_PLANTILLA_DIA =
-  "id, nombre, plantilla_dia_bloques(id, nombre, orden, modalidad, duracion_segundos, vueltas, plantilla_dia_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, ejercicio_id, ejercicios(nombre)))";
+  "id, nombre, plantilla_dia_bloques(id, nombre, orden, modalidad, duracion_segundos, vueltas, plantilla_dia_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, bajadas, ejercicio_id, ejercicios(nombre)))";
 
 type EjercicioRow = {
   id: string;
@@ -54,6 +56,7 @@ type EjercicioRow = {
   al_fallo: boolean;
   agrupado_con_anterior: boolean;
   descanso_segundos: number | null;
+  bajadas: string | null;
   ejercicio_id: string;
   ejercicios: { nombre: string } | { nombre: string }[] | null;
 };
@@ -95,6 +98,7 @@ function mapearFilaPlantillaDia(row: { id: string; nombre: string; plantilla_dia
             alFallo: pe.al_fallo,
             agrupadoConAnterior: pe.agrupado_con_anterior,
             descansoSegundos: pe.descanso_segundos ?? null,
+            bajadas: pe.bajadas ?? null,
           };
         })
         .sort((a, c) => a.orden - c.orden),
@@ -145,6 +149,8 @@ export type BloquePlantillaDiaPayload = {
     alFallo: boolean;
     agrupadoConAnterior: boolean;
     descansoSegundos: number | null;
+    /** Drop set: reps por bajada ("8-6-10"), null si no es. Ver lib/drop-set.ts. */
+    bajadas: string | null;
   }[];
 };
 
@@ -189,6 +195,7 @@ async function insertarBloquesPlantillaDia(
       al_fallo: e.alFallo,
       agrupado_con_anterior: e.agrupadoConAnterior,
       descanso_segundos: e.descansoSegundos ?? null,
+      bajadas: e.bajadas ?? null,
     }));
   });
 

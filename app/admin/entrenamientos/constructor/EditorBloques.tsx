@@ -316,6 +316,7 @@ export function EditorBloques({
       agrupadoConAnterior: AGRUPADO_POR_DEFECTO,
       descansoSegundos: null,
       progresionSemanal: 0,
+      bajadas: null,
     };
   }
 
