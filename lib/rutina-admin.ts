@@ -45,6 +45,8 @@ export type AlumnoResumen = {
    * se mezclen con la gente que entrena de verdad.
    */
   esPrueba: boolean;
+  /** Última vez que el alumno abrió la app (la anota proxy.ts); null si todavía no se registró ninguna. */
+  ultimaConexion: string | null;
   /**
    * Admin responsable del alumno: sus cuotas son ingresos de ese admin, no
    * del que ejecute la acción (ver lib/finanzas.ts). null solo en altas
@@ -493,7 +495,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
   if (!supabaseAdmin) return [];
   const data = avisar("listarAlumnos", await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, owner_admin_id")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, owner_admin_id, ultima_conexion")
     .order("nombre"));
   return (data ?? []).map((a) => ({
     id: a.id,
@@ -507,6 +509,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
     cantidadSemanas: a.cantidad_semanas,
     mensajePeriodo: a.mensaje_periodo,
     esPrueba: a.es_prueba,
+    ultimaConexion: a.ultima_conexion,
     responsableId: a.owner_admin_id,
   }));
 }
@@ -556,7 +559,7 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
   if (!supabaseAdmin) return null;
   const data = avisar("obtenerAlumnoPorId", await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, owner_admin_id")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, owner_admin_id, ultima_conexion")
     .eq("id", id)
     .maybeSingle());
   if (!data) return null;
@@ -572,6 +575,7 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
     cantidadSemanas: data.cantidad_semanas,
     mensajePeriodo: data.mensaje_periodo,
     esPrueba: data.es_prueba,
+    ultimaConexion: data.ultima_conexion,
     responsableId: data.owner_admin_id,
   };
 }

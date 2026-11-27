@@ -40,7 +40,7 @@ import type {
   PerfilAlumno as PerfilAlumnoData,
 } from "@/lib/perfil-alumno";
 import type { ResultadoAntropometria } from "@/lib/antropometria";
-import { fechaCorta, fechaCortaConAnio, fechaFinDesdeSemanas, fechaISODesdeTimestamp } from "@/lib/fecha";
+import { fechaCorta, fechaCortaConAnio, fechaFinDesdeSemanas, fechaISODesdeTimestamp, momentoRelativo } from "@/lib/fecha";
 import type { PeriodoArchivado } from "@/lib/periodos";
 import type { Admin } from "@/lib/admin-auth";
 import { esMontoAtipico } from "@/lib/finanzas-montos";
@@ -231,6 +231,14 @@ export function AlumnoDetalle({
               </span>
             )}
           </div>
+          <span className="text-xs text-muted">
+            Última conexión:{" "}
+            {alumno.ultimaConexion ? (
+              <span className="font-bold text-body">{momentoRelativo(alumno.ultimaConexion)}</span>
+            ) : (
+              "sin registrar"
+            )}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2">
