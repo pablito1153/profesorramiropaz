@@ -4,6 +4,28 @@ import { createServerClient } from "@supabase/ssr";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+const MINUTOS_ENTRE_REGISTROS = 5;
+
+/**
+ * Anota "última conexión" del alumno para que el profe la vea en su lista,
+ * entrene o no. Escribe como mucho una vez cada 5 minutos y se saltea los
+ * prefetch del router (no son visitas reales). Si falla, no rompe la navegación.
+ */
+async function registrarConexion(request: NextRequest, alumnoId: string, ultima: string | null) {
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceRoleKey) return;
+  if (request.headers.get("next-router-prefetch") || request.headers.get("purpose") === "prefetch") return;
+  if (ultima && Date.now() - new Date(ultima).getTime() < MINUTOS_ENTRE_REGISTROS * 60_000) return;
+
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const admin = createClient(url, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    await admin.from("alumnos").update({ ultima_conexion: new Date().toISOString() }).eq("id", alumnoId);
+  } catch {
+    // Es un dato accesorio: nunca debe trabar el acceso del alumno.
+  }
+}
+
 /**
  * Chequeo optimista de sesión (lee la cookie, no toca la base) antes de
  * dejar pasar a /entrenamientos o /admin. Si Supabase no está configurado,
@@ -85,9 +107,11 @@ export async function proxy(request: NextRequest) {
   // maneja app/entrenamientos/page.tsx aparte.
   const { data: alumno } = await supabase
     .from("alumnos")
-    .select("activo, alumno_perfiles(alumno_id)")
+    .select("activo, ultima_conexion, alumno_perfiles(alumno_id)")
     .eq("id", user.id)
     .maybeSingle();
+
+  if (alumno) await registrarConexion(request, user.id, alumno.ultima_conexion);
 
   // Nutrición no tiene modo demo dentro de una sesión real: una cuenta de
   // admin (o cualquier usuario Auth sin fila de alumno) no debe entrar al

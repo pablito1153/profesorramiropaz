@@ -536,6 +536,19 @@ export async function listarUltimaActividad(): Promise<Record<string, string>> {
     // es la última que cargó.
     if (fila.alumno_id && !ultima[fila.alumno_id]) ultima[fila.alumno_id] = fila.created_at;
   }
+
+  // Además de entrenar cuenta abrir la app (`alumnos.ultima_conexion`): se
+  // queda con lo más reciente de las dos cosas.
+  const conexiones = avisar("listarUltimaActividad.conexiones", await supabaseAdmin
+    .from("alumnos")
+    .select("id, ultima_conexion")
+    .not("ultima_conexion", "is", null));
+  for (const fila of conexiones ?? []) {
+    const actual = ultima[fila.id];
+    if (fila.ultima_conexion && (!actual || new Date(fila.ultima_conexion) > new Date(actual))) {
+      ultima[fila.id] = fila.ultima_conexion;
+    }
+  }
   return ultima;
 }
 

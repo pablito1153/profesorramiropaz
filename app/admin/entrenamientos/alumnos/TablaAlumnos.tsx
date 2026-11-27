@@ -16,7 +16,7 @@ const DIAS_PARA_ALERTAR = 14;
 const COLUMNAS: { valor: ColumnaOrden; label: string; clase: string }[] = [
   { valor: "nombre", label: "Alumno", clase: "justify-self-start" },
   { valor: "vencimiento", label: "Período", clase: "justify-self-start" },
-  { valor: "actividad", label: "Última actividad", clase: "justify-self-start" },
+  { valor: "actividad", label: "Última conexión", clase: "justify-self-start" },
 ];
 
 const GRILLA = "lg:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem_10.5rem]";
@@ -144,7 +144,7 @@ function ContenidoFila({
         }`}
       >
         {dias === null ? (
-          <span className="text-muted">Nunca entrenó</span>
+          <span className="text-muted">Sin conexión registrada</span>
         ) : dias === 0 ? (
           "Hoy"
         ) : dias === 1 ? (
