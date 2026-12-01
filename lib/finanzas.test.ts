@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   actualizarGasto,
   actualizarIngresoExtra,
+  actualizarModalidadCuota,
   actualizarMontoCuota,
   calcularAjusteCuota,
   calcularHistorialFinanciero,
@@ -1002,5 +1003,105 @@ describe("porcentajeGastado", () => {
   it("sin cobrado no hay porcentaje", () => {
     expect(porcentajeGastado(0, 50000)).toBeNull();
     expect(porcentajeGastado(0, 0)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Modalidad de las cuotas (presencial / online)
+// ---------------------------------------------------------------------------
+
+describe("calcularResumen: modalidad", () => {
+  const base = {
+    cuotasDelMes: [],
+    ingresosDelMes: [],
+    gastosDelMes: [],
+    pendientesAnteriores: [],
+    alumnosActivos: 0,
+  };
+
+  it("separa lo cobrado en cuotas por presencial, online y sin marcar", () => {
+    const r = calcularResumen({
+      ...base,
+      cobrosDelMes: [
+        { monto: 60000, fechaPago: "2026-11-03", modalidad: "presencial" },
+        { monto: 40000, fechaPago: "2026-11-04", modalidad: "presencial" },
+        { monto: 30000, fechaPago: "2026-11-05", modalidad: "online" },
+        { monto: 20000, fechaPago: "2026-11-06", modalidad: null },
+        { monto: 10000, fechaPago: "2026-11-07" },
+      ],
+    });
+    expect(r.cobradoPresencial).toBe(100000);
+    expect(r.cobradoOnline).toBe(30000);
+    expect(r.cobradoSinModalidad).toBe(30000);
+    expect(r.cobradoCuotas).toBe(160000);
+    expect(r.cobradoPresencial + r.cobradoOnline + r.cobradoSinModalidad).toBe(r.cobradoCuotas);
+  });
+
+  it("el total del mes sigue incluyendo antropometrías y otros", () => {
+    const r = calcularResumen({
+      ...base,
+      cobrosDelMes: [{ monto: 50000, fechaPago: "2026-11-03", modalidad: "online" }],
+      ingresosDelMes: [
+        { concepto: "antropometria", monto: 30000, cantidad: 2 },
+        { concepto: "otro", monto: 5000, cantidad: null },
+      ],
+    });
+    expect(r.cobradoTotal).toBe(85000);
+    expect(r.cobradoOnline).toBe(50000);
+  });
+});
+
+describe("modalidad de la cuota", () => {
+  it("la cuota nueva hereda la modalidad de la última cuota marcada del alumno", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      alumnos: [alumno("a1")],
+      finanzas_mensualidades: [
+        cuota({ id: "c1", alumno_id: "a1", periodo_inicio: "2026-08-01", modalidad: "presencial", vigente: false }),
+        cuota({ id: "c2", alumno_id: "a1", periodo_inicio: "2026-09-01", modalidad: "online", vigente: false }),
+        cuota({ id: "c3", alumno_id: "a1", periodo_inicio: "2026-10-01", modalidad: null, vigente: false }),
+      ],
+    });
+    await crearCuotaDePeriodo(
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicio: "2026-11-01", monto: 60000, estadoPago: "pendiente" },
+      cliente,
+    );
+    const nueva = tablas.finanzas_mensualidades.find((c) => c.periodo_inicio === "2026-11-01");
+    expect(nueva?.modalidad).toBe("online");
+  });
+
+  it("un alumno sin cuotas marcadas arranca sin modalidad", async () => {
+    const { cliente, tablas } = crearClienteFalso({ alumnos: [alumno("a1")] });
+    await crearCuotaDePeriodo(
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicio: "2026-11-01", monto: null, estadoPago: "pendiente" },
+      cliente,
+    );
+    expect(tablas.finanzas_mensualidades[0].modalidad).toBeNull();
+  });
+
+  it("una modalidad explícita gana sobre la heredada", async () => {
+    const { cliente, tablas } = crearClienteFalso({
+      alumnos: [alumno("a1")],
+      finanzas_mensualidades: [cuota({ id: "c1", alumno_id: "a1", periodo_inicio: "2026-09-01", modalidad: "online", vigente: false })],
+    });
+    await crearCuotaDePeriodo(
+      { actorAdminId: RAMI, alumnoId: "a1", periodoInicio: "2026-10-01", monto: null, estadoPago: "pendiente", modalidad: "presencial" },
+      cliente,
+    );
+    expect(tablas.finanzas_mensualidades.find((c) => c.periodo_inicio === "2026-10-01")?.modalidad).toBe("presencial");
+  });
+
+  it("actualizarModalidadCuota marca y desmarca la cuota del admin", async () => {
+    const { cliente, tablas } = crearClienteFalso({ finanzas_mensualidades: [cuota({ id: "c1", alumno_id: "a1", periodo_inicio: "2026-11-01" })] });
+    expect(await actualizarModalidadCuota({ adminId: RAMI, cuotaId: "c1", modalidad: "online" }, cliente)).toEqual({ ok: true });
+    expect(tablas.finanzas_mensualidades[0].modalidad).toBe("online");
+    expect(await actualizarModalidadCuota({ adminId: RAMI, cuotaId: "c1", modalidad: null }, cliente)).toEqual({ ok: true });
+    expect(tablas.finanzas_mensualidades[0].modalidad).toBeNull();
+  });
+
+  it("no toca la cuota de otro admin", async () => {
+    const { cliente, tablas } = crearClienteFalso({ finanzas_mensualidades: [cuota({ id: "c1", alumno_id: "a1", periodo_inicio: "2026-11-01" })] });
+    const res = await actualizarModalidadCuota({ adminId: PABLO, cuotaId: "c1", modalidad: "online" }, cliente);
+    expect(res).toEqual({ error: "No se encontró la cuota." });
+    expect(tablas.finanzas_mensualidades[0].modalidad).toBeUndefined();
   });
 });

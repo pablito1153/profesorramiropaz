@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  DollarSign,
   LayoutDashboard,
   PiggyBank,
   PlusCircle,
@@ -23,6 +24,7 @@ const PESTANAS = [
   { id: "ingresos", ruta: `${RAIZ}/ingresos`, etiqueta: "Ingresos extra", icono: ReceiptText },
   { id: "gastos", ruta: `${RAIZ}/gastos`, etiqueta: "Gastos", icono: TrendingDown },
   { id: "ahorro", ruta: `${RAIZ}/ahorro`, etiqueta: "Ahorro", icono: PiggyBank },
+  { id: "dolares", ruta: `${RAIZ}/dolares`, etiqueta: "Dólares", icono: DollarSign },
 ] as const;
 
 function mesAdyacente(anio: number, mes: number, delta: 1 | -1): string {
@@ -44,12 +46,15 @@ export function BarraFinanzas() {
   const mesParam = useSearchParams().get("mes");
   const activaRef = useRef<HTMLAnchorElement>(null);
 
-  const enRegistrar = pathname.startsWith(`${RAIZ}/registrar`);
+  // En Registrar y en Dólares no hay mes que elegir: lo de dólares es un acumulado.
+  const enRegistrar = pathname.startsWith(`${RAIZ}/registrar`) || pathname.startsWith(`${RAIZ}/dolares`);
   const activa = PESTANAS.find((p) => (p.ruta === RAIZ ? pathname === RAIZ : pathname.startsWith(p.ruta)));
   const { anio, mes } = parsearMes(mesParam ?? undefined);
   const hoy = hoyArgentina();
   const esMesActual = anio === hoy.getFullYear() && mes === hoy.getMonth() + 1;
   const conMes = (ruta: string) => (mesParam ? `${ruta}?mes=${claveMes(anio, mes)}` : ruta);
+  // Explícito a propósito: sin `?mes=`, Ahorro abre en el mes anterior los primeros días del mes.
+  const rutaMesActual = `${activa?.ruta ?? RAIZ}?mes=${claveMes(hoy.getFullYear(), hoy.getMonth() + 1)}`;
 
   // Que la pestaña activa se vea completa aunque la fila esté deslizada.
   useEffect(() => {
@@ -101,7 +106,7 @@ export function BarraFinanzas() {
           </Link>
           {!esMesActual && (
             <Link
-              href={rutaMes}
+              href={rutaMesActual}
               className="hidden rounded-full px-3 py-2 text-xs font-bold uppercase tracking-wide text-blue-light transition-colors hover:bg-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light lg:block"
             >
               Ir a este mes
@@ -111,7 +116,7 @@ export function BarraFinanzas() {
       )}
       {!enRegistrar && !esMesActual && (
         <Link
-          href={rutaMes}
+          href={rutaMesActual}
           className="-mt-2 self-center text-xs font-bold uppercase tracking-wide text-blue-light underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light lg:hidden"
         >
           Ir a este mes
@@ -124,7 +129,8 @@ export function BarraFinanzas() {
 /** El alta, siempre en el mismo lugar del encabezado: registra lo que se está mirando (en Gastos, un gasto). */
 export function BotonRegistrar() {
   const pathname = usePathname();
-  if (pathname.startsWith(`${RAIZ}/registrar`)) return null;
+  // Dólares tiene su propia fila de alta dentro de la planilla.
+  if (pathname.startsWith(`${RAIZ}/registrar`) || pathname.startsWith(`${RAIZ}/dolares`)) return null;
   const gasto = pathname.startsWith(`${RAIZ}/gastos`);
 
   return (

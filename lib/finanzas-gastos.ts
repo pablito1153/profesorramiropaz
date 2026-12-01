@@ -12,6 +12,8 @@ export const CATEGORIAS_GASTO = [
   { codigo: "colaboradores", etiqueta: "Colaboradores" },
   { codigo: "software", etiqueta: "Apps y software" },
   { codigo: "impuestos", etiqueta: "Impuestos" },
+  { codigo: "auto", etiqueta: "Auto y seguro" },
+  { codigo: "muebles", etiqueta: "Muebles y escritorio" },
   { codigo: "otros", etiqueta: "Otros" },
 ] as const;
 

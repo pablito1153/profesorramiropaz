@@ -2,9 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
+import { validarCompraUsd } from "@/lib/finanzas-dolares";
+import { esModalidad, type Modalidad } from "@/lib/finanzas-modalidad";
 import {
+  actualizarCompraUsd,
   actualizarFechaPagoCuota,
   actualizarGasto,
+  actualizarModalidadCuota,
+  eliminarCompraUsd,
+  registrarCompraUsd,
   actualizarIngresoExtra,
   actualizarMontoCuota,
   cambiarEstadoCuota,
@@ -57,6 +63,20 @@ export async function actualizarMontoCuotaAction(cuotaId: string, monto: number 
   }
 
   const resultado = await actualizarMontoCuota({ adminId: admin.id, cuotaId, monto });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
+export async function actualizarModalidadCuotaAction(
+  cuotaId: string,
+  modalidad: Modalidad | "",
+): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  if (modalidad !== "" && !esModalidad(modalidad)) return { ok: false, error: "Modalidad inválida." };
+
+  const resultado = await actualizarModalidadCuota({ adminId: admin.id, cuotaId, modalidad: modalidad === "" ? null : modalidad });
   if ("error" in resultado) return { ok: false, error: resultado.error };
   revalidarFinanzas();
   return { ok: true };
@@ -214,6 +234,51 @@ export async function eliminarAhorroAction(anio: number, mes: number): Promise<A
   if (!admin) return { ok: false, error: "No autorizado." };
   if (!mesValido(anio, mes)) return { ok: false, error: "Mes inválido." };
   const resultado = await eliminarAhorro({ adminId: admin.id, anio, mes });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
+function camposCompraUsd(formData: FormData) {
+  return {
+    usd: String(formData.get("usd") ?? ""),
+    cotizacion: String(formData.get("cotizacion") ?? ""),
+    fecha: String(formData.get("fecha") ?? ""),
+    nota: String(formData.get("nota") ?? ""),
+  };
+}
+
+export async function registrarCompraUsdAction(_state: AccionFinanzasState, formData: FormData): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+
+  const datos = validarCompraUsd(camposCompraUsd(formData));
+  if (!datos.ok) return datos;
+
+  const resultado = await registrarCompraUsd({ adminId: admin.id, ...datos.data });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
+export async function actualizarCompraUsdAction(id: string, formData: FormData): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+
+  const datos = validarCompraUsd(camposCompraUsd(formData));
+  if (!datos.ok) return datos;
+
+  const resultado = await actualizarCompraUsd({ adminId: admin.id, id, ...datos.data });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
+export async function eliminarCompraUsdAction(id: string): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+
+  const resultado = await eliminarCompraUsd({ adminId: admin.id, id });
   if ("error" in resultado) return { ok: false, error: resultado.error };
   revalidarFinanzas();
   return { ok: true };

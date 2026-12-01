@@ -4,6 +4,7 @@ import { listarGastosEntre, rangoMes } from "@/lib/finanzas";
 import { fechaPorDefectoDelMes, parsearMes } from "@/lib/fecha";
 import { ErrorCarga } from "../ErrorCarga";
 import { GastosPanel } from "./GastosPanel";
+import { GraficoGastos } from "./GraficoGastos";
 
 export default async function AdminFinanzasGastosPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const admin = await getAdminActual();
@@ -17,7 +18,14 @@ export default async function AdminFinanzasGastosPage({ searchParams }: { search
   return (
     <div className="flex flex-col gap-6">
       <p className="text-sm text-muted">Lo que se gastó cada mes, para ver cuánto queda. Tocá una celda para corregirla (se guarda al salir) y cargá uno nuevo en la última fila.</p>
-      {gastos.ok ? <GastosPanel gastos={gastos.data} fechaPorDefecto={fechaPorDefectoDelMes(anio, mes)} /> : <ErrorCarga mensaje={gastos.error} />}
+      {gastos.ok ? (
+        <>
+          <GraficoGastos gastos={gastos.data} />
+          <GastosPanel gastos={gastos.data} fechaPorDefecto={fechaPorDefectoDelMes(anio, mes)} />
+        </>
+      ) : (
+        <ErrorCarga mensaje={gastos.error} />
+      )}
     </div>
   );
 }

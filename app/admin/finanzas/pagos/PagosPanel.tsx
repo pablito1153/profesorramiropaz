@@ -4,11 +4,13 @@ import { useRef, useState, useTransition } from "react";
 import { Check, Loader2, Plus, Trash2 } from "lucide-react";
 import type { EstadoDePagos, FilaCuota, PeriodoSinCuota } from "@/lib/finanzas";
 import { esMontoAtipico } from "@/lib/finanzas-montos";
+import { MODALIDADES, esModalidad } from "@/lib/finanzas-modalidad";
 import { fechaCorta } from "@/lib/fecha";
 import { formatearPesos } from "@/lib/formato";
 import { useConfirm } from "@/components/useConfirm";
 import {
   actualizarFechaPagoCuotaAction,
+  actualizarModalidadCuotaAction,
   actualizarMontoCuotaAction,
   cambiarEstadoCuotaAction,
   crearCuotaDelPeriodoActualAction,
@@ -28,7 +30,7 @@ import {
 
 type Confirmar = ReturnType<typeof useConfirm>["confirm"];
 
-const COLUMNAS = 6;
+const COLUMNAS = 7;
 
 /** "" → null; entero ≥ 0 → número; cualquier otra cosa → undefined (inválido). */
 function leerMonto(texto: string): number | null | undefined {
@@ -96,6 +98,15 @@ function FilaDeCuota({ cuota, confirm }: { cuota: FilaCuota; confirm: Confirmar 
     });
   }
 
+  function cambiarModalidad(valor: string) {
+    if (valor !== "" && !esModalidad(valor)) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await actualizarModalidadCuotaAction(cuota.id, valor === "" ? "" : (valor as "presencial" | "online"));
+      if (!res?.ok) setError(res?.error ?? "No se pudo guardar la modalidad.");
+    });
+  }
+
   function guardarFechaPago() {
     const fecha = borrador.fechaPago;
     if (!fecha || fecha === guardado.fechaPago) {
@@ -155,6 +166,22 @@ function FilaDeCuota({ cuota, confirm }: { cuota: FilaCuota; confirm: Confirmar 
       <tr className={claseFila}>
         <CeldaAlumno nombre={cuota.alumnoNombre} eliminado={cuota.alumnoId === null} />
         <CeldaPeriodo inicio={cuota.periodoInicio} />
+        <td className={claseCelda}>
+          <select
+            value={cuota.modalidad ?? ""}
+            onChange={(e) => cambiarModalidad(e.target.value)}
+            disabled={pending}
+            aria-label={`Modalidad de la cuota de ${cuota.alumnoNombre}`}
+            className={`${claseCampo} ${cuota.modalidad ? "" : "text-muted"}`}
+          >
+            <option value="">Sin marcar</option>
+            {MODALIDADES.map((m) => (
+              <option key={m.codigo} value={m.codigo}>
+                {m.etiqueta}
+              </option>
+            ))}
+          </select>
+        </td>
         <td className={claseCelda}>
           <CampoMonto
             valor={borrador.monto}
@@ -252,6 +279,11 @@ function FilaSinCuota({ periodo }: { periodo: PeriodoSinCuota }) {
         <CeldaAlumno nombre={periodo.alumnoNombre} />
         <CeldaPeriodo inicio={periodo.periodoInicio} />
         <td className={claseCelda}>
+          <span className="block px-2 text-sm text-muted" title="Hereda la modalidad de la cuota anterior del alumno">
+            Hereda
+          </span>
+        </td>
+        <td className={claseCelda}>
           <CampoMonto
             valor={borrador}
             onChange={setBorrador}
@@ -319,11 +351,12 @@ export function PagosPanel({ estado, nombreMes }: { estado: EstadoDePagos; nombr
 
   return (
     <>
-      <Planilla anchoMinimo="46rem">
+      <Planilla anchoMinimo="54rem">
         <thead>
           <tr>
             <th className={claseEncabezado}>Alumno</th>
             <th className={`${claseEncabezado} w-36`}>Período</th>
+            <th className={`${claseEncabezado} w-36`}>Modalidad</th>
             <th className={`${claseEncabezado} w-36 text-right`}>Monto</th>
             <th className={`${claseEncabezado} w-40 text-center`}>Estado</th>
             <th className={`${claseEncabezado} w-40`}>Cobrada el</th>

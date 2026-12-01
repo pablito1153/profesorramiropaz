@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { TrendingUp } from "lucide-react";
-import type { PuntoFinanciero, ResumenFinanciero } from "@/lib/finanzas";
-import { MESES } from "@/lib/fecha";
+import type { ComplementoMes, PuntoFinanciero, ResumenFinanciero } from "@/lib/finanzas";
+import { claveMes, MESES } from "@/lib/fecha";
+import { formatearUsd } from "@/lib/finanzas-dolares";
 import { etiquetaCategoriaGasto } from "@/lib/finanzas-gastos";
 import { porcentajeGastado } from "@/lib/finanzas-montos";
 import { formatearPesos, formatearPesosCorto } from "@/lib/formato";
@@ -228,7 +230,67 @@ function Desglose({
   );
 }
 
-const TONOS = ["bg-blue", "bg-blue/80", "bg-blue/65", "bg-blue/50", "bg-blue/40", "bg-blue/30", "bg-blue/20"];
+const TONOS = [
+  "bg-blue",
+  "bg-blue/80",
+  "bg-blue/65",
+  "bg-blue/50",
+  "bg-blue/40",
+  "bg-blue/30",
+  "bg-blue/25",
+  "bg-blue/20",
+  "bg-blue/15",
+];
+
+/**
+ * Lo que pasa con la plata que queda: cuánto se anotó como ahorro en la
+ * pestaña Ahorro y cuánto se puso en dólares. Así el cierre del mes cierra en
+ * un solo lugar en vez de en un documento aparte.
+ */
+function CierreDelMes({
+  resumen,
+  complemento,
+  nombreMes,
+}: {
+  resumen: ResumenFinanciero;
+  complemento: ComplementoMes;
+  nombreMes: string;
+}) {
+  const clave = claveMes(resumen.anio, resumen.mes);
+  const quedaDespues = resumen.gananciaNeta - complemento.invertidoPesos;
+
+  return (
+    <Seccion
+      titulo={`Qué se hizo con la plata de ${nombreMes}`}
+      descripcion="Lo que queda del mes, lo que anotaste como ahorro y lo que pusiste en dólares."
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Tarjeta
+          etiqueta="Invertido en dólares"
+          valor={formatearPesos(complemento.invertidoPesos)}
+          detalle={complemento.invertidoUsd > 0 ? `${formatearUsd(complemento.invertidoUsd)} comprados este mes` : "No compraste dólares este mes"}
+        />
+        <Tarjeta
+          etiqueta="Queda después de invertir"
+          valor={formatearPesos(quedaDespues)}
+          detalle="Lo que queda del mes menos lo invertido en dólares"
+        />
+        <div className="flex flex-col gap-1 rounded-lg bg-surface p-4">
+          <span className="text-xs font-bold uppercase tracking-wide text-muted">Ahorro anotado</span>
+          <span className="font-display text-2xl tabular-nums text-ink">
+            {complemento.ahorroAnotado === null ? "Sin anotar" : formatearPesos(complemento.ahorroAnotado)}
+          </span>
+          <Link
+            href={`/admin/finanzas/ahorro?mes=${clave}`}
+            className="text-xs font-bold text-blue-light underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+          >
+            {complemento.ahorroAnotado === null ? "Anotar lo que sobró" : "Ver o corregir"}
+          </Link>
+        </div>
+      </div>
+    </Seccion>
+  );
+}
 
 /** Cuántas de las cuotas de los períodos que arrancan este mes ya se cobraron. */
 function ProgresoCuotas({ resumen }: { resumen: ResumenFinanciero }) {
@@ -260,19 +322,33 @@ function ProgresoCuotas({ resumen }: { resumen: ResumenFinanciero }) {
   );
 }
 
-export function ResumenMensual({ resumen, historial }: { resumen: ResumenFinanciero; historial: PuntoFinanciero[] }) {
+export function ResumenMensual({
+  resumen,
+  historial,
+  complemento,
+}: {
+  resumen: ResumenFinanciero;
+  historial: PuntoFinanciero[];
+  /** null si no se pudo cargar: el resto del Resumen se muestra igual. */
+  complemento: ComplementoMes | null;
+}) {
   const nombreMes = MESES[resumen.mes - 1].toLowerCase();
 
   const cobrado: FilaDesglose[] = [
-    { clave: "cuotas", etiqueta: "Cuotas", valor: resumen.cobradoCuotas, clase: "bg-blue" },
+    { clave: "presencial", etiqueta: "Presencial", valor: resumen.cobradoPresencial, clase: "bg-blue" },
+    { clave: "online", etiqueta: "Online", valor: resumen.cobradoOnline, clase: "bg-blue/80" },
+    // Las cuotas que todavía no se marcaron presencial u online: sólo se listan si las hay.
+    ...(resumen.cobradoSinModalidad > 0
+      ? [{ clave: "cuotas-sin-marcar", etiqueta: "Cuotas sin marcar", detalle: "presencial u online", valor: resumen.cobradoSinModalidad, clase: "bg-blue/60" }]
+      : []),
     {
       clave: "antropometrias",
       etiqueta: "Antropometrías",
       detalle: resumen.antropometriasRealizadas > 0 ? `${resumen.antropometriasRealizadas} realizadas` : undefined,
       valor: resumen.cobradoAntropometrias,
-      clase: "bg-blue/70",
+      clase: "bg-blue/45",
     },
-    { clave: "otros", etiqueta: "Otros ingresos", valor: resumen.cobradoOtros, clase: "bg-blue/40" },
+    { clave: "otros", etiqueta: "Otros ingresos", valor: resumen.cobradoOtros, clase: "bg-blue/25" },
   ];
   const gastado: FilaDesglose[] = resumen.gastosPorCategoria.map((c, indice) => ({
     clave: c.categoria,
@@ -285,12 +361,14 @@ export function ResumenMensual({ resumen, historial }: { resumen: ResumenFinanci
     <div className="flex flex-col gap-8">
       <Balance resumen={resumen} nombreMes={nombreMes} />
 
+      {complemento && <CierreDelMes resumen={resumen} complemento={complemento} nombreMes={nombreMes} />}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Desglose
           titulo="De dónde entró la plata"
           filas={cobrado}
           vacio="Todavía no se cobró nada este mes."
-          pie="Las cuotas cuentan por la fecha en que se pagaron, más antropometrías y otros ingresos."
+          pie="Las cuotas cuentan por la fecha en que se pagaron (marcalas presencial u online en Estado de pagos), más antropometrías y otros ingresos."
         />
         <Desglose
           titulo="En qué se fue"

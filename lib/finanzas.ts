@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./supabase/admin";
 import { fechaISO, hoyArgentina, MESES } from "./fecha";
 import { esCategoriaGasto, NOTA_GASTO_MAX, type CategoriaGasto } from "./finanzas-gastos";
+import { esModalidad, type Modalidad } from "./finanzas-modalidad";
+import { pesosDeCompra, type CompraUsdDatos } from "./finanzas-dolares";
 
 /*
  * Modelo (ver docs/superpowers/specs/2026-09-23-finanzas-cuotas-design.md):
@@ -204,7 +206,7 @@ export function parsearMontoCuota(texto: string): Resultado<number | null> {
 // Resumen e historial (puros)
 // ---------------------------------------------------------------------------
 
-export type CobroCalculo = { monto: number | null; fechaPago: string };
+export type CobroCalculo = { monto: number | null; fechaPago: string; modalidad?: Modalidad | null };
 export type CuotaCalculo = { monto: number | null; estadoPago: EstadoPago };
 export type IngresoExtraCalculo = { concepto: ConceptoIngreso; monto: number; cantidad: number | null };
 export type GastoCalculo = { categoria: CategoriaGasto; monto: number };
@@ -213,6 +215,10 @@ export type ResumenNumeros = {
   /** Plata que entró en el mes: cuotas cobradas (por fecha de pago) + ingresos extra. */
   cobradoTotal: number;
   cobradoCuotas: number;
+  /** De lo cobrado en cuotas, lo de las marcadas presencial / online / sin marcar. */
+  cobradoPresencial: number;
+  cobradoOnline: number;
+  cobradoSinModalidad: number;
   cobradoAntropometrias: number;
   cobradoOtros: number;
   antropometriasRealizadas: number;
@@ -255,6 +261,8 @@ export function calcularResumen(params: {
   const otros = params.ingresosDelMes.filter((i) => i.concepto === "otro");
 
   const cobradoCuotas = sumarMontos(params.cobrosDelMes);
+  const cobradoPresencial = sumarMontos(params.cobrosDelMes.filter((c) => c.modalidad === "presencial"));
+  const cobradoOnline = sumarMontos(params.cobrosDelMes.filter((c) => c.modalidad === "online"));
   const cobradoAntropometrias = sumarMontos(antropometrias);
   const cobradoOtros = sumarMontos(otros);
   const cobradoTotal = cobradoCuotas + cobradoAntropometrias + cobradoOtros;
@@ -267,6 +275,9 @@ export function calcularResumen(params: {
   return {
     cobradoTotal,
     cobradoCuotas,
+    cobradoPresencial,
+    cobradoOnline,
+    cobradoSinModalidad: cobradoCuotas - cobradoPresencial - cobradoOnline,
     cobradoAntropometrias,
     cobradoOtros,
     antropometriasRealizadas: antropometrias.reduce((acc, i) => acc + (i.cantidad ?? 0), 0),
@@ -340,6 +351,8 @@ export type Cuota = {
   estadoPago: EstadoPago;
   fechaPago: string | null;
   vigente: boolean;
+  /** Presencial u online; null si todavía no se marcó. */
+  modalidad: Modalidad | null;
 };
 
 type CuotaRow = {
@@ -351,11 +364,12 @@ type CuotaRow = {
   estado_pago: EstadoPago;
   fecha_pago: string | null;
   vigente: boolean;
+  modalidad: Modalidad | null;
   alumnos?: { nombre: string } | null;
 };
 
 const SELECT_CUOTA =
-  "id, alumno_id, alumno_nombre, periodo_inicio, monto, estado_pago, fecha_pago, vigente, alumnos(nombre)";
+  "id, alumno_id, alumno_nombre, periodo_inicio, monto, estado_pago, fecha_pago, vigente, modalidad, alumnos(nombre)";
 
 function mapearCuota(row: CuotaRow): Cuota {
   return {
@@ -367,6 +381,7 @@ function mapearCuota(row: CuotaRow): Cuota {
     estadoPago: row.estado_pago,
     fechaPago: row.fecha_pago,
     vigente: row.vigente,
+    modalidad: row.modalidad ?? null,
   };
 }
 
@@ -421,7 +436,7 @@ export async function listarCobrosEntre(
   if (!cliente) return { ok: false, error: SIN_SUPABASE };
   const { data, error } = await cliente
     .from("finanzas_mensualidades")
-    .select("monto, fecha_pago")
+    .select("monto, fecha_pago, modalidad")
     .eq("admin_id", adminId)
     .eq("estado_pago", "pagado")
     .gte("fecha_pago", desde)
@@ -429,9 +444,10 @@ export async function listarCobrosEntre(
   if (error) return falla("listarCobrosEntre", error);
   return {
     ok: true,
-    data: ((data ?? []) as { monto: number | null; fecha_pago: string }[]).map((r) => ({
+    data: ((data ?? []) as { monto: number | null; fecha_pago: string; modalidad: Modalidad | null }[]).map((r) => ({
       monto: r.monto,
       fechaPago: r.fecha_pago,
+      modalidad: r.modalidad ?? null,
     })),
   };
 }
@@ -505,6 +521,24 @@ export async function ultimoMontoAlumno(
   if (error) return falla("ultimoMontoAlumno", error);
   const fila = ((data ?? []) as { monto: number | null }[])[0];
   return { ok: true, data: fila?.monto ?? null };
+}
+
+/**
+ * La modalidad de la última cuota marcada de un alumno: la sugerencia para su
+ * cuota nueva, así no hay que volver a marcarla todos los meses. Si no se
+ * puede leer, la cuota nueva se crea igual sin modalidad.
+ */
+async function ultimaModalidadAlumno(alumnoId: string, cliente: ClienteFinanzas): Promise<Modalidad | null> {
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .select("modalidad")
+    .eq("alumno_id", alumnoId)
+    .not("modalidad", "is", null)
+    .order("periodo_inicio", { ascending: false })
+    .limit(1);
+  if (error) return null;
+  const valor = ((data ?? []) as { modalidad: string | null }[])[0]?.modalidad;
+  return valor && esModalidad(valor) ? valor : null;
 }
 
 /** Alumnos activos (sin cuentas de prueba) de los que ese admin es dueño. */
@@ -669,6 +703,8 @@ export async function crearCuotaDePeriodo(
     monto: number | null;
     estadoPago: EstadoPago;
     fechaPago?: string | null;
+    /** Si no se pasa, hereda la de la última cuota marcada del alumno (si tiene). */
+    modalidad?: Modalidad | null;
   },
   cliente: ClienteFinanzas | null = supabaseAdmin,
 ): Promise<{ ok: true; creada: boolean } | { error: string }> {
@@ -698,12 +734,15 @@ export async function crearCuotaDePeriodo(
     duenoId = params.actorAdminId;
   }
 
+  const modalidad = params.modalidad !== undefined ? params.modalidad : await ultimaModalidadAlumno(params.alumnoId, cliente);
+
   const { error } = await cliente.from("finanzas_mensualidades").insert({
     admin_id: duenoId,
     alumno_id: params.alumnoId,
     alumno_nombre: nombre,
     periodo_inicio: params.periodoInicio,
     monto: params.monto,
+    modalidad,
     estado_pago: params.estadoPago,
     fecha_pago: params.estadoPago === "pagado" ? (params.fechaPago ?? fechaISO(hoyArgentina())) : null,
     vigente: true,
@@ -827,6 +866,23 @@ export async function actualizarMontoCuota(
     .eq("admin_id", params.adminId)
     .select("id");
   if (error) return errorDeCuota(error, "No se pudo guardar el monto.");
+  if (!data || data.length === 0) return { error: "No se encontró la cuota." };
+  return { ok: true };
+}
+
+/** Marca una cuota como presencial u online (o la deja sin marcar con `null`). */
+export async function actualizarModalidadCuota(
+  params: { adminId: string; cuotaId: string; modalidad: Modalidad | null },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_mensualidades")
+    .update({ modalidad: params.modalidad })
+    .eq("id", params.cuotaId)
+    .eq("admin_id", params.adminId)
+    .select("id");
+  if (error) return { error: "No se pudo guardar la modalidad." };
   if (!data || data.length === 0) return { error: "No se encontró la cuota." };
   return { ok: true };
 }
@@ -1252,4 +1308,136 @@ export async function eliminarAhorro(
     .eq("mes", rangoMes(params.anio, params.mes).desde);
   if (error) return { error: "No se pudo borrar lo anotado." };
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Dólares: compras con la cotización a la que se hicieron
+// ---------------------------------------------------------------------------
+
+/*
+ * Las cuentas (pesos invertidos, promedio, ganancia) están en
+ * `lib/finanzas-dolares.ts`: acá sólo se lee y se escribe. Al contrario que
+ * gastos e ingresos, las compras no se miran por mes: son un acumulado, así que
+ * se listan todas. El mes sólo importa para saber cuánto se invirtió en él.
+ */
+
+export type CompraUsdGuardada = CompraUsdDatos & { id: string };
+
+type CompraUsdRow = { id: string; fecha: string; usd: number | string; cotizacion: number | string; nota: string | null };
+
+function mapearCompraUsd(row: CompraUsdRow): CompraUsdGuardada {
+  // `numeric` puede llegar como texto según el cliente: se normaliza acá.
+  return { id: row.id, fecha: row.fecha, usd: Number(row.usd), cotizacion: Number(row.cotizacion), nota: row.nota };
+}
+
+/** Todas las compras de dólares de un admin, de la más nueva a la más vieja. */
+export async function listarComprasUsd(
+  adminId: string,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<CompraUsdGuardada[]>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_inversiones_usd")
+    .select("id, fecha, usd, cotizacion, nota")
+    .eq("admin_id", adminId)
+    .order("fecha", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) return falla("listarComprasUsd", error);
+  return { ok: true, data: ((data ?? []) as CompraUsdRow[]).map(mapearCompraUsd) };
+}
+
+export async function registrarCompraUsd(
+  params: CompraUsdDatos & { adminId: string },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { error } = await cliente.from("finanzas_inversiones_usd").insert({
+    admin_id: params.adminId,
+    fecha: params.fecha,
+    usd: params.usd,
+    cotizacion: params.cotizacion,
+    nota: params.nota,
+  });
+  if (error) return { error: "No se pudo registrar la compra de dólares." };
+  return { ok: true };
+}
+
+export async function actualizarCompraUsd(
+  params: CompraUsdDatos & { adminId: string; id: string },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_inversiones_usd")
+    .update({ fecha: params.fecha, usd: params.usd, cotizacion: params.cotizacion, nota: params.nota })
+    .eq("id", params.id)
+    .eq("admin_id", params.adminId)
+    .select("id");
+  if (error) return { error: "No se pudo guardar la compra." };
+  if (!data || data.length === 0) return { error: "No se encontró la compra." };
+  return { ok: true };
+}
+
+export async function eliminarCompraUsd(
+  params: { adminId: string; id: string },
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<ResultadoEscritura> {
+  if (!cliente) return { error: SIN_SUPABASE };
+  const { data, error } = await cliente
+    .from("finanzas_inversiones_usd")
+    .delete()
+    .eq("id", params.id)
+    .eq("admin_id", params.adminId)
+    .select("id");
+  if (error) return { error: "No se pudo eliminar la compra." };
+  if (!data || data.length === 0) return { error: "No se encontró la compra." };
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Complemento del mes: lo que el Resumen muestra además de cobrado y gastado
+// ---------------------------------------------------------------------------
+
+export type ComplementoMes = {
+  /** Lo que el profe anotó en la pestaña Ahorro para ese mes; null si no anotó. */
+  ahorroAnotado: number | null;
+  /** Dólares comprados en el mes y lo que costaron en pesos. */
+  invertidoUsd: number;
+  invertidoPesos: number;
+};
+
+/**
+ * Ahorro anotado e inversión en dólares de un mes. Va aparte de
+ * `obtenerResumenFinanciero` a propósito: si falla (por ejemplo, una tabla
+ * todavía sin migrar), el Resumen sigue mostrando cobrado y gastado.
+ */
+export async function obtenerComplementoMes(
+  adminId: string,
+  anio: number,
+  mes: number,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+): Promise<Resultado<ComplementoMes>> {
+  if (!cliente) return { ok: false, error: SIN_SUPABASE };
+  const { desde, hasta } = rangoMes(anio, mes);
+  const [ahorro, compras] = await Promise.all([
+    cliente.from("finanzas_ahorros").select("monto").eq("admin_id", adminId).eq("mes", desde).maybeSingle(),
+    cliente
+      .from("finanzas_inversiones_usd")
+      .select("id, fecha, usd, cotizacion, nota")
+      .eq("admin_id", adminId)
+      .gte("fecha", desde)
+      .lt("fecha", hasta),
+  ]);
+  if (ahorro.error) return falla("obtenerComplementoMes (ahorro)", ahorro.error);
+  if (compras.error) return falla("obtenerComplementoMes (dólares)", compras.error);
+
+  const delMes = ((compras.data ?? []) as CompraUsdRow[]).map(mapearCompraUsd);
+  return {
+    ok: true,
+    data: {
+      ahorroAnotado: (ahorro.data as { monto: number } | null)?.monto ?? null,
+      invertidoUsd: Math.round(delMes.reduce((acc, c) => acc + c.usd, 0) * 100) / 100,
+      invertidoPesos: delMes.reduce((acc, c) => acc + pesosDeCompra(c), 0),
+    },
+  };
 }

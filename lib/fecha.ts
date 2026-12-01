@@ -212,6 +212,19 @@ export function parsearMes(mesParam: string | undefined): { anio: number; mes: n
   return { anio, mes };
 }
 
+/** Hasta qué día del mes se sigue anotando el ahorro del mes que terminó. */
+export const DIA_LIMITE_AHORRO_MES_ANTERIOR = 5;
+
+/**
+ * El mes que la pestaña Ahorro abre cuando no se pidió ninguno: durante los
+ * primeros días de un mes lo que se anota es lo que sobró del anterior (el
+ * actual recién empieza), así que abre en ese. Después, en el mes actual.
+ */
+export function mesInicialAhorro(hoy: Date = hoyArgentina()): { anio: number; mes: number } {
+  const base = hoy.getDate() <= DIA_LIMITE_AHORRO_MES_ANTERIOR ? new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1) : hoy;
+  return { anio: base.getFullYear(), mes: base.getMonth() + 1 };
+}
+
 export const MESES = [
   "Enero",
   "Febrero",
