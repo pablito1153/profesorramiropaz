@@ -150,7 +150,7 @@ export async function subirResultadoAntropometriaCliente(
   return { ok: true };
 }
 
-type PersonaContacto = { nombre: string; email: string };
+type PersonaContacto = { nombre: string; email: string | null };
 type ResultadoConDestinatario = {
   storage_path: string;
   nombre_archivo: string;
@@ -175,6 +175,8 @@ export async function enviarResultadoPorMailAntropometria(id: string): Promise<{
 
   const destinatario = unaSola(resultado.alumnos) ?? unaSola(resultado.antropometria_clientes);
   if (!destinatario) return { error: "No se encontró el destinatario." };
+  if (!destinatario.email) return { error: "Ese cliente no tiene mail cargado." };
+  const email = destinatario.email;
 
   const { data: archivo, error: errorDescarga } = await supabaseAdmin.storage
     .from(BUCKET)
@@ -184,7 +186,7 @@ export async function enviarResultadoPorMailAntropometria(id: string): Promise<{
   try {
     await enviarResultadoAntropometria({
       nombre: destinatario.nombre,
-      email: destinatario.email,
+      email,
       archivo: Buffer.from(await archivo.arrayBuffer()),
       nombreArchivo: resultado.nombre_archivo,
     });
@@ -195,4 +197,22 @@ export async function enviarResultadoPorMailAntropometria(id: string): Promise<{
   await supabaseAdmin.from("antropometria_resultados").update({ enviado_en: new Date().toISOString() }).eq("id", id);
 
   return { ok: true };
+}
+
+/**
+ * Link temporal (10 minutos) para descargar un resultado. Sirve para mandarlo
+ * a mano por WhatsApp a un cliente que no tiene mail cargado.
+ */
+export async function urlDescargaResultadoAntropometria(id: string): Promise<string | null> {
+  if (!supabaseAdmin) return null;
+  const { data: resultado } = await supabaseAdmin
+    .from("antropometria_resultados")
+    .select("storage_path, nombre_archivo")
+    .eq("id", id)
+    .maybeSingle();
+  if (!resultado) return null;
+  const { data: enlace } = await supabaseAdmin.storage
+    .from(BUCKET)
+    .createSignedUrl(resultado.storage_path, 10 * 60, { download: resultado.nombre_archivo });
+  return enlace?.signedUrl ?? null;
 }

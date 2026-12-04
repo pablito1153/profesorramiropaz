@@ -3,14 +3,29 @@
 import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import { esPdfValido } from "@/lib/archivo";
+import { ahoraArgentina } from "@/lib/fecha";
+import { esModificable } from "@/lib/agenda-antropometria";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { validarDatosPaciente, validarMontoCobro } from "@/lib/validacion-paciente";
 import {
+  actualizarClienteAntropometria,
+  agregarHorario,
+  asignarTurno,
+  cambiarPaciente,
+  cobrarTurno,
+  crearClienteAntropometria,
   crearTurnosParaDias,
+  deshacerCobro,
   eliminarTurnosDia,
-  getTurnosAdmin,
+  getProximosReservados,
   getTurnosPorRango,
   liberarTurno,
   listarClientesAntropometria,
+  marcarRecordatorio,
+  montoSugerido,
+  moverTurno,
+  obtenerTurno,
+  quitarHorario,
   type ClienteAntropometria,
   type Turno,
 } from "@/lib/turnos";
@@ -19,63 +34,234 @@ import {
   enviarResultadoPorMailAntropometria,
   listarResultadosAntropometriaCliente,
   subirResultadoAntropometriaCliente,
+  urlDescargaResultadoAntropometria,
 } from "@/lib/antropometria";
 
-const SIN_CONFIGURAR = "El sistema de turnos todavía no está configurado.";
+const SIN_CONFIGURAR = "La agenda todavía no está configurada.";
+const NO_AUTORIZADO = "No autorizado.";
+const YA_PASO = "Ese turno ya pasó: no se puede cambiar.";
+const RUTA = "/admin/turnos";
+const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/;
+const HORA_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export type AccionState = { ok: true } | { ok: false; error: string } | undefined;
+type Resultado = { ok: true } | { ok: false; error: string };
+
+function fallo(error: string): Resultado {
+  return { ok: false, error };
+}
 
 /**
- * Panel de admin de turnos: antes corría entero en el cliente con la
- * clave anon (ver TurnosPanel.tsx), dependiendo de RLS abiertas para ver
- * y gestionar reservas de todos los pacientes. Ahora pasa por acá, con
- * service role y el chequeo de admin explícito en cada action.
+ * Corre `operacion` sólo si hay admin y Supabase. Los errores inesperados se
+ * convierten en un mensaje para la pantalla en vez de romperla.
  */
-export async function getTurnosAdminAction(): Promise<Turno[]> {
-  if (!(await getAdminActual())) return [];
-  if (!supabaseAdmin) return [];
-  return getTurnosAdmin(supabaseAdmin);
+async function conAdmin(operacion: () => Promise<Resultado>): Promise<Resultado> {
+  if (!(await getAdminActual())) return fallo(NO_AUTORIZADO);
+  if (!supabaseAdmin) return fallo(SIN_CONFIGURAR);
+  try {
+    const resultado = await operacion();
+    if (resultado.ok) revalidatePath(RUTA);
+    return resultado;
+  } catch (error) {
+    console.error("[admin/turnos]", error);
+    return fallo("Algo salió mal. Probá de nuevo.");
+  }
 }
 
+/**
+ * Lee el turno de la base (no del navegador) y confirma que todavía no pasó:
+ * los turnos pasados son de sólo lectura, salvo el cobro.
+ */
+async function turnoModificable(id: string): Promise<Turno | string> {
+  const turno = await obtenerTurno(supabaseAdmin, id);
+  if (!turno) return "No se encontró el turno.";
+  if (!esModificable(turno, ahoraArgentina())) return YA_PASO;
+  return turno;
+}
+
+// ---------------------------------------------------------------------------
+// Lectura
+// ---------------------------------------------------------------------------
+
 export async function getTurnosPorRangoAction(desde: string, hasta: string): Promise<Turno[]> {
-  if (!(await getAdminActual())) return [];
-  if (!supabaseAdmin) return [];
+  if (!(await getAdminActual()) || !supabaseAdmin) return [];
+  if (!FECHA_RE.test(desde) || !FECHA_RE.test(hasta)) return [];
   return getTurnosPorRango(supabaseAdmin, desde, hasta);
 }
+
+export async function getProximosReservadosAction(): Promise<Turno[]> {
+  if (!(await getAdminActual()) || !supabaseAdmin) return [];
+  return getProximosReservados(supabaseAdmin);
+}
+
+export async function montoSugeridoAction(): Promise<number | null> {
+  if (!(await getAdminActual()) || !supabaseAdmin) return null;
+  return montoSugerido(supabaseAdmin);
+}
+
+// ---------------------------------------------------------------------------
+// Horarios
+// ---------------------------------------------------------------------------
 
 export async function crearTurnosParaDiasAction(
   fechas: string[],
   horaInicio: string,
   horaFin: string,
   duracionMin: number,
-): Promise<number> {
-  if (!(await getAdminActual())) throw new Error("No autorizado.");
-  if (!supabaseAdmin) throw new Error(SIN_CONFIGURAR);
-  return crearTurnosParaDias(supabaseAdmin, fechas, horaInicio, horaFin, duracionMin);
+): Promise<{ ok: true; creados: number } | { ok: false; error: string }> {
+  if (!(await getAdminActual())) return { ok: false, error: NO_AUTORIZADO };
+  if (!supabaseAdmin) return { ok: false, error: SIN_CONFIGURAR };
+  const hoy = ahoraArgentina().fecha;
+  if (
+    fechas.length === 0 ||
+    fechas.length > 62 ||
+    fechas.some((f) => !FECHA_RE.test(f) || f < hoy) ||
+    !HORA_RE.test(horaInicio) ||
+    !HORA_RE.test(horaFin) ||
+    !Number.isInteger(duracionMin) ||
+    duracionMin < 5 ||
+    duracionMin > 240
+  ) {
+    return { ok: false, error: "Revisá los días y el horario." };
+  }
+  try {
+    const creados = await crearTurnosParaDias(supabaseAdmin, fechas, horaInicio, horaFin, duracionMin);
+    revalidatePath(RUTA);
+    return { ok: true, creados };
+  } catch (error) {
+    console.error("[admin/turnos] crear horarios", error);
+    return { ok: false, error: "No se pudieron crear los horarios. Probá de nuevo." };
+  }
 }
 
-export async function eliminarTurnosDiaAction(fecha: string): Promise<number> {
-  if (!(await getAdminActual())) throw new Error("No autorizado.");
-  if (!supabaseAdmin) throw new Error(SIN_CONFIGURAR);
-  return eliminarTurnosDia(supabaseAdmin, fecha);
+export async function agregarHorarioAction(fecha: string, hora: string): Promise<Resultado> {
+  return conAdmin(async () => {
+    if (!FECHA_RE.test(fecha) || !HORA_RE.test(hora)) return fallo("Revisá el horario.");
+    if (!esModificable({ fecha, hora }, ahoraArgentina())) return fallo("Ese horario ya pasó.");
+    const r = await agregarHorario(supabaseAdmin, fecha, hora);
+    return r === "existe" ? fallo("Ese horario ya existe.") : { ok: true };
+  });
 }
 
-export async function liberarTurnoAdminAction(id: string): Promise<boolean> {
-  if (!(await getAdminActual())) throw new Error("No autorizado.");
-  if (!supabaseAdmin) throw new Error(SIN_CONFIGURAR);
-  return liberarTurno(supabaseAdmin, id);
+export async function quitarHorarioAction(id: string): Promise<Resultado> {
+  return conAdmin(async () => {
+    const turno = await turnoModificable(id);
+    if (typeof turno === "string") return fallo(turno);
+    return (await quitarHorario(supabaseAdmin, id)) ? { ok: true } : fallo("Ese horario ya no está libre.");
+  });
 }
+
+export async function eliminarTurnosDiaAction(fecha: string): Promise<Resultado> {
+  return conAdmin(async () => {
+    if (!FECHA_RE.test(fecha) || fecha < ahoraArgentina().fecha) return fallo("Ese día ya pasó.");
+    await eliminarTurnosDia(supabaseAdmin, fecha);
+    return { ok: true };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Pacientes en turnos
+// ---------------------------------------------------------------------------
 
 /**
- * Clientes de antropometría: identidad persistente (nombre, mail, celular,
- * DNI) armada al reservar un turno (ver lib/turnos.ts), independiente de si
- * el turno sigue reservado o no. Acá el admin puede mandarles resultados
- * por mail sin que hagan falta también ser alumnos de entrenamiento.
+ * Anota a un paciente en un horario libre (o se lo cambia a un turno ya
+ * reservado, con `cambiar`). Con `clienteId` usa uno existente; si no, crea
+ * uno nuevo con `datos`.
  */
+export async function anotarPacienteAction(p: {
+  turnoId: string;
+  clienteId?: string;
+  datos?: Record<string, unknown>;
+  cambiar?: boolean;
+}): Promise<Resultado> {
+  return conAdmin(async () => {
+    const turno = await turnoModificable(p.turnoId);
+    if (typeof turno === "string") return fallo(turno);
+
+    let clienteId = p.clienteId;
+    if (!clienteId) {
+      const validacion = validarDatosPaciente(p.datos ?? {});
+      if (!validacion.ok) return fallo(validacion.error);
+      const creado = await crearClienteAntropometria(supabaseAdmin, validacion.datos);
+      if ("error" in creado) return fallo(creado.error);
+      clienteId = creado.id;
+    }
+
+    const ok = p.cambiar
+      ? await cambiarPaciente(supabaseAdmin, p.turnoId, clienteId)
+      : await asignarTurno(supabaseAdmin, p.turnoId, clienteId);
+    return ok ? { ok: true } : fallo(p.cambiar ? "Ese turno ya no está reservado." : "Ese horario ya está ocupado.");
+  });
+}
+
+export async function cancelarTurnoAction(id: string): Promise<Resultado> {
+  return conAdmin(async () => {
+    const turno = await turnoModificable(id);
+    if (typeof turno === "string") return fallo(turno);
+    return (await liberarTurno(supabaseAdmin, id)) ? { ok: true } : fallo("Ese turno ya no está reservado.");
+  });
+}
+
+export async function moverTurnoAction(origenId: string, destinoId: string): Promise<Resultado> {
+  return conAdmin(async () => {
+    const origen = await turnoModificable(origenId);
+    if (typeof origen === "string") return fallo(origen);
+    const destino = await turnoModificable(destinoId);
+    if (typeof destino === "string") return fallo(destino);
+    return (await moverTurno(supabaseAdmin, origenId, destinoId))
+      ? { ok: true }
+      : fallo("No se pudo mover: el horario nuevo ya no está libre.");
+  });
+}
+
+export async function marcarRecordatorioAction(id: string, enviado: boolean): Promise<Resultado> {
+  return conAdmin(async () => {
+    await marcarRecordatorio(supabaseAdmin, id, enviado);
+    return { ok: true };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Cobro (se puede también en turnos pasados: se cobra después del turno)
+// ---------------------------------------------------------------------------
+
+export async function cobrarTurnoAction(turnoId: string, montoTexto: string): Promise<Resultado> {
+  const admin = await getAdminActual();
+  if (!admin) return fallo(NO_AUTORIZADO);
+  return conAdmin(async () => {
+    const monto = validarMontoCobro(montoTexto);
+    if (!monto.ok) return fallo(monto.error);
+    const r = await cobrarTurno(supabaseAdmin, { turnoId, monto: monto.monto, adminId: admin.id });
+    if ("error" in r) return fallo(r.error);
+    revalidatePath("/admin/finanzas");
+    return { ok: true };
+  });
+}
+
+export async function deshacerCobroAction(turnoId: string): Promise<Resultado> {
+  return conAdmin(async () => {
+    await deshacerCobro(supabaseAdmin, turnoId);
+    revalidatePath("/admin/finanzas");
+    return { ok: true };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Clientes y resultados en PDF
+// ---------------------------------------------------------------------------
+
 export async function listarClientesAntropometriaAction(): Promise<ClienteAntropometria[]> {
-  if (!(await getAdminActual())) return [];
-  if (!supabaseAdmin) return [];
+  if (!(await getAdminActual()) || !supabaseAdmin) return [];
   return listarClientesAntropometria(supabaseAdmin);
+}
+
+export async function actualizarClienteAction(id: string, datos: Record<string, unknown>): Promise<Resultado> {
+  return conAdmin(async () => {
+    const validacion = validarDatosPaciente(datos);
+    if (!validacion.ok) return fallo(validacion.error);
+    const r = await actualizarClienteAntropometria(supabaseAdmin, id, validacion.datos);
+    return "error" in r ? fallo(r.error) : { ok: true };
+  });
 }
 
 export async function listarResultadosAntropometriaClienteAction(clienteId: string) {
@@ -84,7 +270,7 @@ export async function listarResultadosAntropometriaClienteAction(clienteId: stri
 }
 
 export async function subirResultadoAntropometriaClienteAction(formData: FormData): Promise<AccionState> {
-  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!(await getAdminActual())) return { ok: false, error: NO_AUTORIZADO };
 
   const clienteId = String(formData.get("clienteId") ?? "");
   const archivo = formData.get("archivo");
@@ -95,25 +281,30 @@ export async function subirResultadoAntropometriaClienteAction(formData: FormDat
   const resultado = await subirResultadoAntropometriaCliente(clienteId, archivo, archivo.name);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
-  revalidatePath("/admin/turnos");
+  revalidatePath(RUTA);
   return { ok: true };
 }
 
 export async function eliminarResultadoAntropometriaClienteAction(id: string): Promise<AccionState> {
-  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!(await getAdminActual())) return { ok: false, error: NO_AUTORIZADO };
 
   const resultado = await eliminarResultadoAntropometria(id);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
-  revalidatePath("/admin/turnos");
+  revalidatePath(RUTA);
   return { ok: true };
 }
 
 export async function enviarResultadoAntropometriaClienteAction(id: string): Promise<AccionState> {
-  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!(await getAdminActual())) return { ok: false, error: NO_AUTORIZADO };
 
   const resultado = await enviarResultadoPorMailAntropometria(id);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   return { ok: true };
+}
+
+export async function urlDescargaResultadoAction(id: string): Promise<string | null> {
+  if (!(await getAdminActual())) return null;
+  return urlDescargaResultadoAntropometria(id);
 }
