@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, FileText, Loader2, Mail, Trash2, Upload } from "lucide-react";
+import { AlertCircle, Download, FileText, Loader2, Mail, Trash2, Upload } from "lucide-react";
 import type { ResultadoAntropometria } from "@/lib/antropometria";
 import type { useConfirm } from "@/components/useConfirm";
 
@@ -21,6 +21,8 @@ export function AntropometriaResultados({
   onEnviar,
   onEliminar,
   onCambio,
+  sinMail = false,
+  onDescargar,
 }: {
   resultados: ResultadoAntropometria[];
   confirm: ReturnType<typeof useConfirm>["confirm"];
@@ -28,7 +30,23 @@ export function AntropometriaResultados({
   onEnviar: (id: string) => Promise<AccionResultado>;
   onEliminar: (id: string) => Promise<AccionResultado>;
   onCambio: () => void;
+  /** El destinatario no tiene mail: el envío queda apagado y conviene ofrecer `onDescargar`. */
+  sinMail?: boolean;
+  /** Link temporal para bajar el PDF y mandarlo a mano (ej. por WhatsApp). */
+  onDescargar?: (id: string) => Promise<string | null>;
 }) {
+  const [descargandoId, setDescargandoId] = useState<string | null>(null);
+
+  async function descargar(id: string) {
+    if (!onDescargar) return;
+    setDescargandoId(id);
+    setError(null);
+    const url = await onDescargar(id);
+    setDescargandoId(null);
+    if (url) window.location.assign(url);
+    else setError("No se pudo descargar el archivo.");
+  }
+
   const [subiendo, setSubiendo] = useState(false);
   const [enviandoId, setEnviandoId] = useState<string | null>(null);
   const [eliminandoId, setEliminandoId] = useState<string | null>(null);
@@ -112,11 +130,23 @@ export function AntropometriaResultados({
                   {r.enviadoEn && ` · enviado el ${new Date(r.enviadoEn).toLocaleDateString("es-AR")}`}
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-3">
+              <div className="flex shrink-0 flex-wrap items-center gap-3">
+                {onDescargar && (
+                  <button
+                    type="button"
+                    onClick={() => descargar(r.id)}
+                    disabled={descargandoId === r.id}
+                    className="flex items-center gap-1.5 rounded-full border border-blue-light px-3 py-1.5 text-xs font-bold text-blue-light transition-colors hover:bg-blue hover:text-ink disabled:opacity-50"
+                  >
+                    {descargandoId === r.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                    Descargar PDF
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => enviar(r.id)}
-                  disabled={enviandoId === r.id}
+                  disabled={enviandoId === r.id || sinMail}
+                  title={sinMail ? "Sin mail cargado" : undefined}
                   className="flex items-center gap-1.5 rounded-full border border-blue-light px-3 py-1.5 text-xs font-bold text-blue-light transition-colors hover:bg-blue hover:text-ink disabled:opacity-50"
                 >
                   {enviandoId === r.id ? (
@@ -124,7 +154,7 @@ export function AntropometriaResultados({
                   ) : (
                     <Mail className="h-3.5 w-3.5" />
                   )}
-                  {enviadoId === r.id ? "Enviado" : "Enviar por mail"}
+                  {sinMail ? "Sin mail cargado" : enviadoId === r.id ? "Enviado" : "Enviar por mail"}
                 </button>
                 <button
                   type="button"

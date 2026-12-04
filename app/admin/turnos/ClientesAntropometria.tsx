@@ -1,35 +1,43 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronDown, Loader2, Search, User } from "lucide-react";
+import { CalendarDays, ChevronDown, Loader2, Pencil, Search, User } from "lucide-react";
 import { useConfirm } from "@/components/useConfirm";
+import { HojaInferior } from "@/components/HojaInferior";
 import { AntropometriaResultados } from "@/components/admin/AntropometriaResultados";
 import type { ResultadoAntropometria } from "@/lib/antropometria";
 import { fechaLegible, type ClienteAntropometria } from "@/lib/turnos";
+import { CamposPaciente, type DatosPacienteForm } from "./HojaAnotarPaciente";
+import { formatearCelular } from "./FilaTurno";
+import { BOTON_PRIMARIO, TituloHoja } from "./piezas";
 import {
+  actualizarClienteAction,
   eliminarResultadoAntropometriaClienteAction,
   enviarResultadoAntropometriaClienteAction,
   listarClientesAntropometriaAction,
   listarResultadosAntropometriaClienteAction,
   subirResultadoAntropometriaClienteAction,
+  urlDescargaResultadoAction,
 } from "./actions";
 
 /**
- * Clientes de antropometría (identidad persistente por DNI, ver
- * lib/turnos.ts): acá el admin les manda resultados por mail sin depender
- * de que también sean alumnos de entrenamiento — a diferencia de la lista
- * de "Turnos reservados" de arriba, incluye a todo el que alguna vez sacó
- * un turno, tenga uno reservado ahora o no.
+ * Pacientes de antropometría (los que Rami fue anotando, ver lib/turnos.ts):
+ * acá se corrigen sus datos y se les suben y mandan los resultados, sin que
+ * tengan que ser alumnos de entrenamiento. Sin mail cargado, el PDF se
+ * descarga para mandarlo a mano.
  */
 export function ClientesAntropometria() {
   const { confirm, dialog } = useConfirm();
   const [clientes, setClientes] = useState<ClienteAntropometria[] | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [expandidoId, setExpandidoId] = useState<string | null>(null);
+  const [editando, setEditando] = useState<ClienteAntropometria | null>(null);
 
-  useEffect(() => {
+  function recargarClientes() {
     listarClientesAntropometriaAction().then(setClientes);
-  }, []);
+  }
+
+  useEffect(recargarClientes, []);
 
   const filtrados = useMemo(() => {
     if (!clientes) return [];
@@ -38,7 +46,7 @@ export function ClientesAntropometria() {
     return clientes.filter(
       (c) =>
         c.nombre.toLowerCase().includes(q) ||
-        c.email.toLowerCase().includes(q) ||
+        c.email?.toLowerCase().includes(q) ||
         c.telefono.includes(q) ||
         c.dni?.includes(q),
     );
@@ -47,13 +55,12 @@ export function ClientesAntropometria() {
   return (
     <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
       {dialog}
-      <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+      <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
         <User className="h-5 w-5 text-blue-light" />
-        Clientes
+        Pacientes
       </h2>
-      <p className="text-sm text-muted">
-        Todos los que alguna vez sacaron un turno, tengan uno reservado o no. Desde acá les subís y
-        mandás sus resultados por mail.
+      <p className="text-sm text-body">
+        Todos los que anotaste alguna vez. Tocá uno para corregir sus datos o subirle y mandarle los resultados.
       </p>
 
       {clientes && clientes.length > 0 && (
@@ -63,7 +70,7 @@ export function ClientesAntropometria() {
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre, mail, teléfono o DNI"
+            placeholder="Buscar por nombre, mail, celular o DNI"
             className="hover-field w-full rounded-md bg-surface-high py-2.5 pl-10 pr-4 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-blue-light"
           />
         </div>
@@ -76,11 +83,11 @@ export function ClientesAntropometria() {
         </div>
       ) : clientes.length === 0 ? (
         <div className="rounded-lg bg-surface-high p-8 text-center text-muted">
-          Todavía no hay clientes de antropometría.
+          Todavía no anotaste a nadie.
         </div>
       ) : filtrados.length === 0 ? (
         <div className="rounded-lg bg-surface-high p-8 text-center text-muted">
-          Ningún cliente coincide con “{busqueda}”.
+          Nadie coincide con “{busqueda}”.
         </div>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -90,11 +97,24 @@ export function ClientesAntropometria() {
               cliente={c}
               expandido={expandidoId === c.id}
               onToggle={() => setExpandidoId(expandidoId === c.id ? null : c.id)}
+              onEditar={() => setEditando(c)}
               confirm={confirm}
             />
           ))}
         </ul>
       )}
+
+      <HojaInferior abierto={editando !== null} etiqueta="Editar paciente" onCerrar={() => setEditando(null)}>
+        {editando && (
+          <EditarPaciente
+            cliente={editando}
+            onGuardado={() => {
+              setEditando(null);
+              recargarClientes();
+            }}
+          />
+        )}
+      </HojaInferior>
     </section>
   );
 }
@@ -103,11 +123,13 @@ function FilaCliente({
   cliente,
   expandido,
   onToggle,
+  onEditar,
   confirm,
 }: {
   cliente: ClienteAntropometria;
   expandido: boolean;
   onToggle: () => void;
+  onEditar: () => void;
   confirm: ReturnType<typeof useConfirm>["confirm"];
 }) {
   const [resultados, setResultados] = useState<ResultadoAntropometria[] | null>(null);
@@ -126,8 +148,9 @@ function FilaCliente({
       <button onClick={onToggle} className="flex items-center justify-between gap-3 text-left">
         <div className="flex min-w-0 flex-col">
           <span className="font-bold text-ink">{cliente.nombre}</span>
-          <span className="text-sm text-muted">
-            {cliente.telefono} · {cliente.email}
+          <span className="text-sm tabular-nums text-muted">
+            {formatearCelular(cliente.telefono)}
+            {cliente.email && ` · ${cliente.email}`}
             {cliente.dni && ` · DNI ${cliente.dni}`}
           </span>
         </div>
@@ -149,7 +172,15 @@ function FilaCliente({
             Cargando resultados…
           </div>
         ) : (
-          <div className="border-t border-surface pt-3">
+          <div className="flex flex-col gap-4 border-t border-surface pt-3">
+            <button
+              type="button"
+              onClick={onEditar}
+              className="inline-flex items-center gap-1.5 self-start rounded-full border border-blue-light/60 px-3 py-1.5 text-xs font-bold text-blue-light transition-colors hover:bg-blue hover:text-ink"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Editar datos
+            </button>
             <AntropometriaResultados
               resultados={resultados}
               confirm={confirm}
@@ -162,9 +193,49 @@ function FilaCliente({
               onEnviar={(id) => enviarResultadoAntropometriaClienteAction(id)}
               onEliminar={(id) => eliminarResultadoAntropometriaClienteAction(id)}
               onCambio={recargar}
+              sinMail={!cliente.email}
+              onDescargar={urlDescargaResultadoAction}
             />
           </div>
         ))}
     </li>
+  );
+}
+
+function EditarPaciente({ cliente, onGuardado }: { cliente: ClienteAntropometria; onGuardado: () => void }) {
+  const [datos, setDatos] = useState<DatosPacienteForm>({
+    nombre: cliente.nombre,
+    telefono: cliente.telefono,
+    email: cliente.email ?? "",
+    dni: cliente.dni ?? "",
+  });
+  const [masDatos, setMasDatos] = useState(Boolean(cliente.email || cliente.dni));
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    setGuardando(true);
+    setError(null);
+    const r = await actualizarClienteAction(cliente.id, datos);
+    setGuardando(false);
+    if (r.ok) onGuardado();
+    else setError(r.error);
+  }
+
+  return (
+    <form onSubmit={guardar} className="flex flex-col gap-3.5">
+      <TituloHoja titulo="Editar paciente" />
+      <CamposPaciente datos={datos} onCambio={setDatos} masDatos={masDatos} onMasDatos={() => setMasDatos((v) => !v)} />
+      {error && (
+        <p role="alert" className="text-sm font-bold text-danger">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={guardando} className={BOTON_PRIMARIO}>
+        {guardando && <Loader2 className="h-4 w-4 animate-spin" />}
+        Guardar
+      </button>
+    </form>
   );
 }
