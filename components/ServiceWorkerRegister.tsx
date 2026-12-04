@@ -15,7 +15,18 @@ export function ServiceWorkerRegister() {
     // sirviendo JS/CSS viejo de forma persistente, sobreviviendo incluso a
     // un reinicio del servidor o un borrado de .next, porque el caché vive
     // en el navegador, no en el proyecto.
-    if (process.env.NODE_ENV !== "production") return;
+    if (process.env.NODE_ENV !== "production") {
+      // Y si quedó uno registrado de haber corrido el build de producción en
+      // este mismo localhost, se da de baja con su caché: si no, sigue
+      // sirviendo CSS viejo en cada recarga aunque acá no se registre.
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((registros) => Promise.all(registros.map((r) => r.unregister())))
+        .then(() => caches.keys())
+        .then((claves) => Promise.all(claves.filter((c) => c.startsWith("rp-")).map((c) => caches.delete(c))))
+        .catch(() => {});
+      return;
+    }
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }, []);
 
