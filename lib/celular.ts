@@ -1,7 +1,7 @@
 /**
  * Celular de un paciente de antropometría: se guarda con 10 dígitos, con la
  * característica y sin 0 ni 15 (ej. "3525412345"), que es como ya estaban los
- * clientes del turnero y lo que arma bien el link `wa.me/549…`.
+ * clientes del turnero y lo que arma bien el link de WhatsApp (549…).
  *
  * Acepta lo que se suele pegar o tipear (espacios, guiones, paréntesis,
  * "+54 9", un 0 adelante). Si no quedan 10 dígitos devuelve null en vez de

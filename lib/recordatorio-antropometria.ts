@@ -43,6 +43,9 @@ export function armarRecordatorio(d: { nombre: string; fecha: string; hora: stri
  * Con `mensaje`, el chat abre con ese texto ya escrito: Rami sólo toca enviar.
  */
 export function linkChatWhatsapp(telefono: string, mensaje?: string): string {
-  const base = `https://wa.me/549${telefono}`;
-  return mensaje ? `${base}?text=${encodeURIComponent(mensaje)}` : base;
+  // Directo a api.whatsapp.com y no a wa.me: la redirección de wa.me cambia
+  // cada emoji por "�" (probado el 2026-12-04). Ésta lleva el texto intacto a
+  // WhatsApp Web en la compu y a la app (whatsapp://) en el celular.
+  const base = `https://api.whatsapp.com/send?phone=549${telefono}`;
+  return mensaje ? `${base}&text=${encodeURIComponent(mensaje)}` : base;
 }

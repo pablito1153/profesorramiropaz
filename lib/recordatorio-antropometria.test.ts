@@ -41,14 +41,14 @@ describe("armarRecordatorio", () => {
 
 describe("linkChatWhatsapp", () => {
   it("abre el chat con el 549 adelante", () => {
-    expect(linkChatWhatsapp("3525412345")).toBe("https://wa.me/5493525412345");
+    expect(linkChatWhatsapp("3525412345")).toBe("https://api.whatsapp.com/send?phone=5493525412345");
   });
 });
 
 describe("linkChatWhatsapp con mensaje", () => {
-  it("abre el chat con el texto ya escrito, codificado para la URL", () => {
+  it("abre el chat con el texto ya escrito, sin pasar por wa.me (su redirección rompe los emojis)", () => {
     expect(linkChatWhatsapp("3525412345", "Hola Martín 📐\nViernes 4 | 15:00 hs")).toBe(
-      "https://wa.me/5493525412345?text=Hola%20Mart%C3%ADn%20%F0%9F%93%90%0AViernes%204%20%7C%2015%3A00%20hs",
+      "https://api.whatsapp.com/send?phone=5493525412345&text=Hola%20Mart%C3%ADn%20%F0%9F%93%90%0AViernes%204%20%7C%2015%3A00%20hs",
     );
   });
 });
