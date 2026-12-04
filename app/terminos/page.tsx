@@ -6,7 +6,7 @@ import { Destacado, ListaLegal, PaginaLegal, SeccionLegal } from "@/components/P
  * del reloj la volvería mentira (diría que el documento se actualizó en meses
  * en los que no se tocó). Subila cuando edites algo de esta página.
  */
-const ULTIMA_ACTUALIZACION = "Agosto de 2026";
+const ULTIMA_ACTUALIZACION = "Diciembre de 2026";
 
 export const metadata: Metadata = {
   title: "Términos y Condiciones",
@@ -33,9 +33,7 @@ export default function TerminosPage() {
         <p>La Aplicación proporciona a los usuarios las siguientes funcionalidades principales:</p>
         <ListaLegal>
           <li>Acceso a planes y rutinas de entrenamiento físico diseñados por profesionales.</li>
-          <li>
-            Un sistema de turnero (reserva, modificación y cancelación de citas) para evaluaciones de antropometría.
-          </li>
+          <li>Evaluaciones de antropometría, con turnos coordinados directamente con el profesor.</li>
           <li>Seguimiento de métricas corporales y evolución del usuario.</li>
         </ListaLegal>
       </SeccionLegal>
@@ -66,11 +64,10 @@ export default function TerminosPage() {
         </p>
       </SeccionLegal>
 
-      <SeccionLegal numero={4} titulo="Reserva y Cancelación de Turnos">
+      <SeccionLegal numero={4} titulo="Turnos de Antropometría">
         <p>
-          El módulo de turnero para antropometrías está sujeto a la disponibilidad del profesional. Las cancelaciones o
-          reprogramaciones deberán realizarse con al menos 24 horas de antelación. En caso de ausencias reiteradas sin
-          aviso, la administración se reserva el derecho de suspender la capacidad de reserva de la cuenta infractora.
+          Los turnos de antropometría los coordina el profesor por mensaje privado, según su disponibilidad. Para
+          cambiar o cancelar un turno, avisale por el mismo medio con al menos 24 horas de antelación.
         </p>
       </SeccionLegal>
 

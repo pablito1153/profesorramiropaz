@@ -8,7 +8,7 @@ import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 /**
  * Toast de confirmación (glow-blue, tokens del sitio). Se monta/desmonta
  * desde el llamador dentro de un <AnimatePresence> para que la animación
- * de salida se ejecute; ver app/turnos/page.tsx para el uso de referencia.
+ * de salida se ejecute.
  */
 export function SuccessToast({
   titulo,

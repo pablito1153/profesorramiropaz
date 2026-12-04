@@ -69,6 +69,11 @@ const nextConfig: NextConfig = {
         destination: "/nutricion/objetivos/descenso-de-peso",
         permanent: true,
       },
+      // El turnero público de antropometrías se dio de baja (2026-12-04): los
+      // turnos los carga Rami. Los links viejos que circulan llevan al inicio.
+      { source: "/antropometria", destination: "/", permanent: false },
+      { source: "/turnos", destination: "/", permanent: false },
+      { source: "/turnos/:path*", destination: "/", permanent: false },
     ];
   },
   async headers() {

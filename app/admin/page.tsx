@@ -5,12 +5,12 @@ import { ArrowRight, CalendarDays, Inbox, Lightbulb, Salad, UserPlus, Users, Wal
 import type { LucideIcon } from "lucide-react";
 import { getAdminActual } from "@/lib/admin-auth";
 import { listarAlumnos } from "@/lib/rutina-admin";
-import { getTurnosAdmin, fechaLegible } from "@/lib/turnos";
+import { getProximosReservados, fechaLegible } from "@/lib/turnos";
 import { obtenerResumenFinanciero } from "@/lib/finanzas";
 import { contarSugerenciasPendientes } from "@/lib/nutricion-sugerencias";
 import { contarMensajesNuevos } from "@/lib/mensajes-alumnos-datos";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { fechaCorta, fechaISO, hoyArgentina } from "@/lib/fecha";
+import { esTurnoFuturo, fechaCorta, fechaISO, hoyArgentina } from "@/lib/fecha";
 import { formatearPesos } from "@/lib/formato";
 import { EncabezadoAdmin } from "@/components/admin/EncabezadoAdmin";
 
@@ -37,7 +37,7 @@ export default async function AdminInicio() {
   // Cada consulta falla por su cuenta: si una se cae, esa tarjeta avisa y las demás se ven igual.
   const [alumnos, turnos, finanzas, sugerencias, mensajes] = await Promise.all([
     listarAlumnos().catch(() => null),
-    (supabaseAdmin ? getTurnosAdmin(supabaseAdmin) : Promise.resolve([])).catch(() => null),
+    getProximosReservados(supabaseAdmin).catch(() => null),
     obtenerResumenFinanciero(admin.id, hoy.getFullYear(), hoy.getMonth() + 1).catch(() => null),
     contarSugerenciasPendientes().catch(() => null),
     contarMensajesNuevos().catch(() => null),
@@ -52,7 +52,7 @@ export default async function AdminInicio() {
   const sinPeriodo = reales.filter((a) => a.estadoPeriodo === "sin-periodo");
 
   const proximosTurnos = (turnos ?? []).filter(
-    (t) => t.estado === "reservado" && t.fecha >= hoyISO && t.fecha <= limiteISO,
+    (t) => esTurnoFuturo(t.fecha, t.hora) && t.fecha <= limiteISO,
   );
 
   const resumen = finanzas?.ok ? finanzas.data : null;
@@ -68,7 +68,7 @@ export default async function AdminInicio() {
         <section aria-label="Accesos rápidos" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Atajo href="/admin/entrenamientos/alumnos#nuevo-alumno" icono={UserPlus} etiqueta="Nuevo alumno" />
           <Atajo href="/admin/finanzas/registrar" icono={Wallet} etiqueta="Registrar ingreso" />
-          <Atajo href="/admin/turnos" icono={CalendarDays} etiqueta="Cargar turnos" />
+          <Atajo href="/admin/turnos" icono={CalendarDays} etiqueta="Agenda de turnos" />
           <Atajo href="/admin/nutricion/nueva" icono={Salad} etiqueta="Nueva receta" />
         </section>
 
@@ -120,7 +120,7 @@ export default async function AdminInicio() {
             {turnos === null ? (
               <Vacio>No se pudieron cargar los turnos.</Vacio>
             ) : proximosTurnos.length === 0 ? (
-              <Vacio>No hay turnos reservados en los próximos {DIAS_TURNOS} días.</Vacio>
+              <Vacio>No hay pacientes anotados en los próximos {DIAS_TURNOS} días.</Vacio>
             ) : (
               <ul className="flex flex-col divide-y divide-surface-high">
                 {proximosTurnos.slice(0, MAX_FILAS).map((t) => (

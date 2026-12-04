@@ -1,6 +1,5 @@
 {
   "crons": [
-    { "path": "/api/cron/vencimiento-cuota", "schedule": "0 12 * * *" },
-    { "path": "/api/cron/recordatorio-turnos", "schedule": "0 12 * * *" }
+    { "path": "/api/cron/vencimiento-cuota", "schedule": "0 12 * * *" }
   ]
 }

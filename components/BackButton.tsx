@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 /**
- * Ruta -> paso anterior. "/entrenamientos", "/antropometria" y "/admin" son
+ * Ruta -> paso anterior. "/entrenamientos" y "/admin" son
  * raíces de sus propias verticales y no tienen padre, así que no se muestra
  * nada ahí (al inicio del alumno, `/`, se vuelve desde el logo del menú).
  *
@@ -16,8 +16,6 @@ import { ArrowLeft } from "lucide-react";
  */
 const PASO_ANTERIOR: Record<string, string> = {
   "/login": "/",
-  "/turnos": "/antropometria",
-  "/turnos/mi-turno": "/antropometria",
   "/admin/entrenamientos/plantillas/editor": "/admin/entrenamientos/plantillas",
   "/entrenamientos/historial": "/entrenamientos",
 };

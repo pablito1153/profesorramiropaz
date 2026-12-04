@@ -6,7 +6,7 @@ import { Destacado, ListaLegal, PaginaLegal, SeccionLegal } from "@/components/P
  * del reloj la volvería mentira (diría que el documento se actualizó en meses
  * en los que no se tocó). Subila cuando edites algo de esta página.
  */
-const ULTIMA_ACTUALIZACION = "Agosto de 2026";
+const ULTIMA_ACTUALIZACION = "Diciembre de 2026";
 
 export const metadata: Metadata = {
   title: "Políticas de Privacidad",
@@ -63,7 +63,7 @@ export default function PrivacidadPage() {
             durante sus turnos (pliegues cutáneos, perímetros, diámetros óseos, porcentajes de masa corporal).
           </li>
           <li>
-            <strong className="font-bold text-ink">Datos de uso:</strong> Historial de turnos reservados, rutinas
+            <strong className="font-bold text-ink">Datos de uso:</strong> Historial de turnos de antropometría, rutinas
             completadas y frecuencia de uso de la app.
           </li>
         </ListaLegal>
@@ -75,10 +75,10 @@ export default function PrivacidadPage() {
           <li>
             Personalizar y adaptar los planes de entrenamiento a las necesidades y capacidades físicas del usuario.
           </li>
-          <li>Gestionar el calendario de turnos para las evaluaciones antropométricas.</li>
+          <li>Organizar los turnos de las evaluaciones antropométricas, que coordina el profesor.</li>
           <li>Mantener un registro histórico de las mediciones corporales para visualizar la evolución del usuario.</li>
           <li>Mejorar nuestros servicios, la interfaz de la Aplicación y la atención al cliente.</li>
-          <li>Enviar notificaciones relevantes (recordatorios de turnos, actualizaciones de rutina).</li>
+          <li>Enviar notificaciones relevantes (actualizaciones de rutina, mensajes del profesor).</li>
         </ListaLegal>
       </SeccionLegal>
 

@@ -18,8 +18,6 @@ export const metadata: Metadata = {
  * Historial y el perfil, cada uno con su color. Sin sesión, las secciones se
  * ven bloqueadas y el perfil pasa a ser "Iniciar sesión". La decisión de qué
  * ve cada caso vive en `lib/inicio.ts`.
- *
- * Turnos de antropometría sigue aparte, en su propia URL (/antropometria).
  */
 export default async function Inicio() {
   const { estado, alumnoId, conversacion } = await leerEstado();
