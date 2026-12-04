@@ -71,3 +71,13 @@ export function resumenPorDia(turnos: Turno[]): Map<string, ResumenDia> {
   }
   return resumen;
 }
+
+/**
+ * Por qué no se puede anotar (o cambiar) al paciente de este turno, o null si
+ * se puede. Se mira ANTES de crear un paciente nuevo: si el horario ya se
+ * ocupó desde otra pantalla, no queda un paciente huérfano en la lista.
+ */
+export function motivoNoAnotable(turno: Pick<Turno, "estado">, cambiar: boolean): string | null {
+  if (cambiar) return turno.estado === "reservado" ? null : "Ese turno ya no está reservado.";
+  return turno.estado === "disponible" ? null : "Ese horario ya está ocupado.";
+}

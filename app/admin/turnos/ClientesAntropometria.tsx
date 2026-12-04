@@ -14,7 +14,6 @@ import {
   actualizarClienteAction,
   eliminarResultadoAntropometriaClienteAction,
   enviarResultadoAntropometriaClienteAction,
-  listarClientesAntropometriaAction,
   listarResultadosAntropometriaClienteAction,
   subirResultadoAntropometriaClienteAction,
   urlDescargaResultadoAction,
@@ -26,21 +25,21 @@ import {
  * tengan que ser alumnos de entrenamiento. Sin mail cargado, el PDF se
  * descarga para mandarlo a mano.
  */
-export function ClientesAntropometria() {
+export function ClientesAntropometria({
+  clientes,
+  onCambio,
+}: {
+  /** Los mismos que usa la agenda: al corregir un celular, el botón de WhatsApp ya usa el nuevo. */
+  clientes: ClienteAntropometria[];
+  onCambio: () => void;
+}) {
   const { confirm, dialog } = useConfirm();
-  const [clientes, setClientes] = useState<ClienteAntropometria[] | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [expandidoId, setExpandidoId] = useState<string | null>(null);
   const [editando, setEditando] = useState<ClienteAntropometria | null>(null);
 
-  function recargarClientes() {
-    listarClientesAntropometriaAction().then(setClientes);
-  }
-
-  useEffect(recargarClientes, []);
 
   const filtrados = useMemo(() => {
-    if (!clientes) return [];
     const q = busqueda.trim().toLowerCase();
     if (!q) return clientes;
     return clientes.filter(
@@ -63,7 +62,7 @@ export function ClientesAntropometria() {
         Todos los que anotaste alguna vez. Tocá uno para corregir sus datos o subirle y mandarle los resultados.
       </p>
 
-      {clientes && clientes.length > 0 && (
+      {clientes.length > 0 && (
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <input
@@ -76,12 +75,7 @@ export function ClientesAntropometria() {
         </div>
       )}
 
-      {!clientes ? (
-        <div className="flex items-center justify-center gap-3 py-12 text-muted">
-          <Loader2 className="h-5 w-5 animate-spin text-blue-light" />
-          Cargando…
-        </div>
-      ) : clientes.length === 0 ? (
+      {clientes.length === 0 ? (
         <div className="rounded-lg bg-surface-high p-8 text-center text-muted">
           Todavía no anotaste a nadie.
         </div>
@@ -110,7 +104,7 @@ export function ClientesAntropometria() {
             cliente={editando}
             onGuardado={() => {
               setEditando(null);
-              recargarClientes();
+              onCambio();
             }}
           />
         )}

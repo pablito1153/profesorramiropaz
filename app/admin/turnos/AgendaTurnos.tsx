@@ -25,6 +25,7 @@ import {
   quitarHorarioAction,
 } from "./actions";
 import { CalendarioTurnos } from "./CalendarioTurnos";
+import { ClientesAntropometria } from "./ClientesAntropometria";
 import { DetalleDia } from "./DetalleDia";
 import type { AccionesTurno } from "./FilaTurno";
 import { HojaAnotarPaciente, type DatosPacienteForm } from "./HojaAnotarPaciente";
@@ -42,6 +43,11 @@ type Hoja =
   | null;
 
 type Mes = { anio: number; mes: number };
+
+function mesDe(fecha: string): Mes {
+  const [anio, mes] = fecha.split("-").map(Number);
+  return { anio, mes };
+}
 
 function claveDe({ anio, mes }: Mes): string {
   return `${anio}-${String(mes).padStart(2, "0")}`;
@@ -74,7 +80,11 @@ export function AgendaTurnos({
   );
   const [proximos, setProximos] = useState(proximosIniciales);
   const [clientes, setClientes] = useState(clientesIniciales);
-  const [fecha, setFecha] = useState(() => proximosIniciales[0]?.fecha ?? ahora.fecha);
+  // El día abierto arranca en el próximo turno si cae en el mes que vino cargado; si no, hoy.
+  const [fecha, setFecha] = useState(() => {
+    const proximo = proximosIniciales[0]?.fecha;
+    return proximo && proximo.startsWith(ahora.fecha.slice(0, 7)) ? proximo : ahora.fecha;
+  });
   const [hoja, setHoja] = useState<Hoja>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [cargandoMes, setCargandoMes] = useState(false);
@@ -100,18 +110,31 @@ export function AgendaTurnos({
     }
   }, []);
 
-  /** Vuelve a pedir todo lo que se ve. Los meses ya visitados se descartan salvo el visible. */
-  const recargar = useCallback(async () => {
-    const { desde, hasta } = rangoMes(mesVisible.anio, mesVisible.mes);
-    const [turnosMes, nuevosProximos, nuevosClientes] = await Promise.all([
-      getTurnosPorRangoAction(desde, hasta),
-      getProximosReservadosAction(),
-      listarClientesAntropometriaAction(),
-    ]);
-    setTurnosPorMes(new Map([[claveDe(mesVisible), turnosMes]]));
-    setProximos(nuevosProximos);
-    setClientes(nuevosClientes);
-  }, [mesVisible]);
+  /**
+   * Vuelve a pedir todo lo que se ve. Los meses ya visitados se descartan salvo
+   * el que queda a la vista. Con `destino` (el día donde se crearon horarios o
+   * adonde se movió un turno) ese día pasa a ser el abierto, con su mes recién
+   * pedido: así nunca se ve un mes viejo después de un cambio.
+   */
+  const recargar = useCallback(
+    async (destino?: string) => {
+      const visible = destino ? mesDe(destino) : mesVisible;
+      const { desde, hasta } = rangoMes(visible.anio, visible.mes);
+      const [turnosMes, nuevosProximos, nuevosClientes] = await Promise.all([
+        getTurnosPorRangoAction(desde, hasta),
+        getProximosReservadosAction(),
+        listarClientesAntropometriaAction(),
+      ]);
+      setTurnosPorMes(new Map([[claveDe(visible), turnosMes]]));
+      setProximos(nuevosProximos);
+      setClientes(nuevosClientes);
+      if (destino) {
+        setMesVisible(visible);
+        setFecha(destino);
+      }
+    },
+    [mesVisible],
+  );
 
   function verMes(m: Mes) {
     setMesVisible(m);
@@ -138,15 +161,35 @@ export function AgendaTurnos({
     [turnosPorMes, fecha],
   );
 
-  /** Corre una action; si salió bien recarga y avisa, si no muestra el error. Devuelve si salió bien. */
-  async function hacer(accion: () => Promise<{ ok: true } | { ok: false; error: string }>, exito: string): Promise<boolean> {
-    const r = await accion();
+  /**
+   * Corre una action; si salió bien recarga y avisa, si no muestra el error.
+   * Devuelve si salió bien. Un corte de red no deja la hoja trabada: avisa y
+   * recarga lo que pueda, para que la pantalla muestre lo que de verdad quedó.
+   */
+  async function hacer(
+    accion: () => Promise<{ ok: true } | { ok: false; error: string }>,
+    exito: string,
+    destino?: string,
+  ): Promise<boolean> {
+    let r: { ok: true } | { ok: false; error: string };
+    try {
+      r = await accion();
+    } catch {
+      error("No hubo conexión. Revisá internet y probá de nuevo.");
+      void recargar().catch(() => {});
+      return false;
+    }
     if (!r.ok) {
       error(r.error);
       return false;
     }
-    await recargar();
-    ok(exito);
+    try {
+      await recargar(destino);
+    } catch {
+      error("Se guardó, pero no se pudo actualizar la pantalla. Recargá la página.");
+      return true;
+    }
+    if (exito) ok(exito);
     return true;
   }
 
@@ -160,8 +203,12 @@ export function AgendaTurnos({
         return;
       }
       ok(`Mensaje copiado para ${primerNombre(t.cliente.nombre)}`);
-      const r = await marcarRecordatorioAction(t.id, true);
-      if (r.ok) await recargar();
+      try {
+        const r = await marcarRecordatorioAction(t.id, true);
+        if (r.ok) await recargar();
+      } catch {
+        // Ya está copiado: si no se pudo marcar, sólo queda sin el tilde.
+      }
     },
     async desmarcarRecordatorio(t) {
       await hacer(() => marcarRecordatorioAction(t.id, false), "Marcado como no enviado");
@@ -290,15 +337,18 @@ export function AgendaTurnos({
           if (!turnosPorMes.has(claveDe({ anio, mes }))) void cargarMes({ anio, mes });
         }}
         onCrear={async (fechas, desde, hasta, duracion) => {
-          const r = await crearTurnosParaDiasAction(fechas, desde, hasta, duracion);
-          if (!r.ok) {
-            error(r.error);
-            return false;
-          }
-          await recargar();
-          ok(r.creados > 0 ? `Se crearon ${r.creados} horarios` : "Esos horarios ya estaban cargados");
-          if (fechas.length > 0) irAFecha(fechas[0]);
-          return true;
+          let creados = 0;
+          const listo = await hacer(
+            async () => {
+              const r = await crearTurnosParaDiasAction(fechas, desde, hasta, duracion);
+              if (r.ok) creados = r.creados;
+              return r.ok ? { ok: true } : r;
+            },
+            "",
+            fechas[0],
+          );
+          if (listo) ok(creados > 0 ? `Se crearon ${creados} horarios` : "Esos horarios ya estaban cargados");
+          return listo;
         }}
       />
 
@@ -321,11 +371,9 @@ export function AgendaTurnos({
           const listo = await hacer(
             () => moverTurnoAction(hoja.turno.id, destino.id),
             `Movido al ${diaEnFrase(destino.fecha)} a las ${destino.hora}`,
+            destino.fecha,
           );
-          if (listo) {
-            setHoja(null);
-            irAFecha(destino.fecha);
-          }
+          if (listo) setHoja(null);
           return listo;
         }}
       />
@@ -340,6 +388,8 @@ export function AgendaTurnos({
           return listo;
         }}
       />
+
+      <ClientesAntropometria clientes={clientes} onCambio={() => void recargar().catch(() => {})} />
 
       <AvisoFlotante aviso={aviso} onCerrar={cerrarAviso} />
     </div>

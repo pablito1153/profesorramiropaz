@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparProximos, esModificable, horariosDelBloque, resumenPorDia } from "./agenda-antropometria";
+import { agruparProximos, esModificable, horariosDelBloque, motivoNoAnotable, resumenPorDia } from "./agenda-antropometria";
 import type { EstadoTurno, Turno } from "./turnos";
 
 function turno(fecha: string, hora: string, estado: EstadoTurno = "reservado"): Turno {
@@ -64,5 +64,14 @@ describe("esModificable", () => {
     expect(esModificable({ fecha: "2026-12-04", hora: "09:00" }, AHORA)).toBe(false);
     expect(esModificable({ fecha: "2026-12-04", hora: "10:30" }, AHORA)).toBe(true);
     expect(esModificable({ fecha: "2026-12-03", hora: "23:00" }, AHORA)).toBe(false);
+  });
+});
+
+describe("motivoNoAnotable", () => {
+  it("frena antes de crear al paciente si el horario ya no está como se esperaba", () => {
+    expect(motivoNoAnotable({ estado: "reservado" }, false)).toBe("Ese horario ya está ocupado.");
+    expect(motivoNoAnotable({ estado: "disponible" }, true)).toBe("Ese turno ya no está reservado.");
+    expect(motivoNoAnotable({ estado: "disponible" }, false)).toBeNull();
+    expect(motivoNoAnotable({ estado: "reservado" }, true)).toBeNull();
   });
 });

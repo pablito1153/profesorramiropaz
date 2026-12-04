@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import { esPdfValido } from "@/lib/archivo";
 import { ahoraArgentina } from "@/lib/fecha";
-import { esModificable } from "@/lib/agenda-antropometria";
+import { esModificable, motivoNoAnotable } from "@/lib/agenda-antropometria";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { validarDatosPaciente, validarMontoCobro } from "@/lib/validacion-paciente";
 import {
@@ -177,6 +177,8 @@ export async function anotarPacienteAction(p: {
   return conAdmin(async () => {
     const turno = await turnoModificable(p.turnoId);
     if (typeof turno === "string") return fallo(turno);
+    const motivo = motivoNoAnotable(turno, Boolean(p.cambiar));
+    if (motivo) return fallo(motivo);
 
     let clienteId = p.clienteId;
     if (!clienteId) {
