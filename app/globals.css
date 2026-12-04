@@ -506,53 +506,103 @@ h3 {
   }
 
   /*
-   * Textura de puntos fija detrás de todo el sitio: estática (un solo
-   * paint, sin animation ni backdrop-filter) para que no cueste nada en
-   * ningún dispositivo. En desktop, un canvas de pantalla completa dibuja
-   * dos efectos encima de la misma grilla: iluminación pegada al cursor
-   * en tiempo real, y tamaño de punto con memoria propia (estela) que
-   * decae de a poco. Todo se pisa directo en el canvas por rAF, sin
-   * estado de React, así seguir al mouse no dispara re-renders.
+   * Fondo fijo detrás de toda la app (ver components/FondoApp.tsx).
+   * En celular/touch: grilla de puntos estática, un solo paint sin
+   * animación. En compu con mouse fino: se apaga la grilla y se ve
+   * NoiseField (manchas desenfocadas + grano, más abajo).
    */
   .rain-bg {
     position: fixed;
     inset: 0;
     z-index: -1;
     pointer-events: none;
+    overflow: hidden;
     background-color: var(--color-night);
-    /* Fallback estático: se ve en touch / prefers-reduced-motion, donde
-       DotBackground no monta el canvas. En desktop con mouse fino, el
-       canvas dibuja la grilla entera él mismo y esta clase la apaga
-       (ver rain-bg-canvas-active) para que no convivan dos grillas de
-       puntos con matemática de coordenadas distinta. */
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1' fill='rgb(201 23 37 / 16%25)'/%3E%3C/svg%3E");
     background-size: 22px 22px;
   }
 
-  .rain-bg.rain-bg-canvas-active {
-    background-image: none;
-  }
-
-  /* Mismo fallback estático que rain-bg, pero verde: se suma en Nutrición
-     (touch / prefers-reduced-motion, donde DotBackground no monta el canvas). */
   .rain-bg-verde {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1' fill='rgb(63 107 76 / 16%25)'/%3E%3C/svg%3E");
   }
 
-  /* Variante celeste de Historial, incluido el fallback sin animación. */
   .rain-bg-celeste {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1' fill='rgb(58 124 165 / 16%25)'/%3E%3C/svg%3E");
   }
 
-  .rain-bg-hover {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
+  .fondo-desktop {
+    display: none;
   }
 
-  @media (hover: none), (pointer: coarse) {
-    .rain-bg-hover {
-      display: none;
+  @media (hover: hover) and (pointer: fine) {
+    .rain-bg {
+      background-image: none;
+    }
+
+    .fondo-desktop {
+      display: block;
+    }
+  }
+
+  /*
+   * NoiseField (components/ui/noise-field.tsx): dos manchas del color de
+   * la sección, muy desenfocadas, que derivan despacio de una esquina a
+   * otra, y una capa de grano encima para que el degradé no se vea
+   * plano ni con bandas. Sólo se anima `transform` (el blur se pinta una
+   * vez), así que lo mueve la placa de video y no el procesador.
+   */
+  .fb-noise-field {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .fb-noise-field__blob {
+    position: absolute;
+    width: 62vmax;
+    height: 62vmax;
+    border-radius: 9999px;
+    filter: blur(110px);
+    will-change: transform;
+  }
+
+  .fb-noise-field__blob--one {
+    top: -24vmax;
+    left: -18vmax;
+  }
+
+  .fb-noise-field__blob--two {
+    right: -22vmax;
+    bottom: -28vmax;
+    animation-direction: alternate-reverse !important;
+  }
+
+  .fb-noise-field__texture {
+    position: absolute;
+    inset: -24px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 160px 160px;
+    mix-blend-mode: overlay;
+  }
+
+  .fb-noise-field--animated .fb-noise-field__blob {
+    animation-name: fbNoiseFieldMorph;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+  }
+
+  .fb-noise-field--animated .fb-noise-field__texture {
+    animation-name: fbNoiseFieldTexture;
+    animation-timing-function: steps(6);
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fb-noise-field__blob,
+    .fb-noise-field__texture {
+      animation: none !important;
     }
   }
 
@@ -899,5 +949,23 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   .burbuja-entra {
     animation: none;
+  }
+}
+
+@keyframes fbNoiseFieldMorph {
+  from {
+    transform: translate3d(-8%, -5%, 0) rotate(-8deg) scale(0.95);
+  }
+  to {
+    transform: translate3d(14%, 10%, 0) rotate(14deg) scale(1.12);
+  }
+}
+
+@keyframes fbNoiseFieldTexture {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(16px, -12px, 0);
   }
 }

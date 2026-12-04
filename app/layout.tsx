@@ -3,7 +3,7 @@ import { Bebas_Neue, Inter } from "next/font/google";
 import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 import { BackButton } from "@/components/BackButton";
-import { DotBackground } from "@/components/DotBackground";
+import { FondoApp } from "@/components/FondoApp";
 import { LinkReportar } from "@/components/LinkReportar";
 import { PageTransitionLoader } from "@/components/PageTransitionLoader";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
@@ -66,7 +66,7 @@ export default function RootLayout({
       className={`${bebasNeue.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <DotBackground />
+        <FondoApp />
         <PageTransitionLoader />
         <ServiceWorkerRegister />
         {children}
