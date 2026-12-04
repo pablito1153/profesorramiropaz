@@ -12,13 +12,10 @@ const COLOR_TEMA: Record<TemaFondo, string> = {
 };
 
 /**
- * Fondo fijo detrás de toda la app, con el color de la sección (rojo, verde en
- * Nutrición, celeste en Historial).
- *  - En compu (mouse fino): manchas de color desenfocadas que se mueven
- *    despacio, con grano encima (NoiseField). Quietas con "reducir movimiento".
- *  - En celular/touch: la grilla de puntos estática de siempre, un solo paint
- *    sin animación (ver `.rain-bg` en globals.css).
- * El CSS decide cuál se ve, así no hay salto al hidratar.
+ * Fondo fijo detrás de toda la app, en todos los dispositivos: manchas de
+ * color desenfocadas que se mueven despacio, con grano encima (NoiseField),
+ * del color de la sección (rojo, verde en Nutrición, celeste en Historial).
+ * Quietas con "reducir movimiento".
  */
 export function FondoApp() {
   const pathname = usePathname();
@@ -29,12 +26,8 @@ export function FondoApp() {
       : "rojo";
 
   return (
-    <div
-      className={`rain-bg ${tema === "verde" ? "rain-bg-verde" : tema === "celeste" ? "rain-bg-celeste" : ""}`}
-      aria-hidden="true"
-    >
+    <div className="rain-bg" aria-hidden="true">
       <NoiseField
-        className="fondo-desktop"
         color={COLOR_TEMA[tema]}
         background="var(--color-night)"
         opacity={0.22}
