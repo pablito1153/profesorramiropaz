@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { ArrowRightLeft, Check, Copy, Loader2, MoreHorizontal, UserRoundPen, Wallet, X } from "lucide-react";
 import type { Turno } from "@/lib/turnos";
-import { linkChatWhatsapp, primerNombre } from "@/lib/recordatorio-antropometria";
+import { armarRecordatorio, linkChatWhatsapp, primerNombre } from "@/lib/recordatorio-antropometria";
 import { ANILLO, BOTON_ICONO, pesos, WhatsappIcon } from "./piezas";
 
 /** Lo que una fila puede pedirle a la agenda. Cada una devuelve cuando terminó. */
 export type AccionesTurno = {
   copiarRecordatorio: (t: Turno) => Promise<void>;
+  /** Se abrió WhatsApp con el recordatorio ya escrito: queda marcado como enviado. */
+  abrioWhatsapp: (t: Turno) => void;
   desmarcarRecordatorio: (t: Turno) => Promise<void>;
   cobrar: (t: Turno) => void;
   deshacerCobro: (t: Turno) => Promise<void>;
@@ -20,7 +22,8 @@ export type AccionesTurno = {
 /**
  * Un turno con paciente. Arriba lo que se lee de un vistazo (hora, nombre,
  * celular, si falta el recordatorio, si está cobrado); a la derecha las dos
- * acciones de todos los días (copiar recordatorio, abrir el chat). Cambiar,
+ * acciones de todos los días (copiar el recordatorio, o abrir WhatsApp con el
+ * recordatorio ya escrito). Cambiar,
  * mover y cancelar quedan a un toque más, en "Más", para no tocarlas sin querer.
  * Un turno que ya pasó sólo deja cobrar.
  */
@@ -78,11 +81,15 @@ export function FilaTurno({
               {ocupado === "copiar" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Copy className="h-5 w-5" />}
             </button>
             <a
-              href={linkChatWhatsapp(cliente.telefono)}
+              href={linkChatWhatsapp(
+                cliente.telefono,
+                armarRecordatorio({ nombre: cliente.nombre, fecha: turno.fecha, hora: turno.hora }),
+              )}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Abrir el chat de WhatsApp con ${cliente.nombre}`}
-              title="Abrir WhatsApp"
+              onClick={() => acciones.abrioWhatsapp(turno)}
+              aria-label={`Mandarle el recordatorio por WhatsApp a ${cliente.nombre}`}
+              title="Mandar recordatorio por WhatsApp"
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#25d366] text-night transition-transform hover:scale-105 ${ANILLO}`}
             >
               <WhatsappIcon className="h-5 w-5" />
@@ -100,7 +107,7 @@ export function FilaTurno({
                 className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-surface px-2.5 py-1 text-xs font-bold text-body transition-colors hover:text-ink ${ANILLO}`}
               >
                 <Check className="h-3.5 w-3.5 text-blue-light" />
-                Recordatorio copiado
+                Recordatorio enviado
               </button>
             ) : (
               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-blue-light/70 px-2.5 py-1 text-xs font-bold text-blue-light">

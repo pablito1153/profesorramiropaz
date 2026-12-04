@@ -38,7 +38,11 @@ export function armarRecordatorio(d: { nombre: string; fecha: string; hora: stri
     .replace("{hora}", d.hora);
 }
 
-/** Chat de WhatsApp con un celular guardado como 10 dígitos (ver lib/celular.ts). */
-export function linkChatWhatsapp(telefono: string): string {
-  return `https://wa.me/549${telefono}`;
+/**
+ * Chat de WhatsApp con un celular guardado como 10 dígitos (ver lib/celular.ts).
+ * Con `mensaje`, el chat abre con ese texto ya escrito: Rami sólo toca enviar.
+ */
+export function linkChatWhatsapp(telefono: string, mensaje?: string): string {
+  const base = `https://wa.me/549${telefono}`;
+  return mensaje ? `${base}?text=${encodeURIComponent(mensaje)}` : base;
 }

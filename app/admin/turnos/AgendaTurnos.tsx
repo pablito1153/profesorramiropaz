@@ -55,7 +55,7 @@ function claveDe({ anio, mes }: Mes): string {
 
 /**
  * Agenda de antropometrías: Rami carga los horarios, anota a sus pacientes,
- * copia el recordatorio para mandarlo por WhatsApp y registra el cobro. Los
+ * le manda el recordatorio por WhatsApp (ya escrito) y registra el cobro. Los
  * datos vienen del servidor (page.tsx) y, después de cada cambio, se vuelven a
  * pedir los tres juegos (próximos, mes a la vista, clientes): son pocos y así
  * nunca queda una vista vieja al lado de otra nueva.
@@ -210,6 +210,14 @@ export function AgendaTurnos({
         // Ya está copiado: si no se pudo marcar, sólo queda sin el tilde.
       }
     },
+    abrioWhatsapp(t) {
+      if (t.recordatorioEnviadoEn) return;
+      marcarRecordatorioAction(t.id, true)
+        .then((r) => (r.ok ? recargar() : undefined))
+        .catch(() => {
+          // El chat ya se abrió: si no se pudo marcar, sólo queda sin el tilde.
+        });
+    },
     async desmarcarRecordatorio(t) {
       await hacer(() => marcarRecordatorioAction(t.id, false), "Marcado como no enviado");
     },
@@ -280,7 +288,7 @@ export function AgendaTurnos({
               pasos={[
                 'Tocá "Cargar horarios", elegí los días, desde qué hora hasta cuál y cuánto dura cada turno.',
                 "En el calendario, tocá un día y después un horario libre para anotar al paciente.",
-                "Con el ícono de copiar se copia el recordatorio con su nombre, día y hora: pegalo en WhatsApp (el botón verde abre el chat).",
+                "El botón verde abre WhatsApp con el recordatorio ya escrito (nombre, día y hora): sólo tocás enviar. Si preferís pegarlo vos, el ícono de al lado lo copia.",
                 'Después del turno, tocá "Cobrar": queda en Finanzas como antropometría. Ya no hace falta cargar el total del día a mano.',
                 'Para cambiar de paciente, mover o cancelar, tocá "Cambiar, mover o cancelar" en el turno.',
               ]}

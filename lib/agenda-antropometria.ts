@@ -93,3 +93,21 @@ export function montoInicialCobro(ultimoDelPaciente: number | null): MontoInicia
     ? { monto: ultimoDelPaciente, origen: "ultimo" }
     : { monto: PRECIO_BASE_ANTROPOMETRIA, origen: "base" };
 }
+
+/** Horas que ofrece el selector (de 6 a 23). Los turnos siempre caen en punto o y media. */
+export const HORAS_DEL_SELECTOR = Array.from({ length: 18 }, (_, i) => String(i + 6).padStart(2, "0"));
+
+export type MinutosTurno = "00" | "30";
+
+/** "14:30" → { hora: "14", minutos: "30" }. Minutos sueltos van a :00 (antes de y media) o :30. */
+export function partirHora(valor: string): { hora: string; minutos: MinutosTurno } {
+  const [hora, minutos] = valor.split(":");
+  return { hora, minutos: Number(minutos) >= 30 ? "30" : "00" };
+}
+
+/** El horario que conviene proponer para agregar uno suelto: media hora después del último del día. */
+export function siguienteMediaHora(horasDelDia: string[], porDefecto = "14:00"): string {
+  if (horasDelDia.length === 0) return porDefecto;
+  const ultima = [...horasDelDia].sort().at(-1)!;
+  return aHora(Math.min(aMinutos(ultima) + 30, 23 * 60 + 30));
+}
