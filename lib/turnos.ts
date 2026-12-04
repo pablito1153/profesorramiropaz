@@ -242,31 +242,23 @@ export async function marcarRecordatorio(client: SupabaseClient | null, id: stri
 // ---------------------------------------------------------------------------
 
 /**
- * Monto para precargar al cobrar: el último cobro de un turno; si todavía no
- * hay, el último ingreso de antropometrías cargado a mano dividido por su
- * cantidad; si tampoco, null.
+ * Lo que pagó este paciente la última vez que se le cobró un turno, o null si
+ * nunca se le cobró uno (ver `montoInicialCobro`).
  */
-export async function montoSugerido(client: SupabaseClient | null): Promise<number | null> {
+export async function ultimoMontoDelPaciente(client: SupabaseClient | null, clienteId: string): Promise<number | null> {
   if (!client) return null;
-  const { data: ultimoCobro } = await client
-    .from(INGRESOS_TABLA)
-    .select("monto")
-    .not("turno_id", "is", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (ultimoCobro) return ultimoCobro.monto;
-
-  const { data: ultimoManual } = await client
-    .from(INGRESOS_TABLA)
-    .select("monto, cantidad")
-    .eq("concepto", "antropometria")
+  const { data, error } = await client
+    .from(TABLA)
+    .select(`fecha, hora, ${INGRESOS_TABLA}!inner(monto)`)
+    .eq("cliente_id", clienteId)
     .order("fecha", { ascending: false })
-    .order("created_at", { ascending: false })
+    .order("hora", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (!ultimoManual) return null;
-  return Math.round(ultimoManual.monto / Math.max(1, ultimoManual.cantidad ?? 1));
+  if (error) throw error;
+  const ingresos = data?.[INGRESOS_TABLA] as { monto: number } | { monto: number }[] | undefined;
+  const ingreso = Array.isArray(ingresos) ? ingresos[0] : ingresos;
+  return ingreso?.monto ?? null;
 }
 
 export async function cobrarTurno(

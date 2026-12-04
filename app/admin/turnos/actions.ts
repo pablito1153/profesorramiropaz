@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import { esPdfValido } from "@/lib/archivo";
 import { ahoraArgentina } from "@/lib/fecha";
-import { esModificable, motivoNoAnotable } from "@/lib/agenda-antropometria";
+import { esModificable, montoInicialCobro, motivoNoAnotable, type MontoInicial } from "@/lib/agenda-antropometria";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { validarDatosPaciente, validarMontoCobro } from "@/lib/validacion-paciente";
 import {
@@ -22,7 +22,7 @@ import {
   liberarTurno,
   listarClientesAntropometria,
   marcarRecordatorio,
-  montoSugerido,
+  ultimoMontoDelPaciente,
   moverTurno,
   obtenerTurno,
   quitarHorario,
@@ -94,9 +94,12 @@ export async function getProximosReservadosAction(): Promise<Turno[]> {
   return getProximosReservados(supabaseAdmin);
 }
 
-export async function montoSugeridoAction(): Promise<number | null> {
+/** Con qué monto arranca la hoja de Cobrar de este turno. */
+export async function montoInicialCobroAction(turnoId: string): Promise<MontoInicial | null> {
   if (!(await getAdminActual()) || !supabaseAdmin) return null;
-  return montoSugerido(supabaseAdmin);
+  const turno = await obtenerTurno(supabaseAdmin, turnoId);
+  if (!turno?.cliente) return null;
+  return montoInicialCobro(await ultimoMontoDelPaciente(supabaseAdmin, turno.cliente.id));
 }
 
 // ---------------------------------------------------------------------------

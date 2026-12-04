@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { agruparProximos, esModificable, horariosDelBloque, motivoNoAnotable, resumenPorDia } from "./agenda-antropometria";
+import {
+  agruparProximos,
+  esModificable,
+  horariosDelBloque,
+  montoInicialCobro,
+  motivoNoAnotable,
+  PRECIO_BASE_ANTROPOMETRIA,
+  resumenPorDia,
+} from "./agenda-antropometria";
 import type { EstadoTurno, Turno } from "./turnos";
 
 function turno(fecha: string, hora: string, estado: EstadoTurno = "reservado"): Turno {
@@ -73,5 +81,13 @@ describe("motivoNoAnotable", () => {
     expect(motivoNoAnotable({ estado: "disponible" }, true)).toBe("Ese turno ya no está reservado.");
     expect(motivoNoAnotable({ estado: "disponible" }, false)).toBeNull();
     expect(motivoNoAnotable({ estado: "reservado" }, true)).toBeNull();
+  });
+});
+
+describe("montoInicialCobro", () => {
+  it("arranca en lo que pagó ese paciente la última vez, o en el precio base si es su primera consulta", () => {
+    expect(PRECIO_BASE_ANTROPOMETRIA).toBe(70000);
+    expect(montoInicialCobro(55000)).toEqual({ monto: 55000, origen: "ultimo" });
+    expect(montoInicialCobro(null)).toEqual({ monto: 70000, origen: "base" });
   });
 });

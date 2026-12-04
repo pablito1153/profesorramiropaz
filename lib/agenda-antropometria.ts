@@ -81,3 +81,15 @@ export function motivoNoAnotable(turno: Pick<Turno, "estado">, cambiar: boolean)
   if (cambiar) return turno.estado === "reservado" ? null : "Ese turno ya no está reservado.";
   return turno.estado === "disponible" ? null : "Ese horario ya está ocupado.";
 }
+
+/** Lo que cuesta una consulta si Rami no decide otra cosa. Si aumenta, se cambia acá. */
+export const PRECIO_BASE_ANTROPOMETRIA = 70000;
+
+export type MontoInicial = { monto: number; origen: "ultimo" | "base" };
+
+/** Con qué monto arranca la hoja de Cobrar: lo que pagó ese paciente la última vez, o el precio base. */
+export function montoInicialCobro(ultimoDelPaciente: number | null): MontoInicial {
+  return ultimoDelPaciente != null
+    ? { monto: ultimoDelPaciente, origen: "ultimo" }
+    : { monto: PRECIO_BASE_ANTROPOMETRIA, origen: "base" };
+}
