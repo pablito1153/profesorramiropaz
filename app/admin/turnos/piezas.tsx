@@ -2,9 +2,10 @@
 
 import { useEffect, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, Check } from "lucide-react";
+import { AlertCircle, Check, ChevronDown } from "lucide-react";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { diaLargo } from "@/lib/fecha";
+import { HORAS_DEL_SELECTOR, partirHora, type MinutosTurno } from "@/lib/agenda-antropometria";
 
 /**
  * Piezas chicas compartidas por la agenda de antropometrías: los tres pesos
@@ -82,6 +83,65 @@ export function WhatsappIcon({ className }: { className?: string }) {
         <path key={d} d={d} />
       ))}
     </svg>
+  );
+}
+
+/**
+ * Elegir un horario como lo piensa Rami: la hora y si es en punto o y media.
+ * Los turnos siempre caen a las :00 o a las :30, así que no hace falta el
+ * reloj del navegador (chico y distinto en cada celular). `valor` es "HH:MM".
+ */
+export function SelectorHora({
+  etiqueta,
+  valor,
+  onCambio,
+  fondo = "bg-surface",
+}: {
+  etiqueta: string;
+  valor: string;
+  onCambio: (valor: string) => void;
+  /** Fondo de los controles: `bg-surface-high` cuando el selector va sobre un panel `bg-surface`. */
+  fondo?: string;
+}) {
+  const { hora, minutos } = partirHora(valor);
+  const opciones = HORAS_DEL_SELECTOR.includes(hora) ? HORAS_DEL_SELECTOR : [...HORAS_DEL_SELECTOR, hora].sort();
+
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-1.5">
+      <legend className="mb-1.5 text-xs font-bold text-muted">{etiqueta}</legend>
+      <div className="flex items-stretch gap-1.5">
+        <div className="relative min-w-0 flex-1">
+          <select
+            value={hora}
+            onChange={(e) => onCambio(`${e.target.value}:${minutos}`)}
+            aria-label={`${etiqueta}: hora`}
+            className={`${CAMPO} ${fondo} min-h-11 appearance-none py-2 pr-8 text-lg font-extrabold tabular-nums [color-scheme:dark]`}
+          >
+            {opciones.map((h) => (
+              <option key={h} value={h}>
+                {Number(h)}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+        </div>
+        <div role="group" aria-label={`${etiqueta}: minutos`} className={`flex shrink-0 gap-1 rounded-md p-1 ${fondo}`}>
+          {(["00", "30"] as MinutosTurno[]).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={minutos === m}
+              onClick={() => onCambio(`${hora}:${m}`)}
+              className={`min-w-11 rounded px-2 text-sm font-bold tabular-nums transition-colors ${ANILLO} ${
+                minutos === m ? "bg-ink text-night" : "text-body hover:text-ink"
+              }`}
+            >
+              :{m}
+            </button>
+          ))}
+        </div>
+      </div>
+    </fieldset>
   );
 }
 

@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import { HojaInferior } from "@/components/HojaInferior";
 import { horariosDelBloque, type ResumenDia } from "@/lib/agenda-antropometria";
 import { CalendarioTurnos } from "./CalendarioTurnos";
-import { ANILLO, BOTON_PRIMARIO, CAMPO, TituloHoja } from "./piezas";
+import { ANILLO, BOTON_PRIMARIO, SelectorHora, TituloHoja } from "./piezas";
 
 const DURACIONES = [15, 20, 30, 45, 60];
 
@@ -116,14 +116,8 @@ function Formulario({
       />
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-bold text-muted">Desde</span>
-          <input type="time" value={desde} onChange={(e) => setDesde(e.target.value)} className={`${CAMPO} [color-scheme:dark]`} />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-bold text-muted">Hasta</span>
-          <input type="time" value={hasta} onChange={(e) => setHasta(e.target.value)} className={`${CAMPO} [color-scheme:dark]`} />
-        </label>
+        <SelectorHora etiqueta="Desde" valor={desde} onCambio={setDesde} />
+        <SelectorHora etiqueta="Hasta" valor={hasta} onCambio={setHasta} />
       </div>
 
       <fieldset className="flex flex-col gap-1.5">

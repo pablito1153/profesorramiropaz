@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { CalendarPlus, Loader2, Plus, Trash2, UserPlus } from "lucide-react";
 import { diaLargo } from "@/lib/fecha";
-import { esModificable, type Ahora } from "@/lib/agenda-antropometria";
+import { esModificable, siguienteMediaHora, type Ahora } from "@/lib/agenda-antropometria";
 import type { Turno } from "@/lib/turnos";
 import { FilaTurno, type AccionesTurno } from "./FilaTurno";
-import { ANILLO, BOTON_ICONO, BOTON_SECUNDARIO, CAMPO } from "./piezas";
+import { ANILLO, BOTON_ICONO, BOTON_SECUNDARIO, SelectorHora } from "./piezas";
 
 /**
  * Los horarios de un día, en orden. Un horario libre se toca para anotar a
@@ -34,7 +34,10 @@ export function DetalleDia({
   onQuitarLibres: (fecha: string) => Promise<void>;
   onCargarHorarios: (fecha: string) => void;
 }) {
-  const [hora, setHora] = useState("");
+  // Lo que Rami eligió para el horario suelto, atado al día: al cambiar de día
+  // (o después de agregar) vuelve a proponer la media hora que sigue al último.
+  const [elegida, setElegida] = useState<{ fecha: string; hora: string } | null>(null);
+  const hora = elegida?.fecha === fecha ? elegida.hora : siguienteMediaHora(turnos.map((t) => t.hora));
   const [agregando, setAgregando] = useState(false);
   const [quitandoId, setQuitandoId] = useState<string | null>(null);
   const [quitandoLibres, setQuitandoLibres] = useState(false);
@@ -46,11 +49,10 @@ export function DetalleDia({
 
   async function agregar(e: React.FormEvent) {
     e.preventDefault();
-    if (!hora) return;
     setAgregando(true);
     const ok = await onAgregarHorario(fecha, hora);
     setAgregando(false);
-    if (ok) setHora("");
+    if (ok) setElegida(null);
   }
 
   return (
@@ -118,18 +120,16 @@ export function DetalleDia({
 
       {!diaPasado && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <form onSubmit={agregar} className="flex items-center gap-2">
-            <label htmlFor="hora-suelta" className="sr-only">
-              Hora del horario nuevo
-            </label>
-            <input
-              id="hora-suelta"
-              type="time"
-              value={hora}
-              onChange={(e) => setHora(e.target.value)}
-              className={`${CAMPO} w-32 bg-surface-high py-2 [color-scheme:dark]`}
-            />
-            <button type="submit" disabled={!hora || agregando} className={BOTON_SECUNDARIO}>
+          <form onSubmit={agregar} className="flex flex-wrap items-end gap-2">
+            <div className="w-44">
+              <SelectorHora
+                etiqueta="Horario suelto"
+                valor={hora}
+                onCambio={(h) => setElegida({ fecha, hora: h })}
+                fondo="bg-surface-high"
+              />
+            </div>
+            <button type="submit" disabled={agregando} className={`${BOTON_SECUNDARIO} min-h-11`}>
               {agregando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
               Agregar horario
             </button>
