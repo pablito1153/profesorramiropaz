@@ -16,9 +16,15 @@ const COLOR_TEMA: Record<TemaFondo, string> = {
  * color desenfocadas que se mueven despacio, con grano encima (NoiseField),
  * del color de la sección (rojo, verde en Nutrición, celeste en Historial).
  * Quietas con "reducir movimiento".
+ *
+ * En el panel del profe (`/admin`) va liso, sin manchas ni grano: el fondo es
+ * para los alumnos, y en el constructor de rutinas repintarlo encarecía cada
+ * tecla (medido: ~128 → ~80 ms por tecla con la CPU frenada x4).
  */
 export function FondoApp() {
   const pathname = usePathname();
+  if (pathname.startsWith("/admin")) return <div className="rain-bg" aria-hidden="true" />;
+
   const tema: TemaFondo = pathname.startsWith("/nutricion")
     ? "verde"
     : pathname.startsWith("/entrenamientos/historial")
