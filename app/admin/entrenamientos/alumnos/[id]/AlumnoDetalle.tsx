@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -32,6 +32,7 @@ import type { BloquePlanificado, HistorialEjercicio, SesionRegistrada } from "@/
 import type { Plantilla } from "@/lib/plantillas-admin";
 import type { PlantillaDia } from "@/lib/plantillas-dia-admin";
 import { ControlDia } from "./ControlDia";
+import { guardadosPosterioresA, recordarGuardado } from "./guardados-recientes";
 import { SelectorSemanaDia } from "./SelectorSemanaDia";
 import type {
   DiasEntrenamientoActual,
@@ -85,6 +86,7 @@ export function AlumnoDetalle({
   plantillas,
   plantillasDia,
   rutina,
+  generadoEn,
   sesiones,
   historial,
   perfil,
@@ -110,6 +112,8 @@ export function AlumnoDetalle({
   plantillas: Plantilla[];
   plantillasDia: PlantillaDia[];
   rutina: Record<string, BloquePlanificado[]>;
+  /** Hora del servidor al empezar a armar la página: separa lo que `rutina` ya trae de lo guardado después. */
+  generadoEn: number;
   sesiones: Record<string, SesionRegistrada>;
   historial: HistorialEjercicio[];
   perfil: PerfilAlumnoData | null;
@@ -138,6 +142,22 @@ export function AlumnoDetalle({
   const [avisoFinanzas, setAvisoFinanzas] = useState<string | null>(null);
   const [resultadosAntropometria, setResultadosAntropometria] = useState(resultadosAntropometriaInicial);
   const [dias, setDias] = useState(diasIniciales);
+  // Días guardados desde el constructor después de generarse esta página.
+  // Guardar ya no vuelve a pedir la página al servidor, así que `rutina` queda
+  // vieja para esos días: esto la pisa (ver guardados-recientes.ts). Si el
+  // servidor manda una página nueva (otra acción que sí revalida), se vuelve
+  // a calcular contra su hora y lo que ella ya trae deja de pisarse.
+  const [guardadosLocales, setGuardadosLocales] = useState(() => guardadosPosterioresA(generadoEn));
+  const [generadoVisto, setGeneradoVisto] = useState(generadoEn);
+  if (generadoEn !== generadoVisto) {
+    setGeneradoVisto(generadoEn);
+    setGuardadosLocales(guardadosPosterioresA(generadoEn));
+  }
+  const planDe = (diaId: string) => guardadosLocales[diaId] ?? rutina[diaId] ?? [];
+  const alGuardarDia = useCallback((diaId: string, bloques: BloquePlanificado[], guardadoEn: number) => {
+    recordarGuardado(diaId, bloques, guardadoEn);
+    setGuardadosLocales((prev) => ({ ...prev, [diaId]: bloques }));
+  }, []);
   const [semanas, setSemanas] = useState(() =>
     periodoInicialId ? semanasDeLosDias(diasIniciales) : semanasIniciales,
   );
@@ -382,7 +402,7 @@ export function AlumnoDetalle({
           alumnoId={id}
           diaId={diaSeleccionadoId}
           dia={diaActual}
-          bloquesIniciales={rutina[diaSeleccionadoId] ?? []}
+          bloquesIniciales={planDe(diaSeleccionadoId)}
           catalogo={catalogo}
           recientes={recientes}
           masUtilizados={masUtilizados}
@@ -393,11 +413,12 @@ export function AlumnoDetalle({
           semanasDisponibles={semanas}
           selectorDia={selectorDia}
           onRenombrado={recargarPlan}
+          onGuardado={alGuardarDia}
         />
       ) : (
         <ControlDia
           dia={diaActual}
-          plan={rutina[diaSeleccionadoId] ?? []}
+          plan={planDe(diaSeleccionadoId)}
           sesion={sesiones[diaSeleccionadoId]}
           catalogo={catalogo}
           selectorDia={selectorDia}

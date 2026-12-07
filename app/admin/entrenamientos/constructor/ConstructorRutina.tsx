@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { AlertCircle, Check, CopyPlus, Loader2, Smartphone } from "lucide-react";
 import type { UsoEjercicios } from "@/lib/ejercicios-recientes";
 import type { BloquePlanificado } from "@/lib/rutinas";
@@ -21,7 +21,6 @@ import { ModalVistaPreviaDia } from "./ModalVistaPreviaDia";
 import {
   bloquesDesdePlan,
   bloquesParaVistaPrevia,
-  mismoContenido,
   serializarBorrador,
   type BloqueBorrador,
   type Ejercicio,
@@ -56,6 +55,7 @@ export function ConstructorRutina({
   semanasDisponibles,
   selectorDia,
   onRenombrado,
+  onGuardado,
 }: {
   /** Con quién se firma el borrador local: dos admins en el mismo navegador no se mezclan. */
   adminId: string;
@@ -75,6 +75,8 @@ export function ConstructorRutina({
   /** Selector de semana/día, va arriba de la columna del medio. */
   selectorDia?: React.ReactNode;
   onRenombrado: () => void;
+  /** Lo que quedó en la base tras guardar: el padre lo recuerda para cuando se vuelva a abrir este día. */
+  onGuardado?: (diaId: string, bloques: BloquePlanificado[], guardadoEn: number) => void;
 }) {
   // Estado propio (no sólo el prop inicial) para que una plantilla creada
   // desde un bloque (o un día entero) aparezca al toque en el cajón, sin
@@ -104,7 +106,19 @@ export function ConstructorRutina({
     }
   }
 
-  const hayCambios = !mismoContenido(borrador, referencia);
+  // Avisar al padre fuera del render (es un setState de otro componente).
+  useEffect(() => {
+    if (ultimaRespuesta?.ok) onGuardado?.(diaId, ultimaRespuesta.bloques, ultimaRespuesta.guardadoEn);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo cuando llega una respuesta nueva
+  }, [ultimaRespuesta]);
+
+  // Una sola serialización por cambio: la usan el payload del form y la
+  // comparación contra lo guardado (antes se serializaba tres veces por tecla).
+  const borradorSerializado = useMemo(() => JSON.stringify(serializarBorrador(borrador)), [borrador]);
+  const referenciaSerializada = useMemo(() => JSON.stringify(serializarBorrador(referencia)), [referencia]);
+  const hayCambios = borradorSerializado !== referenciaSerializada;
+
+  const alCrearPlantilla = useCallback((plantilla: Plantilla) => setPlantillas((prev) => [...prev, plantilla]), []);
 
   const { enLinea, recuperada } = useConexion();
   const base = useMemo(() => baseDe(referencia), [referencia]);
@@ -167,7 +181,7 @@ export function ConstructorRutina({
           <>
             <input type="hidden" name="alumnoId" value={alumnoId} />
             <input type="hidden" name="diaId" value={diaId} />
-            <input type="hidden" name="borrador" value={JSON.stringify(serializarBorrador(borrador))} />
+            <input type="hidden" name="borrador" value={borradorSerializado} />
           </>
         }
         titulo={
@@ -205,11 +219,13 @@ export function ConstructorRutina({
             />
           </>
         }
-        onPlantillaCreada={(plantilla) => setPlantillas((prev) => [...prev, plantilla])}
+        onPlantillaCreada={alCrearPlantilla}
       />
     </div>
   );
 }
+
+const SIN_PLAN: BloquePlanificado[] = [];
 
 /**
  * Abre la vista previa del día tal como le llega al alumno. Muestra el
@@ -242,7 +258,7 @@ function BotonVistaPrevia({
       <ModalVistaPreviaDia
         abierto={abierto}
         titulo={titulo}
-        plan={bloquesParaVistaPrevia(bloques)}
+        plan={abierto ? bloquesParaVistaPrevia(bloques) : SIN_PLAN}
         catalogo={catalogo}
         onCerrar={() => setAbierto(false)}
       />

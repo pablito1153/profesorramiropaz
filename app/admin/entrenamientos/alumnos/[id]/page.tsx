@@ -29,6 +29,7 @@ import {
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
 import { resumenSemana } from "@/lib/resumen-semanal";
 import { AlumnoDetalle } from "./AlumnoDetalle";
+import { marcaDeTiempo } from "./guardados-recientes";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -39,6 +40,9 @@ export default async function AdminAlumnoDetallePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ dia?: string | string[] }>;
 }) {
+  // Antes de cualquier lectura: lo guardado desde el constructor después de
+  // esta hora puede no estar en lo que se lee acá (ver guardados-recientes.ts).
+  const generadoEn = marcaDeTiempo();
   const admin = await getAdminActual();
   if (!admin) redirect("/admin/login");
 
@@ -132,6 +136,7 @@ export default async function AdminAlumnoDetallePage({
         plantillas={plantillas}
         plantillasDia={plantillasDia}
         rutina={rutina}
+        generadoEn={generadoEn}
         sesiones={sesiones}
         historial={historial}
         perfil={perfil}

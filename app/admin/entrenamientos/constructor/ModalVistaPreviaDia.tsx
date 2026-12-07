@@ -41,9 +41,13 @@ export function ModalVistaPreviaDia({
     return () => window.removeEventListener("keydown", alTeclear);
   }, [abierto, onCerrar]);
 
+  // Cerrado no se arma nada: el modal vive montado al lado del editor y, si
+  // no, cada tecla del constructor recorrería el catálogo entero (~1300
+  // ejercicios). Al cerrar, AnimatePresence sigue mostrando el contenido del
+  // último render abierto mientras dura la salida.
   const conContenido = useMemo(
-    () => conMediaDelCatalogo(plan, catalogo).filter((b) => b.ejercicios.length > 0),
-    [plan, catalogo],
+    () => (abierto ? conMediaDelCatalogo(plan, catalogo).filter((b) => b.ejercicios.length > 0) : []),
+    [abierto, plan, catalogo],
   );
 
   return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
   Calendar,
   CircleHelp,
@@ -71,8 +71,11 @@ function armarSecciones(
  * (favoritos, recientes, ya entrenados, más usados): el catálogo completo son
  * ~800 filas y queda detrás de la búsqueda, con tope de resultados
  * renderizados.
+ *
+ * Va con `memo`: el editor le pasa todo estable, así que escribir en una
+ * tarjeta no vuelve a dibujar la biblioteca.
  */
-export function CajonEjercicios({
+export const CajonEjercicios = memo(function CajonEjercicios({
   catalogo,
   recientes,
   masUtilizados,
@@ -380,7 +383,7 @@ export function CajonEjercicios({
       />
     </aside>
   );
-}
+});
 
 function FilaEjercicio({
   ejercicio,

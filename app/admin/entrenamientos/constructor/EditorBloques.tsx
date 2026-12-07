@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
+import { memo, useCallback, useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -139,10 +139,10 @@ export function EditorBloques({
   // (que ya los incluye) no se pisa nada, sólo quedan duplicados por un
   // instante hasta el próximo montaje. Por eso se de-duplica por id.
   // Los ejercicios que ya tiene el día que se está editando (para marcarlos en el cajón).
-  const idsEnRutina = useMemo(
-    () => new Set(bloques.flatMap((b) => b.ejercicios.map((e) => e.ejercicioId))),
-    [bloques],
-  );
+  // Por la lista de ids y no por `bloques`: así el Set (y con él el cajón)
+  // sólo cambia cuando entra o sale un ejercicio, no en cada tecla.
+  const firmaIds = bloques.map((b) => b.ejercicios.map((e) => e.ejercicioId).join(",")).join(",");
+  const idsEnRutina = useMemo(() => new Set(firmaIds.split(",").filter(Boolean)), [firmaIds]);
   const [creados, setCreados] = useState<EjercicioCatalogo[]>([]);
   const catalogo = useMemo(() => {
     if (creados.length === 0) return catalogoBase;
@@ -267,24 +267,24 @@ export function EditorBloques({
   const enNuevoBloque = arrastre?.destino?.tipo === "nuevo-bloque";
   const cancelando = Boolean(arrastre) && (!arrastre?.destino || arrastre.destino.tipo === "cancelar");
 
+  // Todos los manejadores que bajan a bloques, tarjetas y cajón son estables
+  // (useCallback sobre `setBloques`): así `memo` puede saltearse lo que no
+  // cambió. Sin esto, cada tecla en una nota volvía a dibujar el día entero y
+  // la biblioteca completa.
   function agregarBloque() {
     setBloques((prev) => [...prev, nuevoBloque(nombreParaBloqueNuevo(prev))]);
   }
 
-  /** Un ejercicio recién creado desde la biblioteca: entra al catálogo y cae al final del día. */
-  function agregarEjercicioNuevo(ejercicio: EjercicioCatalogo) {
-    setCreados((prev) => [...prev, ejercicio]);
-    agregarAlFinal(ejercicio);
-  }
-
-  function aplicarPlantilla(plantilla: Plantilla) {
-    setBloques((prev) => [...prev, ...bloquesDesdePlantilla(plantilla)]);
-  }
+  const aplicarPlantilla = useCallback(
+    (plantilla: Plantilla) => setBloques((prev) => [...prev, ...bloquesDesdePlantilla(plantilla)]),
+    [setBloques],
+  );
 
   /** Igual que aplicar una plantilla de bloque, pero suma TODOS los bloques de la plantilla de día al final. */
-  function aplicarPlantillaDia(plantilla: PlantillaDia) {
-    setBloques((prev) => [...prev, ...bloquesDesdePlantillaDia(plantilla)]);
-  }
+  const aplicarPlantillaDia = useCallback(
+    (plantilla: PlantillaDia) => setBloques((prev) => [...prev, ...bloquesDesdePlantillaDia(plantilla)]),
+    [setBloques],
+  );
 
   function reordenarBloques(desde: number, hasta: number) {
     setBloques((prev) => {
@@ -297,8 +297,8 @@ export function EditorBloques({
 
   const { indiceArrastrado: bloqueArrastrado, alPresionar: alPresionarBloque } = useArrastreBloque(reordenarBloques);
 
-  function nuevoDesdeCatalogo(ejercicio: Ejercicio): EjercicioBorrador {
-    return {
+  const nuevoDesdeCatalogo = useCallback(
+    (ejercicio: Ejercicio): EjercicioBorrador => ({
       id: null,
       clave: nuevaClave("ej"),
       ejercicioId: ejercicio.id,
@@ -317,59 +317,151 @@ export function EditorBloques({
       descansoSegundos: null,
       progresionSemanal: 0,
       bajadas: null,
-    };
-  }
+    }),
+    [comentarioDe],
+  );
 
-  function presionarDesdeCajon(e: React.PointerEvent, ejercicio: Ejercicio) {
-    alPresionar(e, { origen: "cajon", desde: null, ejercicio: nuevoDesdeCatalogo(ejercicio) });
-  }
+  const presionarDesdeCajon = useCallback(
+    (e: React.PointerEvent, ejercicio: Ejercicio) =>
+      alPresionar(e, { origen: "cajon", desde: null, ejercicio: nuevoDesdeCatalogo(ejercicio) }),
+    [alPresionar, nuevoDesdeCatalogo],
+  );
 
   /** Atajo sin arrastre: lo manda al final del último bloque (o crea uno). */
-  function agregarAlFinal(ejercicio: Ejercicio) {
-    setBloques((prev) => {
-      const nuevo = nuevoDesdeCatalogo(ejercicio);
-      if (prev.length === 0) {
-        return [nuevoBloque(nombreParaBloqueNuevo(prev), [nuevo])];
-      }
-      return prev.map((b, i) =>
-        i === prev.length - 1 ? { ...b, ejercicios: [...b.ejercicios, nuevo] } : b,
-      );
-    });
-  }
+  const agregarAlFinal = useCallback(
+    (ejercicio: Ejercicio) =>
+      setBloques((prev) => {
+        const nuevo = nuevoDesdeCatalogo(ejercicio);
+        if (prev.length === 0) {
+          return [nuevoBloque(nombreParaBloqueNuevo(prev), [nuevo])];
+        }
+        return prev.map((b, i) => (i === prev.length - 1 ? { ...b, ejercicios: [...b.ejercicios, nuevo] } : b));
+      }),
+    [setBloques, nuevoDesdeCatalogo],
+  );
 
-  /** Igual que `onCambiarEjercicio` de `BloqueRutina`, pero sin depender de un índice de bloque fijo: la usa `ModalEditarSeriesDia`, que edita ejercicios de cualquier bloque del día. */
-  function actualizarEjercicioEnBloque(bloqueClave: string, ejercicioClave: string, cambios: Partial<EjercicioBorrador>) {
-    setBloques((prev) =>
-      prev.map((b) =>
-        b.clave === bloqueClave
-          ? { ...b, ejercicios: b.ejercicios.map((e) => (e.clave === ejercicioClave ? { ...e, ...cambios } : e)) }
-          : b,
+  /** Un ejercicio recién creado desde la biblioteca: entra al catálogo y cae al final del día. */
+  const agregarEjercicioNuevo = useCallback(
+    (ejercicio: EjercicioCatalogo) => {
+      setCreados((prev) => [...prev, ejercicio]);
+      agregarAlFinal(ejercicio);
+    },
+    [agregarAlFinal],
+  );
+
+  /**
+   * Cambia un ejercicio buscándolo por clave de bloque y de ejercicio, no por
+   * índice: la usan las tarjetas y `ModalEditarSeriesDia`, que edita
+   * ejercicios de cualquier bloque del día.
+   */
+  const actualizarEjercicioEnBloque = useCallback(
+    (bloqueClave: string, ejercicioClave: string, cambios: Partial<EjercicioBorrador>) =>
+      setBloques((prev) =>
+        prev.map((b) =>
+          b.clave === bloqueClave
+            ? { ...b, ejercicios: b.ejercicios.map((e) => (e.clave === ejercicioClave ? { ...e, ...cambios } : e)) }
+            : b,
+        ),
       ),
-    );
-  }
+    [setBloques],
+  );
+
+  const eliminarEjercicioDeBloque = useCallback(
+    (bloqueClave: string, ejercicioClave: string) =>
+      setBloques((prev) =>
+        prev.map((b) =>
+          b.clave === bloqueClave
+            ? {
+                ...b,
+                // Con `conEjercicioEliminado` y no un filter: borrar la cabeza
+                // de un grupo tiene que apagarle el flag al que queda abajo, si
+                // no la biserie adopta al de arriba.
+                ejercicios: conEjercicioEliminado(
+                  b.ejercicios,
+                  b.ejercicios.findIndex((e) => e.clave === ejercicioClave),
+                ),
+              }
+            : b,
+        ),
+      ),
+    [setBloques],
+  );
 
   /**
    * Prende o apaga el flag de agrupamiento en un conjunto de tarjetas de un
    * bloque. Agrupar = prenderlo en todas las seleccionadas menos la primera
    * (la primera es la cabeza del grupo). Desagrupar = apagarlo en todas.
    */
-  function cambiarAgrupamiento(indiceBloque: number, claves: Set<string>, agrupado: boolean) {
-    setBloques((prev) =>
-      prev.map((b, i) => {
-        if (i !== indiceBloque) return b;
-        let esPrimeraDelGrupo = true;
-        return {
-          ...b,
-          ejercicios: b.ejercicios.map((e, j) => {
-            if (!claves.has(e.clave)) return e;
-            const valor = agrupado && !esPrimeraDelGrupo && j > 0;
-            esPrimeraDelGrupo = false;
-            return { ...e, agrupadoConAnterior: valor };
-          }),
-        };
-      }),
-    );
-  }
+  const cambiarAgrupamiento = useCallback(
+    (indiceBloque: number, claves: Set<string>, agrupado: boolean) =>
+      setBloques((prev) =>
+        prev.map((b, i) => {
+          if (i !== indiceBloque) return b;
+          let esPrimeraDelGrupo = true;
+          return {
+            ...b,
+            ejercicios: b.ejercicios.map((e, j) => {
+              if (!claves.has(e.clave)) return e;
+              const valor = agrupado && !esPrimeraDelGrupo && j > 0;
+              esPrimeraDelGrupo = false;
+              return { ...e, agrupadoConAnterior: valor };
+            }),
+          };
+        }),
+      ),
+    [setBloques],
+  );
+
+  const renombrarBloque = useCallback(
+    (indiceBloque: number, nombre: string) =>
+      setBloques((prev) => prev.map((b, i) => (i === indiceBloque ? { ...b, nombre } : b))),
+    [setBloques],
+  );
+  const cambiarModalidadBloque = useCallback(
+    (indiceBloque: number, modalidad: Modalidad) =>
+      setBloques((prev) => prev.map((b, i) => (i === indiceBloque ? conModalidad(b, modalidad) : b))),
+    [setBloques],
+  );
+  const cambiarParametrosBloque = useCallback(
+    (indiceBloque: number, cambios: { duracionSegundos?: number; vueltas?: number }) =>
+      setBloques((prev) => prev.map((b, i) => (i === indiceBloque ? { ...b, ...cambios } : b))),
+    [setBloques],
+  );
+  const eliminarBloque = useCallback(
+    (indiceBloque: number) => setBloques((prev) => prev.filter((_, i) => i !== indiceBloque)),
+    [setBloques],
+  );
+
+  const presionarEnRutina = useCallback(
+    (e: React.PointerEvent, ejercicio: EjercicioBorrador, indiceBloque: number, indiceEjercicio: number) =>
+      alPresionar(e, { origen: "rutina", ejercicio, desde: { bloque: indiceBloque, indice: indiceEjercicio } }),
+    [alPresionar],
+  );
+
+  const verDemoDeTarjeta = useCallback(
+    (ejercicio: EjercicioBorrador) =>
+      setDemo({ nombre: ejercicio.nombre, media: mediaPorEjercicio.get(ejercicio.ejercicioId) ?? [] }),
+    [mediaPorEjercicio],
+  );
+  const verDemoDelCajon = useCallback(
+    (ejercicio: Ejercicio) => setDemo({ nombre: ejercicio.nombre, media: ejercicio.media }),
+    [],
+  );
+
+  /**
+   * Cuándo vale la pena que framer-motion mida y anime las tarjetas: sólo si
+   * cambió el orden o la composición del día (incluido el hueco del arrastre).
+   * Escribir en una nota o cambiar series no mueve nada, y medir ~30 tarjetas
+   * en cada tecla era lo que más trababa el editor.
+   */
+  const firmaDisposicion = useMemo(
+    () =>
+      vista.bloques
+        .map((b) => `${b.clave}/${b.modalidad}:${b.ejercicios.map((e) => (e.agrupadoConAnterior ? `+${e.clave}` : e.clave)).join(",")}`)
+        .join("|") +
+      `#${vista.hueco ? `${vista.hueco.bloque}.${vista.hueco.indice}` : ""}`,
+    [vista],
+  );
 
   const totalEjercicios = bloques.reduce((n, b) => n + b.ejercicios.length, 0);
 
@@ -418,72 +510,36 @@ export function EditorBloques({
             </div>
           </div>
 
-          {vista.bloques.map((bloque, indiceBloque) => (
-            <BloqueRutina
-              key={bloque.clave}
-              bloque={bloque}
-              indice={indiceBloque}
-              arrastre={arrastre}
-              arrastrando={bloqueArrastrado === indiceBloque}
-              onPresionarManija={(e) => alPresionarBloque(e, indiceBloque)}
-              categorias={categorias}
-              mediaPorEjercicio={mediaPorEjercicio}
-              nombreEditable={nombreBloqueEditable}
-              onVerDemo={(ejercicio) =>
-                setDemo({ nombre: ejercicio.nombre, media: mediaPorEjercicio.get(ejercicio.ejercicioId) ?? [] })
-              }
-              onPlantillaCreada={onPlantillaCreada}
-              hueco={vista.hueco?.bloque === indiceBloque ? vista.hueco.indice : null}
-              onPresionar={(e, ejercicio, indiceEjercicio) =>
-                alPresionar(e, {
-                  origen: "rutina",
-                  ejercicio,
-                  desde: { bloque: indiceBloque, indice: indiceEjercicio },
-                })
-              }
-              onRenombrar={(nombre) =>
-                setBloques((prev) => prev.map((b, i) => (i === indiceBloque ? { ...b, nombre } : b)))
-              }
-              onCambiarModalidad={(modalidad) =>
-                setBloques((prev) => prev.map((b, i) => (i === indiceBloque ? conModalidad(b, modalidad) : b)))
-              }
-              onCambiarParametros={(cambios) =>
-                setBloques((prev) => prev.map((b, i) => (i === indiceBloque ? { ...b, ...cambios } : b)))
-              }
-              onEliminar={() => setBloques((prev) => prev.filter((_, i) => i !== indiceBloque))}
-              onCambiarEjercicio={(clave, cambios) =>
-                setBloques((prev) =>
-                  prev.map((b, i) =>
-                    i === indiceBloque
-                      ? {
-                          ...b,
-                          ejercicios: b.ejercicios.map((e) => (e.clave === clave ? { ...e, ...cambios } : e)),
-                        }
-                      : b,
-                  ),
-                )
-              }
-              onEliminarEjercicio={(clave) =>
-                setBloques((prev) =>
-                  prev.map((b, i) =>
-                    i === indiceBloque
-                      ? {
-                          ...b,
-                          // Por índice y no por clave: borrar la cabeza de un
-                          // grupo tiene que apagarle el flag al que queda
-                          // abajo, si no la biserie adopta al de arriba.
-                          ejercicios: conEjercicioEliminado(
-                            b.ejercicios,
-                            b.ejercicios.findIndex((e) => e.clave === clave),
-                          ),
-                        }
-                      : b,
-                  ),
-                )
-              }
-              onCambiarAgrupamiento={(claves, agrupado) => cambiarAgrupamiento(indiceBloque, claves, agrupado)}
-            />
-          ))}
+          {vista.bloques.map((bloque, indiceBloque) => {
+            const hueco = vista.hueco?.bloque === indiceBloque ? vista.hueco.indice : null;
+            return (
+              <BloqueRutina
+                key={bloque.clave}
+                bloque={bloque}
+                indice={indiceBloque}
+                // Sólo el bloque con el hueco necesita el gesto (para dibujarlo):
+                // a los demás no se les cambia nada mientras dura el arrastre.
+                arrastre={hueco !== null ? arrastre : null}
+                arrastrando={bloqueArrastrado === indiceBloque}
+                firmaDisposicion={firmaDisposicion}
+                onPresionarManija={alPresionarBloque}
+                categorias={categorias}
+                mediaPorEjercicio={mediaPorEjercicio}
+                nombreEditable={nombreBloqueEditable}
+                onVerDemo={verDemoDeTarjeta}
+                onPlantillaCreada={onPlantillaCreada}
+                hueco={hueco}
+                onPresionar={presionarEnRutina}
+                onRenombrar={renombrarBloque}
+                onCambiarModalidad={cambiarModalidadBloque}
+                onCambiarParametros={cambiarParametrosBloque}
+                onEliminar={eliminarBloque}
+                onCambiarEjercicio={actualizarEjercicioEnBloque}
+                onEliminarEjercicio={eliminarEjercicioDeBloque}
+                onCambiarAgrupamiento={cambiarAgrupamiento}
+              />
+            );
+          })}
 
           {puedeAgregarBloque && <ZonaFinDelDia arrastre={arrastre} activa={enNuevoBloque} />}
         </div>
@@ -510,7 +566,7 @@ export function EditorBloques({
           onPresionarEjercicio={presionarDesdeCajon}
           onAgregarEjercicio={agregarAlFinal}
           onEjercicioCreado={agregarEjercicioNuevo}
-          onVerDemo={(ejercicio) => setDemo({ nombre: ejercicio.nombre, media: ejercicio.media })}
+          onVerDemo={verDemoDelCajon}
           claveArrastrada={arrastre?.origen === "cajon" ? `cajon-${arrastre.ejercicio.ejercicioId}` : null}
           cancelando={cancelando}
         />
@@ -533,12 +589,18 @@ export function EditorBloques({
   );
 }
 
-function BloqueRutina({
+/**
+ * Un bloque del día. Va con `memo` y todos sus manejadores llegan estables
+ * desde `EditorBloques`, con el índice o la clave como argumento: así editar
+ * un ejercicio vuelve a dibujar sólo su bloque, y dentro de él sólo su tarjeta.
+ */
+const BloqueRutina = memo(function BloqueRutina({
   bloque,
   indice,
   arrastre,
   arrastrando,
-  onPresionarManija,
+  firmaDisposicion,
+  onPresionarManija: presionarManija,
   categorias,
   mediaPorEjercicio,
   nombreEditable,
@@ -546,35 +608,53 @@ function BloqueRutina({
   onPlantillaCreada,
   hueco,
   onPresionar,
-  onRenombrar,
-  onCambiarModalidad,
-  onCambiarParametros,
-  onEliminar,
+  onRenombrar: renombrar,
+  onCambiarModalidad: cambiarModalidad,
+  onCambiarParametros: cambiarParametros,
+  onEliminar: eliminar,
   onCambiarEjercicio,
   onEliminarEjercicio,
-  onCambiarAgrupamiento,
+  onCambiarAgrupamiento: cambiarAgrupamiento,
 }: {
   bloque: BloqueBorrador;
   indice: number;
+  /** El gesto en curso, sólo si el hueco cae en este bloque. */
   arrastre: Arrastre | null;
   /** Este bloque es el que se está reordenando ahora mismo (ver useArrastreBloque). */
   arrastrando: boolean;
-  onPresionarManija: (e: React.PointerEvent) => void;
+  /** Cambia sólo si se reordenó o recompuso el día: es lo que habilita a animar las tarjetas. */
+  firmaDisposicion: string;
+  onPresionarManija: (e: React.PointerEvent, indiceBloque: number) => void;
   categorias: Map<string, string | null>;
   mediaPorEjercicio: Map<string, MediaEjercicio[]>;
   nombreEditable: boolean;
   onVerDemo: (ejercicio: EjercicioBorrador) => void;
   onPlantillaCreada?: (plantilla: Plantilla) => void;
   hueco: number | null;
-  onPresionar: (e: React.PointerEvent, ejercicio: EjercicioBorrador, indiceEjercicio: number) => void;
-  onRenombrar: (nombre: string) => void;
-  onCambiarModalidad: (modalidad: Modalidad) => void;
-  onCambiarParametros: (cambios: { duracionSegundos?: number; vueltas?: number }) => void;
-  onEliminar: () => void;
-  onCambiarEjercicio: (clave: string, cambios: Partial<EjercicioBorrador>) => void;
-  onEliminarEjercicio: (clave: string) => void;
-  onCambiarAgrupamiento: (claves: Set<string>, agrupado: boolean) => void;
+  onPresionar: (
+    e: React.PointerEvent,
+    ejercicio: EjercicioBorrador,
+    indiceBloque: number,
+    indiceEjercicio: number,
+  ) => void;
+  onRenombrar: (indiceBloque: number, nombre: string) => void;
+  onCambiarModalidad: (indiceBloque: number, modalidad: Modalidad) => void;
+  onCambiarParametros: (indiceBloque: number, cambios: { duracionSegundos?: number; vueltas?: number }) => void;
+  onEliminar: (indiceBloque: number) => void;
+  onCambiarEjercicio: (bloqueClave: string, ejercicioClave: string, cambios: Partial<EjercicioBorrador>) => void;
+  onEliminarEjercicio: (bloqueClave: string, ejercicioClave: string) => void;
+  onCambiarAgrupamiento: (indiceBloque: number, claves: Set<string>, agrupado: boolean) => void;
 }) {
+  // Atados a este bloque. Se rehacen en cada render del bloque, pero sólo los
+  // usan controles del propio encabezado, no las tarjetas (que van con memo).
+  const onPresionarManija = (e: React.PointerEvent) => presionarManija(e, indice);
+  const onRenombrar = (nombre: string) => renombrar(indice, nombre);
+  const onCambiarModalidad = (modalidad: Modalidad) => cambiarModalidad(indice, modalidad);
+  const onCambiarParametros = (cambios: { duracionSegundos?: number; vueltas?: number }) =>
+    cambiarParametros(indice, cambios);
+  const onEliminar = () => eliminar(indice);
+  const onCambiarAgrupamiento = (claves: Set<string>, agrupado: boolean) => cambiarAgrupamiento(indice, claves, agrupado);
+
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
 
   // Las corridas con el índice plano donde arranca cada una: el arrastre
@@ -620,14 +700,14 @@ function BloqueRutina({
           ? "Los ejercicios de un mismo minuto tienen que estar uno al lado del otro."
           : "Los ejercicios de una biserie tienen que estar uno al lado del otro.";
 
-  function alternarSeleccion(clave: string, seleccionado: boolean) {
+  const alternarSeleccion = useCallback((clave: string, seleccionado: boolean) => {
     setSeleccion((prev) => {
       const next = new Set(prev);
       if (seleccionado) next.add(clave);
       else next.delete(clave);
       return next;
     });
-  }
+  }, []);
 
   function agruparSeleccion() {
     onCambiarAgrupamiento(new Set(seleccion), true);
@@ -795,20 +875,23 @@ function BloqueRutina({
             return (
               <div key={ejercicio.clave} className="contents">
                 {hueco === i && arrastre && <Hueco arrastre={arrastre} />}
-                <motion.div layout transition={{ duration: MOTION_DURATION.layout, ease: EASE_OUT }} data-zona="slot" data-indice={i}>
-                  <TarjetaEjercicio
-                    ejercicio={ejercicio}
-                    categoria={categorias.get(ejercicio.ejercicioId)}
-                    media={mediaPorEjercicio.get(ejercicio.ejercicioId)}
-                    onPointerDown={(e) => onPresionar(e, ejercicio, i)}
-                    onCambiar={(cambios) => onCambiarEjercicio(ejercicio.clave, cambios)}
-                    onEliminar={() => onEliminarEjercicio(ejercicio.clave)}
-                    onVerDemo={() => onVerDemo(ejercicio)}
-                    seleccionado={seleccion.has(ejercicio.clave)}
-                    onSeleccionar={esAmrap ? undefined : (v) => alternarSeleccion(ejercicio.clave, v)}
-                    cronometrado={cronometrado}
-                  />
-                </motion.div>
+                <TarjetaEnBloque
+                  ejercicio={ejercicio}
+                  indiceBloque={indice}
+                  indice={i}
+                  bloqueClave={bloque.clave}
+                  firmaDisposicion={firmaDisposicion}
+                  categoria={categorias.get(ejercicio.ejercicioId)}
+                  media={mediaPorEjercicio.get(ejercicio.ejercicioId)}
+                  seleccionado={seleccion.has(ejercicio.clave)}
+                  seleccionable={!esAmrap}
+                  cronometrado={cronometrado}
+                  onPresionar={onPresionar}
+                  onCambiarEjercicio={onCambiarEjercicio}
+                  onEliminarEjercicio={onEliminarEjercicio}
+                  onVerDemo={onVerDemo}
+                  onAlternarSeleccion={alternarSeleccion}
+                />
               </div>
             );
           });
@@ -891,7 +974,80 @@ function BloqueRutina({
       </div>
     </div>
   );
-}
+});
+
+/**
+ * Una tarjeta dentro de su bloque, con `memo`: recibe los manejadores del
+ * editor tal cual (estables) y los ata acá a su ejercicio, así una tecla en
+ * otra tarjeta no la vuelve a dibujar.
+ *
+ * `layoutDependency` es lo que frena a framer-motion: sin él, cualquier
+ * render de una tarjeta con `layout` le hace medir todas las del día. Con la
+ * firma de disposición sólo mide (y anima) cuando algo cambió de lugar.
+ */
+const TarjetaEnBloque = memo(function TarjetaEnBloque({
+  ejercicio,
+  indiceBloque,
+  indice,
+  bloqueClave,
+  firmaDisposicion,
+  categoria,
+  media,
+  seleccionado,
+  seleccionable,
+  cronometrado,
+  onPresionar,
+  onCambiarEjercicio,
+  onEliminarEjercicio,
+  onVerDemo,
+  onAlternarSeleccion,
+}: {
+  ejercicio: EjercicioBorrador;
+  indiceBloque: number;
+  /** Índice plano dentro del bloque (el que usa el arrastre). */
+  indice: number;
+  bloqueClave: string;
+  firmaDisposicion: string;
+  categoria: string | null | undefined;
+  media: MediaEjercicio[] | undefined;
+  seleccionado: boolean;
+  /** En AMRAP no se agrupa: la tarjeta va sin casilla. */
+  seleccionable: boolean;
+  cronometrado: boolean;
+  onPresionar: (
+    e: React.PointerEvent,
+    ejercicio: EjercicioBorrador,
+    indiceBloque: number,
+    indiceEjercicio: number,
+  ) => void;
+  onCambiarEjercicio: (bloqueClave: string, ejercicioClave: string, cambios: Partial<EjercicioBorrador>) => void;
+  onEliminarEjercicio: (bloqueClave: string, ejercicioClave: string) => void;
+  onVerDemo: (ejercicio: EjercicioBorrador) => void;
+  onAlternarSeleccion: (clave: string, seleccionado: boolean) => void;
+}) {
+  return (
+    <motion.div
+      layout
+      layoutDependency={firmaDisposicion}
+      transition={{ duration: MOTION_DURATION.layout, ease: EASE_OUT }}
+      data-zona="slot"
+      data-indice={indice}
+    >
+      <TarjetaEjercicio
+        ejercicio={ejercicio}
+        categoria={categoria}
+        media={media}
+        onPointerDown={(e) => onPresionar(e, ejercicio, indiceBloque, indice)}
+        onCambiar={(cambios) => onCambiarEjercicio(bloqueClave, ejercicio.clave, cambios)}
+        onEliminar={() => onEliminarEjercicio(bloqueClave, ejercicio.clave)}
+        onVerDemo={() => onVerDemo(ejercicio)}
+        seleccionado={seleccionado}
+        onSeleccionar={seleccionable ? (v) => onAlternarSeleccion(ejercicio.clave, v) : undefined}
+        cronometrado={cronometrado}
+      />
+    </motion.div>
+  );
+});
 
 /**
  * El hueco tiene el alto exacto de la tarjeta que está en el aire, con barras

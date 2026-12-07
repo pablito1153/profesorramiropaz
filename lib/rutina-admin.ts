@@ -686,18 +686,33 @@ export async function listarEjercicios(): Promise<EjercicioCatalogo[]> {
   if (!supabaseAdmin) return [];
   // PostgREST corta en 1000 filas por pedido: hay que ir pidiendo por páginas
   // o los ejercicios del final del orden desaparecen del buscador.
+  // Las páginas se piden de a tandas en paralelo (no una detrás de otra): con
+  // ~1300 ejercicios eran dos idas y vueltas seguidas en cada carga.
   const PAGINA = 1000;
-  const data: EjercicioRowConMedia[] = [];
-  for (let desde = 0; ; desde += PAGINA) {
-    const pagina = avisar("listarEjercicios", await supabaseAdmin
+  const EN_PARALELO = 3;
+  const cliente = supabaseAdmin;
+  const pedirPagina = async (desde: number) =>
+    avisar("listarEjercicios", await cliente
       .from("ejercicios")
       .select("id, nombre, categoria, favorito, created_at, comentario_default, ejercicio_media(id, tipo, valor, orden)")
       .order("categoria", { nullsFirst: false })
       .order("nombre")
       .order("id")
       .range(desde, desde + PAGINA - 1)) as EjercicioRowConMedia[] | null;
-    data.push(...(pagina ?? []));
-    if (!pagina || pagina.length < PAGINA) break;
+  const data: EjercicioRowConMedia[] = [];
+  for (let tanda = 0; ; tanda += EN_PARALELO) {
+    const paginas = await Promise.all(
+      Array.from({ length: EN_PARALELO }, (_, i) => pedirPagina((tanda + i) * PAGINA)),
+    );
+    let completa = true;
+    for (const pagina of paginas) {
+      data.push(...(pagina ?? []));
+      if (!pagina || pagina.length < PAGINA) {
+        completa = false;
+        break;
+      }
+    }
+    if (!completa) break;
   }
   return data.map((r) => ({
     id: r.id,

@@ -133,7 +133,8 @@ export async function listarPlantillasDiaAction() {
 }
 
 export type GuardarRutinaDiaState =
-  | { ok: true; bloques: BloquePlanificado[] }
+  /** `guardadoEn`: hora del servidor al terminar de guardar (ver alumnos/[id]/guardados-recientes.ts). */
+  | { ok: true; bloques: BloquePlanificado[]; guardadoEn: number }
   | { ok: false; error: string }
   | undefined;
 
@@ -162,9 +163,11 @@ export async function guardarRutinaDiaAction(
   const resultado = await guardarRutinaDia(alumnoId, diaId, bloques);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
-  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
-
-  return { ok: true, bloques: resultado.bloques };
+  // Sin `revalidatePath`: invalidar la página del alumno hacía que la
+  // respuesta de cada guardado trajera la página entera de nuevo (las ~20
+  // consultas de `page.tsx` y el catálogo completo, ~900 KB). El constructor
+  // ya recibe acá lo guardado y `AlumnoDetalle` lo recuerda para el día.
+  return { ok: true, bloques: resultado.bloques, guardadoEn: Date.now() };
 }
 
 export type DuplicarRutinaDiaState = { ok: true } | { ok: false; error: string } | undefined;
