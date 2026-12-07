@@ -270,7 +270,8 @@ export function SelectorSemanaDia({
                   <Trash2 className="h-3 w-3" />
                 </button>
               )}
-              {semana.dias.length < MAX_DIAS_POR_SEMANA && !soloLectura && (
+              {/* Con días, el "+" va en la grilla (abajo). Acá queda sólo para la semana vacía. */}
+              {semana.dias.length === 0 && !soloLectura && (
                 <button
                   type="button"
                   onClick={() => agregarDia(semana.numeroSemana)}
@@ -360,6 +361,18 @@ export function SelectorSemanaDia({
                   </div>
                 );
               })}
+              {semana.dias.length < MAX_DIAS_POR_SEMANA && !soloLectura && (
+                <button
+                  type="button"
+                  onClick={() => agregarDia(semana.numeroSemana)}
+                  disabled={pending}
+                  aria-label={`Agregar un día a la Semana ${semana.numeroSemana}`}
+                  title="Agregar día"
+                  className="flex items-center justify-center rounded-md border border-dashed border-surface-high p-1.5 text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              )}
             </div>
           )}
         </div>
