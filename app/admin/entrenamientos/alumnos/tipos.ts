@@ -9,6 +9,8 @@ export type Alumno = {
   periodoFin: string | null;
   estadoPeriodo: EstadoPeriodo;
   esPrueba: boolean;
+  /** Sin acceso a la app (lib/alumnos-control.ts): `email` llega vacío. Cuenta como alumno real en todos los filtros. */
+  esControl: boolean;
 };
 
 /** La confirmación de borrar un alumno, igual desde la lista que desde la ficha. */

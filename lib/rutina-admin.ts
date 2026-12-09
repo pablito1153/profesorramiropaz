@@ -45,6 +45,12 @@ export type AlumnoResumen = {
    * se mezclen con la gente que entrena de verdad.
    */
   esPrueba: boolean;
+  /**
+   * Alumno de control (lib/alumnos-control.ts): sin acceso a la app, solo para
+   * el registro del profe. Cuenta como alumno real; para estos `email` llega
+   * vacío, porque el guardado es de relleno y nunca se muestra.
+   */
+  esControl: boolean;
   /** Última vez que el alumno abrió la app (la anota proxy.ts); null si todavía no se registró ninguna. */
   ultimaConexion: string | null;
   /**
@@ -495,12 +501,12 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
   if (!supabaseAdmin) return [];
   const data = avisar("listarAlumnos", await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, owner_admin_id, ultima_conexion")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, es_control, owner_admin_id, ultima_conexion")
     .order("nombre"));
   return (data ?? []).map((a) => ({
     id: a.id,
     nombre: a.nombre,
-    email: a.email,
+    email: a.es_control ? "" : a.email,
     activo: a.activo,
     periodoInicio: a.periodo_inicio,
     periodoFin: a.periodo_fin,
@@ -509,6 +515,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
     cantidadSemanas: a.cantidad_semanas,
     mensajePeriodo: a.mensaje_periodo,
     esPrueba: a.es_prueba,
+    esControl: a.es_control,
     ultimaConexion: a.ultima_conexion,
     responsableId: a.owner_admin_id,
   }));
@@ -559,14 +566,14 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
   if (!supabaseAdmin) return null;
   const data = avisar("obtenerAlumnoPorId", await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, owner_admin_id, ultima_conexion")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, es_control, owner_admin_id, ultima_conexion")
     .eq("id", id)
     .maybeSingle());
   if (!data) return null;
   return {
     id: data.id,
     nombre: data.nombre,
-    email: data.email,
+    email: data.es_control ? "" : data.email,
     activo: data.activo,
     periodoInicio: data.periodo_inicio,
     periodoFin: data.periodo_fin,
@@ -575,6 +582,7 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
     cantidadSemanas: data.cantidad_semanas,
     mensajePeriodo: data.mensaje_periodo,
     esPrueba: data.es_prueba,
+    esControl: data.es_control,
     ultimaConexion: data.ultima_conexion,
     responsableId: data.owner_admin_id,
   };
@@ -597,6 +605,24 @@ export async function actualizarAlumno(
   email: string,
 ): Promise<{ ok: true } | { error: string }> {
   if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const { data: actual, error: errorLectura } = await supabaseAdmin
+    .from("alumnos")
+    .select("es_control")
+    .eq("id", id)
+    .maybeSingle();
+  if (errorLectura) return { error: "No se pudo actualizar el alumno." };
+  if (!actual) return { error: "No se encontró el alumno." };
+
+  // Al de control solo se le cambia el nombre: su correo de relleno no se toca
+  // (ni se reemplaza por uno real, que le daría un acceso que no tiene).
+  if (actual.es_control) {
+    const { error } = await supabaseAdmin.from("alumnos").update({ nombre }).eq("id", id);
+    if (error) return { error: "No se pudo actualizar el alumno." };
+    await supabaseAdmin.auth.admin.updateUserById(id, { user_metadata: { nombre, es_control: true } });
+    return { ok: true };
+  }
+  if (!email) return { error: "El email no puede estar vacío." };
 
   const { error: errorPerfil } = await supabaseAdmin.from("alumnos").update({ nombre, email }).eq("id", id);
   if (errorPerfil) {

@@ -35,9 +35,16 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
 
   const { data: alumno } = await supabase
     .from("alumnos")
-    .select("activo")
+    .select("activo, es_control")
     .eq("id", data.user.id)
     .maybeSingle();
+
+  // Un alumno de control no puede llegar acá (su cuenta está bloqueada en
+  // Auth), pero si llegara, no entra.
+  if (alumno?.es_control) {
+    await supabase.auth.signOut();
+    return { error: "Email o contraseña incorrectos." };
+  }
 
   if (alumno && !alumno.activo) {
     await supabase.auth.signOut();

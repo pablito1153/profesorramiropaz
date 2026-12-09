@@ -106,7 +106,11 @@ function ContenidoFila({
         )}
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-bold text-ink">{alumno.nombre}</span>
-          <span className="truncate text-xs text-muted">{alumno.email}</span>
+          {alumno.esControl ? (
+            <span className="text-xs text-muted">Alumno de control</span>
+          ) : (
+            <span className="truncate text-xs text-muted">{alumno.email}</span>
+          )}
           {fijado && (
             <NotaFijado
               nombre={alumno.nombre}

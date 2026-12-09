@@ -11,6 +11,7 @@ function alumno(parcial: Partial<Alumno> = {}): Alumno {
     periodoFin: "2026-09-02",
     estadoPeriodo: "activo",
     esPrueba: false,
+    esControl: false,
     ...parcial,
   };
 }
@@ -18,6 +19,14 @@ function alumno(parcial: Partial<Alumno> = {}): Alumno {
 const TODOS_LOS_FILTROS = FILTROS.map((f) => f.valor);
 
 describe("pasaElFiltro", () => {
+  it("trata al alumno de control como uno real: aparece en todos los filtros de las cuentas dadas de alta", () => {
+    const control = alumno({ esControl: true, email: "" });
+    expect(pasaElFiltro(control, "todos")).toBe(true);
+    expect(pasaElFiltro(control, "prueba")).toBe(false);
+    expect(pasaElFiltro(alumno({ esControl: true, estadoPeriodo: "vencido" }), "vencido")).toBe(true);
+    expect(pasaElFiltro(alumno({ esControl: true, activo: false }), "baja")).toBe(true);
+  });
+
   it("muestra a un alumno activo en Todos", () => {
     expect(pasaElFiltro(alumno(), "todos")).toBe(true);
   });

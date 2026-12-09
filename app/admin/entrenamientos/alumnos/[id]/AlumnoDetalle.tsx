@@ -61,6 +61,7 @@ import {
   eliminarAlumnoAction,
   eliminarResultadoAntropometriaAction,
   enviarResultadoAntropometriaAction,
+  urlDescargaResultadoAlumnoAction,
   listarResultadosAntropometriaAction,
   obtenerAlumnoAction,
   subirResultadoAntropometriaAction,
@@ -239,7 +240,13 @@ export function AlumnoDetalle({
         <div className="flex min-w-0 flex-col items-center gap-1.5 lg:items-start">
           <h1 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">{alumno.nombre}</h1>
           <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
-            <span className="text-sm text-muted">{alumno.email}</span>
+            {alumno.esControl ? (
+              <span className="rounded-full bg-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+                Alumno de control
+              </span>
+            ) : (
+              <span className="text-sm text-muted">{alumno.email}</span>
+            )}
             <span
               className={`rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide ${estado.className}`}
             >
@@ -251,14 +258,17 @@ export function AlumnoDetalle({
               </span>
             )}
           </div>
-          <span className="text-xs text-muted">
-            Última conexión:{" "}
-            {alumno.ultimaConexion ? (
-              <span className="font-bold text-body">{momentoRelativo(alumno.ultimaConexion)}</span>
-            ) : (
-              "sin registrar"
-            )}
-          </span>
+          {/* El de control no entra a la app: no hay conexión que mostrar. */}
+          {!alumno.esControl && (
+            <span className="text-xs text-muted">
+              Última conexión:{" "}
+              {alumno.ultimaConexion ? (
+                <span className="font-bold text-body">{momentoRelativo(alumno.ultimaConexion)}</span>
+              ) : (
+                "sin registrar"
+              )}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -363,6 +373,8 @@ export function AlumnoDetalle({
                 return subirResultadoAntropometriaAction(formData);
               }}
               onEnviar={(resultadoId) => enviarResultadoAntropometriaAction(resultadoId)}
+              sinMail={alumno.esControl}
+              onDescargar={alumno.esControl ? (resultadoId) => urlDescargaResultadoAlumnoAction(resultadoId) : undefined}
               onEliminar={(resultadoId) => eliminarResultadoAntropometriaAction(resultadoId, id)}
               onCambio={() => listarResultadosAntropometriaAction(id).then(setResultadosAntropometria)}
             />
@@ -729,8 +741,9 @@ function InfoPersonal({
   function guardarDatos() {
     const nombreLimpio = nombre.trim();
     const emailLimpio = email.trim();
-    if (!nombreLimpio || !emailLimpio) {
-      setError("Nombre y email no pueden estar vacíos.");
+    // Al de control no se le carga correo: solo se edita el nombre.
+    if (!nombreLimpio || (!alumno.esControl && !emailLimpio)) {
+      setError(alumno.esControl ? "El nombre no puede estar vacío." : "Nombre y email no pueden estar vacíos.");
       return;
     }
     setError(null);
@@ -846,13 +859,15 @@ function InfoPersonal({
             placeholder="Nombre"
             className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
           />
-          <input
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            type="email"
-            className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-          />
+          {!alumno.esControl && (
+            <input
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email"
+              type="email"
+              className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+            />
+          )}
           <button
             onClick={guardarDatos}
             disabled={pending}
@@ -863,12 +878,12 @@ function InfoPersonal({
         </div>
       ) : (
         <p className="text-sm text-body">
-          {alumno.nombre} — {alumno.email}
+          {alumno.esControl ? `${alumno.nombre} — alumno de control, sin acceso a la app` : `${alumno.nombre} — ${alumno.email}`}
         </p>
       )}
 
       {/* Con key por email: si el profe corrige el mail, el acceso se vuelve a pedir con el nuevo. */}
-      <AccesoAlumno key={alumno.email} alumnoId={alumno.id} />
+      {!alumno.esControl && <AccesoAlumno key={alumno.email} alumnoId={alumno.id} />}
 
       <div className="flex flex-col gap-2 border-t border-surface-high pt-4">
         <span className="text-xs font-bold uppercase tracking-wide text-muted">Período de acceso</span>

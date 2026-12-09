@@ -58,6 +58,8 @@ export async function GET(request: Request) {
     .from("alumnos")
     .select("nombre, email, periodo_fin")
     .eq("activo", true)
+    // Los alumnos de control no tienen mail real (lib/alumnos-control.ts).
+    .eq("es_control", false)
     .eq("periodo_fin", objetivo);
   if (error) {
     console.error("[cron vencimiento-cuota] consulta:", error.message);

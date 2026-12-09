@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { permitirPorIp, UNA_HORA } from "@/lib/rate-limit";
+import { esCorreoDeControl } from "@/lib/alumnos-control";
 
 export type OlvidePasswordState = { ok: true } | { ok: false; error: string } | undefined;
 
@@ -21,6 +22,11 @@ export async function pedirRecuperacion(
   if (!(await permitirPorIp("recuperar-password", 3, UNA_HORA))) {
     return { ok: false, error: "Pediste el link varias veces. Esperá un rato y probá de nuevo." };
   }
+
+  // Los correos de relleno de los alumnos de control no tienen acceso que
+  // recuperar ni casilla que reciba el link: ni se le pide a Supabase. La
+  // respuesta es la misma que siempre, para no delatar nada.
+  if (esCorreoDeControl(email)) return { ok: true };
 
   const supabase = await createClient();
   if (!supabase) {

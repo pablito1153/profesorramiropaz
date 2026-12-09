@@ -4,6 +4,7 @@ import { supabaseAdmin } from "./supabase/admin";
 import { generarPassword } from "./password";
 import { guardarAccesoTemporal } from "./accesos-temporales";
 import { VERSION_NOVEDADES } from "./novedades";
+import { BLOQUEO_CUENTA_CONTROL, correoDeControl } from "./alumnos-control";
 
 export type Alumno = {
   id: string;
@@ -40,7 +41,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
   const { data } = await supabase
     .from("alumnos")
     .select(
-      "id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, mensaje_periodo, mensaje_periodo_visto, novedades_vistas",
+      "id, nombre, email, activo, es_control, periodo_inicio, periodo_fin, entrenamientos_por_semana, mensaje_periodo, mensaje_periodo_visto, novedades_vistas",
     )
     .eq("id", user.id)
     .maybeSingle();
@@ -65,7 +66,10 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
     id: data.id,
     nombre: data.nombre,
     email: data.email,
-    activo: data.activo,
+    // Un alumno de control no tiene acceso: su cuenta nace bloqueada en Auth y,
+    // por si alguna vez llegara a tener sesión, acá cuenta como dado de baja
+    // (los layouts del alumno no dejan pasar a quien no está activo).
+    activo: data.activo && !data.es_control,
     periodoInicio: data.periodo_inicio,
     periodoFin: data.periodo_fin,
     entrenamientosPorSemana: data.entrenamientos_por_semana,
@@ -119,4 +123,45 @@ export async function crearAlumno(
   await guardarAccesoTemporal(data.user.id, password);
 
   return { password };
+}
+
+/**
+ * Da de alta un alumno de control (lib/alumnos-control.ts): sin correo real ni
+ * acceso a la app, solo para que el profe lleve el registro. La cuenta de Auth
+ * se crea con un correo de relleno único, una clave aleatoria que no se guarda
+ * en ningún lado y bloqueada desde el primer momento, así que no puede iniciar
+ * sesión. No se guarda acceso temporal ni se manda la bienvenida.
+ */
+export async function crearAlumnoDeControl(nombre: string, responsableId: string): Promise<void> {
+  if (!supabaseAdmin) {
+    throw new Error(
+      "Falta SUPABASE_SERVICE_ROLE_KEY en .env.local. Ver SUPABASE_SETUP.md, sección 3.",
+    );
+  }
+
+  const email = correoDeControl(crypto.randomUUID());
+  const { data, error } = await supabaseAdmin.auth.admin.createUser({
+    email,
+    password: generarPassword(32),
+    email_confirm: true,
+    ban_duration: BLOQUEO_CUENTA_CONTROL,
+    user_metadata: { nombre, es_control: true },
+  });
+  if (error || !data.user) {
+    throw new Error(error?.message ?? "No se pudo crear el alumno.");
+  }
+
+  const { error: errorPerfil } = await supabaseAdmin.from("alumnos").insert({
+    id: data.user.id,
+    nombre,
+    email,
+    es_control: true,
+    owner_admin_id: responsableId,
+    novedades_vistas: VERSION_NOVEDADES,
+  });
+  if (errorPerfil) {
+    // Mismo cuidado que en crearAlumno: sin perfil, la cuenta de Auth no sirve.
+    await supabaseAdmin.auth.admin.deleteUser(data.user.id);
+    throw new Error(errorPerfil.message);
+  }
 }

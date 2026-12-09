@@ -150,7 +150,7 @@ export async function subirResultadoAntropometriaCliente(
   return { ok: true };
 }
 
-type PersonaContacto = { nombre: string; email: string | null };
+type PersonaContacto = { nombre: string; email: string | null; es_control?: boolean };
 type ResultadoConDestinatario = {
   storage_path: string;
   nombre_archivo: string;
@@ -168,13 +168,15 @@ export async function enviarResultadoPorMailAntropometria(id: string): Promise<{
 
   const { data: resultado } = await supabaseAdmin
     .from("antropometria_resultados")
-    .select("storage_path, nombre_archivo, alumnos(nombre, email), antropometria_clientes(nombre, email)")
+    .select("storage_path, nombre_archivo, alumnos(nombre, email, es_control), antropometria_clientes(nombre, email)")
     .eq("id", id)
     .maybeSingle<ResultadoConDestinatario>();
   if (!resultado) return { error: "No se encontró el archivo." };
 
   const destinatario = unaSola(resultado.alumnos) ?? unaSola(resultado.antropometria_clientes);
   if (!destinatario) return { error: "No se encontró el destinatario." };
+  // El de un alumno de control es de relleno (lib/alumnos-control.ts): no se le manda nada.
+  if (destinatario.es_control) return { error: "Es un alumno de control: no tiene mail. Bajá el PDF y pasáselo a mano." };
   if (!destinatario.email) return { error: "Ese cliente no tiene mail cargado." };
   const email = destinatario.email;
 

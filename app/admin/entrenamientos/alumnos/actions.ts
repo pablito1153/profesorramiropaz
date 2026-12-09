@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { esPdfValido } from "@/lib/archivo";
 import { getAdminActual, listarAdmins } from "@/lib/admin-auth";
-import { crearAlumno } from "@/lib/alumnos";
+import { crearAlumno, crearAlumnoDeControl } from "@/lib/alumnos";
 import { obtenerAccesoTemporal } from "@/lib/accesos-temporales";
 import type { ColorNota } from "@/lib/nota-fijado";
 import { desfijarAlumno, fijarAlumno, guardarColorFijado, guardarNotaFijado, listarFijados, reordenarFijados, type Fijado } from "@/lib/alumnos-fijados";
@@ -14,6 +14,7 @@ import {
   enviarResultadoPorMailAntropometria,
   listarResultadosAntropometria,
   subirResultadoAntropometria,
+  urlDescargaResultadoAntropometria,
 } from "@/lib/antropometria";
 import {
   actualizarAlumno,
@@ -131,7 +132,8 @@ export async function obtenerHistorialEjerciciosAction(id: string) {
 }
 
 export type CrearAlumnoState =
-  | { ok: true; nombre: string; email: string; password: string }
+  | { ok: true; control: false; nombre: string; email: string; password: string }
+  | { ok: true; control: true; nombre: string }
   | { ok: false; error: string }
   | undefined;
 
@@ -146,9 +148,11 @@ export async function crearAlumnoAction(
   const email = String(formData.get("email") ?? "")
     .trim()
     .toLowerCase();
+  // Alumno de control: sin correo ni acceso a la app (lib/alumnos-control.ts).
+  const control = formData.get("control") === "on";
 
-  if (!nombre || !email) {
-    return { ok: false, error: "Completá nombre y email." };
+  if (control ? !nombre : !nombre || !email) {
+    return { ok: false, error: control ? "Completá el nombre." : "Completá nombre y email." };
   }
 
   // Responsable = el que da de alta, salvo que elija otro admin en el form.
@@ -161,10 +165,15 @@ export async function crearAlumnoAction(
   }
 
   try {
+    if (control) {
+      await crearAlumnoDeControl(nombre, responsableId);
+      revalidatePath("/admin/entrenamientos/alumnos");
+      return { ok: true, control: true, nombre };
+    }
     const { password } = await crearAlumno(nombre, email, responsableId);
     enviarCredencialesAlumno({ nombre, email, password }).catch(() => {});
     revalidatePath("/admin/entrenamientos/alumnos");
-    return { ok: true, nombre, email, password };
+    return { ok: true, control: false, nombre, email, password };
   } catch (err) {
     return {
       ok: false,
@@ -187,6 +196,7 @@ export async function obtenerAccesoAlumnoAction(alumnoId: string): Promise<Acces
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
   const alumno = await obtenerAlumnoPorId(alumnoId);
   if (!alumno) return { ok: false, error: "No se encontró el alumno." };
+  if (alumno.esControl) return { ok: false, error: "Es un alumno de control: no tiene acceso a la app." };
   const acceso = await obtenerAccesoTemporal(alumnoId);
   if (!acceso.ok) return { ok: false, error: acceso.error };
   return { ok: true, nombre: alumno.nombre, email: alumno.email, password: acceso.password };
@@ -434,4 +444,10 @@ export async function enviarResultadoAntropometriaAction(id: string): Promise<Ac
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   return { ok: true };
+}
+
+/** Link temporal para bajar el PDF y pasárselo a mano a quien no tiene mail (los alumnos de control). */
+export async function urlDescargaResultadoAlumnoAction(id: string): Promise<string | null> {
+  if (!(await getAdminActual())) return null;
+  return urlDescargaResultadoAntropometria(id);
 }
