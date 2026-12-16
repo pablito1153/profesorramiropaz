@@ -171,6 +171,33 @@ export async function eliminarSemana(alumnoId: string, numeroSemana: number): Pr
 }
 
 /**
+ * Borra una semana con todo lo que tenga adentro (días, ejercicios y lo que el
+ * alumno haya cargado) y corre las siguientes una posición hacia abajo, para
+ * que la numeración quede sin huecos: borrar la 3 de {1,2,3,4,5} deja
+ * {1,2,3,4}. Vive en la función `eliminar_semana` de Postgres por el mismo
+ * motivo que `mover_dia` (índices únicos no deferrables; ver `moverDia`).
+ *
+ * `eliminarSemana` sigue existiendo para deshacer un pegado a medias, donde
+ * la semana es siempre la última y está vacía.
+ */
+export async function eliminarSemanaEntera(
+  alumnoId: string,
+  numeroSemana: number,
+): Promise<{ ok: true } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  const { error } = await supabaseAdmin.rpc("eliminar_semana", {
+    p_alumno_id: alumnoId,
+    p_numero_semana: numeroSemana,
+  });
+  if (!error) return { ok: true };
+
+  console.error(`[rutina-admin:eliminarSemanaEntera] ${error.message}`);
+  if (error.message.includes("SEMANA_INEXISTENTE")) return { error: "Esa semana ya no existe." };
+  return { error: "No se pudo borrar la semana." };
+}
+
+/**
  * Los días de un alumno, con si ya están completados (existe sesión). Por
  * defecto los del período vigente; pasando el id de un período archivado
  * devuelve los de ese, para la vista de sólo lectura del historial.
@@ -273,6 +300,58 @@ export async function crearDia(
   if (error || !data) return { error: "No se pudo crear el día." };
 
   return { id: data.id };
+}
+
+/**
+ * Crea `cantidad` días seguidos al final de una semana, de una sola vez (un
+ * único insert: o se crean todos o ninguno). Para "¿Cuántos días?" en una
+ * semana nueva, en lugar de tocar el "+" de a uno. Devuelve los ids en orden.
+ */
+export async function crearDias(
+  alumnoId: string,
+  numeroSemana: number,
+  cantidad: number,
+): Promise<{ ids: string[] } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+
+  await supabaseAdmin
+    .from("entrenamiento_semanas")
+    .upsert({ alumno_id: alumnoId, numero_semana: numeroSemana }, { onConflict: "alumno_id,numero_semana" });
+
+  const ultimo = avisar("crearDias", await supabaseAdmin
+    .from("entrenamiento_dias")
+    .select("numero_dia")
+    .eq("alumno_id", alumnoId)
+    .eq("numero_semana", numeroSemana)
+    .is("periodo_archivado_id", null)
+    .order("numero_dia", { ascending: false })
+    .limit(1)
+    .maybeSingle());
+  const desde = Number(ultimo?.numero_dia ?? 0) + 1;
+  const libres = MAX_DIAS_POR_SEMANA - desde + 1;
+  if (cantidad > libres) {
+    return {
+      error:
+        libres <= 0
+          ? `Esta semana ya tiene el máximo de ${MAX_DIAS_POR_SEMANA} días.`
+          : `Esta semana tiene lugar para ${libres === 1 ? "1 día más" : `${libres} días más`}.`,
+    };
+  }
+
+  const filas = Array.from({ length: cantidad }, (_, i) => ({
+    alumno_id: alumnoId,
+    numero_semana: numeroSemana,
+    numero_dia: desde + i,
+    nombre: null,
+  }));
+  const { data, error } = await supabaseAdmin.from("entrenamiento_dias").insert(filas).select("id, numero_dia");
+  if (error || !data) return { error: "No se pudieron crear los días." };
+
+  return {
+    ids: [...data]
+      .sort((a: { numero_dia: number }, b: { numero_dia: number }) => a.numero_dia - b.numero_dia)
+      .map((d: { id: string }) => d.id),
+  };
 }
 
 export async function renombrarDia(

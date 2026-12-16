@@ -16,6 +16,7 @@ import {
 } from "@/lib/semana-copiada";
 import {
   crearDiaAction,
+  crearDiasAction,
   crearSemanaAction,
   eliminarDiaAction,
   eliminarSemanaAction,
@@ -160,6 +161,20 @@ export function SelectorSemanaDia({
     });
   }
 
+  /** "¿Cuántos días?" en una semana vacía: los crea todos de una y abre el primero. */
+  function agregarDias(numeroSemana: number, cantidad: number) {
+    setError(null);
+    startTransition(async () => {
+      const res = await crearDiasAction(alumnoId, numeroSemana, cantidad);
+      if (res?.ok) {
+        await onCambio();
+        if (res.ids[0]) onSeleccionar(res.ids[0]);
+      } else {
+        setError(res?.error ?? "No se pudieron crear los días.");
+      }
+    });
+  }
+
   /** Crea la semana sin ningún día — el profe le agrega días o le duplica un día de otra semana desde el constructor. */
   function agregarSemana() {
     setError(null);
@@ -192,13 +207,56 @@ export function SelectorSemanaDia({
     });
   }
 
-  function borrarSemanaVacia(numeroSemana: number) {
+  /**
+   * Borra la semana con todo lo que tenga y corre las siguientes un lugar
+   * (borrar la 3 deja 1, 2, 3, 4 y no 1, 2, 4, 5). Si tiene días pide
+   * confirmación; vacía se borra directo, como antes.
+   */
+  async function borrarSemana(numeroSemana: number, diasSemana: DiaAdmin[]) {
     setError(null);
+    setAviso(null);
+    const hayPosteriores = semanas.some((s) => s.numeroSemana > numeroSemana);
+    if (diasSemana.length > 0) {
+      const completados = diasSemana.filter((d) => d.completado).length;
+      const partes = [
+        `Se van a borrar ${diasSemana.length === 1 ? "su día" : `sus ${diasSemana.length} días`} con todos los ejercicios`,
+        completados > 0
+          ? ` y lo que el alumno cargó en ${completados === 1 ? "1 día completado" : `${completados} días completados`}.`
+          : ".",
+        hayPosteriores
+          ? ` Las semanas siguientes se corren un lugar: la Semana ${numeroSemana + 1} pasa a ser la ${numeroSemana}.`
+          : "",
+        " No se puede deshacer.",
+      ];
+      const ok = await confirm({
+        title: `¿Borrar la Semana ${numeroSemana} entera?`,
+        description: partes.join(""),
+        confirmLabel: "Borrar semana",
+      });
+      if (!ok) return;
+    }
     startTransition(async () => {
       const res = await eliminarSemanaAction(alumnoId, numeroSemana);
-      if (res?.ok) onCambio();
-      else setError(res?.error ?? "No se pudo borrar la semana.");
+      if (res?.ok) {
+        acomodarCopiadaTrasBorrar(numeroSemana, diasSemana);
+        await onCambio();
+      } else {
+        setError(res?.error ?? "No se pudo borrar la semana.");
+      }
     });
+  }
+
+  /**
+   * La semana copiada (si es de este alumno) sigue la renumeración: si se
+   * borró, se olvida; si estaba después, baja un número en su etiqueta.
+   */
+  function acomodarCopiadaTrasBorrar(numeroSemana: number, diasSemana: DiaAdmin[]) {
+    if (!copiada || copiada.alumnoId !== alumnoId) return;
+    if (copiada.diaIds.some((id) => diasSemana.some((d) => d.id === id))) {
+      olvidarSemanaCopiada();
+    } else if (copiada.numeroSemana > numeroSemana) {
+      guardarSemanaCopiada({ ...copiada, numeroSemana: copiada.numeroSemana - 1 });
+    }
   }
 
   async function reabrir(dia: DiaAdmin) {
@@ -258,49 +316,44 @@ export function SelectorSemanaDia({
                   onCopiar={() => copiarSemana(semana.numeroSemana, semana.dias)}
                 />
               )}
-              {semana.dias.length === 0 && !soloLectura && (
+              {!soloLectura && (
                 <button
                   type="button"
-                  onClick={() => borrarSemanaVacia(semana.numeroSemana)}
+                  onClick={() => borrarSemana(semana.numeroSemana, semana.dias)}
                   disabled={pending}
-                  aria-label={`Borrar Semana ${semana.numeroSemana} (vacía)`}
-                  title="Borrar semana vacía"
+                  aria-label={`Borrar la Semana ${semana.numeroSemana} entera`}
+                  title="Borrar semana entera"
                   className="text-muted transition-colors hover:text-danger disabled:opacity-50"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
               )}
-              {/* Con días, el "+" va en la grilla (abajo). Acá queda sólo para la semana vacía. */}
-              {semana.dias.length === 0 && !soloLectura && (
-                <button
-                  type="button"
-                  onClick={() => agregarDia(semana.numeroSemana)}
-                  disabled={pending}
-                  className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light disabled:opacity-50"
-                >
-                  <Plus className="h-3 w-3" />
-                  Día
-                </button>
-              )}
             </div>
           </div>
           {semana.dias.length === 0 ? (
-            copiada && !soloLectura ? (
-              <button
-                type="button"
-                onClick={() => pegarSemana(copiada, semana.numeroSemana)}
-                disabled={pending}
-                className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-blue-light/60 px-2 py-2 text-xs font-bold text-blue-light transition-colors hover:bg-blue/10 disabled:opacity-50"
-              >
-                <ClipboardPaste className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Pegar acá la {nombreCopiada(copiada, alumnoId)}</span>
-              </button>
-            ) : (
+            soloLectura ? (
               <p className="rounded-md border border-dashed border-surface-high py-2 text-center text-xs text-muted">
-                {soloLectura
-                  ? "Semana sin días."
-                  : "Semana vacía — agregale un día, duplicale uno o pegale una semana copiada."}
+                Semana sin días.
               </p>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <ElegirCantidadDias
+                  numeroSemana={semana.numeroSemana}
+                  disabled={pending}
+                  onElegir={(cantidad) => agregarDias(semana.numeroSemana, cantidad)}
+                />
+                {copiada && (
+                  <button
+                    type="button"
+                    onClick={() => pegarSemana(copiada, semana.numeroSemana)}
+                    disabled={pending}
+                    className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-blue-light/60 px-2 py-2 text-xs font-bold text-blue-light transition-colors hover:bg-blue/10 disabled:opacity-50"
+                  >
+                    <ClipboardPaste className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">O pegar acá la {nombreCopiada(copiada, alumnoId)}</span>
+                  </button>
+                )}
+              </div>
             )
           ) : (
             <div className="grid grid-cols-5 gap-1.5">
@@ -444,6 +497,45 @@ function nombreCopiada(copiada: SemanaCopiada, alumnoId: string): string {
 function esLaCopiada(copiada: SemanaCopiada | null, alumnoId: string, diasSemana: DiaAdmin[]): boolean {
   if (!copiada || copiada.alumnoId !== alumnoId) return false;
   return copiada.diaIds.length === diasSemana.length && diasSemana.every((d) => copiada.diaIds.includes(d.id));
+}
+
+/**
+ * Semana vacía: "¿Cuántos días?" con 1–5 para crearlos todos de una, en vez
+ * de tocar el "+" de a uno. Los botones tienen el tamaño de un día de la
+ * grilla, así el lugar donde aparecen los días es el mismo que se toca.
+ */
+function ElegirCantidadDias({
+  numeroSemana,
+  disabled,
+  onElegir,
+}: {
+  numeroSemana: number;
+  disabled: boolean;
+  onElegir: (cantidad: number) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={`¿Cuántos días tiene la Semana ${numeroSemana}?`}
+      className="flex flex-col gap-1.5 rounded-md border border-dashed border-surface-high p-2"
+    >
+      <span className="text-center text-xs text-muted">¿Cuántos días tiene esta semana?</span>
+      <div className="grid grid-cols-5 gap-1.5">
+        {Array.from({ length: MAX_DIAS_POR_SEMANA }, (_, i) => i + 1).map((cantidad) => (
+          <button
+            key={cantidad}
+            type="button"
+            onClick={() => onElegir(cantidad)}
+            disabled={disabled}
+            aria-label={cantidad === 1 ? "1 día" : `${cantidad} días`}
+            className="rounded-md bg-surface-high p-1.5 text-sm font-extrabold text-body transition-colors hover:bg-blue/20 hover:text-blue-light disabled:opacity-50"
+          >
+            {cantidad}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function BotonCopiarSemana({

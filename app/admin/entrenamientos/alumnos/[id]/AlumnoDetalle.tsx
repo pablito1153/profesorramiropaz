@@ -184,6 +184,13 @@ export function AlumnoDetalle({
     ]);
     setDias(nuevosDias);
     setSemanas(nuevasSemanas);
+    // Si el día abierto ya no existe (se borró él o su semana entera), se pasa
+    // al primero pendiente en lugar de quedar con el constructor vacío.
+    setDiaSeleccionadoId((actual) =>
+      actual && nuevosDias.some((d) => d.id === actual)
+        ? actual
+        : (nuevosDias.find((d) => !d.completado)?.id ?? nuevosDias[0]?.id ?? null),
+    );
   }
 
   /**

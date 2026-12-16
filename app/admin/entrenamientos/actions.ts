@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import {
   crearDia,
+  crearDias,
   crearSemana,
   duplicarRutinaDia,
   eliminarDia,
-  eliminarSemana,
+  eliminarSemanaEntera,
   guardarRutinaDia,
   listarAlumnos,
   listarDiasAlumno,
@@ -38,6 +39,7 @@ import {
 } from "@/lib/plantillas-dia-admin";
 import type { BloquePlanificado } from "@/lib/rutinas";
 import { normalizarMensajePrevio } from "@/lib/mensaje-previo";
+import { MAX_DIAS_POR_SEMANA } from "@/lib/orden-dias";
 
 export async function listarAlumnosAction() {
   if (!(await getAdminActual())) return [];
@@ -248,7 +250,12 @@ export async function pegarSemanaAction(
 export async function eliminarSemanaAction(alumnoId: string, numeroSemana: number): Promise<AccionState> {
   if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
 
-  const resultado = await eliminarSemana(alumnoId, numeroSemana);
+  if (!alumnoId || !Number.isInteger(numeroSemana) || numeroSemana < 1) {
+    return { ok: false, error: "Datos inválidos." };
+  }
+
+  // Borra la semana con lo que tenga adentro y corre las siguientes (ver lib).
+  const resultado = await eliminarSemanaEntera(alumnoId, numeroSemana);
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
@@ -272,6 +279,29 @@ export async function crearDiaAction(
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
   return { ok: true, id: resultado.id };
+}
+
+export type CrearDiasState = { ok: true; ids: string[] } | { ok: false; error: string } | undefined;
+
+/** "¿Cuántos días?": crea `cantidad` días seguidos al final de la semana, todos o ninguno. */
+export async function crearDiasAction(
+  alumnoId: string,
+  numeroSemana: number,
+  cantidad: number,
+): Promise<CrearDiasState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!alumnoId || !Number.isInteger(numeroSemana) || numeroSemana < 1) {
+    return { ok: false, error: "Datos inválidos." };
+  }
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > MAX_DIAS_POR_SEMANA) {
+    return { ok: false, error: "Cantidad de días inválida." };
+  }
+
+  const resultado = await crearDias(alumnoId, numeroSemana, cantidad);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  return { ok: true, ids: resultado.ids };
 }
 
 export type AccionState = { ok: true } | { ok: false; error: string } | undefined;
