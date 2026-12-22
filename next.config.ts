@@ -93,6 +93,9 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
+    // El caché entre compilaciones reutilizaba un globals.css viejo: el sitio
+    // salía publicado sin los estilos nuevos (2026-12-21). Compila de cero.
+    turbopackFileSystemCacheForBuild: false,
     serverActions: {
       // El límite es global (no se puede acotar por action), así que también
       // aplica a las actions públicas del turnero: cuanto más bajo, menos

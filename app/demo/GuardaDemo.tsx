@@ -25,7 +25,8 @@ export function GuardaDemo() {
     window.fetch = (entrada, opciones) => {
       const metodo = opciones?.method ?? (entrada instanceof Request ? entrada.method : "GET");
       if (metodo.toUpperCase() === "GET") return fetchOriginal(entrada, opciones);
-      avisar(AVISO_GUARDAR);
+      // Sólo las acciones del servidor son "guardar algo"; las métricas y demás no avisan.
+      if (new Headers(opciones?.headers).has("next-action")) avisar(AVISO_GUARDAR);
       return fetchOriginal(entrada, { ...opciones, credentials: "omit" });
     };
 
