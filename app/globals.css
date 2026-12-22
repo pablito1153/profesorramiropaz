@@ -958,3 +958,95 @@ h3 {
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 5%);
   }
 }
+
+/*
+ * Ritmo RP (rediseño del área del alumno): el gesto del logo, una diagonal, en
+ * portadas, botones y marcas de avance.
+ *
+ * El fondo de la portada es una capa aparte (`.ritmo-fondo`), no el contenedor:
+ * un `clip-path` o un z-index en el contenedor recortaría o taparía los
+ * diálogos `fixed` que se abren desde adentro. Lo mismo con `.corte`: se
+ * inclina el fondo (::before) y no el botón, así el texto queda derecho.
+ */
+.ritmo-fondo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(155deg, #e62232, var(--color-blue) 54%, #970515);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 3.25rem), 0 100%);
+}
+.ritmo-fondo-verde {
+  background: linear-gradient(155deg, #5a9069, var(--color-verde) 54%, #203c2a);
+}
+.ritmo-fondo::before,
+.ritmo-fondo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.ritmo-fondo::before {
+  background: repeating-linear-gradient(106deg, transparent 0 38px, rgb(0 0 0 / 13%) 39px 62px);
+  mask-image: linear-gradient(110deg, transparent 40%, black);
+}
+.ritmo-fondo::after {
+  background: radial-gradient(rgb(255 255 255 / 25%) 0.75px, transparent 1px) 0 0 / 4px 4px;
+  mask-image: linear-gradient(125deg, transparent 50%, black);
+}
+.ritmo-inclinado {
+  transform: skewX(-11deg);
+  transform-origin: left bottom;
+}
+@layer components {
+  .corte {
+    --corte: var(--color-blue);
+    position: relative;
+    isolation: isolate;
+  }
+  .corte::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 5px;
+    background: var(--corte);
+    transform: skewX(-13deg);
+    transition: filter var(--motion-fast) ease;
+  }
+  .corte:is(a, button):active::before {
+    filter: brightness(0.86);
+  }
+  .corte:is(a, button):focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 4px;
+  }
+  .corte-blanco {
+    --corte: #fff;
+  }
+  .corte-verde {
+    --corte: #10322c;
+  }
+  .corte-tenue {
+    --corte: var(--color-surface-high);
+  }
+  .corte-hondo {
+    --corte: rgb(110 0 12 / 55%);
+  }
+}
+.ritmo-marcador {
+  background: linear-gradient(140deg, #e12131, #b40e1d);
+  clip-path: polygon(0 1.5rem, 100% 0, 100% calc(100% - 1.5rem), 0 100%);
+}
+/* Entrenando: la pantalla es sólo el ejercicio, como en una app. */
+html[data-entrenando] :is([data-fuera-de-serie], [data-site-footer]) {
+  display: none;
+}
+/* Sin la barra de pestañas abajo, el descanso baja al borde. */
+html[data-entrenando] [data-pildora-descanso] {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+/* La barra de pestañas es fija: el pie de página tiene que quedar arriba de ella. */
+@media (max-width: 1023.98px) {
+  html:not([data-entrenando]) body:has([data-barra-alumno]) [data-site-footer] {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+}

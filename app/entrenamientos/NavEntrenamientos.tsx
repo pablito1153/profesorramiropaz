@@ -5,28 +5,27 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  CalendarDays,
   Dumbbell,
-  History,
   House,
   LogOut,
   Mail,
-  Menu,
   MessageSquare,
-  Salad,
   Sparkles,
-  User,
   UserRound,
+  Utensils,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
-import { glassButtonVariants } from "@/components/ui/glass-button";
+import { BarraInferior } from "@/components/ritmo/BarraInferior";
+import { useRutasAlumno } from "@/components/ritmo/rutas";
 import { PresentacionNovedades, type FinNovedades } from "@/components/novedades/PresentacionNovedades";
 import { Avatar } from "@/components/FotoPerfil";
 import { abrirNovedadesSola, registrarNovedadesVistas } from "@/components/novedades/vistas-en-pestana";
 import { useConversacionAlumno } from "@/components/conversacion/ProveedorConversacionAlumno";
 import { etiquetaSinLeer } from "@/lib/conversaciones";
-import { EASE_DRAWER, EASE_OUT, MOTION_DURATION } from "@/lib/motion";
+import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { marcarMensajeVistoAction, marcarNovedadesVistasAction } from "./actions";
 
 type ModalAbierto = "mensaje" | "novedades" | null;
@@ -34,14 +33,7 @@ type ModalAbierto = "mensaje" | "novedades" | null;
 /** La ruta del dashboard: el único lugar donde el mensaje del profe se abre solo. */
 const RUTA_DASHBOARD = "/entrenamientos";
 
-/**
- * Paleta del nav, según la página: rojo por defecto, verde en Nutrición
- * (montaje con `verde`, ver `app/nutricion/layout.tsx`) y celeste en
- * Historial, que ya tiene ese color propio en su página y en el dock mobile
- * (ver `.mobile-nav-glass-wrap-celeste` en globals.css). El item de Historial
- * usa el celeste siempre, aunque el resto del nav esté en otro tema. Clases
- * completas y literales para que Tailwind las genere.
- */
+/** Paleta del nav: rojo, o verde en Nutrición. Clases completas y literales para que Tailwind las genere. */
 const TEMAS = {
   rojo: {
     texto: "text-blue-light",
@@ -70,21 +62,6 @@ const TEMAS = {
     tarjetaMensaje: "border-verde-light/25 bg-gradient-to-br from-verde/35 via-verde/5 to-transparent hover:border-verde-light/50",
     tarjetaModal: "border-verde-light/30 shadow-[0_0_40px_-14px_rgb(157_220_173_/_0.5)]",
     boton: "glow-verde bg-verde",
-  },
-  // No hay `glow-celeste` en globals.css: mismo resplandor que `glow-blue`, con el celeste (#3a7ca5).
-  celeste: {
-    texto: "text-celeste-light",
-    hoverTexto: "group-hover:text-celeste-light",
-    hoverTextoPropio: "hover:text-celeste-light",
-    fondoActivo: "bg-gradient-to-r from-celeste-light/15 via-celeste-light/5 to-transparent",
-    barra: "bg-celeste-light",
-    mosaicoActivo: "bg-celeste text-ink shadow-[0_8px_24px_-8px_rgb(58_124_165_/_45%)]",
-    anillo: "focus-visible:ring-celeste-light",
-    logo: "bg-celeste-light",
-    avatar: "bg-celeste-light/15 text-celeste-light",
-    tarjetaMensaje: "border-celeste-light/25 bg-gradient-to-br from-celeste/35 via-celeste/5 to-transparent hover:border-celeste-light/50",
-    tarjetaModal: "border-celeste-light/30 shadow-[0_0_40px_-14px_rgb(142_202_230_/_0.5)]",
-    boton: "bg-celeste shadow-[0_8px_24px_-8px_rgb(58_124_165_/_45%)]",
   },
 };
 
@@ -154,14 +131,9 @@ function textoSinLeer(cantidad: number): string {
 }
 
 /**
- * Nav del área del alumno: sidebar fija en desktop (`lg:flex`, siempre
- * visible, pegada al borde izquierdo — mismo tratamiento visual que
- * `NavegacionAdmin`, aunque sin el redimensionado/modo compacto de esa: acá
- * el ancho es fijo), drawer deslizante en mobile (oculto por defecto, se
- * abre con el botón hamburguesa). Vive en `layout.tsx` para estar presente
- * en todas las páginas del alumno (dashboard, historial, mis datos) sin
- * repetirse. Las tres áreas principales también aparecen como barra inferior
- * en mobile; el drawer conserva las acciones secundarias de la cuenta.
+ * Nav del área del alumno: barra lateral fija en compu y las cinco pestañas
+ * de abajo en el celular (`BarraInferior`). La conversación se abre además
+ * desde el globo de cada portada (`SobreProfe`).
  *
  * El mensaje del profe además se abre solo la primera vez que el alumno lo
  * recibe (ver abajo). Vive acá y no en el dashboard justamente para que el
@@ -185,14 +157,8 @@ export function NavEntrenamientos({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const tema: ClaveTema = verde ? "verde" : pathname === "/entrenamientos/historial" ? "celeste" : "rojo";
-  const [mobileAbierto, setMobileAbierto] = useState(false);
+  const tema: ClaveTema = verde ? "verde" : "rojo";
   const [modal, setModal] = useState<ModalAbierto>(null);
-
-  function abrirModal(cual: ModalAbierto) {
-    setMobileAbierto(false);
-    setModal(cual);
-  }
 
   // El nav vive en el layout compartido, así que sobrevive a la navegación
   // entre /entrenamientos, /historial y /perfil (no se remonta). Sin
@@ -204,7 +170,6 @@ export function NavEntrenamientos({
   const [pathnamePrevio, setPathnamePrevio] = useState(pathname);
   if (pathname !== pathnamePrevio) {
     setPathnamePrevio(pathname);
-    setMobileAbierto(false);
     setModal(null);
   }
 
@@ -271,37 +236,15 @@ export function NavEntrenamientos({
     <>
       <nav className="hidden shrink-0 flex-col border-r border-surface-high bg-surface/60 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:overflow-y-auto">
         <ContenidoNav
-          pathname={pathname}
           alumno={alumno}
           hayMensaje={Boolean(mensajePeriodo)}
           mensajeNuevo={mensajeNuevo}
-          mostrarNavPrincipal
-          onAbrirModal={abrirModal}
-          onNavegar={() => {}}
+          onAbrirModal={setModal}
           tema={tema}
         />
       </nav>
 
-      {/* Sin Entrenamiento/Historial/Nutrición: en mobile ya están en el dock inferior (NavegacionInferior), este drawer es solo para lo que no vive ahí. */}
-      <DrawerMobile abierto={mobileAbierto} onCerrar={() => setMobileAbierto(false)} tema={tema}>
-        <ContenidoNav
-          pathname={pathname}
-          alumno={alumno}
-          hayMensaje={Boolean(mensajePeriodo)}
-          mensajeNuevo={mensajeNuevo}
-          mostrarNavPrincipal={false}
-          onAbrirModal={abrirModal}
-          onNavegar={() => setMobileAbierto(false)}
-          tema={tema}
-        />
-      </DrawerMobile>
-
-      <NavegacionInferior
-        pathname={pathname}
-        verde={verde}
-        menuAbierto={mobileAbierto}
-        onAbrirMenu={() => setMobileAbierto(true)}
-      />
+      <BarraInferior />
 
       <ModalMensajeDelProfe
         tema={tema}
@@ -315,43 +258,28 @@ export function NavEntrenamientos({
   );
 }
 
-/**
- * Cuerpo del nav — marca arriba, items, nombre/email + "Cerrar sesión"
- * abajo — compartido entre la sidebar de desktop y el drawer de mobile para
- * que las dos queden visualmente idénticas y no haya dos versiones para
- * mantener. Solo difieren en `mostrarNavPrincipal`: en mobile las tres
- * secciones principales (Entrenamiento/Historial/Nutrición) ya están en el
- * dock inferior, así que el drawer del hamburguesa se achica a lo que no
- * está ahí (Mensaje del profe y Perfil) en vez de
- * duplicarlas; en desktop, sin dock, la sidebar las sigue mostrando todas.
- */
+/** La barra lateral: marca arriba, secciones y, abajo, la cuenta con "Cerrar sesión". */
 function ContenidoNav({
-  pathname,
   alumno,
   hayMensaje,
   mensajeNuevo,
-  mostrarNavPrincipal,
   onAbrirModal,
-  onNavegar,
   tema,
 }: {
-  pathname: string;
   alumno: { nombre: string; email: string; fotoUrl?: string | null };
   hayMensaje: boolean;
   mensajeNuevo: boolean;
-  mostrarNavPrincipal: boolean;
   onAbrirModal: (cual: ModalAbierto) => void;
-  onNavegar: () => void;
   tema: ClaveTema;
 }) {
   const t = TEMAS[tema];
+  const { rutas, esDemo } = useRutasAlumno();
   return (
     <>
       {/* El logo real (public/logorptransparente.webp) usado como máscara, así
           toma el color del tema (ver `TEMAS`). Todo el bloque lleva al inicio. */}
       <Link
-        href="/"
-        onClick={onNavegar}
+        href={rutas.inicio}
         aria-label="Ir al inicio"
         className={`mx-2 mt-4 flex items-center gap-3 rounded-md pb-2 pl-3 pr-10 pt-2 outline-none focus-visible:ring-2 lg:pr-3 ${t.anillo}`}
       >
@@ -377,12 +305,9 @@ function ContenidoNav({
 
       <div className="flex flex-col gap-1 px-3">
         <ItemsNav
-          pathname={pathname}
           hayMensaje={hayMensaje}
           mensajeNuevo={mensajeNuevo}
-          mostrarNavPrincipal={mostrarNavPrincipal}
           onAbrirModal={onAbrirModal}
-          onNavegar={onNavegar}
           tema={tema}
         />
       </div>
@@ -394,7 +319,7 @@ function ContenidoNav({
             <span className="truncate text-sm font-bold text-ink">{alumno.nombre}</span>
             <span className="truncate text-xs text-muted">{alumno.email}</span>
           </span>
-          <BotonSalir tema={tema} />
+          {!esDemo && <BotonSalir tema={tema} />}
         </div>
       </div>
     </>
@@ -402,26 +327,20 @@ function ContenidoNav({
 }
 
 function ItemsNav({
-  pathname,
   hayMensaje,
   mensajeNuevo,
-  mostrarNavPrincipal,
   onAbrirModal,
-  onNavegar,
   tema,
 }: {
-  pathname: string;
   hayMensaje: boolean;
   /** La nota todavía no se leyó: suma un puntito y cambia el subtítulo. */
   mensajeNuevo: boolean;
-  /** Entrenamiento/Historial/Nutrición: en mobile ya están en el dock inferior, no se repiten acá. */
-  mostrarNavPrincipal: boolean;
   onAbrirModal: (cual: ModalAbierto) => void;
-  onNavegar: () => void;
   tema: ClaveTema;
 }) {
   const t = TEMAS[tema];
   const conversacion = useConversacionAlumno();
+  const { rutas, activa } = useRutasAlumno();
   return (
     <>
       {/* Primero de todo y como tarjeta, no como un item más: es lo más "de
@@ -447,80 +366,71 @@ function ItemsNav({
           )}
         </button>
       )}
-      {/* Vuelta a la portada (`/`). Va también en el drawer de mobile: el dock
-          de abajo sólo tiene las tres secciones, así que sin esto el inicio
-          quedaría escondido detrás del logo. Nunca está activo: el inicio no
-          se dibuja con este nav. */}
-      <Link href="/" onClick={onNavegar} className={`${ITEM_CLASE(false, tema)} mt-3`}>
-        <ContenidoItem icono={House} activo={false} tema={tema}>
+      <Link
+        href={rutas.inicio}
+        aria-current={activa === "inicio" ? "page" : undefined}
+        className={`${ITEM_CLASE(activa === "inicio", tema)} mt-3`}
+      >
+        <ContenidoItem icono={House} activo={activa === "inicio"} tema={tema}>
           Inicio
         </ContenidoItem>
       </Link>
-      {mostrarNavPrincipal && (
-        <>
-          <RotuloGrupo>Secciones</RotuloGrupo>
-          {/* Una acción, no una ruta: abre la conversación en un modal desde cualquier página. */}
-          {conversacion.disponible && (
-            <button
-              type="button"
-              onClick={() => {
-                onNavegar();
-                conversacion.abrir();
-              }}
-              aria-haspopup="dialog"
-              className={ITEM_CLASE(conversacion.abierta, tema)}
-            >
-              <ContenidoItem icono={Mail} activo={conversacion.abierta} tema={tema}>
-                Conversación con el profe
-                {conversacion.cantidadSinLeer > 0 && (
-                  <>
-                    <GlobitoSinLeer cantidad={conversacion.cantidadSinLeer} className="ml-auto shrink-0" />
-                    <span className="sr-only">: {textoSinLeer(conversacion.cantidadSinLeer)}</span>
-                  </>
-                )}
-              </ContenidoItem>
-            </button>
-          )}
-          <Link
-            href="/entrenamientos"
-            onClick={onNavegar}
-            aria-current={pathname === "/entrenamientos" ? "page" : undefined}
-            className={ITEM_CLASE(pathname === "/entrenamientos", tema)}
-          >
-            <ContenidoItem icono={Dumbbell} activo={pathname === "/entrenamientos"} tema={tema}>
-              Entrenamiento
-            </ContenidoItem>
-          </Link>
-          <Link
-            href="/entrenamientos/historial"
-            onClick={onNavegar}
-            aria-current={pathname === "/entrenamientos/historial" ? "page" : undefined}
-            className={ITEM_CLASE(pathname === "/entrenamientos/historial", "celeste")}
-          >
-            <ContenidoItem icono={History} activo={pathname === "/entrenamientos/historial"} tema="celeste">
-              Historial
-            </ContenidoItem>
-          </Link>
-          <Link
-            href="/nutricion"
-            onClick={onNavegar}
-            aria-current={pathname.startsWith("/nutricion") ? "page" : undefined}
-            className={ITEM_CLASE(pathname.startsWith("/nutricion"), tema)}
-          >
-            <ContenidoItem icono={Salad} activo={pathname.startsWith("/nutricion")} tema={tema}>
-              Nutrición
-            </ContenidoItem>
-          </Link>
-        </>
+      <RotuloGrupo>Secciones</RotuloGrupo>
+      {/* Una acción, no una ruta: abre la conversación en un modal desde cualquier página. */}
+      {conversacion.disponible && (
+        <button
+          type="button"
+          onClick={() => {
+            conversacion.abrir();
+          }}
+          aria-haspopup="dialog"
+          className={ITEM_CLASE(conversacion.abierta, tema)}
+        >
+          <ContenidoItem icono={Mail} activo={conversacion.abierta} tema={tema}>
+            Conversación con el profe
+            {conversacion.cantidadSinLeer > 0 && (
+              <>
+                <GlobitoSinLeer cantidad={conversacion.cantidadSinLeer} className="ml-auto shrink-0" />
+                <span className="sr-only">: {textoSinLeer(conversacion.cantidadSinLeer)}</span>
+              </>
+            )}
+          </ContenidoItem>
+        </button>
       )}
+      <Link
+        href={rutas.entrenar}
+        aria-current={activa === "entrenar" ? "page" : undefined}
+        className={ITEM_CLASE(activa === "entrenar", tema)}
+      >
+        <ContenidoItem icono={Dumbbell} activo={activa === "entrenar"} tema={tema}>
+          Entrenar
+        </ContenidoItem>
+      </Link>
+      <Link
+        href={rutas.comidas}
+        aria-current={activa === "comidas" ? "page" : undefined}
+        className={ITEM_CLASE(activa === "comidas", tema)}
+      >
+        <ContenidoItem icono={Utensils} activo={activa === "comidas"} tema={tema}>
+          Comidas
+        </ContenidoItem>
+      </Link>
+      <Link
+        href={rutas.historial}
+        aria-current={activa === "historial" ? "page" : undefined}
+        className={ITEM_CLASE(activa === "historial", tema)}
+      >
+        <ContenidoItem icono={CalendarDays} activo={activa === "historial"} tema={tema}>
+          Historial
+        </ContenidoItem>
+      </Link>
       <RotuloGrupo>Cuenta</RotuloGrupo>
       <Link
-        href="/entrenamientos/perfil"
-        onClick={onNavegar}
-        aria-current={pathname === "/entrenamientos/perfil" ? "page" : undefined}
-        className={ITEM_CLASE(pathname === "/entrenamientos/perfil", tema)}
+        href={rutas.perfil}
+        aria-current={activa === "perfil" ? "page" : undefined}
+        className={ITEM_CLASE(activa === "perfil", tema)}
       >
-        <ContenidoItem icono={UserRound} activo={pathname === "/entrenamientos/perfil"} tema={tema}>
+        <ContenidoItem icono={UserRound} activo={activa === "perfil"} tema={tema}>
           Perfil
         </ContenidoItem>
       </Link>
@@ -531,170 +441,6 @@ function ItemsNav({
         </ContenidoItem>
       </button>
     </>
-  );
-}
-
-function NavegacionInferior({
-  pathname,
-  verde,
-  menuAbierto,
-  onAbrirMenu,
-}: {
-  pathname: string;
-  verde: boolean;
-  menuAbierto: boolean;
-  onAbrirMenu: () => void;
-}) {
-  const conversacion = useConversacionAlumno();
-  const items = [
-    {
-      href: "/nutricion",
-      etiqueta: "Nutrición",
-      icono: Salad,
-      activo: pathname.startsWith("/nutricion"),
-      // Sólo Historial se identifica con su propio color en cualquier
-      // contexto (ver `.mobile-nav-glass-wrap-celeste` en globals.css); acá
-      // no hay tercer prop de tema, es un ítem puntual.
-      celeste: false,
-    },
-    {
-      href: "/entrenamientos",
-      etiqueta: "Entrenamiento",
-      icono: Dumbbell,
-      activo: pathname === "/entrenamientos",
-      celeste: false,
-    },
-    {
-      href: "/entrenamientos/historial",
-      etiqueta: "Historial",
-      icono: User,
-      activo: pathname === "/entrenamientos/historial",
-      celeste: true,
-    },
-  ];
-
-  const variante = glassButtonVariants({ size: "sm" });
-
-  // En Historial el dock y el botón del menú toman su celeste, igual que en
-  // Nutrición toman el verde (el ítem de Historial ya era celeste siempre).
-  const celeste = !verde && pathname === "/entrenamientos/historial";
-  const dockTema = verde ? "mobile-glass-dock-verde" : celeste ? "mobile-glass-dock-celeste" : "";
-  const wrapMenu = verde ? "mobile-nav-glass-wrap-verde" : celeste ? "mobile-nav-glass-wrap-celeste" : "";
-  const anillo = verde
-    ? "focus-visible:ring-verde-light"
-    : celeste
-      ? "focus-visible:ring-celeste-light"
-      : "focus-visible:ring-blue-light";
-
-  return (
-    // `sticky` (no `fixed`) + `order-last`: como flex item del mismo
-    // contenedor que la columna de contenido (ver `EntrenamientosLayout`),
-    // su posición "de flujo" queda última, justo antes del footer del root
-    // layout (que es un hermano posterior a ese contenedor, fuera de acá).
-    // Eso hace que el dock se pegue abajo mientras hay scroll pendiente —
-    // igual que antes con `fixed` — pero no pueda cruzar ese límite: al
-    // llegar al final queda anclado ahí mismo, sin superponerse al footer, y
-    // en páginas cortas (donde el contenido ya entra en el viewport) nace
-    // directamente en esa posición en vez de desaparecer.
-    //
-    // El sticky vive acá, en el contenedor, y no en el `<nav>`: desde que el
-    // menú es una píldora aparte, los dos tienen que moverse como una sola
-    // pieza.
-    <div className="sticky order-last inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit items-center gap-2 lg:hidden">
-      {/* El sobre: a la izquierda del dock, gemelo del botón del menú. Abre la conversación con el profe. */}
-      {conversacion.disponible && (
-        <div className={`mobile-glass-dock mobile-glass-dock-circulo flex items-center p-1 ${dockTema}`}>
-          <div
-            data-active={conversacion.abierta ? "true" : "false"}
-            className={`glass-button-wrap mobile-nav-glass-wrap rounded-full ${wrapMenu}`}
-          >
-            <button
-              type="button"
-              onClick={() => conversacion.abrir()}
-              aria-haspopup="dialog"
-              aria-label={
-                conversacion.cantidadSinLeer > 0
-                  ? `Conversación con el profe: ${textoSinLeer(conversacion.cantidadSinLeer)}`
-                  : "Conversación con el profe"
-              }
-              className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[48px] items-center justify-center focus-visible:outline-none focus-visible:ring-2 ${anillo} ${
-                conversacion.abierta ? "text-ink" : "text-muted"
-              }`}
-            >
-              <span className="glass-button-text flex items-center justify-center">
-                <span className="relative inline-flex">
-                  <Mail className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
-                  {conversacion.cantidadSinLeer > 0 && (
-                    <GlobitoSinLeer cantidad={conversacion.cantidadSinLeer} className="absolute -right-2.5 -top-2" />
-                  )}
-                </span>
-              </span>
-            </button>
-            <span aria-hidden="true" className="glass-button-shadow rounded-full" />
-          </div>
-        </div>
-      )}
-      <nav
-        aria-label="Secciones principales del alumno"
-        className={`mobile-glass-dock flex items-center gap-1 p-1 ${dockTema}`}
-      >
-        {items.map((item) => (
-          <div
-            key={item.href}
-            data-active={item.activo ? "true" : "false"}
-            className={`glass-button-wrap mobile-nav-glass-wrap rounded-[1rem] ${
-              item.celeste ? "mobile-nav-glass-wrap-celeste" : verde ? "mobile-nav-glass-wrap-verde" : ""
-            }`}
-          >
-            {/* 63×48px: base h-11/w-11 (44px) +10% de alto, y +20% de ancho sobre el +20% ya pedido antes (44 × 1.2 × 1.2 ≈ 63). */}
-            <Link
-              href={item.href}
-              aria-current={item.activo ? "page" : undefined}
-              aria-label={item.etiqueta}
-              className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[63px] items-center justify-center rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 ${anillo} ${
-                item.activo ? "text-ink" : "text-muted"
-              }`}
-            >
-              <span className="glass-button-text flex items-center justify-center">
-                <span className="relative inline-flex">
-                  <item.icono className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
-                </span>
-              </span>
-            </Link>
-            <span aria-hidden="true" className="glass-button-shadow rounded-[1rem]" />
-          </div>
-        ))}
-      </nav>
-
-      {/* El menú, aparte: no es un destino más (no tiene ruta propia ni
-          `aria-current`, y "activo" se calca del drawer abierto en vez de la
-          URL), así que queda fuera del `<nav>` y en su propia píldora
-          redonda — mismo vidrio y misma altura que el dock. */}
-      <div
-        className={`mobile-glass-dock mobile-glass-dock-circulo flex items-center p-1 ${dockTema}`}
-      >
-        <div
-          data-active={menuAbierto ? "true" : "false"}
-          className={`glass-button-wrap mobile-nav-glass-wrap rounded-full ${wrapMenu}`}
-        >
-          {/* Cuadrado y sin `rounded-[1rem]`: el `rounded-full` que ya trae `glassButtonVariants` lo deja redondo. */}
-          <button
-            type="button"
-            onClick={onAbrirMenu}
-            aria-label="Abrir menú"
-            aria-expanded={menuAbierto}
-            className={`glass-button mobile-nav-glass-button group ${variante} flex h-[48px] w-[48px] items-center justify-center focus-visible:outline-none focus-visible:ring-2 ${anillo} ${
-              menuAbierto ? "text-ink" : "text-muted"
-            }`}
-          >
-            <span className="glass-button-text flex items-center justify-center">
-              <Menu className="h-5 w-5 transition-transform duration-150 group-active:scale-95" />
-            </span>
-          </button>
-          <span aria-hidden="true" className="glass-button-shadow rounded-full" />
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -715,72 +461,6 @@ function BotonSalir({ tema }: { tema: ClaveTema }) {
         <LogOut className="h-4 w-4" />
       </button>
     </form>
-  );
-}
-
-function DrawerMobile({
-  abierto,
-  onCerrar,
-  tema,
-  children,
-}: {
-  abierto: boolean;
-  onCerrar: () => void;
-  tema: ClaveTema;
-  children: React.ReactNode;
-}) {
-  const prefiereMenosMovimiento = useReducedMotion();
-
-  useEffect(() => {
-    if (!abierto) return;
-    function alTeclear(e: KeyboardEvent) {
-      if (e.key === "Escape") onCerrar();
-    }
-    window.addEventListener("keydown", alTeclear);
-    return () => window.removeEventListener("keydown", alTeclear);
-  }, [abierto, onCerrar]);
-
-  return (
-    <AnimatePresence>
-      {abierto && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: MOTION_DURATION.overlay }}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menú"
-          onClick={onCerrar}
-          className="fixed inset-0 z-[70] bg-night/90 lg:hidden"
-        >
-          <motion.nav
-            initial={{
-              opacity: 0,
-              transform: prefiereMenosMovimiento ? "translate3d(0, 0, 0)" : "translate3d(-100%, 0, 0)",
-            }}
-            animate={{ opacity: 1, transform: "translate3d(0, 0, 0)" }}
-            exit={{
-              opacity: 0,
-              transform: prefiereMenosMovimiento ? "translate3d(0, 0, 0)" : "translate3d(-100%, 0, 0)",
-            }}
-            transition={{ duration: MOTION_DURATION.base, ease: EASE_DRAWER }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative flex h-full w-64 flex-col bg-surface-high"
-          >
-            <button
-              type="button"
-              onClick={onCerrar}
-              aria-label="Cerrar menú"
-              className={`absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors ${TEMAS[tema].hoverTextoPropio}`}
-            >
-              <X className="h-4 w-4" />
-            </button>
-            {children}
-          </motion.nav>
-        </motion.div>
-      )}
-    </AnimatePresence>
   );
 }
 

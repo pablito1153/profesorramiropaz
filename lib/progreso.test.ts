@@ -121,7 +121,7 @@ describe("marcasPorEjercicio", () => {
       { ejercicioId: "remo", nombre: "Remo", sesiones: [{ fecha: "2026-09-22", series: [serie(1, 30)] }] },
     ]);
     expect(marcas).toEqual([
-      { ejercicioId: "remo", nombre: "Remo", mejorPeso: 30, fechaMejor: "2026-09-22", ultimaFecha: "2026-09-22", ultimoPeso: 30, veces: 1 },
+      { ejercicioId: "remo", nombre: "Remo", mejorPeso: 30, fechaMejor: "2026-09-22", ultimaFecha: "2026-09-22", ultimoPeso: 30, veces: 1, mejora: 0 },
       {
         ejercicioId: "banca",
         nombre: "Press banca",
@@ -130,8 +130,24 @@ describe("marcasPorEjercicio", () => {
         ultimaFecha: "2026-09-20",
         ultimoPeso: 40,
         veces: 3,
+        mejora: 0,
       },
     ]);
+  });
+
+  it("la mejora es lo que subió desde la primera vez que cargó kilos", () => {
+    const [marca] = marcasPorEjercicio([
+      {
+        ejercicioId: "banca",
+        nombre: "Press banca",
+        sesiones: [
+          { fecha: "2026-09-20", series: [serie(1, 42.5)] },
+          { fecha: "2026-09-13", series: [serie(1, 40)] },
+          { fecha: "2026-09-06", series: [serie(1, null)] },
+        ],
+      },
+    ]);
+    expect(marca.mejora).toBe(2.5);
   });
 
   it("con dos sesiones el mismo día, la última es la más nueva", () => {

@@ -7,6 +7,11 @@ import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroE
 import { fechaCorta } from "@/lib/fecha";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
+import { Portada, PortadaTitulo } from "@/components/ritmo/Portada";
+import { SobreProfe } from "@/components/ritmo/SobreProfe";
+import { ContenidoDia, DiaGigante, TarjetaRami, claseDia } from "@/components/ritmo/Sesion";
+import { useRutasAlumno } from "@/components/ritmo/rutas";
+import { diaQueToca } from "@/lib/dia-que-toca";
 import { mensajePrevioVisible } from "@/lib/mensaje-previo";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
@@ -17,6 +22,9 @@ function parsearFecha(fecha: string): Date {
 }
 
 const DIAS_AVISO_VENCIMIENTO = 7;
+
+const FLECHA =
+  "flex h-11 w-9 items-center justify-center rounded-md outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-35";
 
 function diasHasta(fecha: string, hoyISO: string): number {
   const MS_POR_DIA = 1000 * 60 * 60 * 24;
@@ -65,18 +73,18 @@ export function EntrenamientoDashboard({
         if (semana.dias.some((d) => d.id === diaInicialId)) return { diaId: diaInicialId, numeroSemana: semana.numeroSemana };
       }
     }
-    for (const semana of semanas) {
-      const dia = semana.dias.find((d) => !d.sesion);
-      if (dia) return { diaId: dia.id, numeroSemana: semana.numeroSemana };
-    }
+    const toca = diaQueToca(semanas);
+    if (toca) return { diaId: toca.dia.id, numeroSemana: toca.semana.numeroSemana };
     const primeraSemana = semanas[0];
     if (!primeraSemana) return null;
     return { diaId: primerPendienteDeSemana(primeraSemana), numeroSemana: primeraSemana.numeroSemana };
   }, [semanas, diaInicialId]);
 
+  const idQueToca = diaQueToca(semanas)?.dia.id ?? null;
+  const { esDemo } = useRutasAlumno();
+
   const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(inicial?.diaId ?? null);
   const [numeroSemanaActual, setNumeroSemanaActual] = useState<number | null>(inicial?.numeroSemana ?? null);
-  const [direccionSemana, setDireccionSemana] = useState(1);
   const [direccionDia, setDireccionDia] = useState(1);
   const prefiereMenosMovimiento = useReducedMotion();
 
@@ -87,9 +95,7 @@ export function EntrenamientoDashboard({
   function irASemana(indice: number) {
     const semana = semanas[indice];
     if (!semana) return;
-    const direccion = indice > indiceSemanaActual ? 1 : -1;
-    setDireccionSemana(direccion);
-    setDireccionDia(direccion);
+    setDireccionDia(indice > indiceSemanaActual ? 1 : -1);
     setNumeroSemanaActual(semana.numeroSemana);
     setDiaSeleccionadoId(primerPendienteDeSemana(semana));
   }
@@ -116,10 +122,77 @@ export function EntrenamientoDashboard({
   const porVencer = diasParaVencer !== null && diasParaVencer >= 0 && diasParaVencer <= DIAS_AVISO_VENCIMIENTO;
   const cuentaVencida = diasParaVencer !== null && diasParaVencer < 0;
 
+  // La semana se elige en la portada; sin plan vigente no hay nada que elegir.
+  const conPortadaDeDia = !cuentaVencida && !requierePeriodoInicio && semanaActual !== null && diaSeleccionado !== null;
+
   return (
     <div className="flex flex-col gap-6">
+      {conPortadaDeDia ? (
+        <>
+          <Portada>
+            <div className="relative flex items-center justify-between gap-3">
+              <div className="-ml-2 flex items-center">
+                <button
+                  type="button"
+                  onClick={() => irASemana(indiceSemanaActual - 1)}
+                  disabled={indiceSemanaActual <= 0}
+                  aria-label="Semana anterior"
+                  className={FLECHA}
+                >
+                  <ChevronLeft className="h-6 w-6" />
+                </button>
+                <p className="min-w-24 text-center font-display text-2xl uppercase leading-none tracking-tight" aria-live="polite">
+                  Semana {semanaActual.numeroSemana}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => irASemana(indiceSemanaActual + 1)}
+                  disabled={indiceSemanaActual >= semanas.length - 1}
+                  aria-label="Semana siguiente"
+                  className={FLECHA}
+                >
+                  <ChevronRight className="h-6 w-6" />
+                </button>
+                {semanaActual.estado === "activa" && <span className="ml-1 text-xs font-bold">En curso</span>}
+              </div>
+              <SobreProfe />
+            </div>
+            <DiaGigante
+              ceja={diaSeleccionado.sesion ? "Completado" : diaSeleccionado.id === idQueToca ? "Te toca" : "Por hacer"}
+              dia={diaSeleccionado}
+            />
+          </Portada>
+
+          <div data-fuera-de-serie className="relative -mt-20 flex gap-2 px-1.5">
+            {semanaActual.dias.map((dia) => (
+              <button
+                key={dia.id}
+                type="button"
+                onClick={() => elegirDia(dia)}
+                aria-pressed={dia.id === diaSeleccionadoId}
+                className={claseDia({ hecho: Boolean(dia.sesion), elegido: dia.id === diaSeleccionadoId })}
+              >
+                <ContenidoDia dia={dia} elegido={dia.id === diaSeleccionadoId} teToca={dia.id === idQueToca} />
+              </button>
+            ))}
+          </div>
+
+          <p data-fuera-de-serie className="flex items-center gap-3 text-sm text-muted">
+            <span className="font-display text-2xl leading-none text-ink">
+              {finalizados}/{diasDelPeriodo.length}
+            </span>
+            entrenamientos del período
+            <span aria-hidden="true" className="h-1.5 flex-1 -skew-x-[16deg] bg-surface-high">
+              <span className="block h-full bg-blue-light" style={{ width: `${(finalizados / diasDelPeriodo.length) * 100}%` }} />
+            </span>
+          </p>
+        </>
+      ) : (
+        <PortadaTitulo titulo="Entrenar" />
+      )}
+
       {porVencer && periodoFin && (
-        <div className="flex items-center gap-3 rounded-lg bg-amber-500/10 p-4 text-sm text-amber-500">
+        <div data-fuera-de-serie className="flex items-center gap-3 rounded-lg bg-amber-500/10 p-4 text-sm text-amber-500">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <span>
             {diasParaVencer === 0
@@ -157,98 +230,7 @@ export function EntrenamientoDashboard({
             <div className="rounded-lg bg-surface p-8 text-center text-sm text-muted">
               Todavía no hay ningún plan cargado. Hablá con el profe.
             </div>
-          ) : (
-            <AnimatePresence mode="wait" initial={false}>
-              {semanaActual && (
-              <motion.section
-                key={semanaActual.numeroSemana}
-                initial={{
-                  opacity: 0,
-                  transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionSemana * 18}px, 0, 0)`,
-                }}
-                animate={{ opacity: 1, transform: "translate3d(0px, 0, 0)" }}
-                exit={{
-                  opacity: 0,
-                  transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionSemana * -18}px, 0, 0)`,
-                }}
-                transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
-                // Brillo rojo de marca desde la esquina, el mismo recurso que las tarjetas de Nutrición.
-                className="flex flex-col gap-3 rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_0%_0%,rgb(201_23_37_/_22%),transparent_55%)] p-4"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => irASemana(indiceSemanaActual - 1)}
-                    disabled={indiceSemanaActual <= 0}
-                    aria-label="Semana anterior"
-                    className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light disabled:pointer-events-none disabled:opacity-30"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  <span className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-ink">
-                    Semana {semanaActual.numeroSemana}
-                    {/* Ninguna semana bloquea ya, así que el único dato que
-                        importa es en cuál estás parado hoy. */}
-                    {semanaActual.estado === "activa" && (
-                      <span className="rounded-full bg-blue-light/15 px-2 py-0.5 text-[0.65rem] tracking-normal text-blue-light">
-                        En curso
-                      </span>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => irASemana(indiceSemanaActual + 1)}
-                    disabled={indiceSemanaActual >= semanas.length - 1}
-                    aria-label="Semana siguiente"
-                    className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-high hover:text-blue-light disabled:pointer-events-none disabled:opacity-30"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </div>
-
-                <div className="flex gap-1.5">
-                  {semanaActual.dias.map((dia) => {
-                    const completado = Boolean(dia.sesion);
-                    const seleccionado = dia.id === diaSeleccionadoId;
-                    // El primer día pendiente del plan: el que le toca hacer ahora.
-                    const teToca = dia.id === inicial?.diaId && !completado;
-                    return (
-                      <button
-                        key={dia.id}
-                        type="button"
-                        onClick={() => elegirDia(dia)}
-                        aria-pressed={seleccionado}
-                        aria-label={`Día ${dia.numeroDia}${dia.nombre ? `, ${dia.nombre}` : ""}${completado ? ", completado" : teToca ? ", te toca" : ""}`}
-                        className={`hover-select relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-4 text-center transition-colors ${
-                          completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"
-                        } ${seleccionado ? "dia-seleccionado" : ""}`}
-                      >
-                        {teToca && (
-                          <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-blue px-2 py-0.5 text-[0.6rem] font-extrabold uppercase tracking-wide text-ink shadow-[0_4px_12px_-4px_rgb(201_23_37_/_70%)]">
-                            Te toca
-                          </span>
-                        )}
-                        <span className="text-sm font-extrabold">Día {dia.numeroDia}</span>
-                        {dia.nombre && <span className="truncate text-[0.65rem] opacity-80">{dia.nombre}</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </motion.section>
-              )}
-            </AnimatePresence>
-          )}
-
-          {/* Brillo centrado arriba y el número en Bebas grande, como las cifras de los carruseles. */}
-          {diasDelPeriodo.length > 0 && (
-            <section className="rounded-lg border border-surface-high bg-surface bg-[radial-gradient(circle_at_50%_0%,rgb(201_23_37_/_24%),transparent_60%)] p-5 text-center">
-              <p className="font-display text-5xl leading-none tracking-tight text-blue-light">
-                {finalizados}
-                <span className="text-muted">/{diasDelPeriodo.length}</span>
-              </p>
-              <p className="mt-1.5 text-sm text-muted">Entrenamientos finalizados en este período</p>
-            </section>
-          )}
+          ) : null}
 
           {/* Ni la semana pasada ni la futura bloquean: cualquier día del período
               se puede completar cuando el alumno pueda. Lo único que sigue
@@ -279,9 +261,8 @@ export function EntrenamientoDashboard({
                 {(() => {
                   const mensaje = mensajePrevioVisible(diaSeleccionado.mensajePrevio, Boolean(diaSeleccionado.sesion));
                   return mensaje ? (
-                    <section aria-label="Antes de empezar" className="mb-4 rounded-lg border border-blue-light/40 bg-blue-light/5 p-4">
-                      <h3 className="text-xs font-bold uppercase tracking-wide text-blue-light">Antes de empezar</h3>
-                      <p className="mt-1.5 whitespace-pre-line break-words text-sm text-body">{mensaje}</p>
+                    <section aria-label="Antes de empezar" data-fuera-de-serie className="mb-6">
+                      <TarjetaRami titulo="Rami · Antes de empezar">{mensaje}</TarjetaRami>
                     </section>
                   ) : null;
                 })()}
@@ -300,6 +281,7 @@ export function EntrenamientoDashboard({
                     plan={diaSeleccionado.bloques}
                     ultimosRegistros={ultimosRegistros}
                     ultimosBloques={plan.ultimosBloques}
+                    demo={esDemo}
                   />
                 )}
                 </ProveedorMensajesDia>

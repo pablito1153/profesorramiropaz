@@ -1,3 +1,4 @@
+import { PortadaTitulo } from "@/components/ritmo/Portada";
 import { redirect } from "next/navigation";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { listarCatalogosNutricion, listarRecetasPublicadas } from "@/lib/nutricion";
@@ -22,18 +23,10 @@ export default async function NutricionPage() {
   ]);
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-8 px-4 py-8 sm:py-12 lg:max-w-2xl">
-      <header className="flex flex-col gap-2 items-center text-center lg:items-start lg:text-left">
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Ideas para tu día</p>
-        <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
-          Nutrición
-        </h1>
-        {/* En un solo renglón también en celulares chicos: el tamaño baja con el ancho en vez de partir la frase. */}
-        <p className="whitespace-nowrap text-[clamp(0.8125rem,3.6vw,1rem)] text-body">
-          Recetas, nutrientes, tips y tu IMC.
-        </p>
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-8 px-4 pb-8 lg:max-w-2xl">
+      <PortadaTitulo verde titulo="Nutrición" bajada="Recetas, nutrientes, tips y tu IMC.">
         <VideoGuiaNutricion />
-      </header>
+      </PortadaTitulo>
 
       <TabsNutricion activo="contenido" />
 

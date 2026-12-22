@@ -26,6 +26,8 @@ import { CambiarPassword } from "../CambiarPassword";
 import { CuestionarioForm } from "../cuestionario/CuestionarioForm";
 import { RUTA_PERFIL, normalizarPantalla } from "@/lib/mensajes-alumnos";
 import { FormularioMensaje } from "./FormularioMensaje";
+import { Portada } from "@/components/ritmo/Portada";
+import { SobreProfe } from "@/components/ritmo/SobreProfe";
 import { EditorFotoPerfil } from "@/components/FotoPerfil";
 import { fotoPerfilAlumno } from "@/lib/fotos-perfil-server";
 import { quitarFotoPerfilAlumnoAction, subirFotoPerfilAlumnoAction } from "@/app/foto-perfil/actions";
@@ -83,25 +85,25 @@ export default async function PerfilPage({
   );
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 py-8 sm:py-12 lg:max-w-2xl">
-      <header className="inicio-entrar flex flex-col items-center gap-4 text-center lg:flex-row lg:items-center lg:gap-5 lg:text-left">
-        {/* Tocar la foto (o "Poner foto") la cambia: es la cara que ve el profe en la conversación. */}
-        <EditorFotoPerfil
-          urlInicial={foto}
-          nombre={alumno.nombre}
-          subir={subirFotoPerfilAlumnoAction}
-          quitar={quitarFotoPerfilAlumnoAction}
-          className="glow-blue h-20 w-20 text-2xl"
-          claseIniciales="bg-blue text-ink"
-        />
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Tu cuenta</p>
-          <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
-            {alumno.nombre}
-          </h1>
-          <p className="truncate text-body">{alumno.email}</p>
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-8 lg:max-w-2xl">
+      <Portada>
+        <div className="relative flex items-center gap-4">
+          {/* Tocar la foto (o "Poner foto") la cambia: es la cara que ve el profe en la conversación. */}
+          <EditorFotoPerfil
+            urlInicial={foto}
+            nombre={alumno.nombre}
+            subir={subirFotoPerfilAlumnoAction}
+            quitar={quitarFotoPerfilAlumnoAction}
+            className="h-20 w-20 shrink-0 text-2xl"
+            claseIniciales="bg-night text-ink"
+          />
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight">{alumno.nombre}</h1>
+            <p className="mt-1 truncate text-sm">{alumno.email}</p>
+          </div>
+          <SobreProfe />
         </div>
-      </header>
+      </Portada>
 
       {guardado === "cuestionario" && (
         <p className="flex items-center gap-3 rounded-lg border border-blue-light/25 bg-blue/10 p-4 text-sm text-ink">
@@ -136,7 +138,7 @@ export default async function PerfilPage({
         </Seccion>
       )}
 
-      <Seccion icono={ShieldCheck} eyebrow="Fotos de progreso" titulo="Privacidad" celeste>
+      <Seccion icono={ShieldCheck} eyebrow="Fotos de progreso" titulo="Privacidad">
         <InterruptorFotosCompartidas compartidasInicial={alumno.fotos_progreso_compartidas === true} />
       </Seccion>
 
@@ -199,21 +201,19 @@ export default async function PerfilPage({
 
 /**
  * Tarjeta de un bloque del perfil: ícono en mosaico, eyebrow de color y
- * título. En rojo, salvo Privacidad, que va en el celeste de las fotos.
+ * título. 
  */
 function Seccion({
   id,
   icono: Icono,
   eyebrow,
   titulo,
-  celeste = false,
   children,
 }: {
   id?: string;
   icono: LucideIcon;
   eyebrow: string;
   titulo: string;
-  celeste?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -224,7 +224,7 @@ function Seccion({
       <div className="flex items-center gap-3">
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${
-            celeste ? "bg-celeste/20 text-celeste-light" : "bg-blue/15 text-blue-light"
+            "bg-blue/15 text-blue-light"
           }`}
         >
           <Icono className="h-5 w-5" />
@@ -232,7 +232,7 @@ function Seccion({
         <div className="flex flex-col">
           <span
             className={`text-[0.6875rem] font-bold uppercase tracking-[0.08em] ${
-              celeste ? "text-celeste-light" : "text-blue-light"
+              "text-blue-light"
             }`}
           >
             {eyebrow}

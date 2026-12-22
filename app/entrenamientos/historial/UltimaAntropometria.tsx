@@ -1,6 +1,6 @@
 import { ExternalLink, FileText } from "lucide-react";
 import type { ResultadoAntropometriaConsultable } from "@/lib/antropometria";
-import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
+import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 
 function fechaLegible(fecha: string): string {
   return new Date(fecha).toLocaleDateString("es-AR", {
@@ -15,10 +15,10 @@ export function UltimaAntropometria({ resultado }: { resultado: ResultadoAntropo
   return (
     <section
       className="flex flex-col gap-4 rounded-lg bg-surface p-5"
-      style={estiloGradienteTarjeta(0, 1, RGB_CELESTE)}
+      style={estiloGradienteTarjeta(0, 1)}
     >
       <div className="flex items-center gap-2">
-        <FileText className="h-5 w-5 text-celeste-light" />
+        <FileText className="h-5 w-5 text-blue-light" />
         <h2 className="text-lg font-bold text-ink">Última antropometría</h2>
       </div>
 
@@ -34,7 +34,7 @@ export function UltimaAntropometria({ resultado }: { resultado: ResultadoAntropo
               href={resultado.url}
               target="_blank"
               rel="noreferrer"
-              className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-celeste px-4 py-2.5 text-sm font-bold text-ink transition-opacity hover:opacity-90"
+              className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-blue px-4 py-2.5 text-sm font-bold text-ink transition-opacity hover:opacity-90"
             >
               Ver antropometría
               <ExternalLink className="h-4 w-4" />

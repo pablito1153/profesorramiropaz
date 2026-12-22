@@ -17,7 +17,6 @@ import { ArrowLeft } from "lucide-react";
 const PASO_ANTERIOR: Record<string, string> = {
   "/login": "/",
   "/admin/entrenamientos/plantillas/editor": "/admin/entrenamientos/plantillas",
-  "/entrenamientos/historial": "/entrenamientos",
 };
 
 /**

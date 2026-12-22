@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatearDuracion } from "@/lib/actividades-extra";
 import { construirGrillaMes, diaLargo } from "@/lib/fecha";
-import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
+import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 import { indiceMes, moverMes, type Mes, type ResumenMes } from "@/lib/historial-actividad";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
@@ -17,21 +17,21 @@ const MESES = [
 const INICIALES = ["L", "M", "X", "J", "V", "S", "D"];
 
 /**
- * Verde = rutina del profe (el recuadro del día entero), celeste = actividad
+ * Verde = rutina del profe (el recuadro del día entero), coral = actividad
  * extra (un punto). Pedido del profe: en el historial la actividad extra va
- * en el celeste de la sección; el ámbar queda sólo para registrarla ("Esta
+ * en el coral de la sección; el ámbar queda sólo para registrarla ("Esta
  * semana", su botón y la hoja de registro).
  */
 const RECUADRO_ENTRENAMIENTO = "bg-emerald-400/15 ring-1 ring-inset ring-emerald-400/45";
-const COLOR_EXTRA = "bg-celeste-light";
+const COLOR_EXTRA = "bg-blue-light";
 
 const BOTON_FLECHA =
-  "flex h-9 w-9 items-center justify-center rounded-full text-body transition-colors hover:bg-surface-high hover:text-ink disabled:pointer-events-none disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste-light";
+  "flex h-9 w-9 items-center justify-center rounded-full text-body transition-colors hover:bg-surface-high hover:text-ink disabled:pointer-events-none disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light";
 
 /**
  * Calendario de actividad, un mes a la vez: el día en que completó una rutina
  * se pinta entero de verde suave, y el que tiene actividad extra lleva un
- * punto celeste. Hoy lleva un borde celeste en todo el recuadro. El día
+ * punto coral. Hoy lleva un borde coral en todo el recuadro. El día
  * tocado no queda marcado (a pedido: con el verde, el punto y el aro de hoy,
  * un cuarto resaltado confundía): tocarlo avisa a `onElegirDia`, que abre su
  * detalle. Los días futuros no se tocan.
@@ -78,12 +78,12 @@ export function CalendarioActividad({
 
   const cifras = [
     { valor: String(resumen.entrenamientos), etiqueta: resumen.entrenamientos === 1 ? "Entrenamiento" : "Entrenamientos", clase: "text-emerald-400" },
-    { valor: String(resumen.actividades), etiqueta: resumen.actividades === 1 ? "Actividad extra" : "Actividades extra", clase: "text-celeste-light" },
-    { valor: resumen.minutosActividad > 0 ? formatearDuracion(resumen.minutosActividad) : "—", etiqueta: "Tiempo extra", clase: "text-celeste-light" },
+    { valor: String(resumen.actividades), etiqueta: resumen.actividades === 1 ? "Actividad extra" : "Actividades extra", clase: "text-blue-light" },
+    { valor: resumen.minutosActividad > 0 ? formatearDuracion(resumen.minutosActividad) : "—", etiqueta: "Tiempo extra", clase: "text-blue-light" },
   ];
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-4 sm:p-5" style={estiloGradienteTarjeta(0, 1, RGB_CELESTE)}>
+    <section className="flex flex-col gap-4 rounded-lg bg-surface p-4 sm:p-5" style={estiloGradienteTarjeta(0, 1)}>
       <div className="flex items-center justify-between gap-2">
         <button type="button" onClick={() => onCambiarMes(moverMes(mes, -1))} disabled={!hayAnterior} aria-label="Mes anterior" className={BOTON_FLECHA}>
           <ChevronLeft className="h-5 w-5" />
@@ -93,9 +93,9 @@ export function CalendarioActividad({
           onClick={() => setEligiendoMes((v) => !v)}
           aria-expanded={eligiendoMes}
           aria-label={`${titulo}. Elegir otro mes`}
-          className="flex items-center gap-2 rounded-full px-3 py-1.5 text-base font-extrabold text-ink transition-colors hover:bg-surface-high/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
+          className="flex items-center gap-2 rounded-full px-3 py-1.5 text-base font-extrabold text-ink transition-colors hover:bg-surface-high/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
         >
-          <CalendarDays className="h-4 w-4 text-celeste-light" aria-hidden="true" />
+          <CalendarDays className="h-4 w-4 text-blue-light" aria-hidden="true" />
           {titulo}
           <ChevronDown className={`h-4 w-4 text-muted transition-transform duration-200 ${eligiendoMes ? "rotate-180" : ""}`} aria-hidden="true" />
         </button>
@@ -181,11 +181,11 @@ export function CalendarioActividad({
                       disabled={futuro}
                       onClick={() => onElegirDia(fecha)}
                       aria-label={descripcion}
-                      className={`relative flex h-12 flex-col items-center justify-start gap-1 rounded-lg pt-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light disabled:cursor-default ${
-                        // Hoy: borde celeste en todo el recuadro (pedido del profe). Si además
-                        // entrenó, conserva el relleno verde y el borde pasa a ser el celeste.
+                      className={`relative flex h-12 flex-col items-center justify-start gap-1 rounded-lg pt-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-light disabled:cursor-default ${
+                        // Hoy: borde coral en todo el recuadro (pedido del profe). Si además
+                        // entrenó, conserva el relleno verde y el borde pasa a ser el coral.
                         esHoy
-                          ? `ring-2 ring-inset ring-celeste-light ${marca?.entrenamiento ? "bg-emerald-400/15" : "bg-celeste/10"}`
+                          ? `ring-2 ring-inset ring-blue-light ${marca?.entrenamiento ? "bg-emerald-400/15" : "bg-blue/10"}`
                           : marca?.entrenamiento
                             ? `${RECUADRO_ENTRENAMIENTO} hover:bg-emerald-400/25`
                             : "hover:bg-surface-high/60"
@@ -194,7 +194,7 @@ export function CalendarioActividad({
                       <span
                         className={`flex h-7 w-7 items-center justify-center rounded-full text-sm tabular-nums ${
                           esHoy
-                            ? "font-extrabold text-celeste-light"
+                            ? "font-extrabold text-blue-light"
                             : futuro
                               ? "font-semibold text-muted/50"
                               : marca
@@ -226,7 +226,7 @@ export function CalendarioActividad({
           Actividad extra
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-[3px] ring-[1.5px] ring-inset ring-celeste-light" />
+          <span className="h-3 w-3 rounded-[3px] ring-[1.5px] ring-inset ring-blue-light" />
           Hoy
         </span>
       </div>
@@ -269,8 +269,8 @@ function SelectorMes({ mes, rango, onElegir }: { mes: Mes; rango: { desde: Mes; 
               disabled={indice < minimo || indice > maximo}
               onClick={() => onElegir(opcion)}
               aria-pressed={actual}
-              className={`h-11 rounded-lg text-sm font-bold transition-colors disabled:pointer-events-none disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste-light ${
-                actual ? "bg-celeste/30 text-ink ring-1 ring-inset ring-celeste-light/60" : "bg-surface-high/50 text-body hover:text-ink"
+              className={`h-11 rounded-lg text-sm font-bold transition-colors disabled:pointer-events-none disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
+                actual ? "bg-blue/30 text-ink ring-1 ring-inset ring-blue-light/60" : "bg-surface-high/50 text-body hover:text-ink"
               }`}
             >
               {nombre.slice(0, 3)}

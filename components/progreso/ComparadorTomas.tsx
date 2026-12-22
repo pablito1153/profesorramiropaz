@@ -40,8 +40,8 @@ export function ComparadorTomas({ tomas }: { tomas: TomaProgreso[] }) {
             role="tab"
             aria-selected={pose === opcion.pose}
             onClick={() => setPose(opcion.pose)}
-            className={`rounded-md py-2 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-celeste-light ${
-              pose === opcion.pose ? "bg-celeste text-ink" : "text-muted hover:text-ink"
+            className={`rounded-md py-2 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-light ${
+              pose === opcion.pose ? "bg-blue text-ink" : "text-muted hover:text-ink"
             }`}
           >
             {opcion.etiqueta}
@@ -58,7 +58,7 @@ export function ComparadorTomas({ tomas }: { tomas: TomaProgreso[] }) {
                 value={toma.fecha}
                 onChange={(event) => cambiar(event.target.value)}
                 aria-label={etiqueta}
-                className="w-full rounded-md bg-surface-high px-2 py-2 text-xs font-bold text-ink outline-none focus:ring-2 focus:ring-celeste-light"
+                className="w-full rounded-md bg-surface-high px-2 py-2 text-xs font-bold text-ink outline-none focus:ring-2 focus:ring-blue-light"
               >
                 {tomas.map((t) => (
                   <option key={t.fecha} value={t.fecha}>
@@ -72,7 +72,7 @@ export function ComparadorTomas({ tomas }: { tomas: TomaProgreso[] }) {
                     type="button"
                     onClick={() => setAmpliada(foto)}
                     aria-label={`Ver en grande la foto del ${fechaTomaCorta(toma.fecha)}`}
-                    className="absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light"
+                    className="absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-light"
                   >
                     <Image src={foto.url} alt="" fill unoptimized sizes="50vw" className="object-cover" />
                   </button>

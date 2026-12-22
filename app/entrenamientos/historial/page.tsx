@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { History } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { obtenerUltimoResultadoAntropometria } from "@/lib/antropometria";
 import { getHistorialEjercicios, getPeriodosArchivadosAlumno } from "@/lib/rutinas";
@@ -12,6 +11,8 @@ import {
   listarActividadesFijasAlumno,
   listarSesionesRecientes,
 } from "@/lib/actividades-extra-server";
+import { rachaSemanal } from "@/lib/racha";
+import { PortadaHistorial } from "@/components/ritmo/PortadaHistorial";
 import { resumenSemana } from "@/lib/resumen-semanal";
 import { ActividadHistorial } from "./ActividadHistorial";
 import { EstaSemana } from "./EstaSemana";
@@ -46,21 +47,23 @@ export default async function HistorialPage() {
 
   const resumen = resumenSemana({ fechasSesiones: sesiones.map((s) => s.fecha), actividades }, hoyISO);
 
+  const meta = alumno.entrenamientosPorSemana;
+  const mes = hoyISO.slice(0, 7);
+
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 py-8 sm:py-12 lg:max-w-2xl">
-      <header className="flex flex-col gap-2 items-center text-center lg:items-start lg:text-left">
-        <h1 className="flex items-center justify-center gap-2 font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl lg:justify-start">
-          <History className="h-8 w-8 text-celeste-light" />
-          Historial
-        </h1>
-        <p className="text-body">Tu actividad, tus récords y cómo viene cambiando tu cuerpo.</p>
-      </header>
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-8 lg:max-w-2xl">
+      <PortadaHistorial
+        {...rachaSemanal(sesiones.map((s) => s.fecha), meta, hoyISO)}
+        meta={meta}
+        entrenosDelMes={sesiones.filter((s) => s.fecha.startsWith(mes)).length}
+        extrasDelMes={actividades.filter((a) => a.fecha.startsWith(mes)).length}
+      />
 
       <EstaSemana resumen={resumen} fijas={fijas} hoyISO={hoyISO} />
+      <MisRecords marcas={marcasPorEjercicio(historial)} />
       <ActividadHistorial sesiones={sesiones} actividades={actividades} hoyISO={hoyISO} />
       <UltimoImc medicion={ultimoImc} />
       <FotosProgreso fotosIniciales={fotosProgreso} compartidasInicial={compartidas} hoy={hoyISO} />
-      <MisRecords marcas={marcasPorEjercicio(historial)} />
       <UltimaAntropometria resultado={ultimaAntropometria} />
       <PeriodosAnteriores periodos={periodos} />
     </main>

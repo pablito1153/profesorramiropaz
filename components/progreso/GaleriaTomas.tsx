@@ -42,7 +42,7 @@ export function GaleriaTomas({
                     type="button"
                     onClick={() => setAbierta(foto)}
                     aria-label={`Ver foto de ${etiqueta.toLowerCase()} del ${fechaTomaLegible(toma.fecha)}`}
-                    className="relative aspect-[3/4] overflow-hidden rounded-lg bg-surface-high outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
+                    className="relative aspect-[3/4] overflow-hidden rounded-lg bg-surface-high outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
                   >
                     <Image src={foto.url} alt="" fill unoptimized sizes="33vw" className="object-cover" />
                     <span className="absolute inset-x-0 bottom-0 bg-night/70 py-1 text-center text-[0.6875rem] font-bold text-ink">

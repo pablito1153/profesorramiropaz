@@ -28,9 +28,12 @@ const BOTON_ICONO =
 export function CronometroSesion({
   cronometro,
   onCambiar,
+  enCabecera = false,
 }: {
   cronometro: Cronometro | null;
   onCambiar: (cronometro: Cronometro | null) => void;
+  /** Mientras entrena: sólo el tiempo, y tocarlo pausa o sigue. */
+  enCabecera?: boolean;
 }) {
   const enPausa = cronometro?.pausadoMs != null;
   // En pausa no hace falta repintar cada segundo: el valor está congelado.
@@ -43,11 +46,14 @@ export function CronometroSesion({
         type="button"
         // Date.now() en el manejador del toque, nunca durante el render.
         onClick={() => onCambiar({ inicioMs: Date.now(), pausadoMs: null })}
-        // Contorno verde (el mismo de las series hechas): sin él se perdía y muchos no lo tocaban.
-        className="glow-emerald flex items-center justify-center gap-2 rounded-full border-2 border-emerald-500 bg-emerald-500/10 py-3 text-sm font-bold text-ink transition-[transform,opacity,background-color] duration-200 hover:-translate-y-0.5 hover:bg-emerald-500/15 active:translate-y-0 active:scale-[0.98]"
+        className={
+          enCabecera
+            ? "corte corte-verde mr-1.5 flex h-11 items-center gap-2 px-3.5 font-bold text-emerald-300"
+            : "corte mx-2 flex min-h-16 items-center justify-center gap-3 font-display text-3xl uppercase leading-none text-ink"
+        }
       >
-        <Play className="h-4 w-4 fill-emerald-400 text-emerald-400" />
-        Empezar entrenamiento
+        <Play className={enCabecera ? "h-4 w-4 fill-current" : "h-6 w-6"} />
+        {enCabecera ? "Empezar" : "Empezar entrenamiento"}
       </button>
     );
   }
@@ -70,6 +76,21 @@ export function CronometroSesion({
       confirmLabel: "Reiniciar",
     });
     if (quiere) onCambiar(null);
+  }
+
+  if (enCabecera) {
+    return (
+      <button
+        type="button"
+        onClick={alternarPausa}
+        aria-label={`${formatearDuracion(segundos)}. ${enPausa ? "Seguir" : "Pausar"} el cronómetro`}
+        className={`corte mr-1.5 flex h-11 items-center gap-2 px-3.5 font-bold tabular-nums ${enPausa ? "corte-tenue text-muted" : "corte-verde text-emerald-300"}`}
+      >
+        {enPausa ? <Pause className="h-4 w-4" /> : <Timer className="h-5 w-5" />}
+        {formatearDuracion(segundos)}
+        <input type="hidden" name="duracionSegundos" value={segundos} />
+      </button>
+    );
   }
 
   return (

@@ -1,25 +1,25 @@
-import { Dumbbell, History, MessageSquareQuote, Target } from "lucide-react";
-import type { EjercicioPlanificado, UltimoRegistroEjercicio } from "@/lib/rutinas";
-import { fechaCorta } from "@/lib/fecha";
+import { Play } from "lucide-react";
+import type { EjercicioPlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
+import { formatearReloj } from "@/lib/bloques-cronometrados";
+import { descansoEfectivo } from "@/lib/descanso";
 import { formatearObjetivo } from "@/lib/repeticiones";
-import { claseTamanioNombre } from "@/lib/texto";
 import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
+import { TarjetaRami } from "@/components/ritmo/Sesion";
 
 /**
- * Presentación de UN ejercicio: nombre, observaciones del profe y los chips de
- * objetivo y última vez. La comparten la tarjeta de ejercicio suelto
- * (`RegistrarEntrenamiento`) y cada pestaña de un grupo alternado
- * (`SelectorEjercicioGrupo`), que antes repetían este mismo bloque a mano.
- *
- * Colores de siempre: rojo de marca en el ícono, amarillo para el objetivo y
- * verde esmeralda para lo que dice el profe.
+ * Presentación de UN ejercicio: objetivo y descanso, nombre en grande y la
+ * tarjeta de Rami con su indicación y el botón para ver el video. La comparten
+ * el ejercicio suelto (`RegistrarEntrenamiento`) y cada pestaña de un grupo
+ * alternado (`SelectorEjercicioGrupo`).
  */
 export function EncabezadoEjercicio({
   ejercicio,
   ultimoRegistro,
+  onAmpliar,
 }: {
   ejercicio: EjercicioPlanificado;
   ultimoRegistro: UltimoRegistroEjercicio | undefined;
+  onAmpliar: (media: MediaEjercicio, disparador: HTMLElement) => void;
 }) {
   const objetivo = formatearObjetivo(ejercicio.series, ejercicio.repeticiones, {
     porLado: ejercicio.porLado,
@@ -33,35 +33,50 @@ export function EncabezadoEjercicio({
   const pesos = ultimoRegistro?.series.map((s) => s.peso).filter((p): p is number => p !== null) ?? [];
   const ultimoPeso = pesos.length > 0 ? Math.max(...pesos) : null;
 
+  const demo = ejercicio.media[0];
+  // "4 series × 10 reps" se lee mejor que "4x10"; lo que varía por serie, por tiempo o al fallo queda como siempre.
+  const enPalabras =
+    /^\d+$/.test(ejercicio.repeticiones) && !ejercicio.bajadas && !ejercicio.alFallo && ejercicio.tipoMedida === "repeticiones"
+      ? `${ejercicio.series} ${ejercicio.series === 1 ? "serie" : "series"} × ${ejercicio.repeticiones} reps${ejercicio.porLado ? " por lado" : ""}`
+      : null;
+
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-blue/20 text-blue-light">
-          <Dumbbell className="h-4 w-4" />
-        </span>
-        <span className={`min-w-0 font-extrabold leading-tight text-ink ${claseTamanioNombre(ejercicio.nombre)}`}>
-          {ejercicio.nombre}
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="flex items-center gap-1.5 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-2.5 py-1 text-[0.6875rem] font-bold uppercase tracking-wide text-yellow-400">
-          <Target className="h-3 w-3" />
-          Objetivo {objetivo}
-        </span>
-        {ultimoRegistro && (
-          <span className="flex items-center gap-1.5 rounded-full bg-ink/5 px-2.5 py-1 text-[0.6875rem] font-semibold text-muted">
-            <History className="h-3 w-3 text-blue-light" />
-            Última vez: {fechaCorta(ultimoRegistro.fecha)}
-          </span>
-        )}
-      </div>
-
-      {ejercicio.observaciones && (
-        <p className="flex items-start gap-2 rounded-md border-l-2 border-emerald-500/70 bg-emerald-500/5 px-3 py-2 text-xs italic leading-relaxed text-emerald-500">
-          <MessageSquareQuote className="mt-0.5 h-3.5 w-3.5 shrink-0 not-italic" />
-          <span>{ejercicio.observaciones}</span>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <p className="text-[0.6875rem] font-extrabold uppercase tracking-[0.12em] text-blue-light">
+          {enPalabras ?? objetivo}
+          <span className="px-2">/</span>
+          {formatearReloj(descansoEfectivo(ejercicio.descansoSegundos) * 1000)} de descanso
         </p>
+        <h3 className="font-display text-[2.75rem] uppercase leading-[0.95] tracking-tight text-ink">{ejercicio.nombre}</h3>
+      </div>
+
+      {(ejercicio.observaciones || demo) && (
+        <TarjetaRami
+          titulo="Rami · Técnica"
+          accion={
+            demo && (
+              // `<span role="button">` y no `<button>`: en la vista previa del profe todo vive en un
+              // `<fieldset disabled>`, y mirar la demo no es cargar nada (igual que en CarruselDemo).
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(e) => onAmpliar(demo, e.currentTarget)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  e.preventDefault();
+                  onAmpliar(demo, e.currentTarget);
+                }}
+                aria-label={`Ver cómo se hace ${ejercicio.nombre}`}
+                className="corte mr-1.5 flex h-12 w-14 shrink-0 cursor-pointer items-center justify-center text-ink"
+              >
+                <Play className="h-5 w-5" fill="currentColor" />
+              </span>
+            )
+          }
+        >
+          {ejercicio.observaciones ?? "Mirá cómo se hace antes de empezar."}
+        </TarjetaRami>
       )}
 
       <AvisoDelProfe rutinaEjercicioId={ejercicio.id} ejercicioId={ejercicio.ejercicioId} ultimoPeso={ultimoPeso} />

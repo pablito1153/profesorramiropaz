@@ -10,13 +10,9 @@ import { vibrar } from "@/lib/haptics";
 import { useConfirm } from "@/components/useConfirm";
 import { SuccessToast } from "@/components/SuccessToast";
 import type { ComidaAgenda } from "@/lib/nutricion-agenda";
-import {
-  copiarDiaAgendaAction,
-  eliminarComidaAgendaAction,
-  guardarComidaAgendaAction,
-  guardarComidaLibreAgendaAction,
-  obtenerAgendaMesAction,
-} from "./actions";
+import * as accionesReales from "./actions";
+import { accionesDemo } from "./acciones-demo";
+import { useRutasAlumno } from "@/components/ritmo/rutas";
 import { nombreDeComida } from "@/lib/comida-libre";
 import { CalendarioMes } from "./CalendarioMes";
 import { CalendarioSemana } from "./CalendarioSemana";
@@ -66,6 +62,10 @@ export function AgendaNutricion({
   suplementosDisponibles: SuplementoDisponible[];
   rutinaInicial: SuplementoRutina[];
 }) {
+  // En /demo las comidas viven sólo en la pantalla.
+  const { esDemo } = useRutasAlumno();
+  const acciones = useMemo(() => (esDemo ? accionesDemo(recetas, comidasInicialesPorMes) : accionesReales), [esDemo, recetas, comidasInicialesPorMes]);
+
   const [rutina, setRutina] = useState(rutinaInicial);
   const [vista, setVista] = useState<Vista>("semana");
   const [direccionVista, setDireccionVista] = useState(1);
@@ -153,7 +153,7 @@ export function AgendaNutricion({
     const resultados = await Promise.all(
       faltantes.map(async (clave) => {
         const [a, m] = clave.split("-").map(Number);
-        return { clave, res: await obtenerAgendaMesAction(a, m) };
+        return { clave, res: await acciones.obtenerAgendaMesAction(a, m) };
       }),
     );
     setCargandoMes(false);
@@ -255,7 +255,7 @@ export function AgendaNutricion({
     if (!sheetSelector) return;
     setGuardandoSeleccion(true);
     setErrorAccion(null);
-    const res = await guardarComidaAgendaAction(
+    const res = await acciones.guardarComidaAgendaAction(
       sheetSelector.fecha,
       sheetSelector.categoria.id,
       recetaId,
@@ -280,7 +280,7 @@ export function AgendaNutricion({
     if (!sheetSelector) return;
     setGuardandoSeleccion(true);
     setErrorAccion(null);
-    const res = await guardarComidaLibreAgendaAction(
+    const res = await acciones.guardarComidaLibreAgendaAction(
       sheetSelector.fecha,
       sheetSelector.categoria.id,
       texto,
@@ -306,7 +306,7 @@ export function AgendaNutricion({
     if (!ok) return;
 
     setErrorAccion(null);
-    const res = await eliminarComidaAgendaAction(comida.id);
+    const res = await acciones.eliminarComidaAgendaAction(comida.id);
     if (!res.ok) {
       setErrorAccion(res.error);
       return;
@@ -327,7 +327,7 @@ export function AgendaNutricion({
     if (!fechaOrigenCopia || fechaDestino === fechaOrigenCopia) return;
     setCopiando(true);
     setErrorAccion(null);
-    const res = await copiarDiaAgendaAction(fechaOrigenCopia, fechaDestino);
+    const res = await acciones.copiarDiaAgendaAction(fechaOrigenCopia, fechaDestino);
     setCopiando(false);
     if (!res.ok) {
       setErrorAccion(res.error);

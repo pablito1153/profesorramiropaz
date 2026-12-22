@@ -3,7 +3,7 @@ import { ArrowRight, Scale } from "lucide-react";
 import type { MedicionImc } from "@/lib/nutricion-imc";
 import { calcularImc, clasificarImc, formatearDecimal } from "@/lib/imc";
 import { fechaCorta } from "@/lib/fecha";
-import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
+import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 
 /**
  * El último IMC, para que el progreso del cuerpo se vea en Historial junto a
@@ -16,9 +16,9 @@ export function UltimoImc({ medicion }: { medicion: MedicionImc | null }) {
   const clasificacion = clasificarImc(calcularImc(medicion.pesoKg, medicion.alturaCm));
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5" style={estiloGradienteTarjeta(2, 3, RGB_CELESTE)}>
+    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5" style={estiloGradienteTarjeta(2, 3)}>
       <div className="flex items-center gap-2">
-        <Scale className="h-5 w-5 text-celeste-light" />
+        <Scale className="h-5 w-5 text-blue-light" />
         <h2 className="text-lg font-bold text-ink">Tu IMC</h2>
       </div>
       <div className="flex items-center justify-between gap-4 rounded-lg bg-surface-high p-4">
@@ -39,7 +39,7 @@ export function UltimoImc({ medicion }: { medicion: MedicionImc | null }) {
         <Link
           prefetch={false}
           href="/nutricion"
-          className="flex shrink-0 items-center gap-1 text-sm font-bold text-celeste-light transition-colors hover:text-ink"
+          className="flex shrink-0 items-center gap-1 text-sm font-bold text-blue-light transition-colors hover:text-ink"
         >
           Historial
           <ArrowRight className="h-4 w-4" />

@@ -46,20 +46,7 @@ export default async function EntrenamientosPage({
   const ultimosRegistros = alumno ? await getUltimosRegistros(alumno.id, ejerciciosDelPlan) : {};
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-8 px-4 py-8 sm:py-12 lg:max-w-2xl">
-      <header className="flex flex-col gap-2 text-center lg:text-left">
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
-          Profesor Ramiro Paz
-        </p>
-        <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl">
-          Entrenamientos
-        </h1>
-        {alumno && <p className="text-body">Hola, {alumno.nombre}.</p>}
-        <div className="flex justify-center lg:justify-start">
-          <VideoGuia idVideo="9Oejt3lvvNg" titulo="Cómo funciona Entrenamientos" tono="rojo" />
-        </div>
-      </header>
-
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-8 lg:max-w-2xl">
       <EntrenamientoDashboard
         plan={plan}
         ultimosRegistros={ultimosRegistros}
@@ -67,16 +54,14 @@ export default async function EntrenamientosPage({
         periodoFin={alumno?.periodoFin ?? null}
         hoyISO={fechaISO(hoyArgentina())}
         alumnoId={alumno?.id ?? null}
-        nombreAlumno={alumno?.nombre ?? ""}
         diaInicialId={typeof diaPedido === "string" ? diaPedido : null}
       />
 
-      {/* Atajo a la misma hoja de Historial: el alumno entra acá todos los días. */}
-      {alumno && (
-        <div className="flex justify-center lg:justify-start">
-          <BotonRegistrarActividad hoyISO={fechaISO(hoyArgentina())} variante="discreto" />
-        </div>
-      )}
+      {/* Atajo a la misma hoja de Historial, y el video de cómo se usa. */}
+      <div data-fuera-de-serie className="flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+        {alumno && <BotonRegistrarActividad hoyISO={fechaISO(hoyArgentina())} variante="discreto" />}
+        <VideoGuia idVideo="9Oejt3lvvNg" titulo="Cómo funciona Entrenamientos" tono="rojo" />
+      </div>
     </main>
   );
 }

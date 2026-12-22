@@ -84,6 +84,7 @@ export function TemporizadorDescanso({
       exit={reducirMovimiento ? { opacity: 0 } : { opacity: 0, y: 24 }}
       transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
       // Arriba del dock del celular (que vive abajo de todo); en desktop, abajo a la derecha.
+      data-pildora-descanso
       className="fixed inset-x-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-[60] mx-auto flex max-w-sm items-center gap-3 rounded-full border border-white/[0.08] bg-gradient-to-b from-surface/90 to-night/95 p-2 pr-2.5 shadow-[0_18px_40px_-16px_rgb(0_0_0_/_0.8),inset_0_1px_0_rgb(255_255_255_/_5%)] backdrop-blur-xl lg:inset-x-auto lg:bottom-6 lg:right-6"
     >
       <AnilloProgreso

@@ -181,6 +181,8 @@ export type MarcaEjercicio = {
   ultimoPeso: number;
   /** Cuántas veces lo entrenó con kilos cargados. */
   veces: number;
+  /** Cuántos kilos subió desde la primera vez que lo cargó. */
+  mejora?: number;
 };
 
 /**
@@ -213,6 +215,7 @@ export function marcasPorEjercicio(historial: EjercicioDeHistorial[]): MarcaEjer
       ultimaFecha: ultima.fecha,
       ultimoPeso: ultima.mejor,
       veces: conPeso.length,
+      mejora: mejor - conPeso[0].mejor,
     });
   }
   return marcas.sort((a, b) => b.ultimaFecha.localeCompare(a.ultimaFecha) || a.nombre.localeCompare(b.nombre));

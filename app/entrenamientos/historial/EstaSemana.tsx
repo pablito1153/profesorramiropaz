@@ -3,7 +3,7 @@ import { ActividadesFijas } from "@/components/actividades/ActividadesFijas";
 import { BotonRegistrarActividad } from "@/components/actividades/BotonRegistrarActividad";
 import { formatearDuracion, type ActividadFija } from "@/lib/actividades-extra";
 import { fechaCorta } from "@/lib/fecha";
-import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
+import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 import type { ResumenSemana } from "@/lib/resumen-semanal";
 
 /**
@@ -32,10 +32,10 @@ export function EstaSemana({
   ];
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5" style={estiloGradienteTarjeta(0, 1, RGB_CELESTE)}>
+    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5" style={estiloGradienteTarjeta(0, 1)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-          <CalendarDays className="h-5 w-5 text-celeste-light" />
+          <CalendarDays className="h-5 w-5 text-blue-light" />
           Esta semana
         </h2>
         <span className="text-xs font-bold text-muted">
@@ -46,8 +46,8 @@ export function EstaSemana({
       <dl className="grid grid-cols-3 gap-2">
         {cifras.map((c) => (
           // `dt` antes que `dd` en el DOM (así se asocian) y dado vuelta en pantalla: la cifra arriba.
-          <div key={c.etiqueta} className="flex flex-col-reverse justify-end gap-1 rounded-lg bg-surface-high/60 px-3 py-3">
-            <dt className="text-[0.6875rem] font-bold uppercase leading-tight tracking-wide text-muted [overflow-wrap:anywhere]">{c.etiqueta}</dt>
+          <div key={c.etiqueta} className="flex flex-col-reverse justify-end gap-1 rounded-lg bg-surface-high/60 px-2.5 py-3">
+            <dt className="text-[0.625rem] font-bold uppercase leading-tight tracking-tight text-muted [overflow-wrap:anywhere]">{c.etiqueta}</dt>
             <dd className={`font-display text-3xl leading-none tabular-nums ${c.clase}`}>{c.valor}</dd>
           </div>
         ))}

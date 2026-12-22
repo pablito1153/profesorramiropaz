@@ -46,7 +46,7 @@ export function GrupoAlternado({
   const vueltas = cantidadDeVueltas(grupo);
 
   return (
-    <fieldset className="flex flex-col gap-3 rounded-lg border border-blue-light/40 bg-surface-high p-4 shadow-[inset_0_1px_0_rgb(255_255_255_/_4%)]">
+    <fieldset className="flex min-w-0 flex-col gap-3">
       <legend className="sr-only">{nombreDeGrupo(grupo.length)}: {grupo.map((e) => e.nombre).join(", ")}</legend>
 
       {grupo.map((ej) => (
@@ -65,7 +65,7 @@ export function GrupoAlternado({
       {/* 1. Encabezado: qué es y cómo se hace. Es lo único que queda contando
           que el grupo se ejecuta alternando, ahora que la carga va por
           ejercicio. */}
-      <div className="flex flex-col gap-1 px-1">
+      <div className="flex flex-col gap-1">
         <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light">
           <Repeat className="h-3.5 w-3.5" />
           {nombreDeGrupo(grupo.length)} · {vueltas} {vueltas === 1 ? "vuelta" : "vueltas"}

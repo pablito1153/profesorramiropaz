@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { BookOpen, CalendarDays } from "lucide-react";
+import { useRutasAlumno } from "@/components/ritmo/rutas";
 
 const TABS = [
-  { valor: "contenido" as const, href: "/nutricion", etiqueta: "Contenido", icono: BookOpen },
-  { valor: "agenda" as const, href: "/nutricion/agenda", etiqueta: "Mis comidas", icono: CalendarDays },
+  { valor: "contenido" as const, sufijo: "", etiqueta: "Contenido", icono: BookOpen },
+  { valor: "agenda" as const, sufijo: "/agenda", etiqueta: "Mis comidas", icono: CalendarDays },
 ];
 
 /**
@@ -16,6 +17,7 @@ const TABS = [
  * router — evita un mismatch de hidratación entre server y cliente.
  */
 export function TabsNutricion({ activo }: { activo: "contenido" | "agenda" }) {
+  const { rutas } = useRutasAlumno();
   return (
     <div role="tablist" aria-label="Secciones de Nutrición" className="flex gap-2 rounded-lg bg-surface p-1">
       {TABS.map((tab) => {
@@ -23,7 +25,7 @@ export function TabsNutricion({ activo }: { activo: "contenido" | "agenda" }) {
         return (
           <Link
             key={tab.valor}
-            href={tab.href}
+            href={`${rutas.comidas}${tab.sufijo}`}
             role="tab"
             aria-selected={seleccionado}
             className={`flex flex-1 items-center justify-center gap-2 rounded-md py-2.5 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
