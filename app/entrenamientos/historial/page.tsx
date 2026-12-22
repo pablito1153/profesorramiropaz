@@ -56,11 +56,11 @@ export default async function HistorialPage() {
         {...rachaSemanal(sesiones.map((s) => s.fecha), meta, hoyISO)}
         meta={meta}
         entrenosDelMes={sesiones.filter((s) => s.fecha.startsWith(mes)).length}
-        extrasDelMes={actividades.filter((a) => a.fecha.startsWith(mes)).length}
+        minutosExtraDelMes={actividades.filter((a) => a.fecha.startsWith(mes)).reduce((total, a) => total + a.duracionMinutos, 0)}
       />
 
-      <EstaSemana resumen={resumen} fijas={fijas} hoyISO={hoyISO} />
       <MisRecords marcas={marcasPorEjercicio(historial)} />
+      <EstaSemana resumen={resumen} fijas={fijas} hoyISO={hoyISO} />
       <ActividadHistorial sesiones={sesiones} actividades={actividades} hoyISO={hoyISO} />
       <UltimoImc medicion={ultimoImc} />
       <FotosProgreso fotosIniciales={fotosProgreso} compartidasInicial={compartidas} hoy={hoyISO} />

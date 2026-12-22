@@ -19,10 +19,10 @@ export default function HistorialDemo() {
         {...rachaSemanal(fechasSesiones, META_DEMO, hoy)}
         meta={META_DEMO}
         entrenosDelMes={fechasSesiones.filter((f) => f.startsWith(mes)).length}
-        extrasDelMes={actividades.filter((a) => a.fecha.startsWith(mes)).length}
+        minutosExtraDelMes={actividades.filter((a) => a.fecha.startsWith(mes)).reduce((total, a) => total + a.duracionMinutos, 0)}
       />
-      <EstaSemana resumen={resumenSemana({ fechasSesiones, actividades }, hoy)} fijas={[]} hoyISO={hoy} />
       <MisRecords marcas={marcasDemo(hoy)} />
+      <EstaSemana resumen={resumenSemana({ fechasSesiones, actividades }, hoy)} fijas={[]} hoyISO={hoy} />
       <ActividadHistorial sesiones={sesiones} actividades={actividades} hoyISO={hoy} />
       <UltimoImc medicion={{ id: "imc-demo", pesoKg: 63.4, alturaCm: 167, fecha: mover(hoy, -6), creadoEn: `${mover(hoy, -6)}T12:00:00Z` }} />
       <FotosProgreso fotosIniciales={[]} compartidasInicial hoy={hoy} />

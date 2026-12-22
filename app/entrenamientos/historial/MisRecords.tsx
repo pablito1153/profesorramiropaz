@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Search, Trophy, X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import type { MarcaEjercicio } from "@/lib/progreso";
 import { buscarMarcas, formatearPeso, MEJORES_MARCAS } from "@/lib/progreso";
 import { fechaCorta } from "@/lib/fecha";
@@ -10,8 +10,8 @@ import { fechaCorta } from "@/lib/fecha";
  * "Mis récords": la mejor marca de cada ejercicio en el que cargó kilos, cuándo
  * la logró y cómo le fue la última vez (ver `marcasPorEjercicio` en
  * lib/progreso.ts). De entrada muestra las 5 con más kilos, de mayor a menor;
- * el buscador trae todos los ejercicios que coinciden ("sent" → todas las
- * sentadillas) y "Ver todos" despliega la lista completa, también por kilos.
+ * "Ver todos" abre la lista completa con el buscador, que trae los ejercicios que coinciden ("sent" → todas las
+ * sentadillas).
  */
 export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
   const [busqueda, setBusqueda] = useState("");
@@ -24,9 +24,22 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <Trophy className="h-5 w-5 text-blue-light" />
+      <div className="flex items-center justify-between gap-2">
         <h2 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">Récords personales</h2>
+        {hayMas && (
+          <button
+            type="button"
+            onClick={() => {
+              setTodos((v) => !v);
+              setBusqueda("");
+            }}
+            aria-expanded={todos}
+            className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-blue-light outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+          >
+            {todos ? "Ver menos" : `Ver todos (${marcas.length})`}
+            <ChevronDown className={`h-4 w-4 transition-transform ${todos ? "rotate-180" : ""}`} />
+          </button>
+        )}
       </div>
 
       {marcas.length === 0 ? (
@@ -35,7 +48,7 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
         </p>
       ) : (
         <>
-          {hayMas && (
+          {hayMas && todos && (
             <label className="relative flex items-center">
               <Search className="pointer-events-none absolute left-3 h-4 w-4 text-muted" />
               <span className="sr-only">Buscar un ejercicio en tus récords</span>
@@ -99,12 +112,12 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
                           : `Última vez ${formatearPeso(marca.ultimoPeso)} · ${fechaCorta(marca.ultimaFecha)}`}
                       </span>
                     </span>
-                    <span className="flex shrink-0 flex-col items-end">
+                    <span className="flex shrink-0 items-center gap-2.5">
                       <span className="flex items-center gap-1 font-display text-3xl leading-none text-ink">
                         {formatearPeso(marca.mejorPeso)}
                       </span>
                       {marca.mejora ? (
-                        <span className="corte corte-verde mr-1 mt-0.5 px-2 py-0.5 text-xs font-bold text-emerald-300">+{formatearPeso(marca.mejora)}</span>
+                        <span className="corte corte-verde mr-1 px-2 py-1 text-xs font-bold text-emerald-300">+{formatearPeso(marca.mejora)}</span>
                       ) : (
                         <span className="text-[0.6875rem] text-muted">el {fechaCorta(marca.fechaMejor)}</span>
                       )}
@@ -113,18 +126,6 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
                 );
               })}
             </ol>
-          )}
-
-          {hayMas && !buscando && (
-            <button
-              type="button"
-              onClick={() => setTodos((v) => !v)}
-              aria-expanded={todos}
-              className="flex items-center justify-center gap-1.5 self-center rounded-full border border-blue-light/30 px-4 py-2 text-xs font-bold text-blue-light transition-colors hover:bg-blue-light/10"
-            >
-              {todos ? "Ver menos" : `Ver todos (${marcas.length})`}
-              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${todos ? "rotate-180" : ""}`} />
-            </button>
           )}
         </>
       )}
