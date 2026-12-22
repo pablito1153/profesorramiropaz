@@ -20,10 +20,9 @@ export default async function RespuestasPage() {
   }
 
   return (
-    <main className="w-full flex-1 px-4 py-8 sm:py-12 lg:px-6">
-      <div className="flex flex-col gap-8">
+    <main className="w-full flex-1 px-4 py-5 sm:py-7 lg:px-6">
+      <div className="flex flex-col gap-5">
         <EncabezadoAdmin
-          eyebrow="Gestión"
           titulo="Respuestas frecuentes"
           descripcion="Tus frases de siempre para contestarle a los alumnos. Son solo tuyas: las elegís desde el cuadro de respuesta y se insertan en el texto, sin enviarse."
         />

@@ -12,8 +12,8 @@ export default async function AdminPlantillasPage() {
   const [plantillas, plantillasDia] = await Promise.all([listarPlantillas(), listarPlantillasDia()]);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-3xl xl:max-w-5xl">
-      <div className="flex flex-col gap-8">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-5 sm:py-7 lg:max-w-3xl xl:max-w-5xl">
+      <div className="flex flex-col gap-5">
         <EncabezadoAdmin
           titulo="Plantillas"
           descripcion="Grupos de ejercicios y días completos reutilizables para no armar la rutina de cada alumno desde cero."

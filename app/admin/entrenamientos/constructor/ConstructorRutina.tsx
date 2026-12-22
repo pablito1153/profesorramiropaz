@@ -143,6 +143,12 @@ export function ConstructorRutina({
       {selectorDia}
 
       <BarraGuardado
+        titulo={
+          <>
+            Semana {dia.numeroSemana} · Día {dia.numeroDia}
+            {dia.nombre && <span className="ml-2 text-blue-light">{dia.nombre}</span>}
+          </>
+        }
         hayCambios={hayCambios}
         guardando={guardando}
         error={estado && !estado.ok ? estado.error : null}
@@ -182,12 +188,6 @@ export function ConstructorRutina({
             <input type="hidden" name="alumnoId" value={alumnoId} />
             <input type="hidden" name="diaId" value={diaId} />
             <input type="hidden" name="borrador" value={borradorSerializado} />
-          </>
-        }
-        titulo={
-          <>
-            Semana {dia.numeroSemana} · Día {dia.numeroDia}
-            {dia.nombre && <span className="text-blue-light">{dia.nombre}</span>}
           </>
         }
         acciones={

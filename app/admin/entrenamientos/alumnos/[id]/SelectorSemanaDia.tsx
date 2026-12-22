@@ -66,6 +66,7 @@ export function SelectorSemanaDia({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [verCompletas, setVerCompletas] = useState(false);
   const copiada = useSemanaCopiada();
 
   const semanas = useMemo(() => {
@@ -293,153 +294,181 @@ export function SelectorSemanaDia({
 
   const arrastrable = !soloLectura;
 
+  // En el celular, las semanas ya completadas se pliegan en un renglón. La del
+  // día abierto queda siempre a la vista.
+  const plegables = semanas.filter(
+    (s) => s.dias.length > 0 && s.dias.every((d) => d.completado) && !s.dias.some((d) => d.id === diaSeleccionadoId),
+  );
+  const pliegaCompletas = plegables.length > 1;
+
   return (
     <section className="flex flex-col gap-3 rounded-lg bg-surface p-3">
       {dialog}
       {error && <p className="text-xs text-danger">{error}</p>}
       {aviso && !error && <p className="text-xs text-blue-light">{aviso}</p>}
 
+      {pliegaCompletas && (
+        <button
+          type="button"
+          onClick={() => setVerCompletas((v) => !v)}
+          aria-expanded={verCompletas}
+          className="flex items-center gap-2 rounded-md bg-emerald-500/10 px-3 py-2.5 text-left text-xs font-bold text-emerald-500 lg:hidden"
+        >
+          <Check className="h-4 w-4 shrink-0" />
+          <span className="flex-1">{plegables.length} semanas completadas</span>
+          {verCompletas ? "Ocultar" : "Ver"}
+        </button>
+      )}
       {/*
         Una fila por semana. Ancho (contenedor @lg): "Semana N | días | acciones".
         Angosto (celular, o con el cajón de ejercicios abierto): título y
         acciones arriba, días abajo. Los días son casilleros de tamaño fijo, no
-        columnas que se estiran a todo el ancho.
+        columnas que se estiran a todo el ancho. Si la pantalla da, van de a dos semanas por renglón.
       */}
-      <div className="@container flex flex-col divide-y divide-surface-high/60">
-        {semanas.map((semana) => (
-          <div
-            key={semana.numeroSemana}
-            data-zona="semana"
-            data-semana={semana.numeroSemana}
-            className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-high/25 @lg:flex-nowrap"
-          >
-            <span className="order-1 flex-1 text-xs font-bold uppercase tracking-wide text-muted @lg:w-20 @lg:flex-none @lg:shrink-0">
-              Semana {semana.numeroSemana}
-            </span>
+      <div className="@container">
+        <div className="grid gap-x-8 @min-[66rem]:grid-cols-2">
+          {semanas.map((semana) => (
+            // Cada celda es su propio contenedor: la fila se acomoda según el ancho de su columna.
+            <div
+              key={semana.numeroSemana}
+              className={`@container border-b border-surface-high/60 ${
+                pliegaCompletas && !verCompletas && plegables.includes(semana) ? "hidden lg:block" : ""
+              }`}
+            >
+              <div
+                data-zona="semana"
+                data-semana={semana.numeroSemana}
+                className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-high/25 @lg:flex-nowrap"
+              >
+                <span className="order-1 flex-1 text-xs font-bold uppercase tracking-wide text-muted @lg:w-20 @lg:flex-none @lg:shrink-0">
+                  Semana {semana.numeroSemana}
+                </span>
 
-            <div className="order-3 flex w-full min-w-0 flex-wrap items-center gap-1.5 @lg:order-2 @lg:w-auto @lg:flex-1">
-              {semana.dias.length === 0 ? (
-                soloLectura ? (
-                  <p className="text-xs text-muted">Semana sin días.</p>
-                ) : (
-                  <>
-                    <ElegirCantidadDias
-                      numeroSemana={semana.numeroSemana}
-                      disabled={pending}
-                      onElegir={(cantidad) => agregarDias(semana.numeroSemana, cantidad)}
-                    />
-                    {copiada && (
-                      <button
-                        type="button"
-                        onClick={() => pegarSemana(copiada, semana.numeroSemana)}
-                        disabled={pending}
-                        className="flex h-10 min-w-0 items-center gap-1.5 rounded-md border border-dashed border-blue-light/60 px-3 text-xs font-bold text-blue-light transition-colors hover:bg-blue/10 disabled:opacity-50"
-                      >
-                        <ClipboardPaste className="h-4 w-4 shrink-0" />
-                        <span className="truncate">O pegar la {nombreCopiada(copiada, alumnoId)}</span>
-                      </button>
-                    )}
-                  </>
-                )
-              ) : (
-                <>
-                  {semana.dias.map((dia, indice) => {
-                    const seleccionado = dia.id === diaSeleccionadoId;
-                    const levantado = fantasma?.diaId === dia.id;
-                    return (
-                      <div
-                        key={dia.id}
-                        data-zona="dia"
-                        data-indice={indice}
-                        onPointerDown={arrastrable ? (e) => alPresionar(e, dia.id) : undefined}
-                        // Sin `touch-none` a propósito: el día es también el
-                        // área de scroll del dedo. En táctil el arrastre lo
-                        // dispara la presión sostenida, igual que las tarjetas
-                        // del constructor.
-                        className={`group relative ${levantado ? "opacity-30" : ""}`}
-                      >
+                <div className="order-3 flex w-full min-w-0 flex-wrap items-center gap-1.5 @lg:order-2 @lg:w-auto @lg:flex-1">
+                  {semana.dias.length === 0 ? (
+                    soloLectura ? (
+                      <p className="text-xs text-muted">Semana sin días.</p>
+                    ) : (
+                      <>
+                        <ElegirCantidadDias
+                          numeroSemana={semana.numeroSemana}
+                          disabled={pending}
+                          onElegir={(cantidad) => agregarDias(semana.numeroSemana, cantidad)}
+                        />
+                        {copiada && (
+                          <button
+                            type="button"
+                            onClick={() => pegarSemana(copiada, semana.numeroSemana)}
+                            disabled={pending}
+                            className="flex h-10 min-w-0 items-center gap-1.5 rounded-md border border-dashed border-blue-light/60 px-3 text-xs font-bold text-blue-light transition-colors hover:bg-blue/10 disabled:opacity-50"
+                          >
+                            <ClipboardPaste className="h-4 w-4 shrink-0" />
+                            <span className="truncate">O pegar la {nombreCopiada(copiada, alumnoId)}</span>
+                          </button>
+                        )}
+                      </>
+                    )
+                  ) : (
+                    <>
+                      {semana.dias.map((dia, indice) => {
+                        const seleccionado = dia.id === diaSeleccionadoId;
+                        const levantado = fantasma?.diaId === dia.id;
+                        return (
+                          <div
+                            key={dia.id}
+                            data-zona="dia"
+                            data-indice={indice}
+                            onPointerDown={arrastrable ? (e) => alPresionar(e, dia.id) : undefined}
+                            // Sin `touch-none` a propósito: el día es también el
+                            // área de scroll del dedo. En táctil el arrastre lo
+                            // dispara la presión sostenida, igual que las tarjetas
+                            // del constructor.
+                            className={`group relative ${levantado ? "opacity-30" : ""}`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => onSeleccionar(dia.id)}
+                              aria-pressed={seleccionado}
+                              aria-label={`Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}${dia.completado ? " (completado)" : ""}`}
+                              title={dia.nombre ?? undefined}
+                              className={`hover-select flex h-10 w-12 items-center justify-center rounded-md text-sm font-extrabold transition-colors ${
+                                arrastrable ? "cursor-grab" : ""
+                              } ${dia.completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"} ${
+                                seleccionado ? "dia-seleccionado" : ""
+                              }`}
+                            >
+                              {dia.numeroDia}
+                            </button>
+                            {dia.completado && !soloLectura && (
+                              <button
+                                type="button"
+                                data-sin-arrastre
+                                onClick={() => reabrir(dia)}
+                                disabled={pending}
+                                aria-label={`Reabrir Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
+                                title="Reabrir día"
+                                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-muted opacity-0 shadow transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+                              >
+                                <RotateCcw className="h-3 w-3" />
+                              </button>
+                            )}
+                            {!soloLectura && (
+                              <button
+                                type="button"
+                                data-sin-arrastre
+                                onClick={() => eliminar(dia)}
+                                disabled={pending}
+                                aria-label={`Borrar Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
+                                title="Borrar día"
+                                className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-muted opacity-0 shadow transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {semana.dias.length < MAX_DIAS_POR_SEMANA && !soloLectura && (
                         <button
                           type="button"
-                          onClick={() => onSeleccionar(dia.id)}
-                          aria-pressed={seleccionado}
-                          aria-label={`Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}${dia.completado ? " (completado)" : ""}`}
-                          title={dia.nombre ?? undefined}
-                          className={`hover-select flex h-10 w-12 items-center justify-center rounded-md text-sm font-extrabold transition-colors ${
-                            arrastrable ? "cursor-grab" : ""
-                          } ${dia.completado ? "bg-emerald-500 text-ink" : "bg-surface-high text-body"} ${
-                            seleccionado ? "dia-seleccionado" : ""
-                          }`}
+                          onClick={() => agregarDia(semana.numeroSemana)}
+                          disabled={pending}
+                          aria-label={`Agregar un día a la Semana ${semana.numeroSemana}`}
+                          title="Agregar día"
+                          className="flex h-10 w-12 items-center justify-center rounded-md border border-dashed border-surface-high text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
                         >
-                          {dia.numeroDia}
+                          <Plus className="h-4 w-4" />
                         </button>
-                        {dia.completado && !soloLectura && (
-                          <button
-                            type="button"
-                            data-sin-arrastre
-                            onClick={() => reabrir(dia)}
-                            disabled={pending}
-                            aria-label={`Reabrir Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
-                            title="Reabrir día"
-                            className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-muted opacity-0 shadow transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
-                          >
-                            <RotateCcw className="h-3 w-3" />
-                          </button>
-                        )}
-                        {!soloLectura && (
-                          <button
-                            type="button"
-                            data-sin-arrastre
-                            onClick={() => eliminar(dia)}
-                            disabled={pending}
-                            aria-label={`Borrar Día ${dia.numeroDia} de la Semana ${dia.numeroSemana}`}
-                            title="Borrar día"
-                            className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-muted opacity-0 shadow transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {semana.dias.length < MAX_DIAS_POR_SEMANA && !soloLectura && (
+                      )}
+                    </>
+                  )}
+                </div>
+
+                <div className="order-2 flex shrink-0 items-center gap-1.5 @lg:order-3">
+                  {semana.dias.length > 0 && (
+                    <BotonCopiarSemana
+                      numeroSemana={semana.numeroSemana}
+                      yaCopiada={esLaCopiada(copiada, alumnoId, semana.dias)}
+                      onCopiar={() => copiarSemana(semana.numeroSemana, semana.dias)}
+                    />
+                  )}
+                  {!soloLectura && (
                     <button
                       type="button"
-                      onClick={() => agregarDia(semana.numeroSemana)}
+                      onClick={() => borrarSemana(semana.numeroSemana, semana.dias)}
                       disabled={pending}
-                      aria-label={`Agregar un día a la Semana ${semana.numeroSemana}`}
-                      title="Agregar día"
-                      className="flex h-10 w-12 items-center justify-center rounded-md border border-dashed border-surface-high text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
+                      aria-label={`Borrar la Semana ${semana.numeroSemana} entera`}
+                      title="Borrar semana entera"
+                      className="flex h-8 w-8 items-center justify-center rounded-md border border-surface-high text-muted transition-colors hover:border-danger/60 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
                     >
-                      <Plus className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   )}
-                </>
-              )}
+                </div>
+              </div>
             </div>
-
-            <div className="order-2 flex shrink-0 items-center gap-1.5 @lg:order-3">
-              {semana.dias.length > 0 && (
-                <BotonCopiarSemana
-                  numeroSemana={semana.numeroSemana}
-                  yaCopiada={esLaCopiada(copiada, alumnoId, semana.dias)}
-                  onCopiar={() => copiarSemana(semana.numeroSemana, semana.dias)}
-                />
-              )}
-              {!soloLectura && (
-                <button
-                  type="button"
-                  onClick={() => borrarSemana(semana.numeroSemana, semana.dias)}
-                  disabled={pending}
-                  aria-label={`Borrar la Semana ${semana.numeroSemana} entera`}
-                  title="Borrar semana entera"
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-surface-high text-muted transition-colors hover:border-danger/60 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {!soloLectura && (

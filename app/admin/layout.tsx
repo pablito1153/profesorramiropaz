@@ -39,7 +39,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <MotionProvider>
       <ProveedorNotificaciones adminId={admin.id} inicial={notificaciones}>
-        <div className="flex w-full flex-1 flex-col lg:flex-row">
+        <div className="panel-admin flex w-full flex-1 flex-col lg:flex-row">
           <NavegacionAdmin admin={{ ...admin, fotoUrl }} />
           {/* El botón de volver va acá adentro, al fondo de la columna de
               contenido: así el navegador baja a la par en vez de cortarse arriba

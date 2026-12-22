@@ -20,7 +20,7 @@ const COLUMNAS: { valor: ColumnaOrden; label: string; clase: string }[] = [
 ];
 
 const GRILLA = "lg:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem_10.5rem]";
-const CLASE_FILA = `relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-md bg-surface-high p-4 transition-colors hover:bg-surface-high/70 ${GRILLA}`;
+const CLASE_FILA = `relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-md bg-surface-high px-4 py-2.5 transition-colors hover:bg-surface-high/70 ${GRILLA}`;
 
 type AccionesFila = {
   onCambiarEstado: (id: string, activo: boolean) => Promise<void>;
@@ -482,7 +482,7 @@ export function TablaAlumnos({
         </>
       )}
 
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-1.5">
         {resto.map((alumno) => (
           <li key={alumno.id} className={CLASE_FILA}>
             <ContenidoFila alumno={alumno} ultimaActividad={ultimaActividad} fijado={false} {...acciones} />

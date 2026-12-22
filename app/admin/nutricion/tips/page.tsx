@@ -27,9 +27,9 @@ export default async function AdminTipsPage({
   const tips = await listarTipsAdmin(seccion, objetivo?.id ?? null);
 
   return (
-    <main className="w-full flex-1 px-4 py-8 sm:py-12 lg:px-6">
-      <div className="flex flex-col gap-8">
-        <EncabezadoAdmin eyebrow="Nutrición" titulo="Tips" descripcion="Consejos cortos que ven los alumnos en Nutrición." />
+    <main className="w-full flex-1 px-4 py-5 sm:py-7 lg:px-6">
+      <div className="flex flex-col gap-5">
+        <EncabezadoAdmin titulo="Tips" descripcion="Consejos cortos que ven los alumnos en Nutrición." />
 
         <PanelTips
           // Remonta el panel al cambiar de sección u objetivo: la lista local arranca de nuevo con lo del server.

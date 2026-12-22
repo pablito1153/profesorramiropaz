@@ -11,8 +11,8 @@ export default async function AdminAlumnosPage({ searchParams }: { searchParams:
   const filtroInicial = FILTROS.find((f) => f.valor === filtro)?.valor ?? ("todos" satisfies Filtro);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-7xl">
-      <div className="flex flex-col gap-8">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-5 sm:py-7 lg:max-w-7xl">
+      <div className="flex flex-col gap-5">
         <EncabezadoAdmin
           titulo="Alumnos"
           descripcion="Dá de alta cuentas nuevas, gestioná el período de acceso de cada alumno y date de baja a los que dejaron de entrenar."

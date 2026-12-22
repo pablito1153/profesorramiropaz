@@ -264,11 +264,11 @@ export function AlumnosPanel({
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
       {/* El alta va primero en el DOM para que en mobile quede arriba, como
           estaba; en desktop la grilla la manda a la segunda columna. */}
-      <div id="nuevo-alumno" className="scroll-mt-8 lg:sticky lg:top-8 lg:order-2">
+      <div id="nuevo-alumno" className="scroll-mt-8 lg:sticky lg:top-4 lg:order-2">
         <FormAltaAlumno onAlumnoCreado={recargar} admins={admins} adminActualId={adminActualId} />
       </div>
 
-      <section className="flex flex-col gap-4 rounded-lg bg-surface p-5 lg:order-1">
+      <section className="flex flex-col gap-3 rounded-lg bg-surface p-4 lg:order-1">
         <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
           <Users className="h-5 w-5 text-blue-light" />
           Alumnos

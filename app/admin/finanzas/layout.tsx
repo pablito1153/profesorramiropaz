@@ -10,7 +10,7 @@ import { BarraFinanzas, BotonRegistrar } from "./BarraFinanzas";
  */
 export default function FinanzasLayout({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:py-12">
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-5 sm:py-7">
       <EncabezadoAdmin titulo="Finanzas" acciones={<BotonRegistrar />} />
       {/* `useSearchParams` pide Suspense; el hueco reserva el alto de la barra para que nada salte. */}
       <Suspense fallback={<div aria-hidden="true" className="h-24" />}>

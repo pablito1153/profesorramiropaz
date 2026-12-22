@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   Archive,
+  ArrowLeft,
   ChevronDown,
   ClipboardList,
   Eye,
@@ -73,9 +75,18 @@ import { listarDiasAlumnoAction, listarSemanasAlumnoAction } from "../../actions
 const ESTADO_INFO: Record<EstadoPeriodo, { label: string; className: string }> = {
   vencido: { label: "Vencido", className: "bg-danger/15 text-danger" },
   proximo: { label: "Vence pronto", className: "bg-amber-500/15 text-amber-500" },
-  activo: { label: "Activo", className: "bg-blue/15 text-blue-light" },
+  activo: { label: "Activo", className: "bg-emerald-500/15 text-emerald-500" },
   "sin-periodo": { label: "Sin período", className: "bg-surface-high text-muted" },
 };
+
+/** Las pestañas de la ficha: antes era todo una sola tira larga. */
+const PESTANAS_FICHA = [
+  { id: "datos", etiqueta: "Datos y período" },
+  { id: "cuestionario", etiqueta: "Cuestionario" },
+  { id: "antropometria", etiqueta: "Antropometría y fotos" },
+  { id: "records", etiqueta: "Récords y actividad" },
+] as const;
+type PestanaFicha = (typeof PESTANAS_FICHA)[number]["id"];
 
 export function AlumnoDetalle({
   alumnoInicial,
@@ -209,6 +220,7 @@ export function AlumnoDetalle({
     });
   }
   const [fichaAbierta, setFichaAbierta] = useState(false);
+  const [pestana, setPestana] = useState<PestanaFicha>("datos");
   const prefiereMenosMovimiento = useReducedMotion();
   // Arranca en modo "control" (solo lectura, para ver el rendimiento del
   // alumno) y no en edición: evita tocar la rutina sin querer solo por
@@ -239,12 +251,19 @@ export function AlumnoDetalle({
   );
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-5 lg:px-6">
+    <div className="flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6">
       {dialog}
 
       {/* Centrado en mobile y a la izquierda desde lg, como el resto de los encabezados del panel. */}
       <header className="flex flex-col items-center gap-3 text-center lg:flex-row lg:flex-wrap lg:items-end lg:justify-between lg:text-left">
         <div className="flex min-w-0 flex-col items-center gap-1.5 lg:items-start">
+          <Link
+            href="/admin/entrenamientos/alumnos"
+            className="flex items-center gap-1 text-xs font-bold text-muted transition-colors hover:text-blue-light"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Alumnos
+          </Link>
           <h1 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">{alumno.nombre}</h1>
           <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
             {alumno.esControl ? (
@@ -296,8 +315,8 @@ export function AlumnoDetalle({
             aria-pressed={modoEdicion}
             className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold uppercase tracking-wide transition-colors ${
               modoEdicion
-                ? "border-blue bg-blue text-ink"
-                : "border-surface-high text-muted hover:border-blue-light hover:text-blue-light"
+                ? "border-blue-light bg-blue/15 text-blue-light"
+                : "border-blue bg-blue text-ink hover:brightness-110"
             } disabled:cursor-not-allowed disabled:opacity-40`}
           >
             {modoEdicion ? <Eye className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
@@ -341,53 +360,63 @@ export function AlumnoDetalle({
               : { opacity: 0, height: 0, transform: "translate3d(0, -8px, 0)" }
           }
           transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT }}
-          className="grid overflow-hidden gap-4 lg:grid-cols-2 lg:items-start"
+          className="flex flex-col gap-3 overflow-hidden"
         >
-          <InfoPersonal
-            // La ficha guarda las fechas del período en estado propio: al
-            // arrancar uno nuevo hay que remontarla, si no sigue mostrando las
-            // del período que se acaba de archivar.
-            key={`${alumno.periodoInicio ?? ""}-${alumno.cantidadSemanas ?? ""}`}
-            alumno={alumno}
-            onPeriodoNuevo={() => {
-              obtenerAlumnoAction(id).then((a) => a && setAlumno(a));
-              router.refresh();
-              verPeriodo(null);
-            }}
-            onVaciado={recargarPlan}
-            onCambio={() => obtenerAlumnoAction(id).then((a) => a && setAlumno(a))}
-            onEliminado={() => router.push("/admin/entrenamientos/alumnos")}
-            confirm={confirm}
-            montoSugerido={montoSugerido}
-            admins={admins}
-            aviso={avisoFinanzas}
-            onAviso={setAvisoFinanzas}
-          />
-          <Records historial={historial} />
-          <PerfilAlumnoCard perfil={perfil} />
-          <section className="flex flex-col gap-4 rounded-lg bg-surface p-5 lg:col-span-2">
-            <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-              <FileText className="h-5 w-5 text-blue-light" />
-              Antropometría
-            </h2>
-            <AntropometriaResultados
-              resultados={resultadosAntropometria}
-              confirm={confirm}
-              onSubir={(archivo) => {
-                const formData = new FormData();
-                formData.set("alumnoId", id);
-                formData.set("archivo", archivo);
-                return subirResultadoAntropometriaAction(formData);
+          <PestanasFicha activa={pestana} onElegir={setPestana} />
+          {/* Los paneles quedan montados aunque no se vean: cambiar de pestaña no borra lo que se estaba escribiendo. */}
+          <PanelFicha id="datos" activa={pestana}>
+            <InfoPersonal
+              // La ficha guarda las fechas del período en estado propio: al
+              // arrancar uno nuevo hay que remontarla, si no sigue mostrando las
+              // del período que se acaba de archivar.
+              key={`${alumno.periodoInicio ?? ""}-${alumno.cantidadSemanas ?? ""}`}
+              alumno={alumno}
+              onPeriodoNuevo={() => {
+                obtenerAlumnoAction(id).then((a) => a && setAlumno(a));
+                router.refresh();
+                verPeriodo(null);
               }}
-              onEnviar={(resultadoId) => enviarResultadoAntropometriaAction(resultadoId)}
-              sinMail={alumno.esControl}
-              onDescargar={alumno.esControl ? (resultadoId) => urlDescargaResultadoAlumnoAction(resultadoId) : undefined}
-              onEliminar={(resultadoId) => eliminarResultadoAntropometriaAction(resultadoId, id)}
-              onCambio={() => listarResultadosAntropometriaAction(id).then(setResultadosAntropometria)}
+              onVaciado={recargarPlan}
+              onCambio={() => obtenerAlumnoAction(id).then((a) => a && setAlumno(a))}
+              onEliminado={() => router.push("/admin/entrenamientos/alumnos")}
+              confirm={confirm}
+              montoSugerido={montoSugerido}
+              admins={admins}
+              aviso={avisoFinanzas}
+              onAviso={setAvisoFinanzas}
             />
-          </section>
-          <FotosProgresoAdmin fotos={fotosProgreso.fotos} compartidas={fotosProgreso.compartidas} />
-          <ActividadExtraAdmin {...actividadExtra} />
+          </PanelFicha>
+          <PanelFicha id="cuestionario" activa={pestana}>
+            <PerfilAlumnoCard perfil={perfil} />
+          </PanelFicha>
+          <PanelFicha id="antropometria" activa={pestana}>
+            <section className="flex flex-col gap-4 rounded-lg bg-surface p-5 lg:col-span-2">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+                <FileText className="h-5 w-5 text-blue-light" />
+                Antropometría
+              </h2>
+              <AntropometriaResultados
+                resultados={resultadosAntropometria}
+                confirm={confirm}
+                onSubir={(archivo) => {
+                  const formData = new FormData();
+                  formData.set("alumnoId", id);
+                  formData.set("archivo", archivo);
+                  return subirResultadoAntropometriaAction(formData);
+                }}
+                onEnviar={(resultadoId) => enviarResultadoAntropometriaAction(resultadoId)}
+                sinMail={alumno.esControl}
+                onDescargar={alumno.esControl ? (resultadoId) => urlDescargaResultadoAlumnoAction(resultadoId) : undefined}
+                onEliminar={(resultadoId) => eliminarResultadoAntropometriaAction(resultadoId, id)}
+                onCambio={() => listarResultadosAntropometriaAction(id).then(setResultadosAntropometria)}
+              />
+            </section>
+            <FotosProgresoAdmin fotos={fotosProgreso.fotos} compartidas={fotosProgreso.compartidas} />
+          </PanelFicha>
+          <PanelFicha id="records" activa={pestana}>
+            <Records historial={historial} />
+            <ActividadExtraAdmin {...actividadExtra} />
+          </PanelFicha>
         </motion.div>
         )}
       </AnimatePresence>
@@ -452,6 +481,66 @@ export function AlumnoDetalle({
           }}
         />
       )}
+    </div>
+  );
+}
+
+function PestanasFicha({ activa, onElegir }: { activa: PestanaFicha; onElegir: (id: PestanaFicha) => void }) {
+  function alTeclear(e: React.KeyboardEvent) {
+    const paso = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!paso) return;
+    e.preventDefault();
+    const actual = PESTANAS_FICHA.findIndex((p) => p.id === activa);
+    const siguiente = PESTANAS_FICHA[(actual + paso + PESTANAS_FICHA.length) % PESTANAS_FICHA.length];
+    onElegir(siguiente.id);
+    document.getElementById(`ficha-pestana-${siguiente.id}`)?.focus();
+  }
+
+  return (
+    <div
+      role="tablist"
+      aria-label="Ficha del alumno"
+      onKeyDown={alTeclear}
+      className="grid grid-cols-2 gap-1 rounded-lg bg-surface p-1 lg:grid-cols-4"
+    >
+      {PESTANAS_FICHA.map(({ id, etiqueta }) => (
+        <button
+          key={id}
+          id={`ficha-pestana-${id}`}
+          type="button"
+          role="tab"
+          aria-selected={activa === id}
+          aria-controls={`ficha-panel-${id}`}
+          tabIndex={activa === id ? 0 : -1}
+          onClick={() => onElegir(id)}
+          className={`rounded-md px-2 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-light sm:text-sm ${
+            activa === id ? "bg-surface-high text-ink" : "text-muted hover:text-ink"
+          }`}
+        >
+          {etiqueta}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function PanelFicha({
+  id,
+  activa,
+  children,
+}: {
+  id: PestanaFicha;
+  activa: PestanaFicha;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      id={`ficha-panel-${id}`}
+      role="tabpanel"
+      aria-labelledby={`ficha-pestana-${id}`}
+      className={activa === id ? "flex flex-col gap-3" : "hidden"}
+    >
+      {children}
     </div>
   );
 }
@@ -826,192 +915,198 @@ function InfoPersonal({
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-          <User className="h-5 w-5 text-blue-light" />
-          Info personal
-        </h2>
-        {!editando && (
-          <button
-            onClick={() => setEditando(true)}
-            aria-label="Editar datos"
-            className="-m-1.5 p-1.5 text-muted transition-colors hover:text-blue-light"
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
+    <section className="grid gap-x-8 gap-y-4 rounded-lg bg-surface p-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+            <User className="h-5 w-5 text-blue-light" />
+            Info personal
+          </h2>
+          {!editando && (
+            <button
+              onClick={() => setEditando(true)}
+              aria-label="Editar datos"
+              className="-m-1.5 p-1.5 text-muted transition-colors hover:text-blue-light"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {error && (
+          <div className="flex items-center gap-3 rounded-lg bg-surface-high p-3 text-sm text-danger">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            {error}
+          </div>
         )}
-      </div>
 
-      {error && (
-        <div className="flex items-center gap-3 rounded-lg bg-surface-high p-3 text-sm text-danger">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {error}
-        </div>
-      )}
+        {aviso && (
+          <div className="flex items-center gap-3 rounded-lg bg-surface-high p-3 text-sm text-body">
+            <AlertCircle className="h-4 w-4 shrink-0 text-blue-light" />
+            {aviso}
+          </div>
+        )}
 
-      {aviso && (
-        <div className="flex items-center gap-3 rounded-lg bg-surface-high p-3 text-sm text-body">
-          <AlertCircle className="h-4 w-4 shrink-0 text-blue-light" />
-          {aviso}
-        </div>
-      )}
-
-      {editando ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            autoFocus
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            placeholder="Nombre"
-            className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-          />
-          {!alumno.esControl && (
+        {editando ? (
+          <div className="flex flex-col gap-2 sm:flex-row">
             <input
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Email"
-              type="email"
+              autoFocus
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              placeholder="Nombre"
               className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
             />
+            {!alumno.esControl && (
+              <input
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Email"
+                type="email"
+                className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+              />
+            )}
+            <button
+              onClick={guardarDatos}
+              disabled={pending}
+              className="shrink-0 rounded-full bg-blue px-4 py-2 text-sm font-extrabold text-ink disabled:opacity-70"
+            >
+              Guardar
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm text-body">
+            {alumno.esControl ? `${alumno.nombre} — alumno de control, sin acceso a la app` : `${alumno.nombre} — ${alumno.email}`}
+          </p>
+        )}
+
+        {/* Con key por email: si el profe corrige el mail, el acceso se vuelve a pedir con el nuevo. */}
+        {!alumno.esControl && <AccesoAlumno key={alumno.email} alumnoId={alumno.id} />}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div className="flex flex-col gap-2 border-t border-surface-high pt-4 lg:border-t-0 lg:pt-0">
+          <span className="text-xs font-bold uppercase tracking-wide text-muted">Período de acceso</span>
+          <div className="flex gap-2">
+            <label className="flex w-full flex-col gap-1">
+              <span className="text-xs text-muted">Inicio</span>
+              <input
+                type="date"
+                value={inicio}
+                onChange={(e) => setInicio(e.target.value)}
+                className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+              />
+            </label>
+            <label className="flex w-full flex-col gap-1">
+              <span className="text-xs text-muted">Cantidad de semanas</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min="1"
+                placeholder="Ej: 8"
+                value={cantidadSemanas}
+                onChange={(e) => setCantidadSemanas(e.target.value)}
+                className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
+              />
+            </label>
+          </div>
+          {inicio && (
+            <p className="text-xs text-muted">
+              {finCalculado
+                ? `Acceso hasta el ${new Date(`${finCalculado}T00:00:00`).toLocaleDateString("es-AR")}.`
+                : "Elegí la cantidad de semanas para calcular hasta cuándo tiene acceso."}
+            </p>
           )}
-          <button
-            onClick={guardarDatos}
-            disabled={pending}
-            className="shrink-0 rounded-full bg-blue px-4 py-2 text-sm font-extrabold text-ink disabled:opacity-70"
-          >
-            Guardar
-          </button>
-        </div>
-      ) : (
-        <p className="text-sm text-body">
-          {alumno.esControl ? `${alumno.nombre} — alumno de control, sin acceso a la app` : `${alumno.nombre} — ${alumno.email}`}
-        </p>
-      )}
-
-      {/* Con key por email: si el profe corrige el mail, el acceso se vuelve a pedir con el nuevo. */}
-      {!alumno.esControl && <AccesoAlumno key={alumno.email} alumnoId={alumno.id} />}
-
-      <div className="flex flex-col gap-2 border-t border-surface-high pt-4">
-        <span className="text-xs font-bold uppercase tracking-wide text-muted">Período de acceso</span>
-        <div className="flex gap-2">
+          {/* La nota del período viaja con las fechas, no aparte: el período no es
+              una entidad propia, es un puñado de campos del alumno que se guardan
+              juntos con este mismo botón. */}
           <label className="flex w-full flex-col gap-1">
-            <span className="text-xs text-muted">Inicio</span>
-            <input
-              type="date"
-              value={inicio}
-              onChange={(e) => setInicio(e.target.value)}
+            <span className="text-xs text-muted">Mensaje para el alumno (lo ve arriba de su rutina)</span>
+            <textarea
+              value={mensajePeriodo}
+              onChange={(e) => setMensajePeriodo(e.target.value)}
+              rows={2}
+              placeholder="Ej: Este período es para definir. Bajamos cargas y subimos volumen."
               className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
             />
           </label>
-          <label className="flex w-full flex-col gap-1">
-            <span className="text-xs text-muted">Cantidad de semanas</span>
+          <label className="flex w-full flex-col gap-1 sm:w-1/2">
+            <span className="text-xs text-muted">Entrenamientos por semana (para la meta del mes)</span>
             <input
               type="number"
               inputMode="numeric"
               min="1"
-              placeholder="Ej: 8"
-              value={cantidadSemanas}
-              onChange={(e) => setCantidadSemanas(e.target.value)}
+              placeholder="Ej: 4"
+              value={metaSemanal}
+              onChange={(e) => setMetaSemanal(e.target.value)}
               className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
             />
           </label>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={guardarPeriodo}
+              disabled={pending}
+              className="flex items-center justify-center gap-2 rounded-full bg-blue px-4 py-2 text-sm font-extrabold text-ink disabled:opacity-70"
+            >
+              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Guardar período"}
+            </button>
+            {guardadoPeriodo && !pending && <span className="text-xs font-bold text-blue-light">Guardado.</span>}
+          </div>
         </div>
-        {inicio && (
-          <p className="text-xs text-muted">
-            {finCalculado
-              ? `Acceso hasta el ${new Date(`${finCalculado}T00:00:00`).toLocaleDateString("es-AR")}.`
-              : "Elegí la cantidad de semanas para calcular hasta cuándo tiene acceso."}
-          </p>
-        )}
-        {/* La nota del período viaja con las fechas, no aparte: el período no es
-            una entidad propia, es un puñado de campos del alumno que se guardan
-            juntos con este mismo botón. */}
-        <label className="flex w-full flex-col gap-1">
-          <span className="text-xs text-muted">Mensaje para el alumno (lo ve arriba de su rutina)</span>
-          <textarea
-            value={mensajePeriodo}
-            onChange={(e) => setMensajePeriodo(e.target.value)}
-            rows={2}
-            placeholder="Ej: Este período es para definir. Bajamos cargas y subimos volumen."
-            className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-          />
-        </label>
-        <label className="flex w-full flex-col gap-1 sm:w-1/2">
-          <span className="text-xs text-muted">Entrenamientos por semana (para la meta del mes)</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min="1"
-            placeholder="Ej: 4"
-            value={metaSemanal}
-            onChange={(e) => setMetaSemanal(e.target.value)}
-            className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light"
-          />
-        </label>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={guardarPeriodo}
-            disabled={pending}
-            className="flex items-center justify-center gap-2 rounded-full bg-blue px-4 py-2 text-sm font-extrabold text-ink disabled:opacity-70"
-          >
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Guardar período"}
-          </button>
-          {guardadoPeriodo && !pending && <span className="text-xs font-bold text-blue-light">Guardado.</span>}
-        </div>
+
+        <AccionesDelPeriodo
+          alumno={alumno}
+          onPeriodoNuevo={onPeriodoNuevo}
+          onVaciado={onVaciado}
+          confirm={confirm}
+          montoSugerido={montoSugerido}
+          onAviso={onAviso}
+        />
       </div>
 
-      <AccionesDelPeriodo
-        alumno={alumno}
-        onPeriodoNuevo={onPeriodoNuevo}
-        onVaciado={onVaciado}
-        confirm={confirm}
-        montoSugerido={montoSugerido}
-        onAviso={onAviso}
-      />
+      <div className="flex min-w-0 flex-col gap-4">
+        {admins.length > 1 && (
+          <label className="flex flex-col gap-1 border-t border-surface-high pt-4">
+            <span className="text-xs font-bold uppercase tracking-wide text-muted">Responsable</span>
+            <select
+              value={alumno.responsableId ?? ""}
+              onChange={(e) => cambiarResponsable(e.target.value)}
+              disabled={pending}
+              className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:opacity-50 sm:w-1/2"
+            >
+              {alumno.responsableId === null && <option value="">Sin asignar</option>}
+              {admins.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.nombre}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-muted">
+              Las cuotas nuevas van a las finanzas de este admin. Las ya registradas no cambian.
+            </span>
+          </label>
+        )}
 
-      {admins.length > 1 && (
-        <label className="flex flex-col gap-1 border-t border-surface-high pt-4">
-          <span className="text-xs font-bold uppercase tracking-wide text-muted">Responsable</span>
-          <select
-            value={alumno.responsableId ?? ""}
-            onChange={(e) => cambiarResponsable(e.target.value)}
+        <div className="flex flex-wrap gap-2 border-t border-surface-high pt-4">
+          <button
+            type="button"
+            onClick={cambiarEstado}
             disabled={pending}
-            className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-blue-light disabled:opacity-50 sm:w-1/2"
+            className="flex items-center justify-center gap-2 rounded-full border border-surface-high px-4 py-2 text-sm font-bold text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
           >
-            {alumno.responsableId === null && <option value="">Sin asignar</option>}
-            {admins.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nombre}
-              </option>
-            ))}
-          </select>
-          <span className="text-xs text-muted">
-            Las cuotas nuevas van a las finanzas de este admin. Las ya registradas no cambian.
-          </span>
-        </label>
-      )}
-
-      <div className="flex flex-wrap gap-2 border-t border-surface-high pt-4">
-        <button
-          type="button"
-          onClick={cambiarEstado}
-          disabled={pending}
-          className="flex items-center justify-center gap-2 rounded-full border border-surface-high px-4 py-2 text-sm font-bold text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:opacity-50"
-        >
-          {alumno.activo ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
-          {alumno.activo ? "Dar de baja" : "Reactivar"}
-        </button>
-        <button
-          type="button"
-          onClick={eliminar}
-          disabled={pending}
-          className="flex items-center justify-center gap-2 rounded-full border border-danger/40 px-4 py-2 text-sm font-bold text-danger transition-colors hover:border-danger disabled:opacity-50"
-        >
-          <Trash2 className="h-4 w-4" />
-          Eliminar alumno
-        </button>
+            {alumno.activo ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
+            {alumno.activo ? "Dar de baja" : "Reactivar"}
+          </button>
+          <button
+            type="button"
+            onClick={eliminar}
+            disabled={pending}
+            className="flex items-center justify-center gap-2 rounded-full border border-danger/40 px-4 py-2 text-sm font-bold text-danger transition-colors hover:border-danger disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" />
+            Eliminar alumno
+          </button>
+        </div>
       </div>
     </section>
   );
@@ -1032,7 +1127,7 @@ function Records({ historial }: { historial: HistorialEjercicio[] }) {
       {ordenados.length === 0 ? (
         <p className="text-sm text-muted">Todavía no registró entrenamientos.</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="grid gap-2 lg:grid-cols-2">
           {ordenados.map((h) => (
             <li
               key={h.ejercicioId}

@@ -9,8 +9,8 @@ export default async function AdminAdminsPage() {
   if (!admin) redirect("/admin/login");
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-3xl">
-      <div className="flex flex-col gap-8">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-5 sm:py-7 lg:max-w-3xl">
+      <div className="flex flex-col gap-5">
         <EncabezadoAdmin titulo="Administradores" descripcion="Quién puede entrar al panel del profesor." />
 
         <AdminsPanel currentAdminId={admin.id} />

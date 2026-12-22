@@ -51,7 +51,9 @@ export function FiltrosAlumnos({
   const lista = listas.find((l) => l.id === listaActiva) ?? null;
 
   return (
-    <div className="flex flex-col gap-3">
+    // Fijo al bajar: buscar o cambiar de filtro no obliga a volver arriba. z-30
+    // para tapar los botones de las filas (z-10) y a un fijado que se arrastra (z-20).
+    <div className="sticky top-0 z-30 -mx-4 flex flex-col gap-2.5 bg-surface px-4 py-2">
       <label className="relative flex items-center">
         <Search className="pointer-events-none absolute left-3 h-4 w-4 text-muted" />
         <span className="sr-only">Buscar alumno</span>
@@ -64,7 +66,8 @@ export function FiltrosAlumnos({
         />
       </label>
 
-      <div className="flex flex-wrap gap-2">
+      {/* En el celular van en una sola fila que se desliza, para no ocupar media pantalla. */}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] *:shrink-0 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
         {FILTROS.map(({ valor, label }) => {
           const activo = !listaActiva && filtro === valor;
           return (

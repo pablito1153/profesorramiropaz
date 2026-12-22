@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -9,6 +9,7 @@ import {
   Layers,
   Link2,
   Link2Off,
+  ArrowUp,
   Plus,
   Repeat,
   Table2,
@@ -118,7 +119,8 @@ export function EditorBloques({
   plantillas: Plantilla[];
   plantillasDia: PlantillaDia[];
   /** Lo que se lee a la izquierda del contador de ejercicios. */
-  titulo: React.ReactNode;
+  /** Sin título cuando ya lo muestra la barra de guardado. */
+  titulo?: React.ReactNode;
   /** Botones extra del header, antes de los propios del editor. */
   acciones?: React.ReactNode;
   /** Id del `<form>` de guardado. La barra de guardado lo dispara con `form={formId}` desde afuera. */
@@ -463,6 +465,7 @@ export function EditorBloques({
     [vista],
   );
 
+  const grilla = useRef<HTMLDivElement>(null);
   const totalEjercicios = bloques.reduce((n, b) => n + b.ejercicios.length, 0);
 
   return (
@@ -474,6 +477,7 @@ export function EditorBloques({
 
         <div
           style={{ "--ancho-biblioteca": `${anchoBiblioteca}px` } as CSSProperties}
+          ref={grilla}
           className="grid-constructor-rutina"
         >
         {/* Medio: lo que se va armando */}
@@ -486,7 +490,8 @@ export function EditorBloques({
                 {bloques.length} {bloques.length === 1 ? "bloque" : "bloques"}
               </span>
             </h3>
-            <div className="flex flex-wrap items-center gap-2">
+            {/* En el celular los botones van más angostos, para que entren de a dos por renglón. */}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 max-sm:[&_button]:px-2.5 max-sm:[&_button]:text-[0.7rem] max-sm:[&_button]:normal-case max-sm:[&_button]:tracking-normal">
               {acciones}
               <button
                 type="button"
@@ -548,7 +553,7 @@ export function EditorBloques({
           etiqueta="Redimensionar biblioteca"
           onPointerDown={alPresionarManijaBiblioteca}
           onDoubleClick={restaurarAnchoBiblioteca}
-          className="sticky top-4 hidden h-[calc(100vh-2rem)] xl:block"
+          className="sticky top-[4.75rem] hidden h-[calc(100vh-5.75rem)] xl:block"
         />
 
         {/* Derecha: el cajón. Debajo de xl queda apilado abajo. */}
@@ -572,6 +577,7 @@ export function EditorBloques({
         />
         </div>
       </form>
+      <AtajoBiblioteca grilla={grilla} />
 
       <TarjetaFlotante
         arrastre={arrastre}
@@ -586,6 +592,49 @@ export function EditorBloques({
         onCambiarEjercicio={actualizarEjercicioEnBloque}
       />
     </NotasPorDefectoContext.Provider>
+  );
+}
+
+/**
+ * Debajo de `xl` la biblioteca queda al final de la rutina: este botón fijo
+ * lleva directo ahí y, una vez en la biblioteca, vuelve a donde se estaba.
+ */
+function AtajoBiblioteca({ grilla }: { grilla: React.RefObject<HTMLDivElement | null> }) {
+  const [enBiblioteca, setEnBiblioteca] = useState(false);
+  const origen = useRef<number | null>(null);
+
+  useEffect(() => {
+    const cajon = grilla.current?.querySelector('[data-zona="cajon"]');
+    if (!cajon) return;
+    // Cuenta como "en la biblioteca" recién cuando pasa la mitad de la pantalla, no cuando asoma.
+    const observador = new IntersectionObserver(([e]) => setEnBiblioteca(e.isIntersecting), {
+      rootMargin: "0px 0px -50% 0px",
+    });
+    observador.observe(cajon);
+    return () => observador.disconnect();
+  }, [grilla]);
+
+  function ir() {
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    if (enBiblioteca) {
+      const arriba = (grilla.current?.getBoundingClientRect().top ?? 0) + window.scrollY - 80;
+      window.scrollTo({ top: origen.current ?? arriba, behavior });
+      origen.current = null;
+      return;
+    }
+    origen.current = window.scrollY;
+    grilla.current?.querySelector('[data-zona="cajon"]')?.scrollIntoView({ block: "start", behavior });
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={ir}
+      className="glow-blue fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-20 z-40 flex h-11 items-center gap-2 rounded-full bg-blue px-4 text-sm font-extrabold text-ink active:scale-95 lg:bottom-7 lg:right-24 xl:hidden"
+    >
+      {enBiblioteca ? <ArrowUp className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+      {enBiblioteca ? "Volver a la rutina" : "Agregar ejercicio"}
+    </button>
   );
 }
 
@@ -720,7 +769,7 @@ const BloqueRutina = memo(function BloqueRutina({
       data-bloque={indice}
       className={`flex flex-col gap-2 rounded-md bg-surface p-3 transition-opacity ${arrastrando ? "opacity-50" : ""}`}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onPointerDown={onPresionarManija}
@@ -769,7 +818,7 @@ const BloqueRutina = memo(function BloqueRutina({
                 placeholder="Nombre del bloque"
                 aria-label={`Nombre del bloque ${indice + 1}`}
                 data-sin-arrastre
-                className="hover-field min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-1 text-sm font-bold text-ink outline-none focus:bg-surface-high focus:ring-2 focus:ring-blue-light"
+                className="hover-field min-w-32 flex-1 rounded-md bg-transparent px-1.5 py-1 text-sm font-bold text-ink outline-none focus:bg-surface-high focus:ring-2 focus:ring-blue-light"
               />
             )}
           </>
@@ -788,7 +837,7 @@ const BloqueRutina = memo(function BloqueRutina({
             </option>
           ))}
         </select>
-        <span className="shrink-0 text-xs text-muted">
+        <span className="hidden shrink-0 text-xs text-muted sm:inline">
           {bloque.ejercicios.length} {bloque.ejercicios.length === 1 ? "ej." : "ejs."}
         </span>
         {cantidadSeleccionada > 0 && !esAmrap && (
@@ -816,7 +865,7 @@ const BloqueRutina = memo(function BloqueRutina({
           type="button"
           onClick={onEliminar}
           aria-label={`Eliminar bloque ${bloque.nombre}`}
-          className="shrink-0 rounded p-1 text-muted transition-colors hover:text-danger"
+          className="ml-auto shrink-0 rounded-md p-2 text-muted transition-colors hover:text-danger"
         >
           <Trash2 className="h-4 w-4" />
         </button>

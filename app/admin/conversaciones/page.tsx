@@ -49,10 +49,9 @@ export default async function ConversacionesPage({
   }
 
   return (
-    <main className="w-full flex-1 px-4 py-8 sm:py-12 lg:px-6">
+    <main className="w-full flex-1 px-4 py-5 sm:py-7 lg:px-6">
       <div className="flex flex-col gap-6">
         <EncabezadoAdmin
-          eyebrow="Gestión"
           titulo="Conversaciones"
           descripcion="Una conversación por alumno, con sus mensajes y los comentarios que deja en los entrenamientos. Las más recientes arriba."
         />

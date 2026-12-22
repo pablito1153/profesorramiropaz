@@ -181,7 +181,8 @@ export const CajonEjercicios = memo(function CajonEjercicios({
   return (
     <aside
       data-zona="cajon"
-      className={`flex flex-col gap-3 rounded-lg border p-4 transition-colors xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] ${
+      // Se pega debajo de la barra de guardado, que también queda fija arriba.
+      className={`flex scroll-mt-20 flex-col gap-3 rounded-lg border p-4 transition-colors xl:sticky xl:top-[4.75rem] xl:max-h-[calc(100vh-5.75rem)] ${
         cancelando ? "border-danger bg-surface-high" : "border-surface-high bg-surface"
       }`}
     >

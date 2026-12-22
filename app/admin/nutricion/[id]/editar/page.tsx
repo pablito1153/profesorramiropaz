@@ -17,7 +17,7 @@ export default async function EditarRecetaPage({ params }: PageProps<"/admin/nut
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-10 lg:px-6">
       <div className="mb-6">
-        <EncabezadoAdmin eyebrow="Nutrición" titulo="Editar receta" descripcion={receta.nombre} />
+        <EncabezadoAdmin titulo="Editar receta" descripcion={receta.nombre} />
       </div>
       <FormularioReceta catalogos={catalogos} receta={receta} />
     </main>

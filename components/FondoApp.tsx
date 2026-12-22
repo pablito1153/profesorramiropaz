@@ -17,13 +17,13 @@ const COLOR_TEMA: Record<TemaFondo, string> = {
  * del color de la sección (rojo, verde en Nutrición, celeste en Historial).
  * Quietas con "reducir movimiento".
  *
- * En el panel del profe (`/admin`) va liso, sin manchas ni grano: el fondo es
+ * En el panel del profe (`/admin`) va un resplandor quieto, sin manchas ni grano: ese fondo es
  * para los alumnos, y en el constructor de rutinas repintarlo encarecía cada
  * tecla (medido: ~128 → ~80 ms por tecla con la CPU frenada x4).
  */
 export function FondoApp() {
   const pathname = usePathname();
-  if (pathname.startsWith("/admin")) return <div className="rain-bg" aria-hidden="true" />;
+  if (pathname.startsWith("/admin")) return <div className="rain-bg fondo-admin" aria-hidden="true" />;
 
   const tema: TemaFondo = pathname.startsWith("/nutricion")
     ? "verde"

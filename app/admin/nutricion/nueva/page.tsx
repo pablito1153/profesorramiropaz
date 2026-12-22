@@ -22,7 +22,6 @@ export default async function NuevaRecetaPage({
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-10 lg:px-6">
       <div className="mb-6">
         <EncabezadoAdmin
-          eyebrow="Nutrición"
           titulo="Nueva receta"
           descripcion="Cargá una receta una sola vez y asignala a todos los objetivos y categorías necesarios."
         />

@@ -100,31 +100,34 @@ export function TarjetaEjercicio({
           flotante ? "shadow-2xl shadow-night/60 ring-2 ring-blue-light/60" : "cursor-grab active:cursor-grabbing"
         }`}
       >
-        <div className="flex items-center gap-2">
-          {!flotante && onSeleccionar && (
-            <input
-              type="checkbox"
-              checked={seleccionado}
-              onChange={(e) => onSeleccionar(e.target.checked)}
-              data-sin-arrastre
-              aria-label={`Seleccionar ${ejercicio.nombre} para agrupar`}
-              className="h-4 w-4 shrink-0 accent-blue-light"
-            />
-          )}
-          <GripVertical className="h-4 w-4 shrink-0 text-muted/60" />
+        {/* En el celular el nombre va en su renglón y los controles abajo: en uno solo no entraban los dos. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
+          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
+            {!flotante && onSeleccionar && (
+              <input
+                type="checkbox"
+                checked={seleccionado}
+                onChange={(e) => onSeleccionar(e.target.checked)}
+                data-sin-arrastre
+                aria-label={`Seleccionar ${ejercicio.nombre} para agrupar`}
+                className="h-4 w-4 shrink-0 accent-blue-light"
+              />
+            )}
+            <GripVertical className="h-4 w-4 shrink-0 text-muted/60" />
 
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{ejercicio.nombre}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{ejercicio.nombre}</span>
 
-          {!flotante && media && media.length > 0 && onVerDemo && (
-            <button
-              type="button"
-              onClick={onVerDemo}
-              aria-label={`Ver demostración de ${ejercicio.nombre}`}
-              className="shrink-0 text-muted transition-colors hover:text-blue-light"
-            >
-              <CircleHelp className="h-4 w-4" />
-            </button>
-          )}
+            {!flotante && media && media.length > 0 && onVerDemo && (
+              <button
+                type="button"
+                onClick={onVerDemo}
+                aria-label={`Ver demostración de ${ejercicio.nombre}`}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-surface sm:h-8 sm:w-8 text-muted hover:text-blue-light"
+              >
+                <CircleHelp className="h-4 w-4" />
+              </button>
+            )}
+          </div>
 
           {flotante ? (
             <span className="shrink-0 rounded-md bg-surface px-2 py-1 text-xs text-ink">
@@ -177,7 +180,7 @@ export function TarjetaEjercicio({
           )}
 
           {!flotante && (
-            <>
+            <div className="ml-auto flex shrink-0 items-center gap-1">
               {/* Descanso entre series: secundario a propósito, un ícono que abre una fila chica. */}
               {!cronometrado && (
                 <button
@@ -186,7 +189,7 @@ export function TarjetaEjercicio({
                   aria-label={`Descanso de ${ejercicio.nombre}: ${formatearReloj(descansoEfectivo(ejercicio.descansoSegundos))}`}
                   aria-pressed={descansoAbierto}
                   title="Descanso entre series"
-                  className={`shrink-0 transition-colors hover:text-blue-light ${descansoPropio ? "text-blue-light" : "text-muted"}`}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-surface sm:h-8 sm:w-8 hover:text-blue-light ${descansoPropio ? "text-blue-light" : "text-muted"}`}
                 >
                   <Timer className="h-4 w-4" />
                 </button>
@@ -194,9 +197,10 @@ export function TarjetaEjercicio({
               <button
                 type="button"
                 onClick={() => setNotaAbierta((v) => !v)}
+                title="Nota"
                 aria-label={`Nota de ${ejercicio.nombre}`}
                 aria-pressed={notaAbierta}
-                className={`shrink-0 transition-colors hover:text-blue-light ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-surface sm:h-8 sm:w-8 hover:text-blue-light ${
                   ejercicio.observaciones ? "text-blue-light" : "text-muted"
                 }`}
               >
@@ -205,12 +209,13 @@ export function TarjetaEjercicio({
               <button
                 type="button"
                 onClick={onEliminar}
+                title="Quitar"
                 aria-label={`Quitar ${ejercicio.nombre}`}
-                className="shrink-0 text-muted transition-colors hover:text-danger"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-surface sm:h-8 sm:w-8 text-muted hover:text-danger"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
-            </>
+            </div>
           )}
         </div>
 

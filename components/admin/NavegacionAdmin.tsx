@@ -51,13 +51,17 @@ const GRUPOS: { titulo: string; items: Item[] }[] = [
     ],
   },
   {
-    titulo: "Gestión",
+    titulo: "Mensajes de alumnos",
     items: [
-      { href: "/admin/estadisticas", etiqueta: "Estadísticas", icono: BarChart3 },
-      // Lo que dejan los alumnos al terminar un entrenamiento (las no leídas, en el botón verde).
       { href: "/admin/conversaciones", etiqueta: "Conversaciones", icono: MessagesSquare },
       { href: "/admin/comentarios", etiqueta: "Comentarios", icono: MessageCircle },
       { href: "/admin/mensajes", etiqueta: "Mensajes", icono: Inbox },
+    ],
+  },
+  {
+    titulo: "Gestión",
+    items: [
+      { href: "/admin/estadisticas", etiqueta: "Estadísticas", icono: BarChart3 },
       { href: "/admin/entrenamientos/admins", etiqueta: "Administradores", icono: ShieldCheck },
     ],
   },
@@ -114,23 +118,31 @@ function NavLateral({ admin }: { admin: AdminNav }) {
         className={`flex items-center gap-2 px-2 pb-4 pt-2 ${compacto ? "justify-center" : ""}`}
         title="Inicio del panel"
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue text-ink">
-          <Dumbbell className="h-4 w-4" />
-        </span>
+        {/* El logo real como máscara, igual que en el menú del alumno. */}
+        <span
+          aria-hidden="true"
+          className="h-8 w-[2.35rem] shrink-0 bg-blue-light"
+          style={{
+            maskImage: "url(/logorptransparente.webp)",
+            maskSize: "contain",
+            maskRepeat: "no-repeat",
+            maskPosition: "center",
+          }}
+        />
         {/* En modo compacto queda sólo el logo: es lo único que entra al achicarlo lo más posible. */}
         {!compacto && (
           <span className="font-display text-2xl uppercase leading-none tracking-tight text-ink">Panel</span>
         )}
       </Link>
 
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-0.5">
         {PRINCIPALES.map((item) => (
           <EnlaceLateral key={item.href} item={item} activo={estaActivo(pathname, item)} compacto={compacto} />
         ))}
       </div>
 
       {GRUPOS.map((grupo) => (
-        <div key={grupo.titulo} className="flex flex-col gap-1 pt-4">
+        <div key={grupo.titulo} className="flex flex-col gap-0.5 pt-3">
           {compacto ? (
             <span className="mx-3 mb-1 border-t border-surface-high" aria-hidden="true" />
           ) : (
@@ -191,7 +203,7 @@ function EnlaceLateral({ item, activo, compacto }: { item: Item; activo: boolean
       aria-label={compacto ? item.etiqueta : undefined}
       title={compacto ? item.etiqueta : undefined}
       className={`flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-bold transition-colors ${
-        activo ? "bg-blue/15 text-blue-light" : "text-muted hover:bg-surface-high hover:text-ink"
+        activo ? "glow-blue bg-blue text-ink" : "text-body hover:bg-surface-high hover:text-ink"
       } ${compacto ? "justify-center px-0" : ""}`}
     >
       <item.icono className="h-4 w-4 shrink-0" />
@@ -248,10 +260,10 @@ function NavMovil({ admin }: { admin: AdminNav }) {
       </nav>
 
       <HojaInferior abierto={masAbierto} etiqueta="Más secciones" onCerrar={() => setMasAbierto(false)}>
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4">
           {GRUPOS.map((grupo) => (
-            <div key={grupo.titulo} className="flex flex-col gap-1">
-              <span className="px-1 pb-1 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-muted">
+            <div key={grupo.titulo} className="grid grid-cols-2 gap-1.5">
+              <span className="col-span-2 px-1 pb-1 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-muted">
                 {grupo.titulo}
               </span>
               {grupo.items.map((item) => {
@@ -262,8 +274,8 @@ function NavMovil({ admin }: { admin: AdminNav }) {
                     href={item.href}
                     onClick={() => setMasAbierto(false)}
                     aria-current={activo ? "page" : undefined}
-                    className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-bold ${
-                      activo ? "bg-blue/15 text-blue-light" : "bg-surface text-ink"
+                    className={`flex min-w-0 items-center gap-2.5 rounded-lg px-3 py-3 text-sm font-bold ${
+                      activo ? "bg-blue text-ink" : "bg-surface text-ink"
                     }`}
                   >
                     <item.icono className="h-5 w-5 shrink-0" />

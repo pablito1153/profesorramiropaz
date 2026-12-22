@@ -18,7 +18,7 @@ export default async function AdminTurnosPage() {
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 lg:max-w-6xl">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-5 sm:py-7 lg:max-w-6xl">
       <AgendaTurnos proximosIniciales={proximos} turnosMesIniciales={turnosMes} clientesIniciales={clientes} />
     </main>
   );

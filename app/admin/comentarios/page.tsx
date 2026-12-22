@@ -13,10 +13,9 @@ export default async function ComentariosPage() {
   const contexto = historial ? await obtenerContextoSinResponder(admin.id, historial) : null;
 
   return (
-    <main className="w-full flex-1 px-4 py-8 sm:py-12 lg:px-6">
-      <div className="flex flex-col gap-8">
+    <main className="w-full flex-1 px-4 py-5 sm:py-7 lg:px-6">
+      <div className="flex flex-col gap-5">
         <EncabezadoAdmin
-          eyebrow="Gestión"
           titulo="Comentarios"
           descripcion="Los comentarios que te dejaron tus alumnos al terminar un entrenamiento y sus mensajes, leídos o no. Contestá desde acá; la conversación completa de cada alumno está en Conversaciones."
         />

@@ -18,8 +18,8 @@ export default async function AdminNutricionPage() {
   ]);
 
   return (
-    <main className="w-full flex-1 px-4 py-8 sm:py-12 lg:px-6">
-      <div className="flex flex-col gap-8">
+    <main className="w-full flex-1 px-4 py-5 sm:py-7 lg:px-6">
+      <div className="flex flex-col gap-5">
         <EncabezadoAdmin
           titulo="Nutrición"
           descripcion="Administrá la biblioteca de recetas que ven los alumnos."
