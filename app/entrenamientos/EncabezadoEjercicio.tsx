@@ -1,26 +1,36 @@
-import { Play } from "lucide-react";
-import type { EjercicioPlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
+import { Check } from "lucide-react";
+import type { EjercicioPlanificado, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { formatearReloj } from "@/lib/bloques-cronometrados";
 import { descansoEfectivo } from "@/lib/descanso";
+import { fechaCorta } from "@/lib/fecha";
 import { formatearObjetivo } from "@/lib/repeticiones";
 import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
 import { TarjetaRami } from "@/components/ritmo/Sesion";
 
 /**
- * Presentación de UN ejercicio: objetivo y descanso, nombre en grande y la
- * tarjeta de Rami con su indicación y el botón para ver el video. La comparten
- * el ejercicio suelto (`RegistrarEntrenamiento`) y cada pestaña de un grupo
- * alternado (`SelectorEjercicioGrupo`).
+ * Presentación de UN ejercicio: nombre, qué hay que hacer en números grandes y
+ * la indicación del profe. La comparten el ejercicio suelto y cada pestaña de
+ * un grupo alternado (ver `CuerpoEjercicio`).
  */
 export function EncabezadoEjercicio({
   ejercicio,
+  numero,
+  hecho,
   ultimoRegistro,
-  onAmpliar,
 }: {
   ejercicio: EjercicioPlanificado;
+  /** Posición en el día, desde 1. */
+  numero: number;
+  hecho: boolean;
   ultimoRegistro: UltimoRegistroEjercicio | undefined;
-  onAmpliar: (media: MediaEjercicio, disparador: HTMLElement) => void;
 }) {
+  // El kilo más alto de la última vez, para compararlo con lo que sugiere el profe.
+  const pesos = ultimoRegistro?.series.map((s) => s.peso).filter((p): p is number => p !== null) ?? [];
+  const ultimoPeso = pesos.length > 0 ? Math.max(...pesos) : null;
+
+  // "4 series, 10 reps" cuando el plan es parejo; lo demás (variable, por tiempo, al fallo, drop set), en una sola frase.
+  const parejo =
+    /^\d+$/.test(ejercicio.repeticiones) && !ejercicio.bajadas && !ejercicio.alFallo && ejercicio.tipoMedida === "repeticiones";
   const objetivo = formatearObjetivo(ejercicio.series, ejercicio.repeticiones, {
     porLado: ejercicio.porLado,
     tipoMedida: ejercicio.tipoMedida,
@@ -28,56 +38,47 @@ export function EncabezadoEjercicio({
     alFallo: ejercicio.alFallo,
     bajadas: ejercicio.bajadas,
   });
-
-  // El kilo más alto de la última vez, para compararlo con lo que sugiere el profe.
-  const pesos = ultimoRegistro?.series.map((s) => s.peso).filter((p): p is number => p !== null) ?? [];
-  const ultimoPeso = pesos.length > 0 ? Math.max(...pesos) : null;
-
-  const demo = ejercicio.media[0];
-  // "4 series × 10 reps" se lee mejor que "4x10"; lo que varía por serie, por tiempo o al fallo queda como siempre.
-  const enPalabras =
-    /^\d+$/.test(ejercicio.repeticiones) && !ejercicio.bajadas && !ejercicio.alFallo && ejercicio.tipoMedida === "repeticiones"
-      ? `${ejercicio.series} ${ejercicio.series === 1 ? "serie" : "series"} × ${ejercicio.repeticiones} reps${ejercicio.porLado ? " por lado" : ""}`
-      : null;
+  const datos: [string, string][] = [
+    ...(parejo
+      ? ([
+          [String(ejercicio.series), ejercicio.series === 1 ? "serie" : "series"],
+          [ejercicio.repeticiones, ejercicio.porLado ? "reps por lado" : "reps"],
+        ] as [string, string][])
+      : ([[objetivo, "objetivo"]] as [string, string][])),
+    [formatearReloj(descansoEfectivo(ejercicio.descansoSegundos) * 1000), "descanso"],
+  ];
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1.5">
-        <p className="text-[0.6875rem] font-extrabold uppercase tracking-[0.12em] text-blue-light">
-          {enPalabras ?? objetivo}
-          <span className="px-2">/</span>
-          {formatearReloj(descansoEfectivo(ejercicio.descansoSegundos) * 1000)} de descanso
-        </p>
-        <h3 className="font-display text-[2.75rem] uppercase leading-[0.95] tracking-tight text-ink">{ejercicio.nombre}</h3>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-start gap-3">
+        <span
+          className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-display text-xl leading-none transition-colors ${
+            hecho ? "bg-emerald-600 text-ink" : "bg-ink text-night"
+          }`}
+        >
+          {hecho ? <Check aria-label="Hecho" className="h-5 w-5" strokeWidth={3} /> : numero}
+        </span>
+        <h4 className="min-w-0 font-display text-[2rem] uppercase leading-[0.98] text-ink">{ejercicio.nombre}</h4>
       </div>
 
-      {(ejercicio.observaciones || demo) && (
-        <TarjetaRami
-          titulo="Rami · Técnica"
-          accion={
-            demo && (
-              // `<span role="button">` y no `<button>`: en la vista previa del profe todo vive en un
-              // `<fieldset disabled>`, y mirar la demo no es cargar nada (igual que en CarruselDemo).
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={(e) => onAmpliar(demo, e.currentTarget)}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter" && e.key !== " ") return;
-                  e.preventDefault();
-                  onAmpliar(demo, e.currentTarget);
-                }}
-                aria-label={`Ver cómo se hace ${ejercicio.nombre}`}
-                className="corte mr-1.5 flex h-12 w-14 shrink-0 cursor-pointer items-center justify-center text-ink"
-              >
-                <Play className="h-5 w-5" fill="currentColor" />
-              </span>
-            )
-          }
-        >
-          {ejercicio.observaciones ?? "Mirá cómo se hace antes de empezar."}
-        </TarjetaRami>
-      )}
+      <dl className="flex flex-wrap gap-x-7 gap-y-2">
+        {datos.map(([valor, etiqueta]) => (
+          <div key={etiqueta} className="flex flex-col-reverse justify-end">
+            <dt className="text-sm text-muted">{etiqueta}</dt>
+            <dd className={`font-display leading-none text-ink ${valor.length > 14 ? "text-2xl" : "text-4xl"}`}>{valor}</dd>
+          </div>
+        ))}
+        {ultimoRegistro && (
+          <div className="flex flex-col-reverse justify-end">
+            <dt className="text-sm text-muted">el {fechaCorta(ultimoRegistro.fecha)}</dt>
+            <dd className="font-display text-4xl leading-none text-muted">
+              {ultimoPeso !== null && ultimoPeso > 0 ? `${String(ultimoPeso).replace(".", ",")} kg` : "Hecho"}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      {ejercicio.observaciones && <TarjetaRami chica>{ejercicio.observaciones}</TarjetaRami>}
 
       <AvisoDelProfe rutinaEjercicioId={ejercicio.id} ejercicioId={ejercicio.ejercicioId} ultimoPeso={ultimoPeso} />
     </div>

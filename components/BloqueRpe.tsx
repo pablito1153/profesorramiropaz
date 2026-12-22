@@ -47,7 +47,7 @@ export function BloqueRpe({
 }) {
   return (
     <>
-      <div className="flex flex-col gap-3 rounded-lg bg-surface p-3.5">
+      <div className="flex flex-col gap-3 rounded-xl bg-night/45 p-4">
         <div className="flex items-center gap-3">
           {/* El número va en su celeste de siempre; al lado, qué significa. Sin marcar, un recuadro vacío. */}
           {rpe === null ? (
@@ -62,12 +62,12 @@ export function BloqueRpe({
           <span className="flex min-w-0 flex-1 flex-col">
             <label
               htmlFor={`rpe-${ejercicioId}`}
-              className="text-[0.6875rem] font-bold uppercase tracking-wide text-muted"
+              className="text-sm text-muted"
             >
               {etiqueta}
             </label>
             <span className={`text-sm font-bold ${rpe === null ? "text-muted" : "text-ink"}`}>
-              {rpe === null ? "Opcional · tocá la barra" : DESCRIPCION_RPE[rpe]}
+              {rpe === null ? "Opcional. Tocá la barra." : DESCRIPCION_RPE[rpe]}
             </span>
           </span>
           {rpe !== null && <CaraRpe valor={rpe} className="h-9 w-9 shrink-0" />}
@@ -76,18 +76,18 @@ export function BloqueRpe({
         {rpe !== null && <input type="hidden" name={nombreCampoRpe ?? `rpe-${ejercicioId}`} value={rpe} />}
         <div className="flex flex-col gap-1 px-1">
           <SliderEsfuerzo id={`rpe-${ejercicioId}`} valor={rpe} onChange={onCambiarRpe} />
-          <div aria-hidden="true" className="flex justify-between text-[0.625rem] font-bold text-muted">
-            <span>1 · Muy fácil</span>
-            <span>10 · Máximo</span>
+          <div aria-hidden="true" className="flex justify-between text-xs text-muted">
+            <span>1, muy fácil</span>
+            <span>10, máximo</span>
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 px-1">
+      <div className="flex flex-col gap-3">
         <button
           type="button"
           onClick={onToggleComentario}
-          className="flex w-fit items-center gap-1.5 rounded-full border border-blue-light/30 px-3 py-1.5 text-xs font-bold text-blue-light transition-colors hover:border-blue-light hover:bg-blue-light/10"
+          className="flex w-fit items-center gap-1.5 min-h-10 rounded-lg bg-blue-light/10 px-3 text-sm font-bold text-blue-light transition-colors hover:bg-blue-light/20"
         >
           <MessageSquare className="h-3.5 w-3.5" />
           {comentarioAbierto ? "Ocultar comentario" : comentario ? "Editar comentario" : "Dejar comentario"}
@@ -102,7 +102,7 @@ export function BloqueRpe({
           placeholder="¿Te costó particularmente? ¿Algún dolor o incomodidad?"
           rows={2}
           hidden={!comentarioAbierto}
-          className="hover-field w-full rounded-lg bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
+          className="hover-field w-full rounded-lg bg-night/45 px-3 py-2.5 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light"
         />
         {/* Fichas rápidas: una a la vez, tocar de nuevo la quita. Solo viaja la elegida. */}
         <div role="group" aria-label="Cómo te fue con este ejercicio" className="flex flex-wrap gap-1.5">
@@ -112,10 +112,10 @@ export function BloqueRpe({
               type="button"
               aria-pressed={ficha === f.valor}
               onClick={() => onCambiarFicha(alternarFicha(ficha, f.valor))}
-              className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
+              className={`min-h-10 rounded-lg border px-3 text-sm font-bold transition-colors ${
                 ficha === f.valor
                   ? "border-blue bg-blue text-ink"
-                  : "border-surface-high bg-surface text-body hover:border-blue-light hover:text-ink"
+                  : "border-surface-high text-body hover:border-blue-light hover:text-ink"
               }`}
             >
               {f.etiqueta}

@@ -8,11 +8,12 @@ import { diaQueToca } from "@/lib/dia-que-toca";
 import type { PlanAlumno } from "@/lib/rutinas";
 import { Portada } from "./Portada";
 import { SobreProfe } from "./SobreProfe";
-import { ContenidoDia, DiaGigante, ListaBloques, TarjetaRami, claseDia } from "./Sesion";
+import { tomaDelDia } from "./Movimiento";
+import { ContenidoDia, ResumenSesion, TIRA_DIAS, TarjetaRami, TituloDia, claseDia, contarEjercicios } from "./Sesion";
 import { useRutasAlumno } from "./rutas";
 
 const ENLACE_CTA =
-  "corte mx-2 flex min-h-16 items-center justify-center gap-3 font-display text-3xl uppercase leading-none text-ink outline-none";
+  "corte flex min-h-16 items-center justify-center gap-3 whitespace-nowrap px-4 font-display text-[1.6rem] min-[380px]:text-[1.75rem] sm:px-8 sm:text-3xl uppercase leading-none text-ink outline-none";
 
 /** El Inicio del alumno: qué le toca, lo que le dejó dicho el profe y un botón para empezar. */
 export function InicioAlumno({
@@ -59,15 +60,15 @@ export function InicioAlumno({
           : ["Sin rutina todavía", "Todavía no hay ningún plan cargado. Hablá con el profe."];
     return (
       <>
-        <Portada>
+        <Portada toma="movilidad">
           {saludo}
-          <h1 className="relative mt-10 font-display text-6xl uppercase leading-[0.9] tracking-tight">{titulo}</h1>
+          <h1 className="relative mt-44 font-display text-6xl uppercase leading-[0.9] lg:mt-14 lg:max-w-[46%] lg:text-7xl">{titulo}</h1>
         </Portada>
         <p className="flex items-start gap-3 text-body">
           {!hayDias || vencido ? <Lock className="mt-0.5 h-5 w-5 shrink-0 text-blue-light" /> : null}
           {texto}
         </p>
-        <Link href={vencido || !hayDias ? rutas.comidas : rutas.historial} className={ENLACE_CTA}>
+        <Link href={vencido || !hayDias ? rutas.comidas : rutas.historial} className={`${ENLACE_CTA} lg:self-start`}>
           {vencido || !hayDias ? "Ver tus comidas" : "Ver tu historial"}
         </Link>
       </>
@@ -75,27 +76,44 @@ export function InicioAlumno({
   }
 
   const { semana, dia } = toca;
-  const conEjercicios = dia.bloques.some((b) => b.ejercicios.length > 0);
+  const total = contarEjercicios(dia.bloques);
   return (
     <>
-      <Portada>
+      <Portada toma={tomaDelDia(dia.numeroDia)} className="lg:min-h-[30rem]">
         {saludo}
-        <DiaGigante ceja={`Te toca · Semana ${semana.numeroSemana}`} dia={dia} />
+        <div className="relative mt-[clamp(9rem,30svh,17rem)] lg:mt-16">
+          <TituloDia dia={dia} numeroSemana={semana.numeroSemana}>
+            {total > 0 ? (
+              <>
+                <p className="text-base text-ink/90">
+                  Te toca hoy: {total} {total === 1 ? "ejercicio" : "ejercicios"}.
+                </p>
+                <Link href={`${enlaceDia(dia.id)}&empezar=1`} className={`${ENLACE_CTA} mt-3 lg:self-start`}>
+                  <Play className="h-6 w-6 fill-current" />
+                  Empezar entrenamiento
+                </Link>
+              </>
+            ) : (
+              <p className="text-base text-ink/90">El profe todavía no cargó los ejercicios de este día.</p>
+            )}
+          </TituloDia>
+        </div>
       </Portada>
 
-      <nav aria-label={`Días de la semana ${semana.numeroSemana}`} className="relative -mt-20 flex gap-2 px-1.5">
+      <nav aria-label={`Días de la semana ${semana.numeroSemana}`} className={TIRA_DIAS}>
         {semana.dias.map((d) => (
-          <Link key={d.id} href={enlaceDia(d.id)} prefetch={false} className={claseDia({ hecho: Boolean(d.sesion), elegido: d.id === dia.id })}>
+          <Link key={d.id} href={enlaceDia(d.id)} prefetch={false} className={claseDia(d.id === dia.id)}>
             <ContenidoDia dia={d} elegido={d.id === dia.id} teToca={d.id === dia.id} />
           </Link>
         ))}
       </nav>
 
-      {dia.mensajePrevio && <TarjetaRami titulo="Rami · Antes de empezar">{dia.mensajePrevio}</TarjetaRami>}
+      {dia.mensajePrevio && <TarjetaRami titulo="Antes de empezar">{dia.mensajePrevio}</TarjetaRami>}
 
-      {conEjercicios ? (
-        <>
-          <ListaBloques
+      {total > 0 && (
+        <section className="mt-2 flex flex-col gap-6">
+          <h2 className="font-display text-4xl uppercase leading-none text-ink lg:text-5xl">Lo que vas a hacer</h2>
+          <ResumenSesion
             bloques={dia.bloques}
             fila={(bloque, contenido, clase) => (
               <Link href={`${enlaceDia(dia.id)}&bloque=${bloque.id}`} prefetch={false} className={clase}>
@@ -103,13 +121,7 @@ export function InicioAlumno({
               </Link>
             )}
           />
-          <Link href={`${enlaceDia(dia.id)}&empezar=1`} className={ENLACE_CTA}>
-            <Play className="h-6 w-6" />
-            Empezar entrenamiento
-          </Link>
-        </>
-      ) : (
-        <p className="text-body">El profe todavía no cargó los ejercicios de este día.</p>
+        </section>
       )}
     </>
   );

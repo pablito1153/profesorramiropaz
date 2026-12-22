@@ -19,7 +19,6 @@ export function BarraInferior() {
     <nav
       aria-label="Secciones principales del alumno"
       data-barra-alumno
-      data-fuera-de-serie
       className="fixed inset-x-0 bottom-0 z-50 border-t border-surface-high bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       <ul className="mx-auto grid max-w-lg grid-cols-5 px-1 pt-2.5">
@@ -30,13 +29,12 @@ export function BarraInferior() {
               <Link
                 href={rutas[clave]}
                 aria-current={esActiva ? "page" : undefined}
-                className={`flex flex-col items-center gap-1 rounded-md pb-1 text-[0.6875rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
+                className={`flex flex-col items-center gap-1 rounded-md pb-1 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${
                   esActiva ? "text-ink" : "text-muted"
                 }`}
               >
-                <span className={`flex h-8 w-12 items-center justify-center ${esActiva ? "corte" : ""}`}>
-                  <Icono className="h-5 w-5" />
-                </span>
+                <span aria-hidden="true" className={`-mt-2.5 mb-1 h-1 w-8 -skew-x-[20deg] rounded-[1px] ${esActiva ? "bg-blue-light" : ""}`} />
+                <Icono className="h-6 w-6" strokeWidth={esActiva ? 2.4 : 1.8} />
                 {etiqueta}
               </Link>
             </li>

@@ -9,7 +9,9 @@ import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
 import { Portada, PortadaTitulo } from "@/components/ritmo/Portada";
 import { SobreProfe } from "@/components/ritmo/SobreProfe";
-import { ContenidoDia, DiaGigante, TarjetaRami, claseDia } from "@/components/ritmo/Sesion";
+import { Franjas } from "@/components/ritmo/Franjas";
+import { tomaDelDia } from "@/components/ritmo/Movimiento";
+import { ContenidoDia, TIRA_DIAS, TarjetaRami, TituloDia, claseDia } from "@/components/ritmo/Sesion";
 import { useRutasAlumno } from "@/components/ritmo/rutas";
 import { diaQueToca } from "@/lib/dia-que-toca";
 import { mensajePrevioVisible } from "@/lib/mensaje-previo";
@@ -129,7 +131,7 @@ export function EntrenamientoDashboard({
     <div className="flex flex-col gap-6">
       {conPortadaDeDia ? (
         <>
-          <Portada>
+          <Portada toma={tomaDelDia(diaSeleccionado.numeroDia)} className="lg:min-h-80">
             <div className="relative flex items-center justify-between gap-3">
               <div className="-ml-2 flex items-center">
                 <button
@@ -141,7 +143,7 @@ export function EntrenamientoDashboard({
                 >
                   <ChevronLeft className="h-6 w-6" />
                 </button>
-                <p className="min-w-24 text-center font-display text-2xl uppercase leading-none tracking-tight" aria-live="polite">
+                <p className="min-w-24 text-center text-base font-bold" aria-live="polite">
                   Semana {semanaActual.numeroSemana}
                 </p>
                 <button
@@ -153,46 +155,41 @@ export function EntrenamientoDashboard({
                 >
                   <ChevronRight className="h-6 w-6" />
                 </button>
-                {semanaActual.estado === "activa" && <span className="ml-1 text-xs font-bold">En curso</span>}
               </div>
               <SobreProfe />
             </div>
-            <DiaGigante
-              ceja={diaSeleccionado.sesion ? "Completado" : diaSeleccionado.id === idQueToca ? "Te toca" : "Por hacer"}
-              dia={diaSeleccionado}
-            />
+            <div className="relative mt-36 sm:mt-44 lg:mt-10">
+              <TituloDia dia={diaSeleccionado} numeroSemana={semanaActual.numeroSemana}>
+                <div className="mt-2 flex max-w-sm flex-col gap-2">
+                  <p className="text-sm text-ink/90">
+                    {finalizados} de {diasDelPeriodo.length} entrenamientos del período
+                  </p>
+                  <Franjas total={diasDelPeriodo.length} hechas={finalizados} />
+                </div>
+              </TituloDia>
+            </div>
           </Portada>
 
-          <div data-fuera-de-serie className="relative -mt-20 flex gap-2 px-1.5">
+          <div className={TIRA_DIAS}>
             {semanaActual.dias.map((dia) => (
               <button
                 key={dia.id}
                 type="button"
                 onClick={() => elegirDia(dia)}
                 aria-pressed={dia.id === diaSeleccionadoId}
-                className={claseDia({ hecho: Boolean(dia.sesion), elegido: dia.id === diaSeleccionadoId })}
+                className={claseDia(dia.id === diaSeleccionadoId)}
               >
                 <ContenidoDia dia={dia} elegido={dia.id === diaSeleccionadoId} teToca={dia.id === idQueToca} />
               </button>
             ))}
           </div>
-
-          <p data-fuera-de-serie className="flex items-center gap-3 text-sm text-muted">
-            <span className="font-display text-2xl leading-none text-ink">
-              {finalizados}/{diasDelPeriodo.length}
-            </span>
-            entrenamientos del período
-            <span aria-hidden="true" className="h-1.5 flex-1 -skew-x-[16deg] bg-surface-high">
-              <span className="block h-full bg-blue-light" style={{ width: `${(finalizados / diasDelPeriodo.length) * 100}%` }} />
-            </span>
-          </p>
         </>
       ) : (
-        <PortadaTitulo titulo="Entrenar" />
+        <PortadaTitulo titulo="Entrenar" toma="movilidad" />
       )}
 
       {porVencer && periodoFin && (
-        <div data-fuera-de-serie className="flex items-center gap-3 rounded-lg bg-amber-500/10 p-4 text-sm text-amber-500">
+        <div className="flex items-center gap-3 rounded-lg bg-amber-500/10 p-4 text-sm text-amber-500">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <span>
             {diasParaVencer === 0
@@ -261,8 +258,8 @@ export function EntrenamientoDashboard({
                 {(() => {
                   const mensaje = mensajePrevioVisible(diaSeleccionado.mensajePrevio, Boolean(diaSeleccionado.sesion));
                   return mensaje ? (
-                    <section aria-label="Antes de empezar" data-fuera-de-serie className="mb-6">
-                      <TarjetaRami titulo="Rami · Antes de empezar">{mensaje}</TarjetaRami>
+                    <section aria-label="Antes de empezar" className="mb-6">
+                      <TarjetaRami titulo="Antes de empezar">{mensaje}</TarjetaRami>
                     </section>
                   ) : null;
                 })()}

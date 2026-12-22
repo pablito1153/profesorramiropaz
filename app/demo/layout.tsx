@@ -17,12 +17,12 @@ export default function DemoLayout({ children }: { children: React.ReactNode }) 
   return (
     <MotionProvider>
       <GuardaDemo />
-      <div className="flex w-full flex-1 flex-col bg-night lg:flex-row">
+      <div data-area-alumno className="flex w-full flex-1 flex-col bg-night lg:flex-row">
         <NavEntrenamientos alumno={ALUMNO_DEMO} mensajePeriodo={null} mensajeSinVer={false} novedadesSinVer={false} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-8 lg:max-w-2xl">
+          <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-10 md:max-w-2xl lg:max-w-6xl lg:px-8">
             {children}
-            <p data-fuera-de-serie className="text-center text-xs text-muted">
+            <p className="text-center text-xs text-muted">
               Versión de prueba con datos inventados. Nada de lo que hagas se guarda.
             </p>
           </main>

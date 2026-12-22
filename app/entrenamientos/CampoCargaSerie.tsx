@@ -46,7 +46,7 @@ export function valorAEnviar(valor: ValorSerie, porTiempo: boolean): string {
 }
 
 const CAMPO =
-  "hover-field w-full min-w-0 rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light";
+  "hover-field h-11 w-full min-w-0 rounded-lg bg-surface-high px-1 text-center text-lg font-bold tabular-nums text-ink placeholder:text-sm placeholder:font-medium outline-none transition-shadow focus:ring-2 focus:ring-blue-light";
 
 /**
  * La celda donde el alumno carga lo que hizo en una serie. Por tiempo son dos
@@ -144,9 +144,9 @@ export function CampoCargaSerie({
           setCronometroAbierto(true);
         }}
         aria-label={`Tomar el tiempo con el cronómetro, ${donde}`}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-high text-blue-light transition-colors hover:text-ink disabled:opacity-40"
+        className="flex h-11 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-high text-blue-light transition-colors hover:text-ink disabled:opacity-40"
       >
-        <Timer className="h-4 w-4" />
+        <Timer className="h-5 w-5" />
       </button>
 
       <AnimatePresence>

@@ -5,24 +5,24 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useActionState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Loader2, MessageCircleHeart, Play, X } from "lucide-react";
-import type { BloquePlanificado, EjercicioPlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
+import { AlertCircle, ArrowDown, Check, Loader2, X } from "lucide-react";
+import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { vibrar } from "@/lib/haptics";
 import { borrarBorradorSesion, guardarBorradorSesion, leerBorradorSesion } from "@/lib/borrador-sesion";
 import { aSegundos, partirTiempo, repeticionesDeLaSerie } from "@/lib/repeticiones";
 import { SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
 import { parsearBajadas, sufijoBajada } from "@/lib/drop-set";
-import { DescansoManual, SeriesEjercicio } from "./MarcadorSeries";
+import { CuerpoEjercicio, ejercicioHecho } from "./CuerpoEjercicio";
 import { agruparEnCorridas } from "@/lib/agrupamiento";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
-import { ListaBloques } from "@/components/ritmo/Sesion";
+import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
+import { Franjas } from "@/components/ritmo/Franjas";
+import { detalleBloque } from "@/components/ritmo/Sesion";
 import { SuccessToast } from "@/components/SuccessToast";
 import { PortalCuerpo } from "@/components/PortalCuerpo";
 import { BarraTeclado, manejarEnterEnFormulario } from "@/components/BarraTeclado";
-import { CarruselDemo } from "@/components/CarruselDemo";
 import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
-import { BloqueRpe } from "@/components/BloqueRpe";
-import { GrupoAlternado } from "./GrupoAlternado";
+import { GrupoAlternado, TARJETA_EJERCICIO } from "./GrupoAlternado";
 import { BloqueCronometrado } from "./BloqueCronometrado";
 import { TemporizadorDescanso } from "./TemporizadorDescanso";
 import { CronometroSesion } from "./CronometroSesion";
@@ -36,7 +36,6 @@ import {
   type EjecucionEnCurso,
   type ResultadoBloque,
 } from "@/lib/bloques-cronometrados";
-import { EncabezadoEjercicio } from "./EncabezadoEjercicio";
 import { guardarSesionAction, type GuardarSesionState } from "./actions";
 
 export function RegistrarEntrenamiento({
@@ -139,29 +138,19 @@ export function RegistrarEntrenamiento({
   const [pidiendoDuracion, setPidiendoDuracion] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
-  // Un paso por pantalla: cada ejercicio suelto, cada grupo alternado y cada
-  // bloque con reloj. `paso` null = el resumen del día; el último es el cierre.
-  const [paso, setPaso] = useState<number | null>(null);
-  const pasos = armarPasos(plan);
-  const totalEjercicios = pasos.reduce((suma, p) => suma + p.ejercicios.length, 0);
-  const entrenando = paso !== null && !vistaPrevia;
+  // El bloque desplegado de la lista. Arranca en el primero y, si había algo cargado, sigue por donde quedó.
+  const bloques = plan.filter((b) => b.ejercicios.length > 0);
+  const [bloqueAbierto, setBloqueAbierto] = useState<string | null>(bloques[0]?.id ?? null);
 
-  // Entrenando, el resto de la pantalla (portada, días, barra de abajo) se esconde: ver globals.css.
-  useEffect(() => {
-    if (!entrenando) return;
-    document.documentElement.dataset.entrenando = "";
-    return () => {
-      delete document.documentElement.dataset.entrenando;
-    };
-  }, [entrenando]);
-  useEffect(() => {
-    if (paso !== null) window.scrollTo({ top: 0, behavior: "instant" });
-  }, [paso]);
+  /** Abre un bloque y lleva la pantalla a su título, ya con el otro cerrado. */
+  function irABloque(id: string) {
+    setBloqueAbierto(id);
+    setTimeout(() => document.getElementById(`bloque-${id}`)?.scrollIntoView({ block: "start" }), 60);
+  }
 
   function alEnviar(e: React.FormEvent<HTMLFormElement>) {
     if (demo) {
       e.preventDefault();
-      setPaso(null);
       setMostrarToast(true);
       return;
     }
@@ -223,19 +212,20 @@ export function RegistrarEntrenamiento({
     if (vistaPrevia || borradorAplicado.current) return;
     borradorAplicado.current = true;
     const borrador = leerBorradorSesion(diaId);
+    const pendiente = plan.find(
+      (b) => b.ejercicios.length > 0 && !bloqueHecho(b, borrador?.valores ?? {}, borrador?.resultadosBloque ?? {}),
+    );
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- se lee lo guardado una sola vez, al montar
+    if (borrador && pendiente) setBloqueAbierto(pendiente.id);
     // Desde el Inicio: ?empezar=1 arranca el cronómetro y ?bloque=<id> abre ese bloque. Se leen una sola vez.
     const url = new URL(window.location.href);
     const empezar = url.searchParams.get("empezar") === "1" && url.searchParams.get("dia") === diaId;
-    const bloquePedido = url.searchParams.get("bloque");
-    if (empezar || bloquePedido) {
+    const bloquePedido = plan.find((b) => b.id === url.searchParams.get("bloque")) ?? (empezar ? pendiente : undefined);
+    if (empezar || url.searchParams.has("bloque")) {
       url.searchParams.delete("empezar");
       url.searchParams.delete("bloque");
       window.history.replaceState(window.history.state, "", url.toString());
-      const delBloque = armarPasos(plan).findIndex((p) => p.bloque.id === bloquePedido);
-      const pendiente = armarPasos(plan).findIndex((p) => !pasoHecho(p, borrador?.valores ?? {}, borrador?.resultadosBloque ?? {}));
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- se lee la URL una sola vez, al montar
-      if (delBloque >= 0) setPaso(delBloque);
-      else if (empezar) setPaso(pendiente === -1 ? armarPasos(plan).length : pendiente);
+      if (bloquePedido) irABloque(bloquePedido.id);
       if (empezar && typeof borrador?.inicioMs !== "number") setInicioMs(Date.now());
     }
     if (!borrador) return;
@@ -349,10 +339,17 @@ export function RegistrarEntrenamiento({
     setInicioMs(nuevo?.inicioMs ?? null);
     setPausadoMs(nuevo?.pausadoMs ?? null);
   }
-  const hecho = (p: Paso) => pasoHecho(p, valores, resultadosBloque);
-  const pasosHechos = pasos.filter(hecho).length;
-  const indicePendiente = pasos.findIndex((p) => !hecho(p));
-  const primerPendiente = indicePendiente === -1 ? pasos.length : indicePendiente;
+  const ejercicios = bloques.flatMap((b) => b.ejercicios);
+  const numeros = Object.fromEntries(ejercicios.map((e, i) => [e.id, i + 1]));
+  const hechosDe = (b: BloquePlanificado) =>
+    esCronometrada(b.modalidad)
+      ? resultadosBloque[b.id] ? b.ejercicios.length : 0
+      : b.ejercicios.filter((e) => ejercicioHecho(e, valores)).length;
+  const totalHechos = bloques.reduce((suma, b) => suma + hechosDe(b), 0);
+  function ampliarMedia(media: MediaEjercicio, nombreEjercicio: string, disparador: HTMLElement) {
+    focoPrevioRef.current = disparador;
+    setMediaAmpliada({ media, nombreEjercicio });
+  }
 
   const contenido = (
     <>
@@ -361,207 +358,150 @@ export function RegistrarEntrenamiento({
         <input type="hidden" name="duracionSegundos" value={duracionManual} />
       )}
 
-      {/* El cronómetro se dibuja una sola vez, arriba mientras entrena o en el resumen: su input oculto manda la duración. */}
-      {entrenando && (
-        <div className="flex flex-col gap-4 pt-[calc(1rem+env(safe-area-inset-top))]">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setPaso(null)}
-              aria-label="Volver al resumen del día"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-high text-ink outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-blue-light"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <div className="min-w-0 flex-1 text-sm">
-              <p className="truncate text-muted">{pasos[paso]?.bloque.nombre ?? "Último paso"}</p>
-              <p className="font-bold text-ink">
-                {pasos[paso] ? rotuloPaso(pasos[paso], totalEjercicios) : "Cerrá tu entrenamiento"}
+      {/* Queda siempre a mano: fijo arriba en el celular, al costado en compu (ahí suma el índice de la sesión). */}
+      {!vistaPrevia && (
+        <aside className="sticky top-0 z-30 -mx-4 border-b border-surface-high bg-night px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] lg:top-6 lg:mx-0 lg:self-start lg:rounded-2xl lg:border-0 lg:bg-surface lg:p-5">
+          <div className="grid grid-cols-[1fr_minmax(8.5rem,auto)] items-center gap-4 lg:grid-cols-1 lg:gap-5">
+            <div className="flex min-w-0 flex-col gap-2">
+              <p className="text-sm font-semibold text-ink">
+                {totalHechos === ejercicios.length ? "¡Todo hecho!" : `${totalHechos} de ${ejercicios.length} ejercicios`}
               </p>
+              <Franjas total={ejercicios.length} hechas={totalHechos} />
             </div>
-            <CronometroSesion enCabecera cronometro={cronometro} onCambiar={cambiarCronometro} />
+            <CronometroSesion cronometro={cronometro} onCambiar={cambiarCronometro} />
           </div>
-          <div aria-hidden="true" className="flex -skew-x-[16deg] gap-1.5 px-1">
-            {pasos.map((p, i) => (
-              <i
-                key={p.clave}
-                className={`h-1.5 flex-1 ${hecho(p) ? "bg-emerald-300" : i === paso ? "bg-blue-light" : "bg-surface-high"}`}
-              />
-            ))}
-          </div>
-        </div>
+          <nav aria-label="Bloques de la sesión" className="mt-5 hidden border-t border-surface-high pt-3 lg:block">
+            <ul className="flex flex-col gap-0.5">
+              {bloques.map((b) => {
+                const completo = hechosDe(b) === b.ejercicios.length;
+                return (
+                  <li key={b.id}>
+                    <button
+                      type="button"
+                      onClick={() => irABloque(b.id)}
+                      aria-current={b.id === bloqueAbierto ? "true" : undefined}
+                      className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-light ${
+                        b.id === bloqueAbierto ? "bg-surface-high text-ink" : "text-body hover:bg-surface-high/60"
+                      }`}
+                    >
+                      <span className="min-w-0 truncate">{b.nombre}</span>
+                      {completo ? (
+                        <Check aria-label="Hecho" className="h-4 w-4 shrink-0 text-emerald-400" strokeWidth={3} />
+                      ) : (
+                        <span className="shrink-0 text-sm tabular-nums text-muted">
+                          {hechosDe(b)}/{b.ejercicios.length}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </aside>
       )}
 
-      {!entrenando && !vistaPrevia && (
-        <>
-          <ListaBloques
-            bloques={plan}
-            hechos={new Set(plan.filter((b) => pasos.filter((p) => p.bloque.id === b.id).every(hecho)).map((b) => b.id))}
-            fila={(bloque, contenidoFila, clase) => (
-              <button type="button" onClick={() => setPaso(pasos.findIndex((p) => p.bloque.id === bloque.id))} className={clase}>
-                {contenidoFila}
-              </button>
-            )}
-          />
-          {cronometro !== null && (
-            <button
-              type="button"
-              onClick={() => setPaso(primerPendiente)}
-              className="corte mx-2 flex min-h-16 items-center justify-center gap-3 font-display text-3xl uppercase leading-none text-ink"
-            >
-              <Play className="h-6 w-6" />
-              Seguir entrenando
-            </button>
-          )}
-          <CronometroSesion
-            cronometro={cronometro}
-            onCambiar={(nuevo) => {
-              if (cronometro === null && nuevo !== null) setPaso(primerPendiente);
-              cambiarCronometro(nuevo);
-            }}
-          />
-        </>
-      )}
-
-      {/* Los pasos que no se ven se OCULTAN, no se desmontan: el día se envía
-          leyendo el DOM (FormData), y desmontarlos perdería en silencio lo
-          cargado en los demás ejercicios. */}
-      <DescansoManual value={vistaPrevia ? null : iniciarDescanso}>
-        {pasos.map(({ clave, bloque, ejercicios }, i) => {
-          const visible = vistaPrevia || i === paso;
-          const ej = ejercicios[0];
-          const ultimoRegistro = ultimosRegistros[ej.ejercicioId];
-          const detalle = detalleEjercicio[ej.id] ?? { rpe: null, comentario: "" };
+      <div className="flex min-w-0 flex-col gap-6">
+      <AcordeonBloques abierto={bloqueAbierto} onAbrir={setBloqueAbierto}>
+        {bloques.map((bloque, indice) => {
+          const siguiente = bloques[indice + 1];
           return (
-            <section key={clave} className={visible ? "flex min-w-0 flex-col gap-4" : "hidden"}>
-              {vistaPrevia && (
-                <p className="mt-4 border-t border-surface-high pt-4 text-xs font-bold uppercase tracking-wide text-muted">
-                  {bloque.nombre} · {rotuloPaso(pasos[i], totalEjercicios)}
-                </p>
-              )}
+            <BloqueDesplegable
+              key={bloque.id}
+              id={bloque.id}
+              nombre={bloque.nombre}
+              detalle={detalleBloque(bloque)}
+              avance={vistaPrevia ? undefined : { hechos: hechosDe(bloque), total: bloque.ejercicios.length }}
+            >
               {/* AMRAP/EMOM: una tarjeta con reloj en vez de las series de cada ejercicio. */}
               {esCronometrada(bloque.modalidad) ? (
                 <>
-                <AvisoDelProfe rutinaBloqueId={bloque.id} conSugerencia={false} />
-                <BloqueCronometrado
-                  bloque={bloque}
-                  ejecucion={ejecuciones[bloque.id] ?? null}
-                  resultado={resultadosBloque[bloque.id] ?? null}
-                  anterior={ultimosBloques[firmaBloque(bloque, bloque.ejercicios)] ?? null}
-                  comentarioAbierto={comentariosAbiertos.has(bloque.id)}
-                  onCambiarEjecucion={(ejecucion) => cambiarEjecucion(bloque.id, ejecucion)}
-                  onGuardarResultado={(valores) => cambiarResultado(bloque.id, valores)}
-                  onCambiarDetalle={(cambios) => cambiarResultado(bloque.id, cambios)}
-                  onBorrarResultado={() => {
-                    cambiarResultado(bloque.id, null);
-                    cambiarEjecucion(bloque.id, null);
-                  }}
-                  onToggleComentario={() => toggleComentario(bloque.id)}
-                  onAmpliarMedia={(media, nombreEjercicio, disparador) => {
-                    focoPrevioRef.current = disparador;
-                    setMediaAmpliada({ media, nombreEjercicio });
-                  }}
-                />
+                  <AvisoDelProfe rutinaBloqueId={bloque.id} conSugerencia={false} />
+                  <BloqueCronometrado
+                    bloque={bloque}
+                    ejecucion={ejecuciones[bloque.id] ?? null}
+                    resultado={resultadosBloque[bloque.id] ?? null}
+                    anterior={ultimosBloques[firmaBloque(bloque, bloque.ejercicios)] ?? null}
+                    comentarioAbierto={comentariosAbiertos.has(bloque.id)}
+                    onCambiarEjecucion={(ejecucion) => cambiarEjecucion(bloque.id, ejecucion)}
+                    onGuardarResultado={(resultado) => cambiarResultado(bloque.id, resultado)}
+                    onCambiarDetalle={(cambios) => cambiarResultado(bloque.id, cambios)}
+                    onBorrarResultado={() => {
+                      cambiarResultado(bloque.id, null);
+                      cambiarEjecucion(bloque.id, null);
+                    }}
+                    onToggleComentario={() => toggleComentario(bloque.id)}
+                    onAmpliarMedia={ampliarMedia}
+                  />
                 </>
-              ) : ejercicios.length > 1 ? (
-                <GrupoAlternado
-                  grupo={ejercicios}
-                  ultimosRegistros={ultimosRegistros}
-                  valores={valores}
-                  detalleEjercicio={detalleEjercicio}
-                  comentariosAbiertos={comentariosAbiertos}
-                  onCambiarValor={actualizarValor}
-                  onCambiarDetalle={actualizarDetalle}
-                  onToggleComentario={toggleComentario}
-                  onAmpliarMedia={(media, nombreEjercicio, disparador) => {
-                    focoPrevioRef.current = disparador;
-                    setMediaAmpliada({ media, nombreEjercicio });
-                  }}
-                />
               ) : (
-                <fieldset
-                  className="flex min-w-0 flex-col gap-4"
-                >
-                  <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
-                  <input type="hidden" name={`porLado-${ej.id}`} value={ej.porLado ? "1" : "0"} />
-                  <input type="hidden" name={`tipoMedida-${ej.id}`} value={ej.tipoMedida} />
-                  {/* Siempre "segundos", nunca la unidad del plan: los campos
-                      de duración mandan el total en segundos aunque el
-                      ejercicio se haya planificado en minutos hace tiempo. */}
-                  <input type="hidden" name={`unidadTiempo-${ej.id}`} value="segundos" />
-                  <input type="hidden" name={`alFallo-${ej.id}`} value={ej.alFallo ? "1" : "0"} />
-                  <input type="hidden" name={`sinPeso-${ej.id}`} value={ej.sinPeso ? "1" : "0"} />
+                agruparEnCorridas(bloque.ejercicios).map((corrida) => {
+                  if (corrida.length > 1) {
+                    return (
+                      <GrupoAlternado
+                        key={corrida[0].id}
+                        grupo={corrida}
+                        numeros={numeros}
+                        ultimosRegistros={ultimosRegistros}
+                        valores={valores}
+                        detalleEjercicio={detalleEjercicio}
+                        comentariosAbiertos={comentariosAbiertos}
+                        onCambiarValor={actualizarValor}
+                        onCambiarDetalle={actualizarDetalle}
+                        onToggleComentario={toggleComentario}
+                        onAmpliarMedia={ampliarMedia}
+                      />
+                    );
+                  }
 
-                  {/* 1. Nombre, objetivo, última vez y observaciones del profe. Div
-                      normal, no <legend>: un <legend> se posiciona por fuera del flujo
-                      normal del fieldset (se "monta" sobre su borde), así que ignora el
-                      fondo redondeado y el texto que envuelve a dos líneas termina mitad
-                      adentro/mitad afuera. Un <legend> chico y oculto alcanza para la
-                      accesibilidad del fieldset (nombre del grupo). */}
-                  <legend className="sr-only">{ej.nombre}</legend>
-                  <EncabezadoEjercicio
-                    ejercicio={ej}
-                    ultimoRegistro={ultimoRegistro}
-                    onAmpliar={(media, disparador) => {
-                      focoPrevioRef.current = disparador;
-                      setMediaAmpliada({ media, nombreEjercicio: ej.nombre });
-                    }}
-                  />
-
-                  {/* 2. La primera demo se abre desde la tarjeta de Rami; el resto, en miniaturas. */}
-                  <CarruselDemo
-                    media={ej.media.slice(1)}
-                    nombreEjercicio={ej.nombre}
-                    onAmpliar={(media, disparador) => {
-                      focoPrevioRef.current = disparador;
-                      setMediaAmpliada({ media, nombreEjercicio: ej.nombre });
-                    }}
-                  />
-
-                  {/* 3. Series: de a una, en grande */}
-                  <SeriesEjercicio
-                    ejercicio={ej}
-                    valores={valores}
-                    ultimoRegistro={ultimoRegistro}
-                    onCambiarValor={actualizarValor}
-                  />
-
-                  {/* 4. RPE y 5. Comentarios del alumno para este ejercicio */}
-                  <BloqueRpe
-                    ejercicioId={ej.id}
-                    rpe={detalle.rpe}
-                    comentario={detalle.comentario}
-                    comentarioAbierto={comentariosAbiertos.has(ej.id)}
-                    onCambiarRpe={(valor) => actualizarDetalle(ej.id, "rpe", valor)}
-                    onCambiarComentario={(valor) => actualizarDetalle(ej.id, "comentario", valor)}
-                    onToggleComentario={() => toggleComentario(ej.id)}
-                    ficha={detalle.ficha ?? null}
-                    onCambiarFicha={(valor) => actualizarDetalle(ej.id, "ficha", valor)}
-                  />
-                </fieldset>
+                  const ej = corrida[0];
+                  return (
+                    <fieldset key={ej.id} className={TARJETA_EJERCICIO}>
+                      <input type="hidden" name={`ejercicio-${ej.id}`} value={ej.ejercicioId} />
+                      <input type="hidden" name={`porLado-${ej.id}`} value={ej.porLado ? "1" : "0"} />
+                      <input type="hidden" name={`tipoMedida-${ej.id}`} value={ej.tipoMedida} />
+                      {/* Siempre "segundos", nunca la unidad del plan: los campos
+                          de duración mandan el total en segundos aunque el
+                          ejercicio se haya planificado en minutos hace tiempo. */}
+                      <input type="hidden" name={`unidadTiempo-${ej.id}`} value="segundos" />
+                      <input type="hidden" name={`alFallo-${ej.id}`} value={ej.alFallo ? "1" : "0"} />
+                      <input type="hidden" name={`sinPeso-${ej.id}`} value={ej.sinPeso ? "1" : "0"} />
+                      {/* Oculto: un <legend> visible se monta sobre el borde del fieldset. El nombre va en el encabezado. */}
+                      <legend className="sr-only">{ej.nombre}</legend>
+                      <CuerpoEjercicio
+                        ejercicio={ej}
+                        numero={numeros[ej.id]}
+                        ultimoRegistro={ultimosRegistros[ej.ejercicioId]}
+                        valores={valores}
+                        detalle={detalleEjercicio[ej.id] ?? { rpe: null, comentario: "" }}
+                        comentarioAbierto={comentariosAbiertos.has(ej.id)}
+                        onCambiarValor={actualizarValor}
+                        onCambiarDetalle={actualizarDetalle}
+                        onToggleComentario={toggleComentario}
+                        onAmpliarMedia={ampliarMedia}
+                      />
+                    </fieldset>
+                  );
+                })
               )}
-            </section>
+              {siguiente && !vistaPrevia && (
+                <button
+                  type="button"
+                  onClick={() => irABloque(siguiente.id)}
+                  className="corte corte-tenue flex min-h-14 items-center justify-between gap-3 px-5 text-left font-bold text-ink"
+                >
+                  <span className="min-w-0 truncate">Seguir con {siguiente.nombre}</span>
+                  <ArrowDown className="h-5 w-5 shrink-0" />
+                </button>
+              )}
+            </BloqueDesplegable>
           );
         })}
-      </DescansoManual>
+      </AcordeonBloques>
 
-      <div className={vistaPrevia || paso === pasos.length ? "flex flex-col gap-5" : "hidden"}>
-        {!vistaPrevia && (
-          <div className="flex flex-col gap-1.5">
-            <h2 className="font-display text-[2.75rem] uppercase leading-[0.95] tracking-tight text-ink">Último paso</h2>
-            <p className="text-sm text-body">
-              {pasosHechos === pasos.length
-                ? "Completaste todo. ¡Muy bien!"
-                : `Marcaste ${pasosHechos} de ${pasos.length} como hechos. Podés terminar igual o volver a los que faltan.`}
-            </p>
-          </div>
-        )}
-        <div className="flex flex-col gap-2.5">
-          <label
-            htmlFor="comentarioSesion"
-            className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted"
-          >
-            <MessageCircleHeart className="h-4 w-4 text-blue-light" />
+      <section className="flex flex-col gap-4 rounded-2xl bg-surface p-4 sm:p-5">
+        <div className="flex flex-col gap-3">
+          <label htmlFor="comentarioSesion" className="font-display text-3xl uppercase leading-none text-ink">
             ¿Cómo te sentiste hoy?
           </label>
           <textarea
@@ -570,8 +510,8 @@ export function RegistrarEntrenamiento({
             value={comentarioSesion}
             onChange={(e) => setComentarioSesion(e.target.value)}
             placeholder="Contale al profe si tuviste algún dolor, malestar o algo para destacar del entrenamiento de hoy."
-            rows={3}
-            className="hover-field w-full rounded-md bg-surface-high px-3 py-2 text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+            rows={4}
+            className="hover-field w-full rounded-xl bg-surface-high px-4 py-3 text-base text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
           />
         </div>
 
@@ -585,27 +525,13 @@ export function RegistrarEntrenamiento({
         <button
           type="submit"
           disabled={pending}
-          className="corte corte-blanco mx-2 flex min-h-16 items-center justify-center gap-3 font-display text-3xl uppercase leading-none text-blue disabled:cursor-not-allowed disabled:opacity-70"
+          className="corte flex min-h-16 items-center justify-center gap-2.5 whitespace-nowrap px-3 font-display text-[1.6rem] uppercase sm:text-3xl leading-none text-ink disabled:cursor-not-allowed disabled:opacity-70"
         >
           {pending ? <Loader2 className="h-6 w-6 animate-spin" /> : <Check className="h-6 w-6" strokeWidth={2.5} />}
           Terminar entrenamiento
         </button>
+      </section>
       </div>
-
-      {entrenando && (
-        <div className="flex items-center justify-between gap-6 px-2 pb-24 pt-2">
-          <button type="button" onClick={() => setPaso(paso - 1)} disabled={paso === 0} className={`${BOTON_PASO} disabled:invisible`}>
-            <ChevronLeft className="h-5 w-5" />
-            Anterior
-          </button>
-          {paso < pasos.length && (
-            <button type="button" onClick={() => setPaso(paso + 1)} className={BOTON_PASO}>
-              {paso === pasos.length - 1 ? "Terminar" : "Siguiente"}
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          )}
-        </div>
-      )}
     </>
   );
 
@@ -616,7 +542,7 @@ export function RegistrarEntrenamiento({
         {contenido}
       </fieldset>
     ) : (
-      <form ref={formRef} action={action} onSubmit={alEnviar} onKeyDown={manejarEnterEnFormulario} className="flex flex-col gap-4">
+      <form ref={formRef} action={action} onSubmit={alEnviar} onKeyDown={manejarEnterEnFormulario} className="flex flex-col gap-4 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
         {contenido}
       </form>
     )}
@@ -709,45 +635,13 @@ export function RegistrarEntrenamiento({
   );
 }
 
-const BOTON_PASO = "corte corte-tenue flex h-12 items-center gap-2 px-5 font-display text-2xl uppercase leading-none text-ink";
-
-type Paso = {
-  clave: string;
-  bloque: BloquePlanificado;
-  ejercicios: EjercicioPlanificado[];
-  /** Posición del primero entre todos los ejercicios del día, desde 1. */
-  desde: number;
-};
-
-/** El día en pantallas: un bloque con reloj entero, o cada ejercicio (o grupo alternado) de un bloque normal. */
-function armarPasos(plan: BloquePlanificado[]): Paso[] {
-  let desde = 1;
-  const pasos: Paso[] = [];
-  for (const bloque of plan) {
-    if (bloque.ejercicios.length === 0) continue;
-    for (const ejercicios of esCronometrada(bloque.modalidad) ? [bloque.ejercicios] : agruparEnCorridas(bloque.ejercicios)) {
-      pasos.push({ clave: ejercicios[0].id, bloque, ejercicios, desde });
-      desde += ejercicios.length;
-    }
-  }
-  return pasos;
-}
-
-function rotuloPaso({ desde, ejercicios }: Paso, total: number): string {
-  return ejercicios.length === 1
-    ? `Ejercicio ${desde} de ${total}`
-    : `Ejercicios ${desde} a ${desde + ejercicios.length - 1} de ${total}`;
-}
-
-function pasoHecho(
-  { bloque, ejercicios }: Paso,
+function bloqueHecho(
+  bloque: BloquePlanificado,
   valores: Record<string, ValorSerie>,
   resultados: Record<string, ResultadoBloque>,
 ): boolean {
   if (esCronometrada(bloque.modalidad)) return Boolean(resultados[bloque.id]);
-  return ejercicios.every((ej) =>
-    Array.from({ length: ej.series }, (_, i) => valores[`${ej.id}-${i + 1}`]).every((v) => v?.completa),
-  );
+  return bloque.ejercicios.every((ej) => ejercicioHecho(ej, valores));
 }
 
 /** El instante (ms) dentro de `segundos`. Se llama desde el manejador del toque, nunca durante el render. */

@@ -376,8 +376,9 @@ export function AgendaNutricion({
   const hoyFueraDeVista =
     vista === "semana" ? !diasDeLaSemana(fechaFoco).includes(hoy) : fechaFoco.slice(0, 7) !== hoy.slice(0, 7);
 
+  // En compu, dos columnas: la semana (o el mes) y las acciones a la izquierda; el día elegido, a la derecha.
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:grid-rows-[repeat(6,auto)_1fr] lg:items-start lg:gap-x-8">
       {errorMes && (
         <div className="flex items-center gap-3 rounded-lg bg-surface p-4 text-sm text-danger">
           <AlertCircle className="h-5 w-5 shrink-0" />
@@ -385,7 +386,7 @@ export function AgendaNutricion({
         </div>
       )}
 
-      <div className="flex items-center justify-center gap-2">
+      <div className="flex items-center justify-center gap-2 lg:col-span-2 lg:row-start-1 lg:justify-start">
         <div role="tablist" aria-label="Vista de Mis comidas" className="inline-flex gap-1 rounded-lg bg-surface p-1">
           {(["semana", "mes"] as const).map((opcion) => (
             <button
@@ -481,7 +482,7 @@ export function AgendaNutricion({
             transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionDetalle * -8}px, 0, 0)`,
           }}
           transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
-          className="fondo-detalle-comidas rounded-lg p-4"
+          className="fondo-detalle-comidas rounded-lg p-4 lg:col-start-2 lg:row-span-6 lg:row-start-2"
         >
           {vista === "semana" ? (
             <DetalleDiaSemana

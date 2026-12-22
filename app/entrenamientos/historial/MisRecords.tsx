@@ -25,7 +25,7 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">Récords personales</h2>
+        <h2 className="font-display text-3xl uppercase leading-none text-ink lg:text-4xl">Récords personales</h2>
         {hayMas && (
           <button
             type="button"
@@ -34,7 +34,7 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
               setBusqueda("");
             }}
             aria-expanded={todos}
-            className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-blue-light outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+            className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-blue-light outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
           >
             {todos ? "Ver menos" : `Ver todos (${marcas.length})`}
             <ChevronDown className={`h-4 w-4 transition-transform ${todos ? "rotate-180" : ""}`} />
@@ -77,7 +77,7 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
 
           {/* Sin resultados lo dice el mensaje de abajo: el "0 ejercicios" sobraría. */}
           {visibles.length > 0 && (
-            <p className="text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-muted" aria-live="polite">
+            <p className="text-sm text-muted" aria-live="polite">
               {buscando
                 ? `${visibles.length} ${visibles.length === 1 ? "ejercicio" : "ejercicios"}`
                 : todos || !hayMas
@@ -99,17 +99,17 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
                     {/* El puesto sólo tiene sentido en el ranking, no en una búsqueda. */}
                     {!buscando && (
                       <span className="ritmo-inclinado w-7 shrink-0 font-display text-2xl leading-none text-blue-light" aria-hidden="true">
-                        {String(indice + 1).padStart(2, "0")}
+                        {indice + 1}
                       </span>
                     )}
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-sm font-bold text-ink" title={marca.nombre}>
+                      <span className="truncate text-base font-bold text-ink" title={marca.nombre}>
                         {marca.nombre}
                       </span>
                       <span className="text-xs text-muted">
                         {enSuMejor
-                          ? `En tu mejor marca · ${fechaCorta(marca.ultimaFecha)}`
-                          : `Última vez ${formatearPeso(marca.ultimoPeso)} · ${fechaCorta(marca.ultimaFecha)}`}
+                          ? `En tu mejor marca, el ${fechaCorta(marca.ultimaFecha)}`
+                          : `Última vez ${formatearPeso(marca.ultimoPeso)}, el ${fechaCorta(marca.ultimaFecha)}`}
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2.5">

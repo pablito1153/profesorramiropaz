@@ -7,7 +7,6 @@ import { agruparPorSerie } from "@/lib/drop-set";
 import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
 import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
 import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
-import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 import { esCronometrada, etiquetaBloque } from "@/lib/bloques-cronometrados";
 import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
 import { ResumenDia } from "@/components/ResumenDia";
@@ -34,9 +33,9 @@ export function PlanSoloLectura({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
-        <Eye className="h-3.5 w-3.5" />
-        Completado, solo lectura
+      <p className="flex items-center gap-2 text-sm font-semibold text-muted">
+        <Eye className="h-4 w-4" />
+        Ya lo completaste. Esto es lo que hiciste.
       </p>
 
       {sesion && <ResumenDia sesion={sesion} acento={acento} fondo="bg-blue/15" />}
@@ -44,7 +43,7 @@ export function PlanSoloLectura({
       <AcordeonBloques>
         {plan
           .filter((bloque) => bloque.ejercicios.length > 0)
-          .map((bloque, indice, bloques) => (
+          .map((bloque) => (
             <BloqueDesplegable
               key={bloque.id}
               id={bloque.id}
@@ -54,9 +53,6 @@ export function PlanSoloLectura({
                   ? etiquetaBloque(bloque, bloque.ejercicios)
                   : `${bloque.ejercicios.length} ${bloque.ejercicios.length === 1 ? "ejercicio" : "ejercicios"}`
               }
-              acento={acento}
-              fondoIcono="bg-blue/20"
-              style={estiloGradienteTarjeta(indice, bloques.length)}
             >
               {esCronometrada(bloque.modalidad) ? (
                 <>
@@ -71,7 +67,7 @@ export function PlanSoloLectura({
                   const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
 
                   return (
-                    <div key={ej.id} className="flex flex-col gap-2 rounded-md bg-surface-high p-4">
+                    <div key={ej.id} className="flex flex-col gap-2 rounded-2xl bg-surface p-4">
                       <div className="flex items-center gap-2 px-1 font-bold text-ink">
                         <Dumbbell className={`h-4 w-4 shrink-0 ${acento}`} />
                         <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
@@ -95,7 +91,7 @@ export function PlanSoloLectura({
                                 // Drop set: la serie ocupa todo el ancho, con sus bajadas en fila.
                                 <div
                                   key={numeroSerie}
-                                  className="col-span-full flex flex-col items-center gap-1 rounded-md bg-surface p-2.5"
+                                  className="col-span-full flex flex-col items-center gap-1 rounded-lg bg-surface-high p-2.5"
                                 >
                                   <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                                     <CheckCircle2 className={`h-3 w-3 shrink-0 ${acento}`} />
@@ -119,7 +115,7 @@ export function PlanSoloLectura({
                                 tramos.map((s) => (
                                   <div
                                     key={numeroSerie}
-                                    className="flex flex-col items-center gap-1 rounded-md bg-surface p-2.5"
+                                    className="flex flex-col items-center gap-1 rounded-lg bg-surface-high p-2.5"
                                   >
                                     <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                                       <CheckCircle2 className={`h-3 w-3 shrink-0 ${acento}`} />

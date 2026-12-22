@@ -23,7 +23,7 @@ export function SobreProfe() {
         onClick={() => (esDemo ? setDemoAbierta(true) : conversacion.abrir())}
         aria-haspopup="dialog"
         aria-label={`Conversación con el profe${sinLeer > 0 ? `: ${etiquetaSinLeer(sinLeer)} sin leer` : ""}`}
-        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/25 text-ink outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ink"
+        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-night/70 text-ink outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ink"
       >
         <MessageCircle className="h-5 w-5" />
         {sinLeer > 0 && (

@@ -7,6 +7,9 @@ import { cantidadDeVueltas, nombreDeGrupo } from "@/lib/agrupamiento";
 import type { ValorSerie } from "./CampoCargaSerie";
 import { SelectorEjercicioGrupo } from "./SelectorEjercicioGrupo";
 
+/** La tarjeta de un ejercicio (o grupo) en la lista del día. */
+export const TARJETA_EJERCICIO = "flex min-w-0 flex-col gap-4 rounded-2xl bg-surface p-4 sm:p-5";
+
 /**
  * Un grupo de ejercicios alternados (biserie/triserie/circuito) en una sola
  * tarjeta: el encabezado dice cómo se ejecuta —una serie de cada uno,
@@ -24,6 +27,7 @@ import { SelectorEjercicioGrupo } from "./SelectorEjercicioGrupo";
  */
 export function GrupoAlternado({
   grupo,
+  numeros,
   ultimosRegistros,
   valores,
   detalleEjercicio,
@@ -34,6 +38,7 @@ export function GrupoAlternado({
   onAmpliarMedia,
 }: {
   grupo: EjercicioPlanificado[];
+  numeros: Record<string, number>;
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   valores: Record<string, ValorSerie>;
   detalleEjercicio: Record<string, DetalleEjercicio>;
@@ -46,7 +51,7 @@ export function GrupoAlternado({
   const vueltas = cantidadDeVueltas(grupo);
 
   return (
-    <fieldset className="flex min-w-0 flex-col gap-3">
+    <fieldset className={TARJETA_EJERCICIO}>
       <legend className="sr-only">{nombreDeGrupo(grupo.length)}: {grupo.map((e) => e.nombre).join(", ")}</legend>
 
       {grupo.map((ej) => (
@@ -66,16 +71,17 @@ export function GrupoAlternado({
           que el grupo se ejecuta alternando, ahora que la carga va por
           ejercicio. */}
       <div className="flex flex-col gap-1">
-        <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-light">
-          <Repeat className="h-3.5 w-3.5" />
-          {nombreDeGrupo(grupo.length)} · {vueltas} {vueltas === 1 ? "vuelta" : "vueltas"}
+        <span className="flex items-center gap-2 font-display text-2xl uppercase leading-none text-ink">
+          <Repeat className="h-5 w-5 text-blue-light" />
+          {nombreDeGrupo(grupo.length)}, {vueltas} {vueltas === 1 ? "vuelta" : "vueltas"}
         </span>
-        <span className="text-xs text-muted">Hacé una serie de cada ejercicio, alternando.</span>
+        <span className="text-sm text-body">Hacé una serie de cada ejercicio, alternando.</span>
       </div>
 
       {/* 2. Los ejercicios, de a uno por vez, cada uno completo */}
       <SelectorEjercicioGrupo
         grupo={grupo}
+        numeros={numeros}
         ultimosRegistros={ultimosRegistros}
         valores={valores}
         detalleEjercicio={detalleEjercicio}

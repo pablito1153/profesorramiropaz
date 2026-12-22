@@ -50,7 +50,7 @@ export default async function AgendaNutricionPage() {
   });
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-8 lg:max-w-2xl">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-10 md:max-w-2xl lg:max-w-6xl lg:px-8">
       <PortadaTitulo verde titulo="Mis comidas" bajada="Organizá tu semana.">
         <div className="flex items-center gap-3">
           <BotonPlatoObjetivo objetivos={objetivosConPlato} />

@@ -85,7 +85,7 @@ export default async function PerfilPage({
   );
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-8 lg:max-w-2xl">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-10 md:max-w-2xl lg:max-w-6xl lg:px-8">
       <Portada>
         <div className="relative flex items-center gap-4">
           {/* Tocar la foto (o "Poner foto") la cambia: es la cara que ve el profe en la conversación. */}
@@ -98,7 +98,7 @@ export default async function PerfilPage({
             claseIniciales="bg-night text-ink"
           />
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight">{alumno.nombre}</h1>
+            <h1 className="font-display text-5xl uppercase leading-[0.9] lg:text-6xl">{alumno.nombre}</h1>
             <p className="mt-1 truncate text-sm">{alumno.email}</p>
           </div>
           <SobreProfe />
@@ -112,6 +112,7 @@ export default async function PerfilPage({
         </p>
       )}
 
+      <div className="grid items-start gap-6 lg:grid-cols-2">
       <Seccion icono={IdCard} eyebrow="Datos personales" titulo="Tus datos">
         <dl className="flex flex-col">
           <Fila etiqueta="Nombre y apellido" valor={alumno.nombre} />
@@ -162,6 +163,8 @@ export default async function PerfilPage({
           <CambiarPassword />
         </div>
       </Seccion>
+
+      </div>
 
       <details className="group inicio-entrar rounded-lg border border-surface-high bg-surface">
         <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg p-5 outline-none focus-visible:ring-2 focus-visible:ring-blue-light [&::-webkit-details-marker]:hidden">

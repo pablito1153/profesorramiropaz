@@ -5,7 +5,6 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatearDuracion } from "@/lib/actividades-extra";
 import { construirGrillaMes, diaLargo } from "@/lib/fecha";
-import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 import { indiceMes, moverMes, type Mes, type ResumenMes } from "@/lib/historial-actividad";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
@@ -83,7 +82,7 @@ export function CalendarioActividad({
   ];
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-4 sm:p-5" style={estiloGradienteTarjeta(0, 1)}>
+    <section className="flex flex-col gap-4 rounded-lg bg-surface p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <button type="button" onClick={() => onCambiarMes(moverMes(mes, -1))} disabled={!hayAnterior} aria-label="Mes anterior" className={BOTON_FLECHA}>
           <ChevronLeft className="h-5 w-5" />

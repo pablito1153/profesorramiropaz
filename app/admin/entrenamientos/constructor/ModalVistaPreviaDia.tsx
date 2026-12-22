@@ -94,7 +94,7 @@ export function ModalVistaPreviaDia({
               </button>
             </div>
 
-            <div className="scroll-blue min-h-0 flex-1 overflow-y-auto">
+            <div data-vista-alumno className="scroll-blue min-h-0 flex-1 overflow-y-auto rounded-xl bg-night px-3">
               {conContenido.length === 0 ? (
                 <p className="rounded-lg bg-surface p-6 text-center text-sm text-muted">
                   Este día todavía no tiene ejercicios: el alumno vería un aviso de que el profe no cargó nada.

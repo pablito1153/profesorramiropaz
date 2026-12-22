@@ -23,13 +23,14 @@ export default function PerfilDemo() {
         <div className="relative flex items-center gap-4">
           <Avatar url={null} nombre={ALUMNO_DEMO.nombre} className="h-20 w-20 text-2xl" claseIniciales="bg-night text-ink" />
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight">{ALUMNO_DEMO.nombre}</h1>
+            <h1 className="font-display text-5xl uppercase leading-[0.9] lg:text-6xl">{ALUMNO_DEMO.nombre}</h1>
             <p className="mt-1 truncate text-sm">{ALUMNO_DEMO.email}</p>
           </div>
           <SobreProfe />
         </div>
       </Portada>
-      <section>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <section className="rounded-2xl bg-surface p-5">
         <h2 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">Tu plan</h2>
         <dl className="mt-3">
           {datos.map(([etiqueta, valor]) => (
@@ -40,13 +41,16 @@ export default function PerfilDemo() {
           ))}
         </dl>
       </section>
-      <TarjetaRami titulo="Rami · Para este período">
+      <div className="flex flex-col gap-6">
+      <TarjetaRami titulo="Para este período">
         Vamos por la segunda semana. Priorizá la técnica y anotá los kilos así vemos el progreso.
       </TarjetaRami>
-      <section>
+      <section className="rounded-2xl bg-surface p-5">
         <h2 className="mb-3 font-display text-3xl uppercase leading-none tracking-tight text-ink">Privacidad</h2>
         <InterruptorFotosCompartidas compartidasInicial />
       </section>
+      </div>
+      </div>
     </>
   );
 }

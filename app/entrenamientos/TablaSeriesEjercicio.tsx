@@ -87,24 +87,24 @@ export function TablaSeriesEjercicio({
         <button
           type="button"
           onClick={repetirKilos}
-          className="flex w-fit items-center gap-1.5 self-end rounded-full border border-blue-light/30 px-3 py-1.5 text-xs font-bold text-blue-light transition-colors hover:border-blue-light hover:bg-blue-light/10"
+          className="flex w-fit items-center min-h-10 gap-1.5 self-end rounded-lg bg-blue-light/10 px-3 text-sm font-bold text-blue-light transition-colors hover:bg-blue-light/20"
         >
           <CopyCheck className="h-3.5 w-3.5" />
           Repetir kilos de la última vez
         </button>
       )}
       <div className={`grid items-center gap-x-2 px-2 ${columnas}`}>
-        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">Serie</span>
-        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+        <span className="text-center text-xs font-semibold text-muted">Serie</span>
+        <span className="text-center text-xs font-semibold text-muted">
           {etiquetaColumnaCarga({ tipoMedida: ejercicio.tipoMedida, unidadTiempo: ejercicio.unidadTiempo })}
         </span>
         <span
-          className={`text-center text-[0.65rem] font-bold uppercase tracking-wide ${ejercicio.sinPeso ? "text-muted/50" : "text-muted"}`}
+          className={`text-center text-xs font-semibold ${ejercicio.sinPeso ? "text-muted/50" : "text-muted"}`}
         >
           Últ. vez
         </span>
         <span
-          className={`text-center text-[0.65rem] font-bold uppercase tracking-wide ${ejercicio.sinPeso ? "text-muted/50" : "text-blue-light"}`}
+          className={`text-center text-xs font-semibold ${ejercicio.sinPeso ? "text-muted/50" : "text-blue-light"}`}
         >
           Hoy
         </span>
@@ -121,8 +121,8 @@ export function TablaSeriesEjercicio({
         return (
           <div
             key={numeroSerie}
-            className={`grid items-center gap-x-2 rounded-lg px-2 py-1.5 transition-colors ${columnas} ${
-              valor.completa ? "bg-emerald-500/10 ring-1 ring-inset ring-emerald-500/30" : "bg-surface"
+            className={`grid items-center gap-x-2 rounded-xl px-1.5 py-1.5 transition-colors ${columnas} ${
+              valor.completa ? "bg-emerald-500/10 ring-1 ring-inset ring-emerald-500/30" : "bg-night/45"
             }`}
           >
             {/* Marca puramente visual: el alumno la toca para llevar la cuenta
@@ -133,11 +133,11 @@ export function TablaSeriesEjercicio({
               onClick={() => onCambiarValor(clave, "completa", valor.completa ? "" : "1")}
               aria-pressed={Boolean(valor.completa)}
               aria-label={`Marcar serie ${numeroSerie} de ${ejercicio.nombre} como ${valor.completa ? "no completa" : "completa"}`}
-              className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full text-sm font-extrabold text-ink transition-[background-color,transform] duration-150 active:scale-90 ${
-                valor.completa ? "glow-emerald bg-emerald-600" : "bg-blue hover:bg-blue-light"
+              className={`mx-auto flex h-11 w-11 items-center justify-center rounded-lg font-display text-2xl leading-none text-ink transition-[background-color,transform] duration-150 active:scale-90 ${
+                valor.completa ? "bg-emerald-600" : "bg-surface-high ring-1 ring-inset ring-ink/20 hover:bg-blue"
               }`}
             >
-              {valor.completa ? <Check className="h-4 w-4" strokeWidth={3} /> : numeroSerie}
+              {valor.completa ? <Check className="h-6 w-6" strokeWidth={3} /> : numeroSerie}
             </button>
             <CampoCargaSerie
               ejercicio={ejercicio}
@@ -147,7 +147,7 @@ export function TablaSeriesEjercicio({
               etiquetaSerie="serie"
               onCambiar={onCambiarValor}
             />
-            <span className="w-full rounded-md bg-transparent px-2 py-1.5 text-center text-sm italic text-muted">
+            <span className="w-full text-center text-base tabular-nums text-muted">
               {ejercicio.sinPeso || pesoAnterior === undefined || pesoAnterior === null ? "—" : pesoAnterior}
             </span>
             <span className="relative">
@@ -166,12 +166,12 @@ export function TablaSeriesEjercicio({
               disabled={ejercicio.sinPeso}
               placeholder={ejercicio.sinPeso ? "—" : sugerido !== null && sugerido > 0 ? String(sugerido) : "kg"}
               aria-label={`Kilos, serie ${numeroSerie} de ${ejercicio.nombre}${esRecord ? " (récord personal)" : ""}`}
-              className={`hover-field w-full rounded-md px-2 py-1.5 text-center text-sm outline-none transition-shadow placeholder:text-muted/60 focus:ring-2 focus:ring-blue-light ${
+              className={`hover-field h-11 w-full rounded-lg px-1 text-center text-lg font-bold tabular-nums outline-none transition-shadow placeholder:font-medium placeholder:text-muted focus:ring-2 focus:ring-blue-light ${
                 ejercicio.sinPeso
                   ? "cursor-not-allowed border border-surface-high bg-surface text-muted opacity-50"
                   : esRecord
                     ? "border border-yellow-400 bg-yellow-400/10 font-bold text-ink"
-                    : "border border-blue-light/50 bg-surface-high text-ink"
+                    : "border border-blue-light/60 bg-surface-high text-ink"
               }`}
             />
             {esRecord && (

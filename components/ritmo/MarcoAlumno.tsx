@@ -35,7 +35,7 @@ export async function MarcoAlumno({
   return (
     <MotionProvider>
       <ProveedorConversacionAlumno alumnoId={alumno.id} conversacionInicial={conversacion} fotos={fotos}>
-        <div className="flex w-full flex-1 flex-col bg-night lg:flex-row">
+        <div data-area-alumno className="flex w-full flex-1 flex-col bg-night lg:flex-row">
           <NavEntrenamientos
             alumno={{ nombre: alumno.nombre, email: alumno.email, fotoUrl: fotos.alumno }}
             mensajePeriodo={alumno.mensajePeriodo}
@@ -47,7 +47,7 @@ export async function MarcoAlumno({
             verde={verde}
           />
           <div className="flex min-w-0 flex-1 flex-col">
-            <div data-fuera-de-serie>
+            <div>
               <RecordatorioInstalar verde={verde} />
             </div>
             {children}

@@ -2,7 +2,6 @@
 
 import {
   createContext,
-  type CSSProperties,
   type ReactNode,
   useCallback,
   useContext,
@@ -12,9 +11,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
-import { IconoBloque } from "./IconoBloque";
+import { Franjas } from "./ritmo/Franjas";
 
 type ContextoAcordeon = {
   bloqueAbierto: string | null;
@@ -42,8 +41,19 @@ function contenedorConScroll(elemento: HTMLElement): HTMLElement | Window {
  * Mantiene un solo bloque abierto y compensa el espacio que deja el bloque
  * anterior al cerrarse. Así el encabezado elegido queda quieto en pantalla.
  */
-export function AcordeonBloques({ children }: { children: ReactNode }) {
-  const [bloqueAbierto, setBloqueAbierto] = useState<string | null>(null);
+export function AcordeonBloques({
+  abierto,
+  onAbrir,
+  children,
+}: {
+  /** Para manejarlo desde afuera (el índice de la sesión); sin esto, se maneja solo. */
+  abierto?: string | null;
+  onAbrir?: (id: string | null) => void;
+  children: ReactNode;
+}) {
+  const [propio, setPropio] = useState<string | null>(null);
+  const bloqueAbierto = abierto === undefined ? propio : abierto;
+  const setBloqueAbierto = onAbrir ?? setPropio;
   const encabezadosRef = useRef(new Map<string, HTMLElement>());
   const anclaRef = useRef<{ id: string; posicionSuperior: number } | null>(null);
 
@@ -58,7 +68,7 @@ export function AcordeonBloques({ children }: { children: ReactNode }) {
       anclaRef.current = { id, posicionSuperior };
       setBloqueAbierto(id);
     },
-    [bloqueAbierto],
+    [bloqueAbierto, setBloqueAbierto],
   );
 
   const registrarEncabezado = useCallback((id: string, elemento: HTMLElement | null) => {
@@ -90,7 +100,7 @@ export function AcordeonBloques({ children }: { children: ReactNode }) {
 
   return (
     <Contexto.Provider value={valor}>
-      <div className="flex flex-col gap-4">{children}</div>
+      <div className="flex min-w-0 flex-col">{children}</div>
     </Contexto.Provider>
   );
 }
@@ -99,19 +109,15 @@ export function BloqueDesplegable({
   id,
   nombre,
   detalle,
-  acento = "text-blue-light",
-  fondoIcono = "bg-blue/20",
-  style,
+  avance,
   children,
 }: {
   id: string;
   nombre: string;
   /** Línea chica debajo del nombre, ej. "4 ejercicios". */
   detalle?: string;
-  /** Color del ícono del bloque (clase de texto) y del recuadro que lo envuelve (clase de fondo). */
-  acento?: string;
-  fondoIcono?: string;
-  style?: CSSProperties;
+  /** Ejercicios hechos sobre el total, en franjas. Sin esto no se muestra avance. */
+  avance?: { hechos: number; total: number };
   children: ReactNode;
 }) {
   const contexto = useContext(Contexto);
@@ -135,7 +141,7 @@ export function BloqueDesplegable({
   );
 
   return (
-    <section className="overflow-hidden rounded-lg border border-surface-high/70 bg-surface p-3" style={style}>
+    <section id={`bloque-${id}`} className="scroll-mt-[calc(4.25rem+env(safe-area-inset-top))] border-t border-surface-high first:border-t-0 lg:scroll-mt-4">
       <div
         ref={guardarEncabezado}
         id={encabezadoId}
@@ -151,22 +157,27 @@ export function BloqueDesplegable({
           evento.preventDefault();
           alternar(evento.currentTarget);
         }}
-        className="group flex cursor-pointer items-center justify-between gap-3 rounded-md p-1 outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+        className="group flex min-h-20 cursor-pointer items-center justify-between gap-4 rounded-md py-4 outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
       >
-        <span className="flex min-w-0 items-center gap-3">
-          <span
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-md transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${fondoIcono} ${
-              abierto ? "scale-95" : "group-hover:scale-105"
-            }`}
-          >
-            <IconoBloque nombre={nombre} className={`h-7 w-7 shrink-0 ${acento}`} />
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <h3 className="truncate font-display text-2xl uppercase leading-[0.95] tracking-tight text-ink">{nombre}</h3>
-            {detalle && <span className="mt-0.5 text-xs font-semibold text-muted">{detalle}</span>}
-          </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <h3 className="font-display text-3xl uppercase leading-[0.95] text-ink sm:text-4xl">{nombre}</h3>
+          {detalle && <span className="text-sm text-muted">{detalle}</span>}
         </span>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high/80 text-muted transition-colors group-hover:text-ink">
+        {avance && (
+          <span className="flex shrink-0 items-center gap-3">
+            <span className="sr-only">
+              {avance.hechos} de {avance.total} hechos
+            </span>
+            {avance.hechos >= avance.total ? (
+              <Check aria-hidden="true" className="h-6 w-6 text-emerald-400" strokeWidth={3} />
+            ) : (
+              <span style={{ width: `${Math.min(avance.total, 8) * 0.75}rem` }}>
+                <Franjas total={avance.total} hechas={avance.hechos} />
+              </span>
+            )}
+          </span>
+        )}
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-ink transition-colors group-hover:text-ink">
           <ChevronDown className={`h-5 w-5 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`} />
         </span>
       </div>
@@ -184,7 +195,7 @@ export function BloqueDesplegable({
         hidden={!abierto}
         className="overflow-hidden"
       >
-        <div className="flex flex-col gap-3 pt-3">{children}</div>
+        <div className="flex flex-col gap-4 pb-8">{children}</div>
       </div>
     </section>
   );

@@ -4,82 +4,8 @@ import type { DetalleEjercicio } from "@/lib/borrador-sesion";
 import { useState } from "react";
 import { Check } from "lucide-react";
 import type { EjercicioPlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
-import { CarruselDemo } from "@/components/CarruselDemo";
-import { BloqueRpe } from "@/components/BloqueRpe";
 import { type ValorSerie } from "./CampoCargaSerie";
-import { SeriesEjercicio } from "./MarcadorSeries";
-import { EncabezadoEjercicio } from "./EncabezadoEjercicio";
-
-/**
- * Todo lo de UN ejercicio del grupo: la franja de presentación (nombre,
- * observaciones, objetivo, última vez, demos), su tabla de series y su bloque
- * de esfuerzo percibido.
- *
- * Es la misma anatomía que la tarjeta de ejercicio suelto de
- * `RegistrarEntrenamiento`; lo único propio del grupo es que va adentro de una
- * pestaña.
- */
-function PanelEjercicio({
-  ejercicio,
-  ultimoRegistro,
-  valores,
-  detalle,
-  comentarioAbierto,
-  onCambiarValor,
-  onCambiarDetalle,
-  onToggleComentario,
-  onAmpliarMedia,
-}: {
-  ejercicio: EjercicioPlanificado;
-  ultimoRegistro: UltimoRegistroEjercicio | undefined;
-  valores: Record<string, ValorSerie>;
-  detalle: DetalleEjercicio;
-  comentarioAbierto: boolean;
-  onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
-  onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario" | "ficha", valor: number | string | null) => void;
-  onToggleComentario: (ejercicioId: string) => void;
-  onAmpliarMedia: (media: MediaEjercicio, nombreEjercicio: string, disparador: HTMLElement) => void;
-}) {
-  return (
-    <>
-      <EncabezadoEjercicio
-        ejercicio={ejercicio}
-        ultimoRegistro={ultimoRegistro}
-        onAmpliar={(media, disparador) => onAmpliarMedia(media, ejercicio.nombre, disparador)}
-      />
-      {/* La primera demo se abre desde la tarjeta de Rami; el resto, en miniaturas. */}
-      <CarruselDemo
-        media={ejercicio.media.slice(1)}
-        nombreEjercicio={ejercicio.nombre}
-        onAmpliar={(media, disparador) => onAmpliarMedia(media, ejercicio.nombre, disparador)}
-      />
-
-      <SeriesEjercicio
-        ejercicio={ejercicio}
-        valores={valores}
-        ultimoRegistro={ultimoRegistro}
-        onCambiarValor={onCambiarValor}
-      />
-
-      {/* La etiqueta no lleva el nombre del ejercicio (a diferencia de cuando
-          los RPE del grupo se apilaban al pie): adentro de la pestaña no hay
-          con quién confundirlo, el nombre está tres bloques más arriba. */}
-      <div className="flex flex-col gap-3">
-        <BloqueRpe
-          ejercicioId={ejercicio.id}
-          rpe={detalle.rpe}
-          comentario={detalle.comentario}
-          comentarioAbierto={comentarioAbierto}
-          onCambiarRpe={(valor) => onCambiarDetalle(ejercicio.id, "rpe", valor)}
-          onCambiarComentario={(valor) => onCambiarDetalle(ejercicio.id, "comentario", valor)}
-          onToggleComentario={() => onToggleComentario(ejercicio.id)}
-          ficha={detalle.ficha ?? null}
-          onCambiarFicha={(valor) => onCambiarDetalle(ejercicio.id, "ficha", valor)}
-        />
-      </div>
-    </>
-  );
-}
+import { CuerpoEjercicio, ejercicioHecho } from "./CuerpoEjercicio";
 
 /**
  * Los ejercicios de un grupo alternado, de a uno por vez: una tira de botones
@@ -99,6 +25,7 @@ function PanelEjercicio({
  */
 export function SelectorEjercicioGrupo({
   grupo,
+  numeros,
   ultimosRegistros,
   valores,
   detalleEjercicio,
@@ -109,6 +36,8 @@ export function SelectorEjercicioGrupo({
   onAmpliarMedia,
 }: {
   grupo: EjercicioPlanificado[];
+  /** Posición de cada ejercicio en el día, por id. */
+  numeros: Record<string, number>;
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
   valores: Record<string, ValorSerie>;
   detalleEjercicio: Record<string, DetalleEjercicio>;
@@ -122,12 +51,11 @@ export function SelectorEjercicioGrupo({
   // Defensivo: si el grupo se achicara con una pestaña alta seleccionada, el
   // índice guardado apuntaría al vacío.
   const activo = grupo[indiceActivo] ?? grupo[0];
-  const completo = (ej: EjercicioPlanificado) =>
-    Array.from({ length: ej.series }, (_, i) => valores[`${ej.id}-${i + 1}`]).every((v) => v?.completa);
+  const completo = (ej: EjercicioPlanificado) => ejercicioHecho(ej, valores);
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="mb-2 flex items-center gap-2 px-1.5">
+      <div className="mb-3 flex gap-1 rounded-xl bg-night p-1">
         {grupo.map((ej, indice) => {
           const seleccionado = ej.id === activo.id;
           return (
@@ -148,26 +76,22 @@ export function SelectorEjercicioGrupo({
                 e.preventDefault();
                 setIndiceActivo(indice);
               }}
-              className={`corte flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 font-display text-xl leading-none ${
-                seleccionado
-                  ? "corte-blanco text-night"
-                  : completo(ej)
-                    ? "corte-verde text-emerald-300"
-                    : "corte-tenue text-muted"
+              className={`flex min-h-12 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-center text-sm font-bold leading-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-light ${
+                seleccionado ? "bg-ink text-night" : "text-body hover:text-ink"
               }`}
             >
-              {completo(ej) && <Check className="h-4 w-4" strokeWidth={3} />}
-              Ejercicio {indice + 1}
+              {completo(ej) && <Check className={`h-4 w-4 shrink-0 ${seleccionado ? "text-emerald-700" : "text-emerald-400"}`} strokeWidth={3} />}
+              <span className="line-clamp-2">{ej.nombre}</span>
             </span>
           );
         })}
-
       </div>
 
       {grupo.map((ej) => (
         <div key={ej.id} className={ej.id === activo.id ? "flex flex-col gap-3" : "hidden"}>
-          <PanelEjercicio
+          <CuerpoEjercicio
             ejercicio={ej}
+            numero={numeros[ej.id]}
             ultimoRegistro={ultimosRegistros[ej.ejercicioId]}
             valores={valores}
             detalle={detalleEjercicio[ej.id] ?? { rpe: null, comentario: "" }}

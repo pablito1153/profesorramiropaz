@@ -29,7 +29,7 @@ export default async function Inicio() {
     const plan = await getPlanAlumno(alumno);
     return (
       <MarcoAlumno alumno={alumno}>
-        <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-8 lg:max-w-2xl">
+        <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-10 md:max-w-2xl lg:max-w-6xl lg:px-8">
           <InicioAlumno nombre={alumno.nombre} plan={plan} periodoFin={alumno.periodoFin} hoyISO={fechaISO(hoyArgentina())} />
           {/* Se oculta sola si la app ya está instalada. */}
           <InstalarApp />

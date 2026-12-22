@@ -46,7 +46,7 @@ export default async function EntrenamientosPage({
   const ultimosRegistros = alumno ? await getUltimosRegistros(alumno.id, ejerciciosDelPlan) : {};
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-8 lg:max-w-2xl">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-10 md:max-w-2xl lg:max-w-6xl lg:px-8">
       <EntrenamientoDashboard
         plan={plan}
         ultimosRegistros={ultimosRegistros}
@@ -58,7 +58,7 @@ export default async function EntrenamientosPage({
       />
 
       {/* Atajo a la misma hoja de Historial, y el video de cómo se usa. */}
-      <div data-fuera-de-serie className="flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+      <div className="flex flex-wrap items-center justify-center gap-3 lg:justify-start">
         {alumno && <BotonRegistrarActividad hoyISO={fechaISO(hoyArgentina())} variante="discreto" />}
         <VideoGuia idVideo="9Oejt3lvvNg" titulo="Cómo funciona Entrenamientos" tono="rojo" />
       </div>

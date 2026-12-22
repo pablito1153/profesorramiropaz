@@ -1,36 +1,36 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { Check, ChevronRight } from "lucide-react";
-import type { BloquePlanificado, EntrenamientoDia } from "@/lib/rutinas";
-import { esCronometrada, etiquetaBloque } from "@/lib/bloques-cronometrados";
+import { Check, Dumbbell, Timer } from "lucide-react";
+import type { BloquePlanificado, EjercicioPlanificado, EntrenamientoDia } from "@/lib/rutinas";
+import { esCronometrada, etiquetaBloque, prescripcion } from "@/lib/bloques-cronometrados";
+import { formatearObjetivo } from "@/lib/repeticiones";
 
-/** "Día 2" gigante con su nombre y la mancuerna: el centro de la portada del Inicio y de Entrenar. */
-export function DiaGigante({ ceja, dia }: { ceja: string; dia: EntrenamientoDia }) {
+/** El nombre del día en grande: "Tren superior" dice más que "Día 2", que queda arriba. */
+export function TituloDia({ dia, numeroSemana, children }: { dia: EntrenamientoDia; numeroSemana: number; children?: ReactNode }) {
+  const nombre = dia.nombre ?? `Día ${dia.numeroDia}`;
   return (
-    <div className="relative mt-6 min-h-44">
-      <Image
-        src="/ritmo/mancuerna.webp"
-        alt=""
-        width={840}
-        height={804}
-        priority
-        className="pointer-events-none absolute -right-10 -top-4 w-56 max-w-none drop-shadow-[-6px_16px_9px_rgb(70_0_11_/_45%)] sm:right-0"
-      />
-      <p className="relative text-[0.6875rem] font-extrabold uppercase tracking-[0.12em]">{ceja}</p>
-      <h1 className="ritmo-inclinado relative mt-6 w-fit font-display text-[clamp(6rem,30vw,7.5rem)] uppercase leading-[0.88] tracking-tight">
-        Día {dia.numeroDia}
+    <div className="relative flex flex-col gap-2 lg:max-w-[48%]">
+      <p className="text-base font-semibold text-ink/90">
+        {dia.nombre ? `Día ${dia.numeroDia}, semana ${numeroSemana}` : `Semana ${numeroSemana}`}
+      </p>
+      <h1
+        className={`font-display uppercase leading-[0.86] [overflow-wrap:anywhere] ${
+          nombre.length > 22 ? "text-5xl lg:text-6xl" : "text-[clamp(3.5rem,18vw,5rem)] lg:text-8xl"
+        }`}
+      >
+        {nombre}
       </h1>
-      {dia.nombre && (
-        <p className="relative mt-2 line-clamp-2 max-w-[62%] font-display text-3xl uppercase leading-none tracking-tight">{dia.nombre}</p>
-      )}
+      {children}
     </div>
   );
 }
 
-/** Clases y textos de la pestaña de un día: hecho (verde), elegido (blanco) o por hacer. */
-export function claseDia({ hecho, elegido }: { hecho: boolean; elegido: boolean }): string {
-  return `corte flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-2 py-2 text-center text-xs font-semibold ${
-    elegido ? "corte-blanco text-night" : hecho ? "corte-verde text-emerald-300" : "corte-tenue text-muted"
+/** Contenedor de los días de una semana: todos a la vista, del mismo ancho. */
+export const TIRA_DIAS = "grid auto-cols-fr grid-flow-col gap-1.5 lg:gap-3";
+
+export function claseDia(elegido: boolean): string {
+  return `flex min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-2.5 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ink lg:items-start lg:px-4 lg:py-3 lg:text-left ${
+    elegido ? "bg-ink text-night" : "bg-surface text-ink hover:bg-surface-high"
   }`;
 }
 
@@ -39,12 +39,21 @@ export function ContenidoDia({ dia, elegido, teToca }: { dia: EntrenamientoDia; 
   return (
     <>
       <span className="font-display text-2xl uppercase leading-none">Día {dia.numeroDia}</span>
-      <span className={`flex max-w-full items-center gap-1 ${teToca && elegido ? "text-blue" : ""}`}>
-        {hecho && <Check className="h-3 w-3 shrink-0" strokeWidth={3} />}
-        <span className="truncate">{hecho ? "Hecho" : teToca ? "Te toca" : (dia.nombre ?? "Por hacer")}</span>
+      <span
+        className={`flex max-w-full items-center gap-1 text-xs font-semibold ${
+          hecho ? (elegido ? "text-emerald-700" : "text-emerald-400") : teToca ? (elegido ? "text-blue" : "text-blue-light") : elegido ? "text-night/70" : "text-muted"
+        }`}
+      >
+        {hecho && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={3} />}
+        {hecho ? "Hecho" : teToca ? "Te toca" : "Por hacer"}
       </span>
+      {dia.nombre && <span className="hidden max-w-full truncate text-sm lg:block">{dia.nombre}</span>}
     </>
   );
+}
+
+export function contarEjercicios(bloques: BloquePlanificado[]): number {
+  return bloques.reduce((suma, b) => suma + b.ejercicios.length, 0);
 }
 
 export function detalleBloque(bloque: BloquePlanificado): string {
@@ -52,62 +61,97 @@ export function detalleBloque(bloque: BloquePlanificado): string {
   return `${bloque.ejercicios.length} ${bloque.ejercicios.length === 1 ? "ejercicio" : "ejercicios"}`;
 }
 
-/** Los bloques del día, numerados. `fila` envuelve cada uno: un link en el Inicio, un botón en Entrenar. */
-export function ListaBloques({
-  bloques,
-  hechos,
-  fila,
-}: {
-  bloques: BloquePlanificado[];
-  hechos?: Set<string>;
-  fila: (bloque: BloquePlanificado, contenido: ReactNode, clase: string) => ReactNode;
-}) {
-  const conEjercicios = bloques.filter((b) => b.ejercicios.length > 0);
-  const total = conEjercicios.reduce((suma, b) => suma + b.ejercicios.length, 0);
+/** La primera foto o video del ejercicio, en chico. */
+export function Miniatura({ ejercicio, className = "" }: { ejercicio: EjercicioPlanificado; className?: string }) {
+  const media = ejercicio.media[0];
   return (
-    <section>
-      <div className="flex items-baseline justify-between gap-3 pb-2.5">
-        <h2 className="font-display text-3xl uppercase leading-none tracking-tight text-ink">Tu sesión</h2>
-        <span className="text-sm text-muted">
-          {total} {total === 1 ? "ejercicio" : "ejercicios"}
-        </span>
-      </div>
-      <ul>
-        {conEjercicios.map((bloque, i) => (
-          <li key={bloque.id} className="border-t border-surface-high">
-            {fila(
-              bloque,
-              <>
-                <span aria-hidden="true" className="ritmo-inclinado w-7 shrink-0 font-display text-2xl leading-none text-blue-light">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span className="min-w-0 flex-1 truncate font-bold text-ink">{bloque.nombre}</span>
-                <span className="shrink-0 text-sm text-muted">{detalleBloque(bloque)}</span>
-                {hechos?.has(bloque.id) ? (
-                  <Check aria-label="Hecho" className="h-4 w-4 shrink-0 text-emerald-300" strokeWidth={3} />
-                ) : (
-                  <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" />
-                )}
-              </>,
-              "flex min-h-14 w-full items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-blue-light",
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <span aria-hidden="true" className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-high text-muted ${className}`}>
+      {media ? (
+        <Image
+          src={media.tipo === "imagen" ? media.url : `https://img.youtube.com/vi/${media.url}/mqdefault.jpg`}
+          alt=""
+          fill
+          unoptimized={media.tipo !== "imagen"}
+          sizes="112px"
+          className="object-cover"
+        />
+      ) : (
+        <Dumbbell className="h-5 w-5" />
+      )}
+    </span>
   );
 }
 
-/** Lo que dice Rami, con su cara: la nota antes de empezar o la técnica de un ejercicio. */
-export function TarjetaRami({ titulo, children, accion }: { titulo: string; children: ReactNode; accion?: ReactNode }) {
+/** Todos los ejercicios del día por bloque, con su miniatura: lo que viene, de un vistazo. */
+export function ResumenSesion({
+  bloques,
+  fila,
+}: {
+  bloques: BloquePlanificado[];
+  fila: (bloque: BloquePlanificado, contenido: ReactNode, clase: string) => ReactNode;
+}) {
   return (
-    <div className="flex items-center gap-3 rounded-lg bg-gradient-to-br from-surface-high to-surface p-3">
-      <Image src="/email/rami.jpg" alt="" width={44} height={44} className="h-11 w-11 shrink-0 self-start rounded-full object-cover" />
-      <div className="min-w-0 flex-1 text-sm leading-relaxed text-body">
-        <p className="font-bold text-ink">{titulo}</p>
-        <div className="whitespace-pre-line break-words">{children}</div>
+    <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
+      {bloques
+        .filter((b) => b.ejercicios.length > 0)
+        .map((bloque) => (
+          <section key={bloque.id} className="min-w-0">
+            <div className="flex items-baseline justify-between gap-3 pb-2">
+              <h3 className="font-display text-2xl uppercase leading-none text-ink">{bloque.nombre}</h3>
+              <span className="flex items-center gap-1.5 text-sm text-muted">
+                {esCronometrada(bloque.modalidad) && <Timer className="h-4 w-4 text-ambar-light" />}
+                {detalleBloque(bloque)}
+              </span>
+            </div>
+            <ul className="flex flex-col">
+              {bloque.ejercicios.map((ej) => (
+                <li key={ej.id}>
+                  {fila(
+                    bloque,
+                    <>
+                      {/* Parada: casi todos los videos son verticales y así se ve a la persona, no las bandas. */}
+                      <Miniatura ejercicio={ej} className="h-16 w-12" />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="line-clamp-2 font-bold leading-snug text-ink">{ej.nombre}</span>
+                        <span className="text-sm text-muted">
+                          {esCronometrada(bloque.modalidad)
+                            ? prescripcion(ej)
+                            : formatearObjetivo(ej.series, ej.repeticiones, {
+                                porLado: ej.porLado,
+                                tipoMedida: ej.tipoMedida,
+                                unidadTiempo: ej.unidadTiempo,
+                                alFallo: ej.alFallo,
+                                bajadas: ej.bajadas,
+                              })}
+                        </span>
+                      </span>
+                    </>,
+                    "-mx-2 flex items-center gap-3 rounded-xl p-2 outline-none transition-colors hover:bg-surface focus-visible:ring-2 focus-visible:ring-blue-light",
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+    </div>
+  );
+}
+
+/** Lo que dice Rami, con su cara: la nota antes de empezar o la indicación de un ejercicio. */
+export function TarjetaRami({ titulo, chica = false, children }: { titulo?: string; chica?: boolean; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3">
+      <Image
+        src="/email/rami.jpg"
+        alt={titulo ? "" : "Rami"}
+        width={48}
+        height={48}
+        className={`shrink-0 rounded-full object-cover ${chica ? "h-9 w-9" : "h-12 w-12"}`}
+      />
+      <div className={`min-w-0 rounded-2xl rounded-tl-sm bg-surface-high px-4 text-ink ${chica ? "py-2 text-sm" : "py-3 text-base"}`}>
+        {titulo && <p className="text-sm font-bold text-muted">{titulo}</p>}
+        <div className="whitespace-pre-line break-words leading-relaxed">{children}</div>
       </div>
-      {accion}
     </div>
   );
 }

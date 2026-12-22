@@ -28,19 +28,35 @@ export function mover(fecha: string, dias: number): string {
   return fechaISO(new Date(anio, mes - 1, dia + dias));
 }
 
-// Un video de Rami ya publicado, sólo para mostrar cómo se abre.
-const VIDEO = [{ id: "video-demo", tipo: "youtube" as const, url: "9Oejt3lvvNg" }];
+// Los videos de la biblioteca de ejercicios, para que la lista se vea como la de verdad.
+const VIDEOS: Record<string, string> = {
+  cadera: "Fz66lHiIM6Q",
+  sentadilla: "7cxG2c2j6es",
+  hip: "zaSzxo6xleY",
+  press: "9_tbUqJ45QU",
+  remo: "InjVOzuZT-o",
+  hombros: "R0f2Of6Sl2A",
+  curl: "M6w1ujcaR-E",
+  plancha: "EEipTaaxEnI",
+  burpees: "EkK3oVBA__Q",
+  escaladores: "xJz9XC1K3ss",
+  sentadillapress: "GW6APPa9_nI",
+  bulgara: "touswfzHOvY",
+  jalon: "sAYU5EvtXSo",
+  saltos: "ljNEo9X4OZA",
+};
 
 function ej(id: string, nombre: string, series: number, repeticiones: string, extra: Partial<EjercicioPlanificado> = {}): EjercicioPlanificado {
+  const ejercicioId = id.replace(/^[^-]+-/, "");
   return {
     id,
-    ejercicioId: id.replace(/^d\d+-/, ""),
+    ejercicioId,
     nombre,
     series,
     repeticiones,
     orden: 0,
     observaciones: null,
-    media: VIDEO,
+    media: VIDEOS[ejercicioId] ? [{ id: `v-${id}`, tipo: "youtube", url: VIDEOS[ejercicioId] }] : [],
     porLado: false,
     tipoMedida: "repeticiones",
     unidadTiempo: "segundos",
@@ -66,7 +82,7 @@ function bloquesDe(dia: string, numero: number): BloquePlanificado[] {
     return [
       movilidad,
       bloque(`${dia}-b1`, "Bloque 1", 2, [
-        ej(`${dia}-sentadilla`, "Sentadilla trasera con barra", 4, "10-8-8-6", { descansoSegundos: 120, observaciones: "Bajá controlado, dos segundos, y subí con fuerza." }),
+        ej(`${dia}-sentadilla`, "Sentadilla en Smith", 4, "10-8-8-6", { descansoSegundos: 120, observaciones: "Bajá controlado, dos segundos, y subí con fuerza." }),
         ej(`${dia}-rumano`, "Peso muerto rumano", 3, "10", { observaciones: "La espalda larga y la barra pegada a las piernas." }),
       ]),
       bloque(`${dia}-b2`, "Bloque 2", 3, [ej(`${dia}-hip`, "Hip thrust con barra", 4, "12")]),
@@ -76,19 +92,19 @@ function bloquesDe(dia: string, numero: number): BloquePlanificado[] {
     return [
       movilidad,
       bloque(`${dia}-b1`, "Bloque 1", 2, [
-        ej(`${dia}-press`, "Press de banca", 4, "10", { observaciones: "Juntá las escápulas y bajá la barra al pecho sin rebotar." }),
-        ej(`${dia}-remo`, "Remo con mancuerna", 3, "12", { porLado: true, observaciones: "Llevá el codo hacia la cadera." }),
-        ej(`${dia}-hombros`, "Press de hombros con mancuernas", 3, "10", { agrupadoConAnterior: true }),
+        ej(`${dia}-press`, "Press de banca en Smith", 4, "10", { observaciones: "Juntá las escápulas y bajá la barra al pecho sin rebotar." }),
+        ej(`${dia}-remo`, "Remo abierto con mancuerna", 3, "12", { porLado: true, observaciones: "Llevá el codo hacia la cadera." }),
+        ej(`${dia}-hombros`, "Press militar con mancuernas", 3, "10", { agrupadoConAnterior: true }),
       ]),
       bloque(`${dia}-b2`, "Bloque 2", 3, [
-        ej(`${dia}-curl`, "Curl de bíceps", 2, "10", { bajadas: "10-8-6", observaciones: "Bajá el peso y seguí, sin descansar entre bajadas." }),
-        ej(`${dia}-plancha`, "Plancha frontal", 3, "40", { tipoMedida: "tiempo", sinPeso: true, descansoSegundos: 45 }),
+        ej(`${dia}-curl`, "Curl de bíceps sentado", 2, "10", { bajadas: "10-8-6", observaciones: "Bajá el peso y seguí, sin descansar entre bajadas." }),
+        ej(`${dia}-plancha`, "Plancha de antebrazos", 3, "40", { tipoMedida: "tiempo", sinPeso: true, descansoSegundos: 45 }),
       ]),
       bloque(
         `${dia}-final`,
         "Cierre",
         4,
-        [ej(`${dia}-burpees`, "Burpees", 1, "8", { sinPeso: true }), ej(`${dia}-swing`, "Swing con kettlebell", 1, "15"), ej(`${dia}-escaladores`, "Escaladores", 1, "20", { sinPeso: true })],
+        [ej(`${dia}-burpees`, "Burpees", 1, "8", { sinPeso: true }), ej(`${dia}-sentadillapress`, "Sentadilla y press", 1, "12"), ej(`${dia}-escaladores`, "Escaladores", 1, "20", { sinPeso: true })],
         { modalidad: "amrap", duracionSegundos: 8 * 60 },
       ),
     ];
@@ -96,7 +112,7 @@ function bloquesDe(dia: string, numero: number): BloquePlanificado[] {
   return [
     movilidad,
     bloque(`${dia}-b1`, "Bloque 1", 2, [ej(`${dia}-bulgara`, "Sentadilla búlgara", 3, "10", { porLado: true }), ej(`${dia}-jalon`, "Jalón al pecho", 4, "10")]),
-    bloque(`${dia}-emom`, "Cierre", 3, [ej(`${dia}-thruster`, "Thrusters con mancuernas", 1, "8"), ej(`${dia}-saltos`, "Saltos al cajón", 1, "10", { sinPeso: true })], { modalidad: "emom", vueltas: 4 }),
+    bloque(`${dia}-emom`, "Cierre", 3, [ej(`${dia}-sentadillapress`, "Sentadilla y press", 1, "8"), ej(`${dia}-saltos`, "Saltos al cajón", 1, "10", { sinPeso: true })], { modalidad: "emom", vueltas: 4 }),
   ];
 }
 
@@ -200,11 +216,11 @@ export function marcasDemo(hoy: string): MarcaEjercicio[] {
   return (
     [
       ["Hip thrust con barra", 90, 20],
-      ["Sentadilla trasera con barra", 60, 12.5],
+      ["Sentadilla en Smith", 60, 12.5],
       ["Peso muerto rumano", 50, 10],
       ["Jalón al pecho", 40, 5],
-      ["Press de banca", 32, 4],
-      ["Remo con mancuerna", 16, 2],
+      ["Press de banca en Smith", 32, 4],
+      ["Remo abierto con mancuerna", 16, 2],
     ] as const
   ).map(([nombre, mejorPeso, mejora], i) => ({
     ejercicioId: `m${i}`,

@@ -49,7 +49,7 @@ export function UltimasActividades({
   return (
     <section className="flex flex-col gap-3 rounded-lg bg-surface p-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+        <h2 className="flex items-center gap-2 font-display text-3xl uppercase leading-none text-ink">
           <ListChecks className="h-5 w-5 text-blue-light" />
           Últimas actividades
         </h2>

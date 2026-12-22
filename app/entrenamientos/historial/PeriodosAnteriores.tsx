@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Archive, ChevronDown } from "lucide-react";
 import type { EntrenamientoDia, PeriodoArchivadoAlumno } from "@/lib/rutinas";
 import { fechaCorta } from "@/lib/fecha";
-import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 import { PlanSoloLectura } from "../PlanSoloLectura";
 
 /**
@@ -19,10 +18,10 @@ export function PeriodosAnteriores({ periodos }: { periodos: PeriodoArchivadoAlu
   if (periodos.length === 0) return null;
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5" style={estiloGradienteTarjeta(0, 3)}>
+    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
       <div className="flex items-center gap-2">
         <Archive className="h-5 w-5 text-blue-light" />
-        <h2 className="text-lg font-bold text-ink">Períodos anteriores</h2>
+        <h2 className="font-display text-3xl uppercase leading-none text-ink">Períodos anteriores</h2>
       </div>
 
       <div className="flex flex-col gap-2">

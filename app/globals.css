@@ -960,93 +960,105 @@ h3 {
 }
 
 /*
- * Ritmo RP (rediseño del área del alumno): el gesto del logo, una diagonal, en
- * portadas, botones y marcas de avance.
- *
- * El fondo de la portada es una capa aparte (`.ritmo-fondo`), no el contenedor:
- * un `clip-path` o un z-index en el contenedor recortaría o taparía los
- * diálogos `fixed` que se abren desde adentro. Lo mismo con `.corte`: se
- * inclina el fondo (::before) y no el botón, así el texto queda derecho.
+ * Área del alumno: movimiento real en las portadas y la diagonal del logo como
+ * marca de avance (components/ritmo). Los títulos pasan a una condensada
+ * deportiva; el panel del profe y el resto del sitio siguen con Bebas. Va por
+ * `:has` en <html> para que también llegue a lo que se abre por portal.
  */
-.ritmo-fondo {
+html:has([data-area-alumno]) {
+  --font-bebas-neue: var(--font-barlow);
+}
+/* La vista previa del profe, dentro del panel, usa la letra que ve el alumno. */
+[data-vista-alumno] .font-display {
+  font-family: var(--font-barlow), Impact, system-ui, sans-serif;
+}
+[data-vista-alumno] .font-display,
+html:has([data-area-alumno]) .font-display {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.ritmo-inclinado {
+  font-style: italic;
+}
+
+.portada-fondo {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: linear-gradient(155deg, #e62232, var(--color-blue) 54%, #970515);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 3.25rem), 0 100%);
+  background: var(--color-night);
 }
-.ritmo-fondo-verde {
-  background: linear-gradient(155deg, #5a9069, var(--color-verde) 54%, #203c2a);
+.portada-fondo-lisa {
+  background: linear-gradient(115deg, #24090f, var(--color-surface) 55%);
 }
-.ritmo-fondo::before,
-.ritmo-fondo::after {
-  content: "";
+.portada-media {
   position: absolute;
   inset: 0;
 }
-.ritmo-fondo::before {
-  background: repeating-linear-gradient(106deg, transparent 0 38px, rgb(0 0 0 / 13%) 39px 62px);
-  mask-image: linear-gradient(110deg, transparent 40%, black);
+.portada-media > video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
 }
-.ritmo-fondo::after {
-  background: radial-gradient(rgb(255 255 255 / 25%) 0.75px, transparent 1px) 0 0 / 4px 4px;
-  mask-image: linear-gradient(125deg, transparent 50%, black);
+/* Celular: el texto va sobre la toma, que se funde con la página. */
+.portada-media::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -2px;
+  background:
+    linear-gradient(to top, var(--color-night) 4%, rgb(6 13 25 / 82%) 34%, transparent 72%),
+    linear-gradient(to bottom, rgb(6 13 25 / 62%), transparent 26%);
 }
-.ritmo-inclinado {
-  transform: skewX(-11deg);
-  transform-origin: left bottom;
+@media (min-width: 1024px) {
+  /* Compu: texto a la izquierda, la toma a la derecha cortada en diagonal y las tres franjas del logo. */
+  .portada-fondo {
+    background: var(--color-surface);
+  }
+  .portada-fondo-verde {
+    background: #142a20;
+  }
+  .portada-media {
+    left: 46%;
+    clip-path: polygon(8.5rem 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .portada-media::after {
+    background: linear-gradient(to bottom, rgb(6 13 25 / 35%), transparent 30%);
+  }
 }
+
 @layer components {
+  /* Botón de acción: el texto y el alto los pone quien lo usa. */
   .corte {
-    --corte: var(--color-blue);
-    position: relative;
-    isolation: isolate;
+    border-radius: 12px;
+    background: var(--color-blue);
+    transition:
+      filter var(--motion-fast) ease,
+      transform var(--motion-press) ease;
   }
-  .corte::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: 5px;
-    background: var(--corte);
-    transform: skewX(-13deg);
-    transition: filter var(--motion-fast) ease;
+  .corte:is(a, button):hover {
+    filter: brightness(1.12);
   }
-  .corte:is(a, button):active::before {
-    filter: brightness(0.86);
+  .corte:is(a, button):active {
+    transform: scale(0.98);
   }
   .corte:is(a, button):focus-visible {
     outline: 2px solid var(--color-ink);
-    outline-offset: 4px;
+    outline-offset: 3px;
   }
   .corte-blanco {
-    --corte: #fff;
+    background: var(--color-ink);
   }
   .corte-verde {
-    --corte: #10322c;
+    background: #10322c;
   }
   .corte-tenue {
-    --corte: var(--color-surface-high);
-  }
-  .corte-hondo {
-    --corte: rgb(110 0 12 / 55%);
+    background: var(--color-surface-high);
   }
 }
-.ritmo-marcador {
-  background: linear-gradient(140deg, #e12131, #b40e1d);
-  clip-path: polygon(0 1.5rem, 100% 0, 100% calc(100% - 1.5rem), 0 100%);
-}
-/* Entrenando: la pantalla es sólo el ejercicio, como en una app. */
-html[data-entrenando] :is([data-fuera-de-serie], [data-site-footer]) {
-  display: none;
-}
-/* Sin la barra de pestañas abajo, el descanso baja al borde. */
-html[data-entrenando] [data-pildora-descanso] {
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
-}
+
 /* La barra de pestañas es fija: el pie de página tiene que quedar arriba de ella. */
 @media (max-width: 1023.98px) {
-  html:not([data-entrenando]) body:has([data-barra-alumno]) [data-site-footer] {
+  body:has([data-barra-alumno]) [data-site-footer] {
     padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
   }
 }

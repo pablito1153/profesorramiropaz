@@ -51,7 +51,7 @@ export default async function HistorialPage() {
   const mes = hoyISO.slice(0, 7);
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-8 lg:max-w-2xl">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-10 md:max-w-2xl lg:max-w-6xl lg:px-8">
       <PortadaHistorial
         {...rachaSemanal(sesiones.map((s) => s.fecha), meta, hoyISO)}
         meta={meta}
@@ -59,13 +59,20 @@ export default async function HistorialPage() {
         minutosExtraDelMes={actividades.filter((a) => a.fecha.startsWith(mes)).reduce((total, a) => total + a.duracionMinutos, 0)}
       />
 
-      <MisRecords marcas={marcasPorEjercicio(historial)} />
-      <EstaSemana resumen={resumen} fijas={fijas} hoyISO={hoyISO} />
-      <ActividadHistorial sesiones={sesiones} actividades={actividades} hoyISO={hoyISO} />
-      <UltimoImc medicion={ultimoImc} />
-      <FotosProgreso fotosIniciales={fotosProgreso} compartidasInicial={compartidas} hoy={hoyISO} />
-      <UltimaAntropometria resultado={ultimaAntropometria} />
-      <PeriodosAnteriores periodos={periodos} />
+      {/* Una columna en el celular (en este orden) y dos en compu. */}
+      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10">
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-10">
+          <div className="order-1"><EstaSemana resumen={resumen} fijas={fijas} hoyISO={hoyISO} /></div>
+          <div className="order-2"><MisRecords marcas={marcasPorEjercicio(historial)} /></div>
+          <div className="order-5 empty:hidden"><FotosProgreso fotosIniciales={fotosProgreso} compartidasInicial={compartidas} hoy={hoyISO} /></div>
+          <div className="order-6 empty:hidden"><UltimaAntropometria resultado={ultimaAntropometria} /></div>
+          <div className="order-7 empty:hidden"><PeriodosAnteriores periodos={periodos} /></div>
+        </div>
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-10">
+          <div className="order-3 flex flex-col gap-8 lg:gap-10"><ActividadHistorial sesiones={sesiones} actividades={actividades} hoyISO={hoyISO} /></div>
+          <div className="order-4"><UltimoImc medicion={ultimoImc} /></div>
+        </div>
+      </div>
     </main>
   );
 }

@@ -87,7 +87,7 @@ export function TablaDropSet({
           <button
             type="button"
             onClick={repetirKilos}
-            className="flex w-fit items-center gap-1.5 rounded-full border border-blue-light/30 px-3 py-1.5 text-xs font-bold text-blue-light transition-colors hover:border-blue-light hover:bg-blue-light/10"
+            className="flex w-fit items-center min-h-10 gap-1.5 rounded-lg bg-blue-light/10 px-3 text-sm font-bold text-blue-light transition-colors hover:bg-blue-light/20"
           >
             <CopyCheck className="h-3.5 w-3.5" />
             Repetir kilos de la última vez
@@ -96,10 +96,10 @@ export function TablaDropSet({
       </div>
 
       <div className={`grid items-center gap-x-2 px-2 ${COLUMNAS}`}>
-        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">Bajada</span>
-        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">Reps</span>
-        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-muted">Últ. vez</span>
-        <span className="text-center text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">Hoy</span>
+        <span className="text-center text-xs font-semibold text-muted">Bajada</span>
+        <span className="text-center text-xs font-semibold text-muted">Reps</span>
+        <span className="text-center text-xs font-semibold text-muted">Últ. vez</span>
+        <span className="text-center text-xs font-semibold text-blue-light">Hoy</span>
       </div>
 
       {series.map((numeroSerie) => {
@@ -110,7 +110,7 @@ export function TablaDropSet({
           <div
             key={numeroSerie}
             className={`flex flex-col gap-1 rounded-lg px-2 py-2 transition-colors ${
-              completa ? "bg-emerald-500/10 ring-1 ring-inset ring-emerald-500/30" : "bg-surface"
+              completa ? "bg-emerald-500/10 ring-1 ring-inset ring-emerald-500/30" : "bg-night/45"
             }`}
           >
             <div className="flex items-center gap-2">
@@ -120,13 +120,13 @@ export function TablaDropSet({
                 onClick={() => onCambiarValor(claveSerie, "completa", completa ? "" : "1")}
                 aria-pressed={completa}
                 aria-label={`Marcar serie ${numeroSerie} de ${ejercicio.nombre} como ${completa ? "no completa" : "completa"}`}
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold text-ink transition-[background-color,transform] duration-150 active:scale-90 ${
-                  completa ? "glow-emerald bg-emerald-600" : "bg-blue hover:bg-blue-light"
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg font-display text-2xl leading-none text-ink transition-[background-color,transform] duration-150 active:scale-90 ${
+                  completa ? "bg-emerald-600" : "bg-surface-high ring-1 ring-inset ring-ink/20 hover:bg-blue"
                 }`}
               >
-                {completa ? <Check className="h-4 w-4" strokeWidth={3} /> : numeroSerie}
+                {completa ? <Check className="h-6 w-6" strokeWidth={3} /> : numeroSerie}
               </button>
-              <span className="text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+              <span className="text-xs font-semibold text-muted">
                 Serie {numeroSerie} · drop set
               </span>
             </div>
@@ -153,9 +153,9 @@ export function TablaDropSet({
                     value={valor.repeticiones}
                     onChange={(e) => onCambiarValor(claveBajada, "repeticiones", e.target.value)}
                     aria-label={`Reps, ${donde}`}
-                    className="hover-field w-full min-w-0 rounded-md bg-surface-high px-2 py-1.5 text-center text-sm text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
+                    className="hover-field h-11 w-full min-w-0 rounded-lg bg-surface-high px-1 text-center text-lg font-bold tabular-nums text-ink outline-none transition-shadow focus:ring-2 focus:ring-blue-light"
                   />
-                  <span className="w-full rounded-md bg-transparent px-2 py-1.5 text-center text-sm italic text-muted">
+                  <span className="w-full text-center text-base tabular-nums text-muted">
                     {anterior ?? "—"}
                   </span>
                   <span className="relative">
@@ -169,10 +169,10 @@ export function TablaDropSet({
                       onChange={(e) => onCambiarValor(claveBajada, "peso", normalizarDecimal(e.target.value))}
                       placeholder={anterior !== null && anterior > 0 ? String(anterior) : "kg"}
                       aria-label={`Kilos, ${donde}${esRecord ? " (récord personal)" : ""}`}
-                      className={`hover-field w-full rounded-md px-2 py-1.5 text-center text-sm outline-none transition-shadow placeholder:text-muted/60 focus:ring-2 focus:ring-blue-light ${
+                      className={`hover-field h-11 w-full rounded-lg px-1 text-center text-lg font-bold tabular-nums outline-none transition-shadow placeholder:font-medium placeholder:text-muted focus:ring-2 focus:ring-blue-light ${
                         esRecord
                           ? "border border-yellow-400 bg-yellow-400/10 font-bold text-ink"
-                          : "border border-blue-light/50 bg-surface-high text-ink"
+                          : "border border-blue-light/60 bg-surface-high text-ink"
                       }`}
                     />
                     {esRecord && (

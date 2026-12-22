@@ -3,7 +3,6 @@ import { ArrowRight, Scale } from "lucide-react";
 import type { MedicionImc } from "@/lib/nutricion-imc";
 import { calcularImc, clasificarImc, formatearDecimal } from "@/lib/imc";
 import { fechaCorta } from "@/lib/fecha";
-import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 
 /**
  * El último IMC, para que el progreso del cuerpo se vea en Historial junto a
@@ -16,10 +15,10 @@ export function UltimoImc({ medicion }: { medicion: MedicionImc | null }) {
   const clasificacion = clasificarImc(calcularImc(medicion.pesoKg, medicion.alturaCm));
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5" style={estiloGradienteTarjeta(2, 3)}>
+    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
       <div className="flex items-center gap-2">
         <Scale className="h-5 w-5 text-blue-light" />
-        <h2 className="text-lg font-bold text-ink">Tu IMC</h2>
+        <h2 className="font-display text-3xl uppercase leading-none text-ink">Tu IMC</h2>
       </div>
       <div className="flex items-center justify-between gap-4 rounded-lg bg-surface-high p-4">
         <div className="flex items-end gap-2.5">

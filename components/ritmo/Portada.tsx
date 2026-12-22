@@ -1,18 +1,41 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
+import { Movimiento, type Toma } from "./Movimiento";
 import { SobreProfe } from "./SobreProfe";
 
 /**
- * La portada de color cortada en diagonal que abre cada pantalla del alumno:
- * de lado a lado en el celular, como tarjeta en compu. El recorte va en una
- * capa de fondo (ver `.ritmo-fondo` en globals.css).
+ * Lo que abre cada pantalla del alumno. Con `toma`, gente entrenando de verdad:
+ * a pantalla completa en el celular y, en compu, a la derecha con un corte en
+ * diagonal. El fondo va en una capa aparte (ver `.portada-fondo` en
+ * globals.css): un z-index en el contenedor taparía los diálogos `fixed` que se
+ * abren desde adentro.
  */
-export function Portada({ verde = false, className = "", children }: { verde?: boolean; className?: string; children: ReactNode }) {
+export function Portada({
+  toma,
+  verde = false,
+  className = "",
+  children,
+}: {
+  toma?: Toma;
+  verde?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <header
-      data-fuera-de-serie
-      className={`relative -mx-4 overflow-x-clip px-5 pb-20 pt-[calc(1.25rem+env(safe-area-inset-top))] text-ink sm:mt-6 sm:pt-5 ${className}`}
+      className={`relative -mx-4 overflow-hidden px-4 pb-6 pt-[calc(1rem+env(safe-area-inset-top))] text-ink sm:mx-0 sm:mt-6 sm:rounded-2xl sm:px-6 lg:p-10 ${className}`}
     >
-      <div aria-hidden="true" className={`ritmo-fondo sm:rounded-t-lg ${verde ? "ritmo-fondo-verde" : ""}`} />
+      <div aria-hidden="true" className={`portada-fondo ${verde ? "portada-fondo-verde" : ""} ${toma || verde ? "" : "portada-fondo-lisa"}`}>
+        {(toma || verde) && (
+          <div className="portada-media">
+            {toma ? (
+              <Movimiento toma={toma} />
+            ) : (
+              <Image src="/objetivos/mantenimiento.webp" alt="" fill sizes="(min-width: 1024px) 640px, 100vw" priority className="object-cover" />
+            )}
+          </div>
+        )}
+      </div>
       {children}
     </header>
   );
@@ -23,23 +46,25 @@ export function PortadaTitulo({
   titulo,
   bajada,
   verde = false,
+  toma,
   children,
 }: {
   titulo: string;
   bajada?: string;
   verde?: boolean;
+  toma?: Toma;
   children?: ReactNode;
 }) {
   return (
-    <Portada verde={verde}>
-      <div className="relative flex items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <h1 className="font-display text-5xl uppercase leading-[0.95] tracking-tight">{titulo}</h1>
-          {bajada && <p className="text-sm text-ink/90">{bajada}</p>}
-        </div>
+    <Portada verde={verde} toma={toma}>
+      <div className="relative flex justify-end">
         <SobreProfe />
       </div>
-      {children && <div className="relative mt-3">{children}</div>}
+      <div className="relative mt-14 flex flex-col gap-2 lg:mt-6 lg:max-w-[46%]">
+        <h1 className="font-display text-6xl uppercase leading-[0.9] lg:text-7xl">{titulo}</h1>
+        {bajada && <p className="text-base text-ink/90">{bajada}</p>}
+      </div>
+      {children && <div className="relative mt-4">{children}</div>}
     </Portada>
   );
 }
