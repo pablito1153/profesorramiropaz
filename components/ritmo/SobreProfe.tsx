@@ -8,7 +8,7 @@ import { PortalCuerpo } from "@/components/PortalCuerpo";
 import { etiquetaSinLeer } from "@/lib/conversaciones";
 import { useRutasAlumno } from "./rutas";
 
-/** El globo de la portada: abre la conversación con el profe y cuenta lo que falta leer. */
+/** El globo de la portada en compu: abre la conversación con el profe y cuenta lo que falta leer. En el celular está en `BarraInferior`. */
 export function SobreProfe() {
   const { esDemo } = useRutasAlumno();
   const conversacion = useConversacionAlumno();
@@ -23,7 +23,7 @@ export function SobreProfe() {
         onClick={() => (esDemo ? setDemoAbierta(true) : conversacion.abrir())}
         aria-haspopup="dialog"
         aria-label={`Conversación con el profe${sinLeer > 0 ? `: ${etiquetaSinLeer(sinLeer)} sin leer` : ""}`}
-        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-night/70 text-ink outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ink"
+        className="relative hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-night/70 lg:flex text-ink outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ink"
       >
         <MessageCircle className="h-5 w-5" />
         {sinLeer > 0 && (
@@ -35,18 +35,23 @@ export function SobreProfe() {
           </span>
         )}
       </button>
-      {esDemo && (
-        <PortalCuerpo>
-          <HojaInferior abierto={demoAbierta} etiqueta="Conversación de ejemplo" onCerrar={() => setDemoAbierta(false)}>
-            <h2 className="font-display text-2xl uppercase leading-none text-ink">Conversación con el profe</h2>
-            <p className="mt-1 text-xs text-muted">Ejemplo. En la app de verdad acá se abre el chat.</p>
-            <div className="mt-4 flex flex-col gap-2 text-sm text-body">
-              <p className="burbuja-otra max-w-[85%] rounded-2xl rounded-bl-md px-4 py-2.5">¡Muy bien el lunes! Se notó la técnica.</p>
-              <p className="burbuja-otra max-w-[85%] rounded-2xl rounded-bl-md px-4 py-2.5">Hoy subimos un poquito el press.</p>
-            </div>
-          </HojaInferior>
-        </PortalCuerpo>
-      )}
+      {esDemo && <HojaConversacionDemo abierta={demoAbierta} onCerrar={() => setDemoAbierta(false)} />}
     </>
+  );
+}
+
+/** El chat de mentira de /demo. */
+export function HojaConversacionDemo({ abierta, onCerrar }: { abierta: boolean; onCerrar: () => void }) {
+  return (
+    <PortalCuerpo>
+      <HojaInferior abierto={abierta} etiqueta="Conversación de ejemplo" onCerrar={onCerrar}>
+        <h2 className="font-display text-2xl uppercase leading-none text-ink">Conversación con el profe</h2>
+        <p className="mt-1 text-xs text-muted">Ejemplo. En la app de verdad acá se abre el chat.</p>
+        <div className="mt-4 flex flex-col gap-2 text-sm text-body">
+          <p className="burbuja-otra max-w-[85%] rounded-2xl rounded-bl-md px-4 py-2.5">¡Muy bien el lunes! Se notó la técnica.</p>
+          <p className="burbuja-otra max-w-[85%] rounded-2xl rounded-bl-md px-4 py-2.5">Hoy subimos un poquito el press.</p>
+        </div>
+      </HojaInferior>
+    </PortalCuerpo>
   );
 }

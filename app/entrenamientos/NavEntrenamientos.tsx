@@ -131,9 +131,9 @@ function textoSinLeer(cantidad: number): string {
 }
 
 /**
- * Nav del área del alumno: barra lateral fija en compu y las cinco pestañas
- * de abajo en el celular (`BarraInferior`). La conversación se abre además
- * desde el globo de cada portada (`SobreProfe`).
+ * Nav del área del alumno: barra lateral fija en compu y la barra de abajo en
+ * el celular (`BarraInferior`), con su menú. En compu la conversación se abre
+ * además desde el globo de cada portada (`SobreProfe`).
  *
  * El mensaje del profe además se abre solo la primera vez que el alumno lo
  * recibe (ver abajo). Vive acá y no en el dashboard justamente para que el
@@ -244,7 +244,12 @@ export function NavEntrenamientos({
         />
       </nav>
 
-      <BarraInferior />
+      <BarraInferior
+        alumno={alumno}
+        hayMensaje={Boolean(mensajePeriodo)}
+        mensajeNuevo={mensajeNuevo}
+        onAbrirModal={setModal}
+      />
 
       <ModalMensajeDelProfe
         tema={tema}
@@ -412,7 +417,7 @@ function ItemsNav({
         className={ITEM_CLASE(activa === "comidas", tema)}
       >
         <ContenidoItem icono={Utensils} activo={activa === "comidas"} tema={tema}>
-          Comidas
+          Nutrición
         </ContenidoItem>
       </Link>
       <Link

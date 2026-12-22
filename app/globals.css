@@ -1059,6 +1059,53 @@ html:has([data-area-alumno]) .font-display {
 /* La barra de pestañas es fija: el pie de página tiene que quedar arriba de ella. */
 @media (max-width: 1023.98px) {
   body:has([data-barra-alumno]) [data-site-footer] {
-    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* La navegación del celular: una barra olímpica con su disco (components/ritmo/BarraInferior). */
+.barra-olimpica {
+  background: linear-gradient(to bottom, #131e2e, var(--color-night));
+  padding-bottom: env(safe-area-inset-bottom);
+}
+/* El acero, con las mangas más gruesas en las puntas. */
+.barra-olimpica::before {
+  content: "";
+  position: absolute;
+  inset: -3px 0 auto;
+  height: 6px;
+  background:
+    repeating-linear-gradient(60deg, rgb(6 13 25 / 22%) 0 1px, transparent 1px 3px),
+    linear-gradient(to bottom, #7d8896, #dfe5ec 30%, #8f9aa8 62%, #3f4957);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 45%);
+}
+.barra-olimpica::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0 auto;
+  height: 12px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, #8b96a4, #eef2f6 28%, #98a3b0 62%, #404a58);
+  mask-image: linear-gradient(to right, #000 0 0.75rem, transparent 0.75rem calc(100% - 0.75rem), #000 calc(100% - 0.75rem));
+}
+.barra-disco {
+  display: block;
+  width: 3.75rem;
+  height: 3.75rem;
+  margin-top: -1.875rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 4px var(--color-night);
+  transition: color 260ms ease;
+}
+.barra-icono {
+  transition:
+    translate 300ms cubic-bezier(0.23, 1, 0.32, 1),
+    scale 130ms ease,
+    color 160ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .barra-icono {
+    transition: color 160ms ease;
   }
 }
