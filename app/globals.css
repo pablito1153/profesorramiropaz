@@ -1014,12 +1014,6 @@ html:has([data-area-alumno]) .font-display {
   .portada-fondo {
     background: var(--color-surface);
   }
-  .portada-fondo-verde {
-    background: #142a20;
-  }
-  .portada-fondo-celeste {
-    background: #12283a;
-  }
   .portada-media {
     left: 46%;
     clip-path: polygon(8.5rem 0, 100% 0, 100% 100%, 0 100%);
@@ -1041,11 +1035,24 @@ html:has([data-area-alumno]) .font-display {
 .personaje-bajo {
   --alto-personaje: clamp(12rem, 29svh, 16rem);
 }
+.personaje-petiso {
+  --alto-personaje: clamp(9.5rem, 23svh, 12.5rem);
+}
 .personaje {
+  --halo: #3a0c16;
+  --franja: var(--color-blue);
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: radial-gradient(120% 60% at 62% 30%, #3a0c16, transparent 70%), var(--color-night);
+  background: radial-gradient(120% 60% at 62% 30%, var(--halo), transparent 70%), var(--color-night);
+}
+.personaje-verde {
+  --halo: #12351f;
+  --franja: #3b7a50;
+}
+.personaje-celeste {
+  --halo: #0d2c42;
+  --franja: var(--color-celeste);
 }
 .personaje-marco {
   position: absolute;
@@ -1055,14 +1062,14 @@ html:has([data-area-alumno]) .font-display {
   aspect-ratio: 1;
   translate: -50% 0;
 }
-.personaje-marco > img,
-.personaje-marco > canvas {
+.personaje-quieto,
+.personaje-lienzo {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.personaje-marco > canvas {
+.personaje-lienzo {
   opacity: 0;
   cursor: grab;
   /* De costado gira al personaje; para arriba y abajo sigue moviendo la página. */
@@ -1070,13 +1077,18 @@ html:has([data-area-alumno]) .font-display {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.personaje-marco > canvas:active {
+.personaje-lienzo > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.personaje-lienzo:active {
   cursor: grabbing;
 }
-.personaje-listo > canvas {
+.personaje-listo > .personaje-lienzo {
   opacity: 1;
 }
-.personaje-listo > img {
+.personaje-listo > .personaje-quieto {
   visibility: hidden;
 }
 .personaje-pista {
@@ -1102,7 +1114,7 @@ html:has([data-area-alumno]) .font-display {
 }
 .personaje-franjas i {
   width: 4.75rem;
-  background: linear-gradient(to bottom, var(--color-blue), rgb(200 16 46 / 0%) 62%);
+  background: linear-gradient(to bottom, var(--franja), transparent 62%);
   animation: personaje-franja 2.8s ease-in-out infinite;
 }
 .personaje-franjas i:nth-child(1) {
@@ -1127,22 +1139,56 @@ html:has([data-area-alumno]) .font-display {
     transform: translateY(0.5rem);
   }
 }
+/* Sólo se ven si el modelo tarda: si no, se pisarían con las barras 3D que crecen. */
+.barras-quietas {
+  animation: personaje-pista 300ms 1.2s ease-out backwards;
+}
 /* Corrido a la derecha, para que no tape las flechas de la semana. */
 .personaje-bajo .personaje-marco {
   left: 63%;
 }
+/* El bowl y las barras no saltan hasta arriba ni pisan el título. */
+.personaje-petiso .personaje-marco,
+.personaje-ancho .personaje-marco {
+  height: calc(var(--alto-personaje) + 2.5rem);
+}
+.personaje-petiso .personaje-pista {
+  right: -1.5rem;
+  bottom: 0.25rem;
+}
+.personaje-ancho .personaje-pista {
+  right: auto;
+  bottom: 0.25rem;
+  left: 1rem;
+}
+/* Las barras del Historial ocupan todo el ancho. */
+.personaje-ancho .personaje-marco {
+  left: 50%;
+  width: 100%;
+  aspect-ratio: auto;
+}
 @media (min-width: 1024px) {
   .personaje {
-    background: radial-gradient(60% 90% at 74% 45%, #3a0c16, transparent 75%), var(--color-surface);
+    background: radial-gradient(60% 90% at 74% 45%, var(--halo), transparent 75%), var(--color-surface);
   }
   .personaje-marco,
-  .personaje-bajo .personaje-marco {
+  .personaje-bajo .personaje-marco,
+  .personaje-petiso .personaje-marco {
     top: 0;
     left: 74%;
     height: 100%;
   }
-  .personaje-pista {
+  .personaje-ancho .personaje-marco {
+    height: 100%;
+    left: 71%;
+    width: 58%;
+  }
+  .personaje-pista,
+  .personaje-petiso .personaje-pista {
     right: 1rem;
+    bottom: 1rem;
+  }
+  .personaje-ancho .personaje-pista {
     bottom: 1rem;
   }
   .personaje-franjas {
@@ -1151,13 +1197,106 @@ html:has([data-area-alumno]) .font-display {
   }
   .personaje-franjas i {
     width: 7rem;
-    background: linear-gradient(to bottom, var(--color-blue), rgb(200 16 46 / 15%));
+    background: linear-gradient(to bottom, var(--franja), color-mix(in srgb, var(--franja) 15%, transparent));
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .personaje-franjas i,
+  .barras-quietas,
   .personaje-pista {
     animation: none;
+  }
+}
+
+/* El festejo al terminar un entrenamiento (components/ritmo/Festejo.tsx). */
+.festejo {
+  --alto-personaje: clamp(11rem, 33svh, 21rem);
+}
+.festejo .personaje {
+  background: radial-gradient(90% 55% at 50% 24%, #4a0f1b, transparent 72%), var(--color-night);
+}
+.festejo-entra {
+  animation: festejo-entra 420ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+.festejo-entra:nth-child(1) { animation-delay: 180ms; }
+.festejo-entra:nth-child(2) { animation-delay: 300ms; }
+.festejo-entra:nth-child(3) { animation-delay: 380ms; }
+.festejo-entra:nth-child(4) { animation-delay: 460ms; }
+.festejo-entra:nth-child(5) { animation-delay: 540ms; }
+@keyframes festejo-entra {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}
+.festejo-franja {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 15%);
+  transform: skewX(-20deg);
+}
+.festejo-franja::after {
+  position: absolute;
+  inset: 0;
+  background: var(--color-blue);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 520ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.festejo-franja[data-llena]::after {
+  transform: none;
+}
+.festejo-papelitos {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.festejo-papelitos > i {
+  position: absolute;
+  top: -2.5rem;
+  border-radius: 2px;
+  animation: festejo-papelito var(--cae) calc(250ms + var(--demora)) cubic-bezier(0.3, 0.2, 0.7, 0.9) both;
+}
+@keyframes festejo-papelito {
+  from {
+    transform: skewX(-20deg) translate3d(0, 0, 0) rotate3d(1, 0.6, 0.3, 0deg);
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: skewX(-20deg) translate3d(var(--corre), 105vh, 0) rotate3d(1, 0.6, 0.3, var(--gira));
+  }
+}
+@media (min-width: 1024px) {
+  .festejo {
+    --alto-personaje: 0px;
+  }
+  .festejo .personaje {
+    background: radial-gradient(50% 80% at 70% 45%, #4a0f1b, transparent 75%), var(--color-night);
+  }
+  .festejo .personaje-pista {
+    right: auto;
+    bottom: -0.25rem;
+    left: 50%;
+    translate: -50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .festejo-entra,
+  .festejo-papelitos {
+    animation: none;
+  }
+  .festejo-papelitos {
+    display: none;
+  }
+  .festejo-franja::after {
+    transition: none;
   }
 }
 

@@ -172,6 +172,17 @@ export function planDemo(hoy: string): PlanAlumno {
   };
 }
 
+/** El mismo plan con ese día terminado hoy. */
+export function completarDiaDemo(plan: PlanAlumno, diaId: string, hoy: string): PlanAlumno {
+  return {
+    ...plan,
+    semanas: plan.semanas.map((semana) => ({
+      ...semana,
+      dias: semana.dias.map((dia) => (dia.id === diaId ? { ...dia, sesion: { ...sesionDe(dia.bloques, hoy), records: ["press", "hip"] } } : dia)),
+    })),
+  };
+}
+
 export function ultimosDemo(hoy: string): Record<string, UltimoRegistroEjercicio> {
   return Object.fromEntries(
     Object.entries(PESOS).map(([id, peso]) => [
@@ -242,6 +253,7 @@ export const CATALOGOS_DEMO: CatalogosNutricion = {
     { ...cat("descenso-de-peso", "Descenso de peso", 1), descripcion: "Comidas completas y livianas." },
     { ...cat("ganar-masa-muscular", "Ganar masa muscular", 2), descripcion: "Más energía y proteína." },
     { ...cat("mantenimiento", "Mantenimiento", 3), descripcion: "Equilibrio para todos los días." },
+    { ...cat("suplementacion", "Suplementación", 4), descripcion: "Qué es cada suplemento." },
   ],
   categorias: [cat("desayuno", "Desayuno", 1), cat("almuerzo", "Almuerzo", 2), cat("merienda", "Merienda", 3), cat("cena", "Cena", 4)],
   etiquetas: [cat("rapida", "Rápida", 1)],

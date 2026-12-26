@@ -1,3 +1,4 @@
+import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
 
 const esDesarrollo = process.env.NODE_ENV === "development";
@@ -35,7 +36,11 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["192.168.1.71"],
+  // Para probar desde el celular con la IP de la compu: sin esto Next le bloquea el
+  // código y la página se ve pero no responde. Se toma sola porque la IP cambia.
+  allowedDevOrigins: esDesarrollo
+    ? Object.values(networkInterfaces()).flatMap((red) => (red ?? []).filter((d) => d.family === "IPv4" && !d.internal).map((d) => d.address))
+    : [],
   // Exportar rutinas a PDF: se cargan en el servidor sin bundlear...
   serverExternalPackages: ["@react-pdf/renderer", "sharp"],
   // ...y las fuentes y el logo se leen del disco, así que tienen que viajar con la función.
@@ -79,8 +84,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // El personaje 3D de la portada: pesa 2 MB y no cambia nunca bajo el mismo `?v=` (components/ritmo/personaje-escena.ts).
-        source: "/personaje/:archivo(modelo.glb|color.webp|normal.webp|rugosidad.webp)",
+        // Los modelos 3D de las portadas: pesan y no cambian nunca bajo el mismo `?v=` (components/ritmo/*-escena.ts).
+        source: "/:modelo(personaje|bowl)/:archivo(modelo.glb|color.webp|normal.webp|rugosidad.webp)",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {

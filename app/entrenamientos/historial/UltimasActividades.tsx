@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Dumbbell, ListChecks } from "lucide-react";
+import { ChevronRight, Dumbbell } from "lucide-react";
 import { HojaInferior } from "@/components/HojaInferior";
 import { IconoActividad } from "@/components/actividades/HojaActividad";
 import { formatearDuracion, nombreActividad, type ActividadExtra } from "@/lib/actividades-extra";
@@ -47,17 +47,14 @@ export function UltimasActividades({
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg bg-surface p-5">
+    <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-display text-3xl uppercase leading-none text-ink">
-          <ListChecks className="h-5 w-5 text-celeste-light" />
-          Últimas actividades
-        </h2>
+        <h2 className="font-display text-3xl uppercase leading-none text-ink lg:text-4xl">Últimas actividades</h2>
         {items.length > CANTIDAD && (
           <button
             type="button"
             onClick={() => setTodasAbierta(true)}
-            className="rounded-full px-2 py-1 text-sm font-bold text-celeste-light transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
+            className="min-h-11 shrink-0 text-sm font-bold text-celeste-light transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
           >
             Ver todas
           </button>
@@ -80,7 +77,7 @@ export function UltimasActividades({
 
       <HojaInferior abierto={todasAbierta} etiqueta="Toda tu actividad" onCerrar={() => setTodasAbierta(false)}>
         <div className="flex flex-col gap-5">
-          <h2 className="pr-10 text-lg font-extrabold text-ink">Toda tu actividad</h2>
+          <h2 className="pr-10 font-display text-3xl uppercase leading-none text-ink">Toda tu actividad</h2>
           {porMes.map((grupo) => (
             <section key={grupo.titulo} className="flex flex-col gap-1">
               <h3 className="text-xs font-bold uppercase tracking-wide text-muted">{grupo.titulo}</h3>

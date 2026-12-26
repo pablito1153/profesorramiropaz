@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertTriangle, ChevronLeft, ChevronRight, Dumbbell, Lock } from "lucide-react";
 import type { EntrenamientoDia, EntrenamientoSemana, PlanAlumno, UltimoRegistroEjercicio } from "@/lib/rutinas";
@@ -11,7 +11,9 @@ import { Portada, PortadaTitulo } from "@/components/ritmo/Portada";
 import { SobreProfe } from "@/components/ritmo/SobreProfe";
 import { Franjas } from "@/components/ritmo/Franjas";
 import { ContenidoDia, TIRA_DIAS, TarjetaRami, TituloDia, claseDia } from "@/components/ritmo/Sesion";
-import { useRutasAlumno } from "@/components/ritmo/rutas";
+import { Festejo } from "@/components/ritmo/Festejo";
+import { borrarBorradorSesion } from "@/lib/borrador-sesion";
+import { acabaDeTerminar } from "@/lib/festejo";
 import { diaQueToca, ordenDelDia } from "@/lib/dia-que-toca";
 import { fraseDelDia } from "@/lib/frases-dia";
 import { ejercicioDelDia } from "@/lib/personaje";
@@ -42,9 +44,12 @@ export function EntrenamientoDashboard({
   hoyISO,
   alumnoId = null,
   diaInicialId = null,
+  alTerminarDemo,
 }: {
   /** Día con el que arranca seleccionado (viene de ?dia= en la URL). */
   diaInicialId?: string | null;
+  /** Sólo en /demo: ahí terminar un día no manda nada al servidor. */
+  alTerminarDemo?: (diaId: string) => void;
   alumnoId?: string | null;
   /** Ya no se usa acá (la conversación está en el sobre); queda porque la pasan la página y app/dev-reel. */
   nombreAlumno?: string;
@@ -84,12 +89,26 @@ export function EntrenamientoDashboard({
   }, [semanas, diaInicialId]);
 
   const idQueToca = diaQueToca(semanas)?.dia.id ?? null;
-  const { esDemo } = useRutasAlumno();
-
   const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(inicial?.diaId ?? null);
   const [numeroSemanaActual, setNumeroSemanaActual] = useState<number | null>(inicial?.numeroSemana ?? null);
   const [direccionDia, setDireccionDia] = useState(1);
   const prefiereMenosMovimiento = useReducedMotion();
+
+  // Al guardar, la página se actualiza y el plan llega con ese día ya hecho: ahí se festeja.
+  const [festejado, setFestejado] = useState<string | null>(null);
+  const [semanasVistas, setSemanasVistas] = useState(semanas);
+  if (semanas !== semanasVistas) {
+    setSemanasVistas(semanas);
+    if (acabaDeTerminar(semanasVistas, semanas, diaSeleccionadoId)) setFestejado(diaSeleccionadoId);
+  }
+  useEffect(() => {
+    // Se guardó de verdad: el borrador de ese día ya cumplió su función.
+    if (festejado) borrarBorradorSesion(festejado);
+  }, [festejado]);
+  const cerrarFestejo = useCallback(() => {
+    setFestejado(null);
+    window.scrollTo({ top: 0 });
+  }, []);
 
   const indiceSemanaActual =
     numeroSemanaActual === null ? -1 : semanas.findIndex((s) => s.numeroSemana === numeroSemanaActual);
@@ -133,7 +152,8 @@ export function EntrenamientoDashboard({
     <div className="flex flex-col gap-6">
       {conPortadaDeDia ? (
         <>
-          <Portada personaje={ejercicioDelDia(hoyISO, orden)} className="personaje-bajo lg:min-h-96">
+          {/* Durante el festejo el personaje está allá: dos escenas 3D a la vez es mucho para un celular. */}
+          <Portada personaje={festejado ? undefined : ejercicioDelDia(hoyISO, orden)} className="personaje-bajo lg:min-h-96">
             <div className="relative flex items-center justify-between gap-3">
               <div className="-ml-2 flex items-center">
                 <button
@@ -280,7 +300,7 @@ export function EntrenamientoDashboard({
                     plan={diaSeleccionado.bloques}
                     ultimosRegistros={ultimosRegistros}
                     ultimosBloques={plan.ultimosBloques}
-                    demo={esDemo}
+                    alTerminarDemo={alTerminarDemo && (() => alTerminarDemo(diaSeleccionado.id))}
                   />
                 )}
                 </ProveedorMensajesDia>
@@ -289,6 +309,12 @@ export function EntrenamientoDashboard({
           </AnimatePresence>
         </>
       )}
+
+      <AnimatePresence>
+        {festejado && diaSeleccionado?.id === festejado && (
+          <Festejo key={festejado} dia={diaSeleccionado} semanas={semanas} onCerrar={cerrarFestejo} />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

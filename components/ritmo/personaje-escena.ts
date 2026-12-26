@@ -2,31 +2,24 @@ import {
   AnimationClip,
   AnimationMixer,
   CylinderGeometry,
-  DirectionalLight,
   Group,
   LoopOnce,
   Mesh,
   MeshStandardMaterial,
-  PCFShadowMap,
-  PerspectiveCamera,
-  PlaneGeometry,
-  PMREMGenerator,
   Quaternion,
-  Scene,
-  ShadowMaterial,
   SkinnedMesh,
-  SRGBColorSpace,
-  TextureLoader,
   Vector3,
-  WebGLRenderer,
   type Object3D,
 } from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Ejercicio } from "@/lib/personaje";
+import { cargarTexturas, crearEstudio, type Escena3D } from "./estudio";
+
+/** Los ejercicios del día y el festejo al terminar un entrenamiento. */
+export type Gesto = Ejercicio | "festejo";
 
 /** Los archivos se guardan un año en el celular (next.config.ts): si cambian, subir este número. */
-const VERSION = 6;
+const VERSION = 7;
 const archivo = (nombre: string) => `/personaje/${nombre}?v=${VERSION}`;
 
 /**
@@ -36,7 +29,7 @@ const archivo = (nombre: string) => `/personaje/${nombre}?v=${VERSION}`;
  * cuadro: si algo de esto cambia, hay que sacarlas de nuevo.
  */
 const ENCUADRE: Record<
-  Ejercicio,
+  Gesto,
   { giro: number; altura: number; distancia: number; adelante: number; arranque: number }
 > = {
   correr: { giro: 52, altura: 1.02, distancia: 4.95, adelante: 0, arranque: 0 },
@@ -45,22 +38,16 @@ const ENCUADRE: Record<
   flexiones: { giro: 58, altura: 0.72, distancia: 4.7, adelante: 0.18, arranque: 0 },
   estocadas: { giro: 55, altura: 0.93, distancia: 5.25, adelante: 0.15, arranque: 0.2 },
   press: { giro: 28, altura: 1.08, distancia: 5.2, adelante: 0, arranque: 0.36 },
+  festejo: { giro: 16, altura: 1.14, distancia: 5.5, adelante: 0, arranque: 0.25 },
 };
 
 const RAD = Math.PI / 180;
+/** Cuánto más arriba que su objetivo está la cámara. */
+const SUBE = 0.42;
 /** Altura de la cadera cuando está parado, en metros. */
 const CADERA_PARADO = 0.97;
 /** Entre qué momentos del salto está en el aire: ahí entra la vuelta entera. */
 const AIRE = [0.33, 0.72] as const;
-
-export interface EscenaPersonaje {
-  medir(lado: number): void;
-  andar(si: boolean): void;
-  girar(radianes: number): void;
-  soltar(velocidad: number): void;
-  reaccionar(): void;
-  destruir(): void;
-}
 
 function mancuerna(): Group {
   const grupo = new Group();
@@ -92,63 +79,29 @@ function conPunosDe(clip: AnimationClip, punos: AnimationClip): AnimationClip {
   ]);
 }
 
-export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Ejercicio): Promise<EscenaPersonaje> {
-  const render = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
-  render.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  render.shadowMap.enabled = true;
-  render.shadowMap.type = PCFShadowMap;
-
-  const texturas = new TextureLoader();
-  const textura = async (nombre: string) => {
-    const t = await texturas.loadAsync(archivo(nombre));
-    t.flipY = false;
-    t.anisotropy = 4;
-    return t;
-  };
-  const [gltf, map, normalMap, roughnessMap] = await Promise.all([
+export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Gesto): Promise<Escena3D> {
+  const [gltf, texturas] = await Promise.all([
     new GLTFLoader().loadAsync(archivo("modelo.glb")),
-    textura("color.webp"),
-    textura("normal.webp"),
-    textura("rugosidad.webp"),
+    cargarTexturas(["color", "normal", "rugosidad"], (nombre) => archivo(`${nombre}.webp`)),
   ]);
-  map.colorSpace = SRGBColorSpace;
+  const { giro, altura, distancia, adelante, arranque } = ENCUADRE[ejercicio];
+  const { escena, plataforma, camara, poner } = crearEstudio(canvas, { base: giro * RAD, altura, sube: SUBE, distancia });
 
-  const escena = new Scene();
-  const entorno = new PMREMGenerator(render);
-  escena.environment = entorno.fromScene(new RoomEnvironment(), 0.04).texture;
-  escena.environmentIntensity = 0.55;
-  entorno.dispose();
-  const principal = new DirectionalLight(0xffffff, 2.2);
-  principal.position.set(-1.6, 4.2, 2.6);
-  principal.castShadow = true;
-  principal.shadow.mapSize.set(1024, 1024);
-  principal.shadow.radius = 6;
-  principal.shadow.bias = -0.0006;
-  principal.shadow.normalBias = 0.02;
-  Object.assign(principal.shadow.camera, { left: -1.6, right: 1.6, top: 2, bottom: -1.6, near: 0.5, far: 9 });
-  const contraluz = new DirectionalLight(0xbcd6ff, 1.9);
-  contraluz.position.set(1.2, 2.8, -3);
-  escena.add(principal, contraluz);
-
-  const material = new MeshStandardMaterial({ map, normalMap, roughnessMap, roughness: 1, metalness: 0 });
+  const material = new MeshStandardMaterial({
+    map: texturas.color,
+    normalMap: texturas.normal,
+    roughnessMap: texturas.rugosidad,
+    roughness: 1,
+    metalness: 0,
+  });
   gltf.scene.traverse((o) => {
     if (!(o instanceof SkinnedMesh)) return;
     o.material = material;
     o.frustumCulled = false;
     o.castShadow = true;
   });
-  const { giro, altura, distancia, adelante, arranque } = ENCUADRE[ejercicio];
   gltf.scene.position.z = -adelante;
-  const plataforma = new Group();
   plataforma.add(gltf.scene);
-  const piso = new Mesh(new PlaneGeometry(6, 6), new ShadowMaterial({ opacity: 0.42 }));
-  piso.rotation.x = -Math.PI / 2;
-  piso.receiveShadow = true;
-  escena.add(plataforma, piso);
-
-  const camara = new PerspectiveCamera(26, 1, 0.1, 20);
-  camara.position.set(0, altura + 0.42, distancia);
-  camara.lookAt(0, altura, 0);
 
   const clip = (nombre: string) => {
     const encontrado = AnimationClip.findByName(gltf.animations, nombre);
@@ -195,15 +148,19 @@ export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Ejercici
   };
 
   const cadera = hueso("Hips");
-  const base = giro * RAD;
-  let angulo = base;
-  let velocidad = 0;
-  let agarrado = false;
-  let quieto = 0;
   let saltando = false;
   let saltos = 0;
-  let cuadro = 0;
-  let antes = 0;
+  let daVuelta = false;
+  // El festejo abre con un salto con vuelta, sin que lo toquen.
+  let paraSaltar = ejercicio === "festejo" ? 0.45 : Infinity;
+  const saltar = () => {
+    if (saltando) return;
+    saltando = true;
+    saltos++;
+    daVuelta = ejercicio === "festejo" ? saltos % 2 === 1 : ejercicio !== "flexiones" && saltos % 3 === 0;
+    gracia.reset().play();
+    rutina.crossFadeTo(gracia, 0.16, false);
+  };
 
   mezcla.addEventListener("finished", () => {
     saltando = false;
@@ -211,78 +168,25 @@ export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Ejercici
     gracia.crossFadeTo(rutina, 0.25, false);
   });
 
-  const dibujar = (dt: number) => {
-    mezcla.update(dt);
-    if (!agarrado) {
-      angulo += velocidad * dt;
-      velocidad *= Math.exp(-2.6 * dt);
-      quieto += dt;
-      // Un rato después de soltarlo vuelve solo a su lugar, por el camino más corto.
-      if (quieto > 2.5) {
-        const falta = Math.atan2(Math.sin(base - angulo), Math.cos(base - angulo));
-        angulo += falta * (1 - Math.exp(-2.2 * dt));
+  return poner({
+    cuadro(dt) {
+      mezcla.update(dt);
+      paraSaltar -= dt;
+      if (paraSaltar <= 0) {
+        paraSaltar = Infinity;
+        saltar();
       }
-    }
-    let vuelta = 0;
-    if (saltando && ejercicio !== "flexiones" && saltos % 3 === 0) {
-      const t = Math.min(1, Math.max(0, (gracia.time / clipGracia.duration - AIRE[0]) / (AIRE[1] - AIRE[0])));
-      vuelta = t * t * (3 - 2 * t) * Math.PI * 2;
-    }
-    plataforma.rotation.y = angulo + vuelta;
-    plataforma.updateMatrixWorld(true);
-    if (pesas.length) llevarPesas();
-    // La cámara acompaña el salto a medias: se nota igual y la cabeza no tapa el saludo.
-    const subida = saltando ? Math.max(0, cadera.getWorldPosition(a).y - CADERA_PARADO) : 0;
-    camara.position.y = altura + 0.42 + subida * 0.6;
-    render.render(escena, camara);
-  };
-  const paso = (ahora: number) => {
-    cuadro = requestAnimationFrame(paso);
-    dibujar(Math.min((ahora - antes) / 1000, 0.05));
-    antes = ahora;
-  };
-
-  return {
-    medir(lado) {
-      render.setSize(lado, lado, false);
-      dibujar(0);
+      if (saltando && daVuelta) {
+        const t = Math.min(1, Math.max(0, (gracia.time / clipGracia.duration - AIRE[0]) / (AIRE[1] - AIRE[0])));
+        plataforma.rotation.y += t * t * (3 - 2 * t) * Math.PI * 2;
+      }
+      plataforma.updateMatrixWorld(true);
+      if (pesas.length) llevarPesas();
+      // La cámara acompaña el salto a medias: se nota igual y la cabeza no tapa el saludo.
+      const subida = saltando ? Math.max(0, cadera.getWorldPosition(a).y - CADERA_PARADO) : 0;
+      camara.position.y = altura + SUBE + subida * 0.6;
     },
-    andar(si) {
-      cancelAnimationFrame(cuadro);
-      if (!si) return;
-      antes = performance.now();
-      cuadro = requestAnimationFrame(paso);
-    },
-    girar(radianes) {
-      agarrado = true;
-      velocidad = 0;
-      angulo += radianes;
-    },
-    soltar(v) {
-      agarrado = false;
-      quieto = 0;
-      velocidad = Math.max(-14, Math.min(14, v));
-    },
-    reaccionar() {
-      if (saltando) return;
-      saltando = true;
-      saltos++;
-      gracia.reset().play();
-      rutina.crossFadeTo(gracia, 0.16, false);
-    },
-    destruir() {
-      cancelAnimationFrame(cuadro);
-      mezcla.stopAllAction();
-      escena.traverse((o) => {
-        if (!(o instanceof Mesh)) return;
-        o.geometry.dispose();
-        for (const m of [o.material].flat()) m.dispose();
-      });
-      for (const t of [map, normalMap, roughnessMap]) t.dispose();
-      escena.environment?.dispose();
-      render.dispose();
-      // Safari admite pocos contextos a la vez: se devuelve al salir de la pantalla.
-      render.forceContextLoss();
-    },
-  };
+    tocar: saltar,
+    alSalir: () => mezcla.stopAllAction(),
+  });
 }

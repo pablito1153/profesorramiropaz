@@ -9,7 +9,7 @@ import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques
 import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
 import { esCronometrada, etiquetaBloque } from "@/lib/bloques-cronometrados";
 import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
-import { ResumenDia } from "@/components/ResumenDia";
+import { ResumenHecho } from "@/components/ritmo/ResumenHecho";
 import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
 
 /**
@@ -41,7 +41,7 @@ export function PlanSoloLectura({
         Ya lo completaste. Esto es lo que hiciste.
       </p>
 
-      {sesion && <ResumenDia sesion={sesion} acento={acento} fondo={celeste ? "bg-celeste/25" : "bg-blue/15"} />}
+      {sesion && <ResumenHecho sesion={sesion} />}
 
       <AcordeonBloques>
         {plan

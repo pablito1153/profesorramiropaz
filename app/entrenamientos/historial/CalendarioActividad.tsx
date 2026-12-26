@@ -6,6 +6,7 @@ import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-rea
 import { formatearDuracion } from "@/lib/actividades-extra";
 import { construirGrillaMes, diaLargo } from "@/lib/fecha";
 import { indiceMes, moverMes, type Mes, type ResumenMes } from "@/lib/historial-actividad";
+import { Cifras } from "@/components/ritmo/Cifras";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 
 const MESES = [
@@ -82,7 +83,7 @@ export function CalendarioActividad({
   ];
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-4 sm:p-5">
+    <section className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-2">
         <button type="button" onClick={() => onCambiarMes(moverMes(mes, -1))} disabled={!hayAnterior} aria-label="Mes anterior" className={BOTON_FLECHA}>
           <ChevronLeft className="h-5 w-5" />
@@ -103,16 +104,7 @@ export function CalendarioActividad({
         </button>
       </div>
 
-      <dl className="grid grid-cols-3 divide-x divide-surface-high/80 rounded-lg bg-surface-high/50">
-        {cifras.map((c) => (
-          // `dt` antes que `dd` en el DOM (así se asocian) y dado vuelta en pantalla: la cifra arriba.
-          <div key={c.etiqueta} className="flex flex-col-reverse justify-end gap-1 px-3 py-2.5">
-            {/* Sin mayúsculas: "Entrenamientos" no entra en un tercio de pantalla de celular y se partía al medio. */}
-            <dt className="text-[0.6875rem] font-semibold leading-tight text-muted">{c.etiqueta}</dt>
-            <dd className={`font-display text-2xl leading-none tabular-nums ${c.clase}`}>{c.valor}</dd>
-          </div>
-        ))}
-      </dl>
+      <Cifras datos={cifras} enColumnas />
 
       <AnimatePresence mode="wait" initial={false}>
         {eligiendoMes ? (

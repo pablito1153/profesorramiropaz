@@ -76,7 +76,7 @@ export function BotonPlatoObjetivo({
       <HojaInferior abierto={abierto} etiqueta="Cómo armar el plato" onCerrar={() => setAbierto(false)}>
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-1 px-10 text-center">
-            <h2 className="text-lg font-extrabold text-ink">Cómo armar el plato</h2>
+            <h2 className="font-display text-3xl uppercase leading-none text-ink">Cómo armar el plato</h2>
             <p className="text-sm text-body">
               {elegido.opciones.length > 1
                 ? "Dos formas de repartir el plato en las comidas principales. Podés elegir la que prefieras."

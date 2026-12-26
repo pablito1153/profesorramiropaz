@@ -1,4 +1,4 @@
-import { ExternalLink, FileText } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import type { ResultadoAntropometriaConsultable } from "@/lib/antropometria";
 
 function fechaLegible(fecha: string): string {
@@ -13,15 +13,12 @@ function fechaLegible(fecha: string): string {
 export function UltimaAntropometria({ resultado }: { resultado: ResultadoAntropometriaConsultable | null }) {
   return (
     <section
-      className="flex flex-col gap-4 rounded-lg bg-surface p-5"
+      className="flex flex-col gap-4"
     >
-      <div className="flex items-center gap-2">
-        <FileText className="h-5 w-5 text-celeste-light" />
-        <h2 className="font-display text-3xl uppercase leading-none text-ink">Última antropometría</h2>
-      </div>
+      <h2 className="font-display text-3xl uppercase leading-none text-ink lg:text-4xl">Última antropometría</h2>
 
       {resultado ? (
-        <div className="flex flex-col gap-4 rounded-lg bg-surface-high p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="truncate font-bold text-ink">{resultado.nombreArchivo}</p>
             <p className="mt-1 text-sm text-muted">Cargada el {fechaLegible(resultado.creadoEn)}</p>
@@ -42,7 +39,7 @@ export function UltimaAntropometria({ resultado }: { resultado: ResultadoAntropo
           )}
         </div>
       ) : (
-        <div className="rounded-lg bg-surface-high p-5 text-sm leading-relaxed text-muted">
+        <div className="text-base leading-relaxed text-muted">
           Todavía no tenés una antropometría cargada. Cuando el profesor te asigne un resultado, va a aparecer acá.
         </div>
       )}

@@ -7,8 +7,7 @@ import { useActionState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, ArrowDown, Check, Loader2, X } from "lucide-react";
 import type { BloquePlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
-import { vibrar } from "@/lib/haptics";
-import { borrarBorradorSesion, guardarBorradorSesion, leerBorradorSesion } from "@/lib/borrador-sesion";
+import { guardarBorradorSesion, leerBorradorSesion } from "@/lib/borrador-sesion";
 import { aSegundos, partirTiempo, repeticionesDeLaSerie } from "@/lib/repeticiones";
 import { SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
 import { parsearBajadas, sufijoBajada } from "@/lib/drop-set";
@@ -18,7 +17,6 @@ import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
 import { Franjas } from "@/components/ritmo/Franjas";
 import { detalleBloque } from "@/components/ritmo/Sesion";
-import { SuccessToast } from "@/components/SuccessToast";
 import { PortalCuerpo } from "@/components/PortalCuerpo";
 import { BarraTeclado, manejarEnterEnFormulario } from "@/components/BarraTeclado";
 import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
@@ -44,7 +42,7 @@ export function RegistrarEntrenamiento({
   ultimosRegistros,
   ultimosBloques = {},
   vistaPrevia = false,
-  demo = false,
+  alTerminarDemo,
 }: {
   diaId: string;
   plan: BloquePlanificado[];
@@ -59,8 +57,8 @@ export function RegistrarEntrenamiento({
    * nombre del alumno desde acá.
    */
   vistaPrevia?: boolean;
-  /** En /demo: se puede probar todo, pero terminar no manda nada al servidor. */
-  demo?: boolean;
+  /** En /demo se puede probar todo, pero terminar no manda nada al servidor: avisa acá. */
+  alTerminarDemo?: () => void;
 }) {
   const [state, action, pending] = useActionState<GuardarSesionState, FormData>(
     guardarSesionAction,
@@ -72,7 +70,6 @@ export function RegistrarEntrenamiento({
   const focoPrevioRef = useRef<HTMLElement | null>(null);
   const cerrarModalRef = useRef<HTMLButtonElement>(null);
   const [comentariosAbiertos, setComentariosAbiertos] = useState<Set<string>>(() => new Set());
-  const [mostrarToast, setMostrarToast] = useState(false);
 
   // Inputs controlados (no defaultValue/uncontrolled): React resetea los
   // <input> de un <form action={...}> a su defaultValue después de CADA
@@ -149,9 +146,9 @@ export function RegistrarEntrenamiento({
   }
 
   function alEnviar(e: React.FormEvent<HTMLFormElement>) {
-    if (demo) {
+    if (alTerminarDemo) {
       e.preventDefault();
-      setMostrarToast(true);
+      alTerminarDemo();
       return;
     }
     if (inicioMs !== null || duracionManual !== null) return;
@@ -289,26 +286,6 @@ export function RegistrarEntrenamiento({
       return next;
     });
   }
-
-  // El toast se dispara ajustando estado durante el render al detectar que
-  // `state` cambió (patrón recomendado por React para esto, ver "Adjusting
-  // some state when a prop changes"), no en un efecto: evita el set-state-
-  // en-efecto que dispararía un render en cascada solo para reflejar algo
-  // que ya sabemos durante el render mismo. La vibración sí va en un
-  // efecto aparte porque es una llamada a una API externa, no estado.
-  const [ultimoStateVisto, setUltimoStateVisto] = useState(state);
-  if (state !== ultimoStateVisto) {
-    setUltimoStateVisto(state);
-    if (state?.ok === true) setMostrarToast(true);
-  }
-
-  useEffect(() => {
-    if (state?.ok !== true) return;
-    vibrar(15);
-    // Se guardó de verdad: el borrador de este día ya cumplió su función. Si
-    // se lo entrena de nuevo la semana que viene, arranca limpio.
-    borrarBorradorSesion(diaId);
-  }, [state, diaId]);
 
   const prefersReducedMotion = useReducedMotion();
 
@@ -571,16 +548,6 @@ export function RegistrarEntrenamiento({
         />
       )}
     </AnimatePresence>
-    <AnimatePresence>
-      {mostrarToast && (
-        <SuccessToast
-          titulo="¡Entrenamiento terminado!"
-          descripcion="Sumaste un entrenamiento más a tu racha."
-          onClose={() => setMostrarToast(false)}
-        />
-      )}
-    </AnimatePresence>
-
     <AnimatePresence>
       {mediaAmpliada && (
         <motion.div

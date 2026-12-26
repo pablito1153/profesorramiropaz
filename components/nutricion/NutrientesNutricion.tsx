@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ChevronDown, Layers } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { INTRO_NUTRIENTES, NUTRIENTES, type IdNutriente, type Nutriente } from "@/lib/nutrientes";
 import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
 import { EjemplosNutriente } from "@/components/nutricion/EjemplosNutriente";
@@ -21,13 +21,13 @@ function FilaNutriente({
   const { icono: Icono, circulo } = ESTILO_NUTRIENTE[nutriente.id];
 
   return (
-    <li className="rounded-lg bg-surface-high/70 transition-colors hover:bg-surface-high">
+    <li className="border-b border-surface-high last:border-b-0">
       <button
         type="button"
         aria-expanded={abierto}
         aria-controls={contenidoId}
         onClick={onAlternar}
-        className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
+        className="flex w-full items-center gap-3 rounded-lg py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
       >
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${circulo}`}>
           <Icono className="h-4 w-4" />
@@ -39,7 +39,7 @@ function FilaNutriente({
       </button>
       {abierto && (
         <div ref={contenidoRef} id={contenidoId} className="overflow-hidden">
-          <div className="flex flex-col gap-3 px-3 pb-3.5 pl-[3.75rem]">
+          <div className="flex flex-col gap-3 pb-3.5 pl-12">
             <p className="text-sm leading-relaxed text-body">{nutriente.descripcion}</p>
             <EjemplosNutriente nutriente={nutriente} />
           </div>
@@ -61,32 +61,19 @@ export function NutrientesNutricion() {
   const contenidoRef = useAnimacionDespliegue(abierto);
 
   return (
-    <section className="relative overflow-hidden rounded-lg border border-surface-high bg-surface">
-      {/* Brillo verde de fondo, el mismo que "Tips generales". */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgb(63_107_76_/_32%),transparent_55%)]"
-      />
+    <section className="border-t border-surface-high">
       <button
         type="button"
         aria-expanded={abierto}
         aria-controls={contenidoId}
         onClick={() => setAbierto((actual) => !actual)}
-        className="group relative flex w-full cursor-pointer items-center gap-4 rounded-lg p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-verde-light"
+        className="group relative flex w-full cursor-pointer items-center gap-4 rounded-lg py-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
       >
-        <span
-          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-verde text-ink shadow-[0_8px_24px_-8px_rgb(63_107_76_/_45%)] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
-            abierto ? "rotate-0" : "-rotate-6 group-hover:rotate-0"
-          }`}
-        >
-          <Layers className="h-6 w-6" />
-        </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Alimentación</span>
-          <span className="mt-1 block font-display text-3xl uppercase leading-[0.9] tracking-tight text-ink">
+          <span className="block font-display text-3xl uppercase leading-none text-ink">
             Conocé los nutrientes
           </span>
-          <span className="mt-1.5 block text-xs font-semibold text-muted">
+          <span className="mt-1.5 block text-sm text-muted">
             {NUTRIENTES.length} nutrientes · qué aporta cada uno
           </span>
         </span>
@@ -97,9 +84,9 @@ export function NutrientesNutricion() {
 
       {abierto && (
         <div ref={contenidoRef} id={contenidoId} className="relative overflow-hidden">
-          <div className="flex flex-col gap-4 px-5 pb-5">
+          <div className="flex flex-col gap-4 pb-5">
             <p className="text-sm leading-relaxed text-body">{INTRO_NUTRIENTES}</p>
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col">
               {NUTRIENTES.map((n) => (
                 <FilaNutriente
                   key={n.id}

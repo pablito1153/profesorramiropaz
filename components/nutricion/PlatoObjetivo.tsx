@@ -133,7 +133,7 @@ export function PlatoObjetivo({
     >
       {!enHoja && (
         <div className="flex flex-col gap-1 text-center lg:text-left">
-          <h2 className="text-lg font-extrabold text-ink">Cómo armar el plato</h2>
+          <h2 className="font-display text-3xl uppercase leading-none text-ink">Cómo armar el plato</h2>
           <p className="text-sm text-body">
             {opciones.length > 1
               ? "Dos formas de repartir el plato en las comidas principales. Podés elegir la que prefieras."

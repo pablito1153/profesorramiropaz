@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Scale } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { MedicionImc } from "@/lib/nutricion-imc";
 import { calcularImc, clasificarImc, formatearDecimal } from "@/lib/imc";
 import { fechaCorta } from "@/lib/fecha";
@@ -15,12 +15,9 @@ export function UltimoImc({ medicion }: { medicion: MedicionImc | null }) {
   const clasificacion = clasificarImc(calcularImc(medicion.pesoKg, medicion.alturaCm));
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
-      <div className="flex items-center gap-2">
-        <Scale className="h-5 w-5 text-celeste-light" />
-        <h2 className="font-display text-3xl uppercase leading-none text-ink">Tu IMC</h2>
-      </div>
-      <div className="flex items-center justify-between gap-4 rounded-lg bg-surface-high p-4">
+    <section className="flex flex-col gap-4">
+      <h2 className="font-display text-3xl uppercase leading-none text-ink lg:text-4xl">Tu IMC</h2>
+      <div className="flex items-center justify-between gap-4">
         <div className="flex items-end gap-2.5">
           <span className="font-display text-5xl leading-none text-ink">{formatearDecimal(clasificacion.imc)}</span>
           <span className="mb-1 flex flex-col">

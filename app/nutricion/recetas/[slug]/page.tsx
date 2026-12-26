@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ListChecks, Play } from "lucide-react";
+import { ArrowLeft, Play } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { obtenerRecetaPublicada } from "@/lib/nutricion";
@@ -55,10 +55,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
             className="aspect-square w-1/2 shrink-0 rounded-lg"
           />
           <section className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink sm:text-xl">
-              <ListChecks className="h-5 w-5 shrink-0 text-verde-light sm:h-6 sm:w-6" />
-              Ingredientes
-            </h2>
+            <h2 className="font-display text-[1.7rem] uppercase leading-none text-ink sm:text-3xl">Ingredientes</h2>
             {receta.ingredientes.some((item) => item.cantidad !== null) && (
               <p className="mt-1 text-xs font-semibold text-muted">Para 1 porción</p>
             )}
@@ -73,8 +70,8 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
           </section>
         </div>
 
-        <section className="rounded-lg border border-surface-high p-5">
-          <h2 className="text-lg font-extrabold text-ink">Preparación</h2>
+        <section className="rounded-2xl bg-surface p-5">
+          <h2 className="font-display text-3xl uppercase leading-none text-ink">Preparación</h2>
           <ol className="mt-4 flex flex-col gap-4">
             {receta.pasos.map((paso) => (
               <li key={paso.id} className="flex items-start gap-3 text-sm text-body">
@@ -99,9 +96,9 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
           </a>
         )}
 
-        <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
+        <section className="flex flex-col gap-4">
           <div>
-            <h2 className="font-extrabold text-ink">Ideal para</h2>
+            <h2 className="font-display text-2xl uppercase leading-none text-ink">Ideal para</h2>
             <div className="mt-2 flex flex-wrap gap-2">
               {receta.categorias.map((categoria) => (
                 <span key={categoria.id} className="rounded-full bg-surface-high px-3 py-1.5 text-xs font-bold text-body">
@@ -111,7 +108,7 @@ export default async function DetalleRecetaPage({ params }: PageProps<"/nutricio
             </div>
           </div>
           <div className="border-t border-surface-high pt-4">
-            <h2 className="font-extrabold text-ink">También recomendada para</h2>
+            <h2 className="font-display text-2xl uppercase leading-none text-ink">También recomendada para</h2>
             <div className="mt-2 flex flex-wrap gap-2">
               {receta.objetivos.map((objetivo) => (
                 <Link

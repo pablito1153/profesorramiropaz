@@ -101,7 +101,7 @@ export default async function FichaSuplementoPage({ params }: PageProps<"/nutric
 
       {otros.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-extrabold text-ink">Otros de la misma familia</h2>
+          <h2 className="font-display text-3xl uppercase leading-none text-ink">Otros de la misma familia</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {otros.map((s) => (
               <TarjetaSuplemento key={s.slug} suplemento={s} compacta />

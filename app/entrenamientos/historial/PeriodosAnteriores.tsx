@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type { EntrenamientoDia, PeriodoArchivadoAlumno } from "@/lib/rutinas";
 import { fechaCorta } from "@/lib/fecha";
 import { PlanSoloLectura } from "../PlanSoloLectura";
@@ -18,24 +18,21 @@ export function PeriodosAnteriores({ periodos }: { periodos: PeriodoArchivadoAlu
   if (periodos.length === 0) return null;
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
-      <div className="flex items-center gap-2">
-        <Archive className="h-5 w-5 text-celeste-light" />
-        <h2 className="font-display text-3xl uppercase leading-none text-ink">Períodos anteriores</h2>
-      </div>
+    <section className="flex flex-col gap-3">
+      <h2 className="font-display text-3xl uppercase leading-none text-ink lg:text-4xl">Períodos anteriores</h2>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col">
         {periodos.map((periodo) => {
           const dias = periodo.semanas.flatMap((s) => s.dias);
           const completados = dias.filter((d) => d.sesion).length;
           const estaAbierto = abierto === periodo.id;
           return (
-            <div key={periodo.id} className="rounded-lg bg-surface-high">
+            <div key={periodo.id} className="border-b border-surface-high last:border-b-0">
               <button
                 type="button"
                 aria-expanded={estaAbierto}
                 onClick={() => setAbierto(estaAbierto ? null : periodo.id)}
-                className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
+                className="flex w-full items-center gap-3 rounded-lg py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-bold text-ink">Período {periodo.numero}</span>
@@ -61,7 +58,7 @@ function DetallePeriodo({ periodo }: { periodo: PeriodoArchivadoAlumno }) {
   const [diaElegido, setDiaElegido] = useState<EntrenamientoDia | null>(null);
 
   return (
-    <div className="flex flex-col gap-4 px-4 pb-4">
+    <div className="flex flex-col gap-4 pb-5">
       {periodo.mensaje && (
         <p className="rounded-md border-l-2 border-celeste-light/60 bg-celeste/10 px-3 py-2 text-sm italic text-body">
           {periodo.mensaje}

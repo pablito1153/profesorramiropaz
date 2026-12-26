@@ -52,7 +52,7 @@ export function ModuloImc({
   }
 
   return (
-    <section className="relative rounded-lg border border-surface-high bg-surface p-5">
+    <section className="relative rounded-2xl bg-surface p-5">
       {/* Brillo verde de fondo, el mismo que "Tips generales". Sin overflow-hidden
           en la sección para no recortar las hojas inferiores que viven adentro. */}
       <span
@@ -69,8 +69,8 @@ export function ModuloImc({
             className="group flex min-w-0 flex-1 items-start justify-between gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
           >
             <span>
-              <span className="block text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Seguimiento</span>
-              <span className="mt-1 block text-lg font-extrabold text-ink">Índice de masa corporal (IMC)</span>
+              <span className="block font-display text-3xl uppercase leading-none text-ink">Tu IMC</span>
+              <span className="mt-1.5 block text-sm text-muted">Índice de masa corporal</span>
             </span>
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high/80 text-muted transition-colors group-hover:text-ink">
               <ChevronDown className={`h-5 w-5 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`} />
@@ -169,7 +169,7 @@ function ResultadoImc({
 
       <BarraImc imc={clasificacion.imc} posicionBarra={clasificacion.posicionBarra} />
 
-      <div className="flex items-center gap-3 rounded-lg bg-surface-high px-4 py-3">
+      <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-celeste-light/10 text-celeste-light">
           <GlassWater className="h-5 w-5" />
         </span>

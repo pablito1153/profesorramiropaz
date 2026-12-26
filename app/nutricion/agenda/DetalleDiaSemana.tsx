@@ -60,7 +60,7 @@ export function DetalleDiaSemana({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3 px-1">
-        <h2 className="text-lg font-extrabold leading-tight text-ink">
+        <h2 className="font-display text-3xl uppercase leading-none text-ink">
           {diaLargo(fecha)}
           <span className="sr-only"> · {textoCobertura(cubiertas, categorias.length)}</span>
         </h2>

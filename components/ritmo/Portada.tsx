@@ -1,31 +1,29 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
 import type { Ejercicio } from "@/lib/personaje";
+import { Bowl } from "./Bowl";
 import { Movimiento, type Toma } from "./Movimiento";
 import { Personaje } from "./Personaje";
 import { SobreProfe } from "./SobreProfe";
 
 /**
- * Lo que abre cada pantalla del alumno. Con `toma`, gente entrenando de verdad:
- * a pantalla completa en el celular y, en compu, a la derecha con un corte en
- * diagonal. El fondo va en una capa aparte (ver `.portada-fondo` en
- * globals.css): un z-index en el contenedor taparía los diálogos `fixed` que se
- * abren desde adentro.
+ * Lo que abre cada pantalla del alumno. De fondo va un modelo 3D (el personaje,
+ * el bowl o las barras del Historial) o, con `toma`, gente entrenando de
+ * verdad. El fondo va en una capa aparte (ver `.portada-fondo` en globals.css):
+ * un z-index en el contenedor taparía los diálogos `fixed` que se abren desde
+ * adentro.
  */
 export function Portada({
   toma,
   personaje,
-  verde = false,
-  celeste = false,
+  fondo,
   className = "",
   children,
 }: {
   toma?: Toma;
-  /** El personaje de RP haciendo este ejercicio, en lugar de un video. */
+  /** El personaje de RP haciendo este ejercicio. */
   personaje?: Ejercicio;
-  verde?: boolean;
-  /** El fondo de Historial en compu. */
-  celeste?: boolean;
+  /** Otro modelo 3D (ver `Modelo3D`). */
+  fondo?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
@@ -33,15 +31,11 @@ export function Portada({
     <header
       className={`relative -mx-4 overflow-hidden px-4 pb-6 pt-[calc(1rem+env(safe-area-inset-top))] text-ink sm:mx-0 sm:mt-6 sm:rounded-2xl sm:px-6 lg:p-10 ${className}`}
     >
-      <div aria-hidden="true" className={`portada-fondo ${verde ? "portada-fondo-verde" : celeste ? "portada-fondo-celeste" : ""} ${toma || verde ? "" : "portada-fondo-lisa"}`}>
-        {personaje && <Personaje key={personaje} ejercicio={personaje} />}
-        {(toma || verde) && (
+      <div aria-hidden="true" className={`portada-fondo ${toma ? "" : "portada-fondo-lisa"}`}>
+        {personaje ? <Personaje key={personaje} ejercicio={personaje} /> : fondo}
+        {toma && (
           <div className="portada-media">
-            {toma ? (
-              <Movimiento toma={toma} />
-            ) : (
-              <Image src="/objetivos/mantenimiento.webp" alt="" fill sizes="(min-width: 1024px) 640px, 100vw" priority className="object-cover" />
-            )}
+            <Movimiento toma={toma} />
           </div>
         )}
       </div>
@@ -60,20 +54,23 @@ export function PortadaTitulo({
 }: {
   titulo: string;
   bajada?: string;
+  /** Las pantallas de Nutrición: el bowl con frutas. */
   verde?: boolean;
   toma?: Toma;
   children?: ReactNode;
 }) {
   return (
-    <Portada verde={verde} toma={toma}>
-      <div className="relative flex justify-end">
+    <Portada fondo={verde ? <Bowl /> : undefined} toma={toma} className={verde ? "personaje-petiso lg:min-h-80" : ""}>
+      <div className="pointer-events-none relative flex justify-end *:pointer-events-auto">
         <SobreProfe />
       </div>
-      <div className="relative mt-14 flex flex-col gap-2 lg:mt-6 lg:max-w-[46%]">
+      <div
+        className={`pointer-events-none relative flex flex-col gap-2 lg:mt-6 lg:max-w-[46%] ${verde ? "mt-[calc(var(--alto-personaje)+1.5rem)]" : "mt-14"}`}
+      >
         <h1 className="font-display text-6xl uppercase leading-[0.9] lg:text-7xl">{titulo}</h1>
         {bajada && <p className="text-base text-ink/90">{bajada}</p>}
       </div>
-      {children && <div className="relative mt-4">{children}</div>}
+      {children && <div className="pointer-events-none relative mt-4 *:pointer-events-auto lg:max-w-[46%]">{children}</div>}
     </Portada>
   );
 }

@@ -6,7 +6,6 @@ import {
   CalendarHeart,
   ChevronDown,
   Droplets,
-  Dumbbell,
   Lightbulb,
   Moon,
   RotateCcw,
@@ -96,13 +95,13 @@ function TarjetaTip({ tip, abierto, onAlternar }: { tip: TipNutricion; abierto: 
   const { icono: Icono, circulo } = estiloCategoria(tip.categoria);
 
   return (
-    <li className="rounded-lg bg-surface-high/70 transition-colors hover:bg-surface-high">
+    <li className="border-b border-surface-high last:border-b-0">
       <button
         type="button"
         aria-expanded={abierto}
         aria-controls={contenidoId}
         onClick={onAlternar}
-        className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
+        className="flex w-full items-center gap-3 rounded-lg py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
       >
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${circulo}`}>
           <Icono className="h-4 w-4" />
@@ -114,7 +113,7 @@ function TarjetaTip({ tip, abierto, onAlternar }: { tip: TipNutricion; abierto: 
       </button>
       {abierto && (
         <div ref={contenidoRef} id={contenidoId} className="overflow-hidden">
-          <TextoTip texto={tip.contenido} className="px-3 pb-3.5 pl-[3.75rem]" />
+          <TextoTip texto={tip.contenido} className="pb-3.5 pl-12" />
         </div>
       )}
     </li>
@@ -217,33 +216,19 @@ export function TipsNutricion({ tips }: { tips: TipNutricion[] }) {
   if (tips.length === 0) return null;
 
   return (
-    <section className="relative overflow-hidden rounded-lg border border-surface-high bg-surface">
-      {/* Brillo verde de fondo, mismo recurso que las tarjetas de objetivos. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgb(63_107_76_/_32%),transparent_55%)]"
-      />
+    <section className="border-t border-surface-high">
       <button
         type="button"
         aria-expanded={abierto}
         aria-controls={contenidoId}
         onClick={() => setAbierto((actual) => !actual)}
-        className="group relative flex w-full cursor-pointer items-center gap-4 rounded-lg p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-verde-light"
+        className="group relative flex w-full cursor-pointer items-center gap-4 rounded-lg py-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
       >
-        {/* Ladeado como un sticker de carrusel; se endereza al abrir. */}
-        <span
-          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-verde text-ink shadow-[0_8px_24px_-8px_rgb(63_107_76_/_45%)] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
-            abierto ? "rotate-0" : "-rotate-6 group-hover:rotate-0"
-          }`}
-        >
-          <Dumbbell className="h-6 w-6" />
-        </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-xs font-bold uppercase tracking-[0.08em] text-verde-light">Rendimiento</span>
-          <span className="mt-1 block font-display text-3xl uppercase leading-[0.9] tracking-tight text-ink">
+          <span className="block font-display text-3xl uppercase leading-none text-ink">
             Tips generales
           </span>
-          <span className="mt-1.5 block text-xs font-semibold text-muted">
+          <span className="mt-1.5 block text-sm text-muted">
             {tips.length} {tips.length === 1 ? "tip" : "tips"} · {categorias.length}{" "}
             {categorias.length === 1 ? "tema" : "temas"}
           </span>
@@ -257,7 +242,7 @@ export function TipsNutricion({ tips }: { tips: TipNutricion[] }) {
 
       {abierto && (
         <div ref={contenidoRef} id={contenidoId} className="relative overflow-hidden">
-          <div className="flex flex-col gap-4 px-5 pb-5">
+          <div className="flex flex-col gap-4 pb-5">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
               <input

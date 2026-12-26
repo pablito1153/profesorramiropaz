@@ -46,3 +46,8 @@ export function rachaSemanal(
   });
   return { racha, semanas };
 }
+
+/** Los días que ocupan todo el alto en las barras. Nunca menos de 3: si no, un solo entreno ya llenaría la barra. */
+export function topeDeDias(semanas: SemanaRacha[], meta: number | null): number {
+  return Math.max(3, meta ?? 0, ...semanas.map((s) => s.dias));
+}
