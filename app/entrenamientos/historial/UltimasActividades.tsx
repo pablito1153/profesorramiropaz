@@ -50,14 +50,14 @@ export function UltimasActividades({
     <section className="flex flex-col gap-3 rounded-lg bg-surface p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 font-display text-3xl uppercase leading-none text-ink">
-          <ListChecks className="h-5 w-5 text-blue-light" />
+          <ListChecks className="h-5 w-5 text-celeste-light" />
           Últimas actividades
         </h2>
         {items.length > CANTIDAD && (
           <button
             type="button"
             onClick={() => setTodasAbierta(true)}
-            className="rounded-full px-2 py-1 text-sm font-bold text-blue-light transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+            className="rounded-full px-2 py-1 text-sm font-bold text-celeste-light transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
           >
             Ver todas
           </button>
@@ -115,11 +115,11 @@ function FilaActividad({ item, hoyISO, onClick }: { item: Item; hoyISO: string; 
     <button
       type="button"
       onClick={onClick}
-      className="group flex w-full items-center gap-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-light"
+      className="group flex w-full items-center gap-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light"
     >
       <span
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-          esEntrenamiento ? "bg-emerald-400/15 text-emerald-400" : "bg-blue-light/15 text-blue-light"
+          esEntrenamiento ? "bg-emerald-400/15 text-emerald-400" : "bg-celeste-light/15 text-celeste-light"
         }`}
       >
         {esEntrenamiento ? <Dumbbell className="h-4 w-4" /> : <IconoActividad tipo={item.actividad.tipo} className="h-4 w-4" />}

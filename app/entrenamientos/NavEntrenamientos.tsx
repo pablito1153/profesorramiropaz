@@ -33,7 +33,7 @@ type ModalAbierto = "mensaje" | "novedades" | null;
 /** La ruta del dashboard: el único lugar donde el mensaje del profe se abre solo. */
 const RUTA_DASHBOARD = "/entrenamientos";
 
-/** Paleta del nav: rojo, o verde en Nutrición. Clases completas y literales para que Tailwind las genere. */
+/** Paleta del nav: rojo, verde en Nutrición y celeste en Historial. Clases completas y literales para que Tailwind las genere. */
 const TEMAS = {
   rojo: {
     texto: "text-blue-light",
@@ -62,6 +62,21 @@ const TEMAS = {
     tarjetaMensaje: "border-verde-light/25 bg-gradient-to-br from-verde/35 via-verde/5 to-transparent hover:border-verde-light/50",
     tarjetaModal: "border-verde-light/30 shadow-[0_0_40px_-14px_rgb(157_220_173_/_0.5)]",
     boton: "glow-verde bg-verde",
+  },
+  // No hay `glow-celeste` en globals.css: es el mismo resplandor que `glow-blue`, con el celeste.
+  celeste: {
+    texto: "text-celeste-light",
+    hoverTexto: "group-hover:text-celeste-light",
+    hoverTextoPropio: "hover:text-celeste-light",
+    fondoActivo: "bg-gradient-to-r from-celeste-light/15 via-celeste-light/5 to-transparent",
+    barra: "bg-celeste-light",
+    mosaicoActivo: "bg-celeste text-ink shadow-[0_8px_24px_-8px_rgb(58_124_165_/_45%)]",
+    anillo: "focus-visible:ring-celeste-light",
+    logo: "bg-celeste-light",
+    avatar: "bg-celeste-light/15 text-celeste-light",
+    tarjetaMensaje: "border-celeste-light/25 bg-gradient-to-br from-celeste/35 via-celeste/5 to-transparent hover:border-celeste-light/50",
+    tarjetaModal: "border-celeste-light/30 shadow-[0_0_40px_-14px_rgb(142_202_230_/_0.5)]",
+    boton: "bg-celeste shadow-[0_8px_24px_-8px_rgb(58_124_165_/_45%)]",
   },
 };
 
@@ -157,7 +172,8 @@ export function NavEntrenamientos({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const tema: ClaveTema = verde ? "verde" : "rojo";
+  const { activa } = useRutasAlumno();
+  const tema: ClaveTema = verde || activa === "comidas" ? "verde" : activa === "historial" ? "celeste" : "rojo";
   const [modal, setModal] = useState<ModalAbierto>(null);
 
   // El nav vive en el layout compartido, así que sobrevive a la navegación
@@ -423,9 +439,9 @@ function ItemsNav({
       <Link
         href={rutas.historial}
         aria-current={activa === "historial" ? "page" : undefined}
-        className={ITEM_CLASE(activa === "historial", tema)}
+        className={ITEM_CLASE(activa === "historial", "celeste")}
       >
-        <ContenidoItem icono={CalendarDays} activo={activa === "historial"} tema={tema}>
+        <ContenidoItem icono={CalendarDays} activo={activa === "historial"} tema="celeste">
           Historial
         </ContenidoItem>
       </Link>

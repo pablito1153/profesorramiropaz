@@ -10,10 +10,11 @@ import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
 import { Portada, PortadaTitulo } from "@/components/ritmo/Portada";
 import { SobreProfe } from "@/components/ritmo/SobreProfe";
 import { Franjas } from "@/components/ritmo/Franjas";
-import { tomaDelDia } from "@/components/ritmo/Movimiento";
 import { ContenidoDia, TIRA_DIAS, TarjetaRami, TituloDia, claseDia } from "@/components/ritmo/Sesion";
 import { useRutasAlumno } from "@/components/ritmo/rutas";
-import { diaQueToca } from "@/lib/dia-que-toca";
+import { diaQueToca, ordenDelDia } from "@/lib/dia-que-toca";
+import { fraseDelDia } from "@/lib/frases-dia";
+import { ejercicioDelDia } from "@/lib/personaje";
 import { mensajePrevioVisible } from "@/lib/mensaje-previo";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
@@ -112,6 +113,7 @@ export function EntrenamientoDashboard({
 
   const diaSeleccionado: EntrenamientoDia | null =
     semanas.flatMap((s) => s.dias).find((d) => d.id === diaSeleccionadoId) ?? null;
+  const orden = diaSeleccionado ? ordenDelDia(semanas, diaSeleccionado.id) : 0;
   // Nombres de cada ejercicio y bloque del día, para rotular los mensajes anclados.
   const nombresAncla: Record<string, string> = {};
   for (const bloque of diaSeleccionado?.bloques ?? []) {
@@ -131,7 +133,7 @@ export function EntrenamientoDashboard({
     <div className="flex flex-col gap-6">
       {conPortadaDeDia ? (
         <>
-          <Portada toma={tomaDelDia(diaSeleccionado.numeroDia)} className="lg:min-h-80">
+          <Portada personaje={ejercicioDelDia(hoyISO, orden)} className="personaje-bajo lg:min-h-96">
             <div className="relative flex items-center justify-between gap-3">
               <div className="-ml-2 flex items-center">
                 <button
@@ -158,8 +160,8 @@ export function EntrenamientoDashboard({
               </div>
               <SobreProfe />
             </div>
-            <div className="relative mt-36 sm:mt-44 lg:mt-10">
-              <TituloDia dia={diaSeleccionado} numeroSemana={semanaActual.numeroSemana}>
+            <div className="pointer-events-none relative mt-[var(--alto-personaje)] *:pointer-events-auto lg:mt-10">
+              <TituloDia dia={diaSeleccionado} numeroSemana={semanaActual.numeroSemana} frase={fraseDelDia(hoyISO, orden)}>
                 <div className="mt-2 flex max-w-sm flex-col gap-2">
                   <p className="text-sm text-ink/90">
                     {finalizados} de {diasDelPeriodo.length} entrenamientos del período

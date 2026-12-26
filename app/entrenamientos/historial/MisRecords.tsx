@@ -34,7 +34,7 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
               setBusqueda("");
             }}
             aria-expanded={todos}
-            className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-blue-light outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+            className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-celeste-light outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
           >
             {todos ? "Ver menos" : `Ver todos (${marcas.length})`}
             <ChevronDown className={`h-4 w-4 transition-transform ${todos ? "rotate-180" : ""}`} />
@@ -60,14 +60,14 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
                 placeholder="Buscar ejercicio…"
                 autoComplete="off"
                 enterKeyHint="search"
-                className="hover-field w-full rounded-md bg-surface-high py-2.5 pl-9 pr-10 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-blue-light [&::-webkit-search-cancel-button]:hidden"
+                className="hover-field w-full rounded-md bg-surface-high py-2.5 pl-9 pr-10 text-base text-ink outline-none transition-shadow placeholder:text-muted focus:ring-2 focus:ring-celeste-light [&::-webkit-search-cancel-button]:hidden"
               />
               {buscando && (
                 <button
                   type="button"
                   onClick={() => setBusqueda("")}
                   aria-label="Borrar búsqueda"
-                  className="absolute right-1.5 flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+                  className="absolute right-1.5 flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -98,7 +98,7 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
                   <li key={marca.ejercicioId} className="flex items-center gap-3 py-3.5">
                     {/* El puesto sólo tiene sentido en el ranking, no en una búsqueda. */}
                     {!buscando && (
-                      <span className="ritmo-inclinado w-7 shrink-0 font-display text-2xl leading-none text-blue-light" aria-hidden="true">
+                      <span className="ritmo-inclinado w-7 shrink-0 font-display text-2xl leading-none text-celeste-light" aria-hidden="true">
                         {indice + 1}
                       </span>
                     )}

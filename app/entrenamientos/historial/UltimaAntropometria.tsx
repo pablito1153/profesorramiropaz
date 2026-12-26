@@ -16,7 +16,7 @@ export function UltimaAntropometria({ resultado }: { resultado: ResultadoAntropo
       className="flex flex-col gap-4 rounded-lg bg-surface p-5"
     >
       <div className="flex items-center gap-2">
-        <FileText className="h-5 w-5 text-blue-light" />
+        <FileText className="h-5 w-5 text-celeste-light" />
         <h2 className="font-display text-3xl uppercase leading-none text-ink">Última antropometría</h2>
       </div>
 
@@ -32,7 +32,7 @@ export function UltimaAntropometria({ resultado }: { resultado: ResultadoAntropo
               href={resultado.url}
               target="_blank"
               rel="noreferrer"
-              className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-blue px-4 py-2.5 text-sm font-bold text-ink transition-opacity hover:opacity-90"
+              className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-celeste px-4 py-2.5 text-sm font-bold text-ink transition-opacity hover:opacity-90"
             >
               Ver antropometría
               <ExternalLink className="h-4 w-4" />

@@ -1,6 +1,8 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import type { Ejercicio } from "@/lib/personaje";
 import { Movimiento, type Toma } from "./Movimiento";
+import { Personaje } from "./Personaje";
 import { SobreProfe } from "./SobreProfe";
 
 /**
@@ -12,12 +14,18 @@ import { SobreProfe } from "./SobreProfe";
  */
 export function Portada({
   toma,
+  personaje,
   verde = false,
+  celeste = false,
   className = "",
   children,
 }: {
   toma?: Toma;
+  /** El personaje de RP haciendo este ejercicio, en lugar de un video. */
+  personaje?: Ejercicio;
   verde?: boolean;
+  /** El fondo de Historial en compu. */
+  celeste?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -25,7 +33,8 @@ export function Portada({
     <header
       className={`relative -mx-4 overflow-hidden px-4 pb-6 pt-[calc(1rem+env(safe-area-inset-top))] text-ink sm:mx-0 sm:mt-6 sm:rounded-2xl sm:px-6 lg:p-10 ${className}`}
     >
-      <div aria-hidden="true" className={`portada-fondo ${verde ? "portada-fondo-verde" : ""} ${toma || verde ? "" : "portada-fondo-lisa"}`}>
+      <div aria-hidden="true" className={`portada-fondo ${verde ? "portada-fondo-verde" : celeste ? "portada-fondo-celeste" : ""} ${toma || verde ? "" : "portada-fondo-lisa"}`}>
+        {personaje && <Personaje key={personaje} ejercicio={personaje} />}
         {(toma || verde) && (
           <div className="portada-media">
             {toma ? (

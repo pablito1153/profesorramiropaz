@@ -144,7 +144,8 @@ function sesionDe(bloques: BloquePlanificado[], fecha: string): SesionRegistrada
   };
 }
 
-const NOMBRES = ["Piernas y glúteos", "Tren superior", "Cuerpo completo"];
+/** Como en la vida real: casi ningún día tiene nombre puesto por el profe. Los que no, llevan una frase. */
+const NOMBRES = ["Piernas y glúteos", null, null];
 
 export function planDemo(hoy: string): PlanAlumno {
   const lunes = inicioDeSemana(hoy);

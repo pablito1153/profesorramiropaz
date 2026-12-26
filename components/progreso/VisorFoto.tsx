@@ -48,7 +48,7 @@ export function VisorFoto({
         >
           <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3" onClick={(e) => e.stopPropagation()}>
             <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">
+              <p className="text-xs font-bold uppercase tracking-[0.08em] text-celeste-light">
                 {POSES.find((p) => p.pose === foto.pose)?.etiqueta}
               </p>
               <p className="truncate text-sm font-bold text-ink">{fechaTomaLegible(foto.fecha)}</p>

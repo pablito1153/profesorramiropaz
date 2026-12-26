@@ -25,11 +25,14 @@ import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
 export function PlanSoloLectura({
   plan,
   sesion,
+  celeste = false,
 }: {
   plan: BloquePlanificado[];
   sesion: SesionRegistrada;
+  /** Los colores de Historial, donde se ven los períodos anteriores. */
+  celeste?: boolean;
 }) {
-  const acento = "text-blue-light";
+  const acento = celeste ? "text-celeste-light" : "text-blue-light";
 
   return (
     <div className="flex flex-col gap-4">
@@ -38,7 +41,7 @@ export function PlanSoloLectura({
         Ya lo completaste. Esto es lo que hiciste.
       </p>
 
-      {sesion && <ResumenDia sesion={sesion} acento={acento} fondo="bg-blue/15" />}
+      {sesion && <ResumenDia sesion={sesion} acento={acento} fondo={celeste ? "bg-celeste/25" : "bg-blue/15"} />}
 
       <AcordeonBloques>
         {plan
@@ -152,7 +155,9 @@ export function PlanSoloLectura({
                 return (
                   <div
                     key={corrida[0].id}
-                    className="flex flex-col gap-2 rounded-md border border-blue-light/40 bg-blue-light/5 p-2"
+                    className={`flex flex-col gap-2 rounded-md border p-2 ${
+                      celeste ? "border-celeste-light/40 bg-celeste-light/5" : "border-blue-light/40 bg-blue-light/5"
+                    }`}
                   >
                     <span className={`flex items-center gap-1.5 px-1 text-[0.65rem] font-bold uppercase tracking-wide ${acento}`}>
                       <Repeat className="h-3 w-3" />

@@ -5,13 +5,27 @@ import type { BloquePlanificado, EjercicioPlanificado, EntrenamientoDia } from "
 import { esCronometrada, etiquetaBloque, prescripcion } from "@/lib/bloques-cronometrados";
 import { formatearObjetivo } from "@/lib/repeticiones";
 
-/** El nombre del día en grande: "Tren superior" dice más que "Día 2", que queda arriba. */
-export function TituloDia({ dia, numeroSemana, children }: { dia: EntrenamientoDia; numeroSemana: number; children?: ReactNode }) {
-  const nombre = dia.nombre ?? `Día ${dia.numeroDia}`;
+/**
+ * El título del día en grande: el nombre que le puso el profe ("Tren superior")
+ * o, si no le puso ninguno, una frase. Qué día es queda siempre arriba.
+ */
+export function TituloDia({
+  dia,
+  numeroSemana,
+  frase,
+  children,
+}: {
+  dia: EntrenamientoDia;
+  numeroSemana: number;
+  /** Lo que se lee si el profe no le puso nombre (ver `fraseDelDia`). */
+  frase: string;
+  children?: ReactNode;
+}) {
+  const nombre = dia.nombre?.trim() || frase;
   return (
     <div className="relative flex flex-col gap-2 lg:max-w-[48%]">
       <p className="text-base font-semibold text-ink/90">
-        {dia.nombre ? `Día ${dia.numeroDia}, semana ${numeroSemana}` : `Semana ${numeroSemana}`}
+        Día {dia.numeroDia}, semana {numeroSemana}
       </p>
       <h1
         className={`font-display uppercase leading-[0.86] [overflow-wrap:anywhere] ${

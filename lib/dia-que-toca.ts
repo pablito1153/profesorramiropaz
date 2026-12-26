@@ -8,3 +8,8 @@ export function diaQueToca(semanas: EntrenamientoSemana[]): { semana: Entrenamie
   }
   return null;
 }
+
+/** Qué número de entrenamiento es dentro del plan, contando desde 0. */
+export function ordenDelDia(semanas: EntrenamientoSemana[], diaId: string): number {
+  return Math.max(0, semanas.flatMap((s) => s.dias).findIndex((d) => d.id === diaId));
+}

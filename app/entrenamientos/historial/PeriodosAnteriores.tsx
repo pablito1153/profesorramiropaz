@@ -10,7 +10,7 @@ import { PlanSoloLectura } from "../PlanSoloLectura";
  * Los períodos de entrenamiento ya cerrados, del más nuevo al más viejo: cada
  * uno se despliega en sus semanas y, tocando un día completado, muestra lo que
  * el alumno hizo ese día (el mismo `PlanSoloLectura` del día completado, en
- * coral). Los datos ya los traía `getPeriodosArchivadosAlumno`; hasta el
+ * celeste). Los datos ya los traía `getPeriodosArchivadosAlumno`; hasta el
  * 2026-09-24 ninguna pantalla los mostraba.
  */
 export function PeriodosAnteriores({ periodos }: { periodos: PeriodoArchivadoAlumno[] }) {
@@ -20,7 +20,7 @@ export function PeriodosAnteriores({ periodos }: { periodos: PeriodoArchivadoAlu
   return (
     <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
       <div className="flex items-center gap-2">
-        <Archive className="h-5 w-5 text-blue-light" />
+        <Archive className="h-5 w-5 text-celeste-light" />
         <h2 className="font-display text-3xl uppercase leading-none text-ink">Períodos anteriores</h2>
       </div>
 
@@ -35,7 +35,7 @@ export function PeriodosAnteriores({ periodos }: { periodos: PeriodoArchivadoAlu
                 type="button"
                 aria-expanded={estaAbierto}
                 onClick={() => setAbierto(estaAbierto ? null : periodo.id)}
-                className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+                className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-celeste-light"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-bold text-ink">Período {periodo.numero}</span>
@@ -63,7 +63,7 @@ function DetallePeriodo({ periodo }: { periodo: PeriodoArchivadoAlumno }) {
   return (
     <div className="flex flex-col gap-4 px-4 pb-4">
       {periodo.mensaje && (
-        <p className="rounded-md border-l-2 border-blue-light/60 bg-blue/10 px-3 py-2 text-sm italic text-body">
+        <p className="rounded-md border-l-2 border-celeste-light/60 bg-celeste/10 px-3 py-2 text-sm italic text-body">
           {periodo.mensaje}
         </p>
       )}
@@ -83,9 +83,9 @@ function DetallePeriodo({ periodo }: { periodo: PeriodoArchivadoAlumno }) {
                   title={dia.sesion ? undefined : "No lo completaste"}
                   className={`rounded-md px-3 py-2 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                     elegido
-                      ? "bg-blue text-ink"
+                      ? "bg-celeste text-ink"
                       : dia.sesion
-                        ? "bg-blue/20 text-blue-light hover:bg-blue/30"
+                        ? "bg-celeste/20 text-celeste-light hover:bg-celeste/30"
                         : "bg-surface text-muted"
                   }`}
                 >
@@ -97,7 +97,7 @@ function DetallePeriodo({ periodo }: { periodo: PeriodoArchivadoAlumno }) {
           </div>
         </div>
       ))}
-      {diaElegido?.sesion && <PlanSoloLectura plan={diaElegido.bloques} sesion={diaElegido.sesion} />}
+      {diaElegido?.sesion && <PlanSoloLectura plan={diaElegido.bloques} sesion={diaElegido.sesion} celeste />}
     </div>
   );
 }

@@ -21,7 +21,7 @@ export function PortadaHistorial({
   const tope = Math.max(meta ?? 1, ...semanas.map((s) => s.dias), 1);
   return (
     <>
-    <Portada toma="correr">
+    <Portada toma="correr" celeste>
       <div className="relative flex items-start justify-between gap-4">
         <h1 className="text-base font-bold">Historial</h1>
         <SobreProfe />
@@ -53,7 +53,7 @@ export function PortadaHistorial({
                 <span
                   aria-hidden="true"
                   style={{ height: `${Math.max(6, (s.dias / tope) * 70)}%` }}
-                  className={`w-full -skew-x-[13deg] rounded-[3px] ${s.cumplida ? "bg-blue" : "bg-ink/25"}`}
+                  className={`w-full -skew-x-[13deg] rounded-[3px] ${s.cumplida ? "bg-celeste-light" : "bg-ink/25"}`}
                 />
               </li>
             ))}

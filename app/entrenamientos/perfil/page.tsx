@@ -139,7 +139,7 @@ export default async function PerfilPage({
         </Seccion>
       )}
 
-      <Seccion icono={ShieldCheck} eyebrow="Fotos de progreso" titulo="Privacidad">
+      <Seccion icono={ShieldCheck} eyebrow="Fotos de progreso" titulo="Privacidad" celeste>
         <InterruptorFotosCompartidas compartidasInicial={alumno.fotos_progreso_compartidas === true} />
       </Seccion>
 
@@ -211,12 +211,15 @@ function Seccion({
   icono: Icono,
   eyebrow,
   titulo,
+  celeste = false,
   children,
 }: {
   id?: string;
   icono: LucideIcon;
   eyebrow: string;
   titulo: string;
+  /** Privacidad va en el celeste de las fotos (y de Historial). */
+  celeste?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -227,7 +230,7 @@ function Seccion({
       <div className="flex items-center gap-3">
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${
-            "bg-blue/15 text-blue-light"
+            celeste ? "bg-celeste/20 text-celeste-light" : "bg-blue/15 text-blue-light"
           }`}
         >
           <Icono className="h-5 w-5" />
@@ -235,7 +238,7 @@ function Seccion({
         <div className="flex flex-col">
           <span
             className={`text-[0.6875rem] font-bold uppercase tracking-[0.08em] ${
-              "text-blue-light"
+              celeste ? "text-celeste-light" : "text-blue-light"
             }`}
           >
             {eyebrow}

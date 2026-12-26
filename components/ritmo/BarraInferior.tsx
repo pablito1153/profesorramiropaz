@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { animate, motion, motionValue, useReducedMotion, useTransform, type MotionValue } from "framer-motion";
 import {
   CalendarDays,
   Dumbbell,
@@ -22,33 +21,28 @@ import { useConversacionAlumno } from "@/components/conversacion/ProveedorConver
 import { Avatar } from "@/components/FotoPerfil";
 import { HojaInferior } from "@/components/HojaInferior";
 import { etiquetaSinLeer } from "@/lib/conversaciones";
+import { vibrar } from "@/lib/haptics";
 import { HojaConversacionDemo } from "./SobreProfe";
 import { useRutasAlumno } from "./rutas";
 
-/** Los cinco lugares de la barra. La tinta es la del ícono y el nombre sobre el color. */
+/** Los cinco lugares de la barra; Entrenar va al medio, en el botón redondo. */
 const LUGARES = [
-  { clave: "sobre", etiqueta: "Mensajes", icono: Mail, color: "#f5b942", tinta: "#060d19" },
-  { clave: "comidas", etiqueta: "Nutrición", icono: Utensils, color: "#38804f", tinta: "#f2f5fb" },
-  { clave: "entrenar", etiqueta: "Entrenar", icono: Dumbbell, color: "#c91725", tinta: "#f2f5fb" },
-  { clave: "historial", etiqueta: "Historial", icono: CalendarDays, color: "#2f6fa3", tinta: "#f2f5fb" },
-  { clave: "menu", etiqueta: "Menú", icono: Menu, color: "#f2f5fb", tinta: "#060d19" },
+  { clave: "sobre", etiqueta: "Mensajes", icono: Mail },
+  { clave: "comidas", etiqueta: "Nutrición", icono: Utensils },
+  { clave: "entrenar", etiqueta: "Entrenar", icono: Dumbbell },
+  { clave: "historial", etiqueta: "Historial", icono: CalendarDays },
+  { clave: "menu", etiqueta: "Menú", icono: Menu },
 ] as const;
-const SOBRE = 0;
-const MENU = 4;
+type Lugar = (typeof LUGARES)[number]["clave"];
+
+/** El borde de arriba del tramo del medio, con la muesca donde calza el botón. */
+const CANTO = "M0 0H10.19A8 8 0 0 1 18.15 7.24A34 34 0 0 0 85.85 7.24A8 8 0 0 1 93.81 0H104";
 
 /**
- * Dónde está el color. Afuera del componente porque el Inicio, Entrenamientos
- * y Nutrición montan cada uno su barra: sin esto, al cambiar de sección el
- * color saltaría al lugar nuevo en vez de correr hasta ahí. Sólo se escribe en
- * el navegador.
- */
-const recuerdo: { posicion: number | null } = { posicion: null };
-
-/**
- * La navegación del celular: cinco piezas flotantes con la diagonal del logo.
- * La de la sección en la que estás se estira, toma su color y dice su nombre.
- * Inicio y Perfil viven en el menú, así que ahí la activa es la última. En
- * compu está la barra lateral.
+ * La navegación del celular: una barra fija con el nombre debajo de cada ícono
+ * y Entrenar en un botón redondo que sobresale, calzado en una muesca. Una luz
+ * corre hasta el lugar en el que estás; en Entrenar se enciende el botón. Inicio y Perfil viven en el menú, así que ahí
+ * el activo es Menú. En compu está la barra lateral.
  */
 export function BarraInferior({
   alumno,
@@ -64,11 +58,10 @@ export function BarraInferior({
   const pathname = usePathname();
   const { rutas, activa, esDemo } = useRutasAlumno();
   const conversacion = useConversacionAlumno();
-  const reducirMovimiento = useReducedMotion();
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [demoAbierta, setDemoAbierta] = useState(false);
-  // El color sale apenas se toca, sin esperar a que cargue la pantalla.
-  const [elegido, setElegido] = useState<number | null>(null);
+  // Se marca apenas se toca, sin esperar a que cargue la pantalla.
+  const [elegido, setElegido] = useState<Lugar | null>(null);
   const [pathnamePrevio, setPathnamePrevio] = useState(pathname);
   if (pathname !== pathnamePrevio) {
     setPathnamePrevio(pathname);
@@ -76,79 +69,110 @@ export function BarraInferior({
     setMenuAbierto(false);
   }
 
-  const lugarDeLaPagina =
-    activa === null ? null : activa === "inicio" || activa === "perfil" ? MENU : LUGARES.findIndex((l) => l.clave === activa);
-  const lugar = menuAbierto ? MENU : conversacion.abierta || demoAbierta ? SOBRE : (elegido ?? lugarDeLaPagina);
+  const lugarDeLaPagina = activa === "inicio" || activa === "perfil" ? "menu" : activa;
+  const lugar: Lugar | null = menuAbierto ? "menu" : conversacion.abierta || demoAbierta ? "sobre" : (elegido ?? lugarDeLaPagina);
 
-  const [posicion] = useState(() => motionValue(recuerdo.posicion ?? lugar ?? MENU));
-  useEffect(() => {
-    recuerdo.posicion = posicion.get();
-    const soltar = posicion.on("change", (p) => {
-      recuerdo.posicion = p;
-    });
-    const corrida =
-      lugar === null
-        ? null
-        : animate(
-            posicion,
-            lugar,
-            reducirMovimiento ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 28 },
-          );
-    return () => {
-      corrida?.stop();
-      soltar();
-    };
-  }, [posicion, lugar, reducirMovimiento]);
+  const indiceLugar = LUGARES.findIndex((l) => l.clave === (lugar ?? "entrenar"));
 
   const sinLeer = esDemo ? 2 : conversacion.cantidadSinLeer;
 
-  function alTocarSeccion(e: MouseEvent, indice: number) {
+  function alTocarSeccion(e: MouseEvent, clave: Lugar) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    setElegido(indice);
+    vibrar(10);
+    setElegido(clave);
   }
 
   return (
     <>
-      <nav aria-label="Secciones principales del alumno" data-barra-alumno className="barra-flotante lg:hidden">
-        <ul className="pointer-events-auto mx-auto flex h-14 max-w-md gap-1.5">
-          {LUGARES.map((datos, indice) => {
-            const activo = indice === lugar;
-            const pieza = <Pieza {...datos} indice={indice} posicion={posicion} activo={activo} sinLeer={indice === SOBRE ? sinLeer : 0} />;
+      <nav aria-label="Secciones principales del alumno" data-barra-alumno className="barra-alumno lg:hidden">
+        <div aria-hidden="true" className="barra-fondo">
+          <i />
+          <svg viewBox="0 0 104 68">
+            <defs>
+              <linearGradient id="barra-chapa" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="var(--chapa-arriba)" />
+                <stop offset="1" stopColor="var(--chapa-abajo)" />
+              </linearGradient>
+              {/* El rojo del botón que rebota en la chapa. */}
+              <radialGradient id="barra-reflejo" gradientUnits="userSpaceOnUse" cx="52" cy="4" r="52">
+                <stop offset="0.6" stopColor="var(--color-blue)" stopOpacity="0.32" />
+                <stop offset="1" stopColor="var(--color-blue)" stopOpacity="0" />
+              </radialGradient>
+              <linearGradient id="barra-canto" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="104" y2="0">
+                <stop offset="0" stopColor="#fff" stopOpacity="0.2" />
+                <stop offset="0.2" stopColor="#ff8d97" stopOpacity="0.75" />
+                <stop offset="0.8" stopColor="#ff8d97" stopOpacity="0.75" />
+                <stop offset="1" stopColor="#fff" stopOpacity="0.2" />
+              </linearGradient>
+            </defs>
+            <path d={`${CANTO}V68H0Z`} fill="url(#barra-chapa)" />
+            <path d={`${CANTO}V68H0Z`} fill="url(#barra-reflejo)" />
+            <path d={CANTO} fill="none" stroke="url(#barra-canto)" strokeWidth="2" />
+          </svg>
+          <i />
+        </div>
+        <div aria-hidden="true" className="barra-riel">
+          <span
+            className={`barra-luz ${lugar === null || lugar === "entrenar" ? "barra-luz-apagada" : ""} ${lugar === "comidas" ? "text-verde-light" : lugar === "historial" ? "text-celeste-light" : "text-blue-light"}`}
+            style={{ transform: `translateX(${indiceLugar * 100}%)` }}
+          />
+        </div>
+        <ul className="relative mx-auto grid h-17 max-w-md grid-cols-5">
+          {LUGARES.map(({ clave, etiqueta, icono: Icono }) => {
+            const clase = `barra-lugar ${clave === lugar ? "barra-lugar-activo" : ""}`;
+            const contenido = (
+              <>
+                <span className={clave === "entrenar" ? "barra-boton" : "barra-icono"}>
+                  <Icono strokeWidth={clave === "entrenar" ? 2.4 : clave === lugar ? 2.2 : 1.9} />
+                  {clave === "sobre" && sinLeer > 0 && (
+                    <span className="aviso-titila absolute -right-2.5 -top-2 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-blue px-1 text-[0.6875rem] font-extrabold leading-none tabular-nums text-ink">
+                      {etiquetaSinLeer(sinLeer)}
+                    </span>
+                  )}
+                </span>
+                <span>{etiqueta}</span>
+              </>
+            );
             return (
-              <Espacio key={datos.clave} indice={indice} posicion={posicion} visible={lugar !== null}>
-                {datos.clave === "sobre" ? (
+              <li key={clave} className="min-w-0">
+                {clave === "sobre" ? (
                   <button
                     type="button"
-                    onClick={() => (esDemo ? setDemoAbierta(true) : conversacion.abrir())}
+                    onClick={() => {
+                      vibrar(10);
+                      if (esDemo) setDemoAbierta(true);
+                      else conversacion.abrir();
+                    }}
                     aria-haspopup="dialog"
                     aria-label={`Mensajes con el profe${sinLeer > 0 ? `: ${etiquetaSinLeer(sinLeer)} sin leer` : ""}`}
-                    className={CLASE_LUGAR}
+                    className={clase}
                   >
-                    {pieza}
+                    {contenido}
                   </button>
-                ) : datos.clave === "menu" ? (
+                ) : clave === "menu" ? (
                   <button
                     type="button"
-                    onClick={() => setMenuAbierto(true)}
+                    onClick={() => {
+                      vibrar(10);
+                      setMenuAbierto(true);
+                    }}
                     aria-haspopup="dialog"
                     aria-expanded={menuAbierto}
-                    aria-label="Menú"
-                    className={CLASE_LUGAR}
+                    className={clase}
                   >
-                    {pieza}
+                    {contenido}
                   </button>
                 ) : (
                   <Link
-                    href={rutas[datos.clave]}
-                    onClick={(e) => alTocarSeccion(e, indice)}
-                    aria-current={datos.clave === activa ? "page" : undefined}
-                    aria-label={datos.etiqueta}
-                    className={CLASE_LUGAR}
+                    href={rutas[clave]}
+                    onClick={(e) => alTocarSeccion(e, clave)}
+                    aria-current={clave === activa ? "page" : undefined}
+                    className={clase}
                   >
-                    {pieza}
+                    {contenido}
                   </Link>
                 )}
-              </Espacio>
+              </li>
             );
           })}
         </ul>
@@ -210,7 +234,6 @@ export function BarraInferior({
   );
 }
 
-const CLASE_LUGAR = "group relative block h-full w-full outline-none";
 const FILA_MENU =
   "flex min-h-14 w-full items-center gap-3.5 rounded-xl px-3 text-left text-lg font-bold text-ink outline-none transition-colors hover:bg-ink/5 focus-visible:ring-2 focus-visible:ring-blue-light aria-[current=page]:bg-surface";
 
@@ -232,84 +255,5 @@ function EnlaceMenu({
       <Icono className={`h-5 w-5 ${activo ? "text-blue-light" : "text-muted"}`} />
       {children}
     </Link>
-  );
-}
-
-/** Cuánto le toca a una pieza (0 a 1) según dónde esté el color: entre dos vecinas se lo reparten y el ancho total no cambia. */
-function useParte(posicion: MotionValue<number>, indice: number) {
-  return useTransform(posicion, (p) => Math.max(0, 1 - Math.abs(p - indice)));
-}
-
-function Espacio({
-  indice,
-  posicion,
-  visible,
-  children,
-}: {
-  indice: number;
-  posicion: MotionValue<number>;
-  /** Falso en una pantalla que no es de ninguna sección: todas iguales. */
-  visible: boolean;
-  children: ReactNode;
-}) {
-  const parte = useParte(posicion, indice);
-  const flexGrow = useTransform(parte, (a) => 1 + a * 2);
-  return (
-    <motion.li style={{ flexGrow: visible ? flexGrow : 1 }} className="min-w-0 basis-0">
-      {children}
-    </motion.li>
-  );
-}
-
-/** Una pieza: la forma inclinada, el color que la llena y, derechos, el ícono y el nombre. */
-function Pieza({
-  icono: Icono,
-  etiqueta,
-  color,
-  tinta,
-  indice,
-  posicion,
-  activo,
-  sinLeer,
-}: {
-  icono: LucideIcon;
-  etiqueta: string;
-  color: string;
-  tinta: string;
-  indice: number;
-  posicion: MotionValue<number>;
-  activo: boolean;
-  sinLeer: number;
-}) {
-  const parte = useParte(posicion, indice);
-  // El nombre aparece recién cuando la pieza ya tiene lugar.
-  const nombre = useTransform(parte, [0.55, 1], [0, 1]);
-  const anchoNombre = useTransform(parte, (a) => `${a * 5.75}rem`);
-  return (
-    <>
-      <span aria-hidden="true" className="barra-pieza">
-        <motion.span style={{ backgroundColor: color, opacity: parte }} className="absolute inset-0" />
-      </span>
-      <span
-        aria-hidden="true"
-        style={activo ? { color: tinta } : undefined}
-        className="relative flex h-full items-center justify-center text-ink transition-[color,scale] duration-150 group-active:scale-90"
-      >
-        <span className="relative shrink-0">
-          <Icono className="h-[1.375rem] w-[1.375rem]" strokeWidth={activo ? 2.4 : 2} />
-          {sinLeer > 0 && (
-            <span className="aviso-titila absolute -right-2.5 -top-2 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-blue px-1 text-[0.6875rem] font-extrabold leading-none tabular-nums text-ink">
-              {etiquetaSinLeer(sinLeer)}
-            </span>
-          )}
-        </span>
-        <motion.span
-          style={{ maxWidth: anchoNombre, opacity: nombre }}
-          className="ritmo-inclinado overflow-hidden whitespace-nowrap font-display text-xl uppercase leading-none"
-        >
-          <span className="block pl-2 pr-1.5">{etiqueta}</span>
-        </motion.span>
-      </span>
-    </>
   );
 }

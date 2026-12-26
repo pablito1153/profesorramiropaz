@@ -35,11 +35,11 @@ export function GuiaFotos() {
       <button
         type="button"
         onClick={() => setAbierta(true)}
-        className="flex shrink-0 items-center gap-2 rounded-full border border-blue-light/40 bg-blue/15 py-1.5 pl-1.5 pr-3.5 text-left text-sm font-bold text-blue-light outline-none transition-colors hover:border-blue-light hover:bg-blue/30 hover:text-ink focus-visible:ring-2 focus-visible:ring-blue-light"
+        className="flex shrink-0 items-center gap-2 rounded-full border border-celeste-light/40 bg-celeste/15 py-1.5 pl-1.5 pr-3.5 text-left text-sm font-bold text-celeste-light outline-none transition-colors hover:border-celeste-light hover:bg-celeste/30 hover:text-ink focus-visible:ring-2 focus-visible:ring-celeste-light"
       >
         <span
           aria-hidden="true"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-light text-sm font-extrabold text-night"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-celeste-light text-sm font-extrabold text-night"
         >
           ?
         </span>
@@ -49,13 +49,13 @@ export function GuiaFotos() {
       <HojaInferior abierto={abierta} etiqueta="Cómo sacarte las fotos" onCerrar={() => setAbierta(false)}>
         <div className="flex flex-col gap-4">
           <div className="pr-10">
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Fotos de progreso</p>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-celeste-light">Fotos de progreso</p>
             <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">Cómo sacarte las fotos</h2>
           </div>
           <ol className="grid grid-cols-3 gap-2">
             {POSES.map(({ pose, etiqueta }, indice) => (
               <li key={pose} className="flex flex-col items-center gap-2 rounded-lg bg-surface p-2 text-center">
-                <span className="text-[0.6875rem] font-bold uppercase tracking-wide text-blue-light">
+                <span className="text-[0.6875rem] font-bold uppercase tracking-wide text-celeste-light">
                   {indice + 1}. {etiqueta}
                 </span>
                 <SiluetaPose pose={pose} className="h-28 w-full text-body/70" />
@@ -66,7 +66,7 @@ export function GuiaFotos() {
           <ul className="flex flex-col gap-2 text-sm text-body">
             {CONSEJOS.map((consejo) => (
               <li key={consejo} className="flex items-start gap-2.5">
-                <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-light" />
+                <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-celeste-light" />
                 {consejo}
               </li>
             ))}

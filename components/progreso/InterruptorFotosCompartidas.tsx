@@ -36,7 +36,7 @@ export function InterruptorFotosCompartidas({ compartidasInicial }: { compartida
       <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-high/60 px-3 py-2.5">
         <div className="flex min-w-0 items-start gap-2">
           {compartidas ? (
-            <Users className="mt-0.5 h-4 w-4 shrink-0 text-blue-light" />
+            <Users className="mt-0.5 h-4 w-4 shrink-0 text-celeste-light" />
           ) : (
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
           )}
@@ -57,8 +57,8 @@ export function InterruptorFotosCompartidas({ compartidasInicial }: { compartida
           aria-labelledby={etiquetaId}
           onClick={cambiar}
           disabled={guardando}
-          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-light disabled:opacity-60 ${
-            compartidas ? "bg-blue" : "bg-surface-high ring-1 ring-inset ring-muted/40"
+          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-celeste-light disabled:opacity-60 ${
+            compartidas ? "bg-celeste" : "bg-surface-high ring-1 ring-inset ring-muted/40"
           }`}
         >
           <span

@@ -79,6 +79,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // El personaje 3D de la portada: pesa 2 MB y no cambia nunca bajo el mismo `?v=` (components/ritmo/personaje-escena.ts).
+        source: "/personaje/:archivo(modelo.glb|color.webp|normal.webp|rugosidad.webp)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         source: "/:path*",
         headers: [
           { key: "Content-Security-Policy", value: csp },

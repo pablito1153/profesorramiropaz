@@ -34,7 +34,7 @@ export function EstaSemana({
     <section className="flex flex-col gap-4 rounded-lg bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-display text-3xl uppercase leading-none text-ink">
-          <CalendarDays className="h-5 w-5 text-blue-light" />
+          <CalendarDays className="h-5 w-5 text-celeste-light" />
           Esta semana
         </h2>
         <span className="text-xs font-bold text-muted">

@@ -109,7 +109,7 @@ export function FotosProgreso({
         {/* `flex-wrap`: en un celular angosto el título y el botón no entran juntos, y el botón pasa a la línea de abajo. */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
           <div className="flex items-center gap-2">
-            <Camera className="h-5 w-5 text-blue-light" />
+            <Camera className="h-5 w-5 text-celeste-light" />
             <h2 className="font-display text-3xl uppercase leading-none text-ink">Fotos de progreso</h2>
           </div>
           <GuiaFotos />
@@ -128,7 +128,7 @@ export function FotosProgreso({
               value={fecha}
               max={hoy}
               onChange={(event) => event.target.value && setFecha(event.target.value)}
-              className="rounded-md bg-surface-high px-2 py-1.5 text-sm text-ink outline-none [color-scheme:dark] focus:ring-2 focus:ring-blue-light"
+              className="rounded-md bg-surface-high px-2 py-1.5 text-sm text-ink outline-none [color-scheme:dark] focus:ring-2 focus:ring-celeste-light"
             />
           </label>
         </div>
@@ -150,19 +150,19 @@ export function FotosProgreso({
               <div key={pose} className="flex flex-col gap-2">
                 <div
                   className={`relative flex aspect-[3/4] items-center justify-center overflow-hidden rounded-lg border ${
-                    cargada ? "border-blue-light/50 text-blue-light/70" : "border-dashed border-surface-high text-muted/40"
+                    cargada ? "border-celeste-light/50 text-celeste-light/70" : "border-dashed border-surface-high text-muted/40"
                   }`}
                 >
                   <SiluetaPose pose={pose} className="h-4/5 w-full" />
                   {cargada && (
-                    <span className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-full bg-blue px-1.5 py-0.5 text-[0.625rem] font-bold text-ink">
+                    <span className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-full bg-celeste px-1.5 py-0.5 text-[0.625rem] font-bold text-ink">
                       <Check className="h-3 w-3" />
                       Cargada
                     </span>
                   )}
                   {cargando && (
                     <span className="absolute inset-0 flex items-center justify-center bg-night/60">
-                      <Loader2 className="h-6 w-6 animate-spin text-blue-light" />
+                      <Loader2 className="h-6 w-6 animate-spin text-celeste-light" />
                     </span>
                   )}
                 </div>
@@ -185,7 +185,7 @@ export function FotosProgreso({
                   disabled={subiendo !== null}
                   onClick={() => inputs.current[pose]?.click()}
                   aria-label={`${cargada ? "Reemplazar" : "Subir"} foto de ${etiqueta.toLowerCase()}`}
-                  className="flex items-center justify-center gap-1.5 rounded-lg bg-blue px-2 py-2.5 text-xs font-bold text-ink outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-blue-light disabled:opacity-50"
+                  className="flex items-center justify-center gap-1.5 rounded-lg bg-celeste px-2 py-2.5 text-xs font-bold text-ink outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-celeste-light disabled:opacity-50"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   {etiqueta}
@@ -200,7 +200,7 @@ export function FotosProgreso({
         type="button"
         onClick={() => setGaleriaAbierta(true)}
         disabled={tomas.length === 0}
-        className="flex items-center justify-center gap-2 rounded-lg border border-blue-light/40 px-4 py-3 text-sm font-bold text-blue-light outline-none transition-colors hover:bg-blue-light/10 focus-visible:ring-2 focus-visible:ring-blue-light disabled:border-surface-high disabled:text-muted disabled:hover:bg-transparent"
+        className="flex items-center justify-center gap-2 rounded-lg border border-celeste-light/40 px-4 py-3 text-sm font-bold text-celeste-light outline-none transition-colors hover:bg-celeste-light/10 focus-visible:ring-2 focus-visible:ring-celeste-light disabled:border-surface-high disabled:text-muted disabled:hover:bg-transparent"
       >
         <Images className="h-4 w-4" />
         {tomas.length === 0 ? "Todavía no subiste ninguna toma" : `Ver mis tomas (${tomas.length})`}
@@ -209,7 +209,7 @@ export function FotosProgreso({
       <HojaInferior abierto={galeriaAbierta} etiqueta="Tus tomas" onCerrar={() => setGaleriaAbierta(false)}>
         <div className="flex flex-col gap-5">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Fotos de progreso</p>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-celeste-light">Fotos de progreso</p>
             <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">Tus tomas</h2>
           </div>
           {tomas.length === 0 ? (

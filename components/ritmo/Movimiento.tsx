@@ -5,13 +5,6 @@ import { useEffect, useRef } from "react";
 /** Tomas reales del gimnasio de Rami, en loop corto y sin audio. En ninguna se reconoce la cara de quien entrena. */
 export type Toma = "fuerza" | "movilidad" | "potencia" | "correr";
 
-const POR_DIA: Toma[] = ["potencia", "movilidad", "fuerza"];
-
-/** Cada día de la semana abre con una toma distinta. */
-export function tomaDelDia(numeroDia: number): Toma {
-  return POR_DIA[(numeroDia - 1 + POR_DIA.length) % POR_DIA.length];
-}
-
 /**
  * El video de fondo de una portada. Arranca desde el código y no con
  * `autoplay`: así, con "reducir movimiento" o ahorro de datos, queda la imagen

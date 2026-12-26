@@ -4,11 +4,12 @@ import Link from "next/link";
 import { Lock, Play } from "lucide-react";
 import { primerNombre } from "@/lib/inicio";
 import { diaLargo, fechaCorta } from "@/lib/fecha";
-import { diaQueToca } from "@/lib/dia-que-toca";
+import { diaQueToca, ordenDelDia } from "@/lib/dia-que-toca";
+import { fraseDelDia } from "@/lib/frases-dia";
+import { ejercicioDelDia, type Ejercicio } from "@/lib/personaje";
 import type { PlanAlumno } from "@/lib/rutinas";
 import { Portada } from "./Portada";
 import { SobreProfe } from "./SobreProfe";
-import { tomaDelDia } from "./Movimiento";
 import { ContenidoDia, ResumenSesion, TIRA_DIAS, TarjetaRami, TituloDia, claseDia, contarEjercicios } from "./Sesion";
 import { useRutasAlumno } from "./rutas";
 
@@ -21,11 +22,14 @@ export function InicioAlumno({
   plan,
   periodoFin,
   hoyISO,
+  ejercicio,
 }: {
   nombre: string;
   plan: PlanAlumno;
   periodoFin: string | null;
   hoyISO: string;
+  /** Lo que hace el personaje de la portada; si no se pide uno, sale solo. */
+  ejercicio?: Ejercicio;
 }) {
   const { rutas } = useRutasAlumno();
   const vencido = periodoFin !== null && periodoFin < hoyISO;
@@ -76,13 +80,14 @@ export function InicioAlumno({
   }
 
   const { semana, dia } = toca;
+  const orden = ordenDelDia(plan.semanas, dia.id);
   const total = contarEjercicios(dia.bloques);
   return (
     <>
-      <Portada toma={tomaDelDia(dia.numeroDia)} className="lg:min-h-[30rem]">
+      <Portada personaje={ejercicio ?? ejercicioDelDia(hoyISO, orden)} className="lg:min-h-[34rem]">
         {saludo}
-        <div className="relative mt-[clamp(9rem,30svh,17rem)] lg:mt-16">
-          <TituloDia dia={dia} numeroSemana={semana.numeroSemana}>
+        <div className="pointer-events-none relative mt-[var(--alto-personaje)] *:pointer-events-auto lg:mt-24">
+          <TituloDia dia={dia} numeroSemana={semana.numeroSemana} frase={fraseDelDia(hoyISO, orden)}>
             {total > 0 ? (
               <>
                 <p className="text-base text-ink/90">
