@@ -1566,6 +1566,130 @@ html:has([data-area-alumno]) .rounded-full:is([class*="px-"], [class*="min-h-"],
   }
 }
 
+/* La barra lateral de compu: el borde es una regla de alto completo, con la aguja en el lugar donde estás. */
+.lateral {
+  position: relative;
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  padding: 1.25rem 2rem 1rem 0.75rem;
+}
+.lateral-regla {
+  --ticks:
+    repeating-linear-gradient(to bottom, currentColor 0 1px, transparent 1px 40px) right / 14px 100% no-repeat,
+    repeating-linear-gradient(to bottom, currentColor 0 1px, transparent 1px 8px) right / 7px 100% no-repeat;
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 1.75rem;
+  overflow: hidden;
+  border-right: 1px solid rgb(255 255 255 / 10%);
+  pointer-events: none;
+}
+.lateral-regla::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ticks);
+  color: var(--marca-chica);
+}
+/* Las marcas cercanas a la aguja se encienden a su paso. */
+.lateral-regla::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ticks);
+  mask: linear-gradient(transparent, #000 45% 55%, transparent) no-repeat 0 calc(var(--altura, -10rem) - 60px) / 100% 120px;
+  transition: mask-position 0.5s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.lateral-regla > i {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 22px;
+  height: 2px;
+  background: currentColor;
+  transform: translateY(calc(var(--altura, -10rem) - 1px));
+  transition: transform 0.5s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.lateral-regla > i::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: -4px;
+  border: 5px solid transparent;
+  border-right: 0;
+  border-left-color: currentColor;
+  transform: scaleX(-1);
+}
+.lateral-regla-apagada > i,
+.lateral-regla-apagada::after {
+  opacity: 0;
+}
+/* Cada renglón trae el color de su sección; apagado, el texto va en gris. */
+.lateral-lugar {
+  display: flex;
+  width: 100%;
+  min-height: 3.25rem;
+  align-items: center;
+  gap: 0.875rem;
+  border-radius: 10px;
+  padding: 0 0.75rem;
+  text-align: left;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  outline: none;
+  transition: background-color 0.2s;
+}
+.lateral-lugar > svg {
+  width: 1.375rem;
+  height: 1.375rem;
+  flex-shrink: 0;
+  stroke-width: 1.9;
+  transition: transform 0.25s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.lateral-lugar:not([data-activo]) > svg {
+  color: var(--color-muted);
+}
+.lateral-lugar > span:not([class]) {
+  color: var(--color-body);
+}
+.lateral-lugar[data-activo] {
+  background: var(--color-surface-high);
+}
+.lateral-lugar[data-activo] > svg {
+  stroke-width: 2.3;
+}
+.lateral-lugar[data-activo] > span:not([class]) {
+  color: var(--color-ink);
+}
+.lateral-lugar:focus-visible {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+@media (hover: hover) {
+  .lateral-lugar:not([data-activo]):hover {
+    background: rgb(255 255 255 / 4%);
+  }
+  .lateral-lugar:hover > svg {
+    color: currentColor;
+    transform: translateX(2px);
+  }
+  .lateral-lugar:hover > span:not([class]) {
+    color: var(--color-ink);
+  }
+}
+.lateral-cuenta {
+  min-height: 3.5rem;
+  gap: 0.75rem;
+  padding: 0 0.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lateral-regla > i,
+  .lateral-regla::after,
+  .lateral-lugar > svg {
+    transition: none;
+  }
+}
+
 /*
  * La navegación del celular (components/ritmo/BarraInferior). El fondo son dos
  * tramos lisos y, en el medio, un dibujo con la muesca donde calza el botón.

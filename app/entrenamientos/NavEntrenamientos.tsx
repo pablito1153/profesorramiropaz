@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -12,13 +12,12 @@ import {
   Mail,
   MessageSquare,
   Sparkles,
-  UserRound,
   Utensils,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { BarraInferior } from "@/components/ritmo/BarraInferior";
+import { HojaConversacionDemo } from "@/components/ritmo/SobreProfe";
 import { useRutasAlumno } from "@/components/ritmo/rutas";
 import { PresentacionNovedades, type FinNovedades } from "@/components/novedades/PresentacionNovedades";
 import { Avatar } from "@/components/FotoPerfil";
@@ -37,103 +36,46 @@ const RUTA_DASHBOARD = "/entrenamientos";
 const TEMAS = {
   rojo: {
     texto: "text-blue-light",
-    hoverTexto: "group-hover:text-blue-light",
-    hoverTextoPropio: "hover:text-blue-light",
-    fondoActivo: "bg-gradient-to-r from-blue-light/15 via-blue-light/5 to-transparent",
-    barra: "bg-blue-light",
-    mosaicoActivo: "glow-blue bg-blue text-ink",
+    hoverTexto: "hover:text-blue-light",
     anillo: "focus-visible:ring-blue-light",
-    logo: "bg-blue-light",
     avatar: "bg-blue-light/15 text-blue-light",
-    tarjetaMensaje: "border-blue-light/25 bg-gradient-to-br from-blue/25 via-blue/5 to-transparent hover:border-blue-light/50",
-    tarjetaModal: "border-blue-light/30 shadow-[0_0_40px_-14px_rgb(237_100_110_/_0.5)]",
-    boton: "glow-blue bg-blue",
+    boton: "bg-blue",
   },
   verde: {
     texto: "text-verde-light",
-    hoverTexto: "group-hover:text-verde-light",
-    hoverTextoPropio: "hover:text-verde-light",
-    fondoActivo: "bg-gradient-to-r from-verde-light/15 via-verde-light/5 to-transparent",
-    barra: "bg-verde-light",
-    mosaicoActivo: "glow-verde bg-verde text-ink",
+    hoverTexto: "hover:text-verde-light",
     anillo: "focus-visible:ring-verde-light",
-    logo: "bg-verde-light",
     avatar: "bg-verde-light/15 text-verde-light",
-    tarjetaMensaje: "border-verde-light/25 bg-gradient-to-br from-verde/35 via-verde/5 to-transparent hover:border-verde-light/50",
-    tarjetaModal: "border-verde-light/30 shadow-[0_0_40px_-14px_rgb(157_220_173_/_0.5)]",
-    boton: "glow-verde bg-verde",
+    boton: "bg-verde",
   },
-  // No hay `glow-celeste` en globals.css: es el mismo resplandor que `glow-blue`, con el celeste.
   celeste: {
     texto: "text-celeste-light",
-    hoverTexto: "group-hover:text-celeste-light",
-    hoverTextoPropio: "hover:text-celeste-light",
-    fondoActivo: "bg-gradient-to-r from-celeste-light/15 via-celeste-light/5 to-transparent",
-    barra: "bg-celeste-light",
-    mosaicoActivo: "bg-celeste text-ink shadow-[0_8px_24px_-8px_rgb(58_124_165_/_45%)]",
+    hoverTexto: "hover:text-celeste-light",
     anillo: "focus-visible:ring-celeste-light",
-    logo: "bg-celeste-light",
     avatar: "bg-celeste-light/15 text-celeste-light",
-    tarjetaMensaje: "border-celeste-light/25 bg-gradient-to-br from-celeste/35 via-celeste/5 to-transparent hover:border-celeste-light/50",
-    tarjetaModal: "border-celeste-light/30 shadow-[0_0_40px_-14px_rgb(142_202_230_/_0.5)]",
-    boton: "bg-celeste shadow-[0_8px_24px_-8px_rgb(58_124_165_/_45%)]",
+    boton: "bg-celeste",
   },
 };
 
 type ClaveTema = keyof typeof TEMAS;
 
-/**
- * Fila del nav: ícono en un mosaico + texto. La activa lleva una barrita al
- * borde izquierdo de la sidebar (el `-left-3` compensa el `px-3` de la
- * lista), un velo del color del tema y el mosaico relleno.
- */
-const ITEM_CLASE = (activo: boolean, tema: ClaveTema) =>
-  `group relative flex items-center gap-3 rounded-md py-1.5 pl-1.5 pr-3 text-left text-sm font-bold outline-none transition-colors focus-visible:ring-2 ${
-    TEMAS[tema].anillo
-  } ${activo ? `${TEMAS[tema].fondoActivo} text-ink` : "text-body hover:bg-ink/5 hover:text-ink"}`;
+/** Los lugares de la barra lateral, de arriba a abajo. El Perfil es el bloque con el nombre, al pie. */
+const LUGARES = [
+  { clave: "inicio", etiqueta: "Inicio", icono: House },
+  { clave: "entrenar", etiqueta: "Entrenar", icono: Dumbbell },
+  { clave: "comidas", etiqueta: "Nutrición", icono: Utensils },
+  { clave: "historial", etiqueta: "Historial", icono: CalendarDays },
+] as const;
+type Lugar = (typeof LUGARES)[number]["clave"] | "perfil" | "sobre";
 
-function ContenidoItem({
-  icono: Icono,
-  activo,
-  tema,
-  children,
-}: {
-  icono: LucideIcon;
-  activo: boolean;
-  tema: ClaveTema;
-  children: React.ReactNode;
-}) {
-  const t = TEMAS[tema];
-  return (
-    <>
-      {activo && (
-        <span aria-hidden="true" className={`absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full ${t.barra}`} />
-      )}
-      <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
-          activo ? t.mosaicoActivo : `bg-ink/5 text-muted ${t.hoverTexto}`
-        }`}
-      >
-        <Icono className="h-4 w-4" />
-      </span>
-      {children}
-    </>
-  );
-}
-
-/** Rótulo de grupo ("Secciones", "Cuenta"): mismo estilo que los eyebrows del resto de la app, en gris. */
-function RotuloGrupo({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="px-3 pb-1 pt-4 text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-muted">{children}</p>
-  );
-}
+const temaDe = (lugar: Lugar | null): ClaveTema => (lugar === "comidas" ? "verde" : lugar === "historial" ? "celeste" : "rojo");
 
 /** Globito rojo con cuántos mensajes del profe hay sin leer ("9+" desde 10), titilando. */
 function GlobitoSinLeer({ cantidad, className = "" }: { cantidad: number; className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={`aviso-titila flex h-4 min-w-4 items-center justify-center rounded-full bg-blue px-1 text-[0.625rem] font-extrabold leading-none tabular-nums text-ink ring-2 ring-night ${className}`}
+      className={`aviso-titila flex h-5 min-w-5 items-center justify-center rounded-full bg-blue px-1 text-xs font-extrabold leading-none tabular-nums text-ink ${className}`}
     >
       {etiquetaSinLeer(cantidad)}
     </span>
@@ -173,7 +115,7 @@ export function NavEntrenamientos({
   const pathname = usePathname();
   const router = useRouter();
   const { activa } = useRutasAlumno();
-  const tema: ClaveTema = verde || activa === "comidas" ? "verde" : activa === "historial" ? "celeste" : "rojo";
+  const tema: ClaveTema = verde || activa === "comidas" ? "verde" : temaDe(activa);
   const [modal, setModal] = useState<ModalAbierto>(null);
 
   // El nav vive en el layout compartido, así que sobrevive a la navegación
@@ -250,7 +192,7 @@ export function NavEntrenamientos({
 
   return (
     <>
-      <nav className="hidden shrink-0 flex-col border-r border-surface-high bg-surface/60 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:overflow-y-auto">
+      <nav aria-label="Navegación del alumno" className="hidden shrink-0 bg-surface lg:sticky lg:top-0 lg:block lg:h-screen lg:w-64 lg:overflow-y-auto">
         <ContenidoNav
           alumno={alumno}
           hayMensaje={Boolean(mensajePeriodo)}
@@ -279,7 +221,11 @@ export function NavEntrenamientos({
   );
 }
 
-/** La barra lateral: marca arriba, secciones y, abajo, la cuenta con "Cerrar sesión". */
+/**
+ * La barra lateral de compu. El borde derecho es una regla de alto completo y
+ * una aguja corre hasta el lugar en el que estás, igual que en la barra del
+ * celular. Arriba las secciones; al pie, las novedades y la cuenta.
+ */
 function ContenidoNav({
   alumno,
   hayMensaje,
@@ -289,24 +235,66 @@ function ContenidoNav({
 }: {
   alumno: { nombre: string; email: string; fotoUrl?: string | null };
   hayMensaje: boolean;
+  /** La nota todavía no se leyó: lleva la etiqueta "Nuevo". */
   mensajeNuevo: boolean;
   onAbrirModal: (cual: ModalAbierto) => void;
   tema: ClaveTema;
 }) {
   const t = TEMAS[tema];
-  const { rutas, esDemo } = useRutasAlumno();
+  const pathname = usePathname();
+  const { rutas, activa, esDemo } = useRutasAlumno();
+  const conversacion = useConversacionAlumno();
+  const [demoAbierta, setDemoAbierta] = useState(false);
+  // Se marca apenas se toca, sin esperar a que cargue la pantalla.
+  const [elegido, setElegido] = useState<Lugar | null>(null);
+  const [pathnamePrevio, setPathnamePrevio] = useState(pathname);
+  if (pathname !== pathnamePrevio) {
+    setPathnamePrevio(pathname);
+    setElegido(null);
+  }
+  const lugar: Lugar | null = conversacion.abierta || demoAbierta ? "sobre" : (elegido ?? activa);
+  const sinLeer = esDemo ? 2 : conversacion.cantidadSinLeer;
+
+  // La aguja va a la altura del renglón activo. Se mide porque el pie se corre
+  // con el alto de la ventana y la nota del profe puede estar o no.
+  const caja = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const nodo = caja.current;
+    if (!nodo) return;
+    function medir() {
+      const renglon = nodo!.querySelector<HTMLElement>("[data-activo]");
+      if (!renglon) return nodo!.style.removeProperty("--altura");
+      const y = renglon.getBoundingClientRect().top - nodo!.getBoundingClientRect().top + renglon.offsetHeight / 2;
+      nodo!.style.setProperty("--altura", `${Math.round(y)}px`);
+    }
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(nodo);
+    return () => observador.disconnect();
+  }, [lugar, hayMensaje]);
+
+  function alElegir(e: MouseEvent, clave: Lugar) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    setElegido(clave);
+  }
+
   return (
-    <>
+    <div ref={caja} className="lateral">
+      <span aria-hidden="true" className={`lateral-regla ${lugar === null ? "lateral-regla-apagada" : ""} ${TEMAS[temaDe(lugar)].texto}`}>
+        <i />
+      </span>
+
       {/* El logo real (public/logorptransparente.webp) usado como máscara, así
-          toma el color del tema (ver `TEMAS`). Todo el bloque lleva al inicio. */}
+          toma el color del tema. Todo el bloque lleva al inicio. */}
       <Link
         href={rutas.inicio}
         aria-label="Ir al inicio"
-        className={`mx-2 mt-4 flex items-center gap-3 rounded-md pb-2 pl-3 pr-10 pt-2 outline-none focus-visible:ring-2 lg:pr-3 ${t.anillo}`}
+        onClick={(e) => alElegir(e, "inicio")}
+        className={`mb-7 flex items-center gap-3 rounded-[10px] px-3 py-2 outline-none focus-visible:ring-2 ${t.anillo}`}
       >
         <span
           aria-hidden="true"
-          className={`h-9 w-[2.625rem] shrink-0 ${t.logo}`}
+          className={`h-10 w-[2.9rem] shrink-0 bg-current transition-colors duration-300 ${t.texto}`}
           style={{
             maskImage: "url(/logorptransparente.webp)",
             maskSize: "contain",
@@ -314,159 +302,93 @@ function ContenidoNav({
             maskPosition: "center",
           }}
         />
-        <span className="flex min-w-0 flex-col">
-          <span className="whitespace-nowrap font-display text-[0.9375rem] leading-tight text-ink">
-            Profesor Ramiro Paz
-          </span>
-          <span className={`mt-0.5 text-[0.6875rem] font-bold uppercase tracking-[0.08em] ${t.texto}`}>
-            Área del alumno
-          </span>
+        <span className="font-display text-lg leading-[1.1] text-ink">
+          Profesor
+          <br />
+          Ramiro Paz
         </span>
       </Link>
 
-      <div className="flex flex-col gap-1 px-3">
-        <ItemsNav
-          hayMensaje={hayMensaje}
-          mensajeNuevo={mensajeNuevo}
-          onAbrirModal={onAbrirModal}
-          tema={tema}
-        />
-      </div>
-
-      <div className="mt-auto p-3">
-        <div className="flex items-center gap-3 rounded-lg bg-ink/5 p-2">
-          <Avatar url={alumno.fotoUrl ?? null} nombre={alumno.nombre} claseIniciales={t.avatar} />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-bold text-ink">{alumno.nombre}</span>
-            <span className="truncate text-xs text-muted">{alumno.email}</span>
-          </span>
-          {!esDemo && <BotonSalir tema={tema} />}
-        </div>
-      </div>
-    </>
-  );
-}
-
-function ItemsNav({
-  hayMensaje,
-  mensajeNuevo,
-  onAbrirModal,
-  tema,
-}: {
-  hayMensaje: boolean;
-  /** La nota todavía no se leyó: suma un puntito y cambia el subtítulo. */
-  mensajeNuevo: boolean;
-  onAbrirModal: (cual: ModalAbierto) => void;
-  tema: ClaveTema;
-}) {
-  const t = TEMAS[tema];
-  const conversacion = useConversacionAlumno();
-  const { rutas, activa } = useRutasAlumno();
-  return (
-    <>
-      {/* Primero de todo y como tarjeta, no como un item más: es lo más "de
-          ahora" que hay acá. Si el profe no dejó ninguna nota, directamente no
-          existe. A diferencia de la apertura automática, está disponible en
-          todas las páginas del alumno: es la forma de releer la nota después
-          de haber cerrado el modal. */}
+      {/* Primero de todo: es lo más "de ahora" que hay acá. Si el profe no dejó
+          ninguna nota, no existe. A diferencia de la apertura automática, está
+          en todas las páginas: es la forma de volver a leerla. */}
       {hayMensaje && (
         <button
           type="button"
           onClick={() => onAbrirModal("mensaje")}
-          className={`group relative mt-3 flex items-center gap-3 rounded-lg border p-2.5 text-left outline-none transition-colors focus-visible:ring-2 ${t.anillo} ${t.tarjetaMensaje}`}
+          className={`mb-3 flex min-h-13 items-center gap-3 rounded-[10px] border border-ink/10 bg-surface-high px-3 text-left text-[0.9375rem] font-bold text-ink outline-none transition-colors hover:border-ink/25 focus-visible:ring-2 ${t.anillo}`}
         >
-          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${t.mosaicoActivo}`}>
-            <MessageSquare className="h-4 w-4" />
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="text-sm font-bold text-ink">Mensaje del profe</span>
-            <span className="text-xs text-muted">{mensajeNuevo ? "Tenés una nota nueva" : "Volvé a leer la nota"}</span>
-          </span>
-          {mensajeNuevo && (
-            <span aria-hidden="true" className={`absolute right-2.5 top-2.5 h-2 w-2 rounded-full ${t.barra}`} />
-          )}
+          <MessageSquare className={`h-5 w-5 shrink-0 ${t.texto}`} />
+          Mensaje del profe
+          {mensajeNuevo && <span className="ml-auto rounded-md bg-blue px-1.5 py-0.5 text-xs text-ink">Nuevo</span>}
         </button>
       )}
-      <Link
-        href={rutas.inicio}
-        aria-current={activa === "inicio" ? "page" : undefined}
-        className={`${ITEM_CLASE(activa === "inicio", tema)} mt-3`}
-      >
-        <ContenidoItem icono={House} activo={activa === "inicio"} tema={tema}>
-          Inicio
-        </ContenidoItem>
-      </Link>
-      <RotuloGrupo>Secciones</RotuloGrupo>
-      {/* Una acción, no una ruta: abre la conversación en un modal desde cualquier página. */}
-      {conversacion.disponible && (
-        <button
-          type="button"
-          onClick={() => {
-            conversacion.abrir();
-          }}
-          aria-haspopup="dialog"
-          className={ITEM_CLASE(conversacion.abierta, tema)}
-        >
-          <ContenidoItem icono={Mail} activo={conversacion.abierta} tema={tema}>
-            Conversación con el profe
-            {conversacion.cantidadSinLeer > 0 && (
-              <>
-                <GlobitoSinLeer cantidad={conversacion.cantidadSinLeer} className="ml-auto shrink-0" />
-                <span className="sr-only">: {textoSinLeer(conversacion.cantidadSinLeer)}</span>
-              </>
-            )}
-          </ContenidoItem>
+
+      <ul className="flex flex-col gap-1">
+        {LUGARES.map(({ clave, etiqueta, icono: Icono }) => (
+          <li key={clave}>
+            <Link
+              href={rutas[clave]}
+              onClick={(e) => alElegir(e, clave)}
+              aria-current={activa === clave ? "page" : undefined}
+              data-activo={lugar === clave || undefined}
+              className={`lateral-lugar ${TEMAS[temaDe(clave)].texto} ${TEMAS[temaDe(clave)].anillo}`}
+            >
+              <Icono aria-hidden="true" />
+              <span>{etiqueta}</span>
+            </Link>
+          </li>
+        ))}
+        {/* Una acción, no una ruta: abre la conversación desde cualquier página. */}
+        {(esDemo || conversacion.disponible) && (
+          <li>
+            <button
+              type="button"
+              onClick={() => (esDemo ? setDemoAbierta(true) : conversacion.abrir())}
+              aria-haspopup="dialog"
+              aria-label={`Mensajes con el profe${sinLeer > 0 ? `: ${textoSinLeer(sinLeer)}` : ""}`}
+              data-activo={lugar === "sobre" || undefined}
+              className={`lateral-lugar ${TEMAS.rojo.texto} ${TEMAS.rojo.anillo}`}
+            >
+              <Mail aria-hidden="true" />
+              <span>Mensajes</span>
+              {sinLeer > 0 && <GlobitoSinLeer cantidad={sinLeer} className="ml-auto shrink-0" />}
+            </button>
+          </li>
+        )}
+      </ul>
+
+      <div className="mt-auto flex flex-col gap-1 pt-6">
+        {/* Vuelve a abrir la presentación de novedades vigente aunque ya se haya visto. */}
+        <button type="button" onClick={() => onAbrirModal("novedades")} className={`lateral-lugar ${TEMAS.rojo.texto} ${TEMAS.rojo.anillo}`}>
+          <Sparkles aria-hidden="true" />
+          <span>Novedades</span>
         </button>
-      )}
-      <Link
-        href={rutas.entrenar}
-        aria-current={activa === "entrenar" ? "page" : undefined}
-        className={ITEM_CLASE(activa === "entrenar", tema)}
-      >
-        <ContenidoItem icono={Dumbbell} activo={activa === "entrenar"} tema={tema}>
-          Entrenar
-        </ContenidoItem>
-      </Link>
-      <Link
-        href={rutas.comidas}
-        aria-current={activa === "comidas" ? "page" : undefined}
-        className={ITEM_CLASE(activa === "comidas", tema)}
-      >
-        <ContenidoItem icono={Utensils} activo={activa === "comidas"} tema={tema}>
-          Nutrición
-        </ContenidoItem>
-      </Link>
-      <Link
-        href={rutas.historial}
-        aria-current={activa === "historial" ? "page" : undefined}
-        className={ITEM_CLASE(activa === "historial", "celeste")}
-      >
-        <ContenidoItem icono={CalendarDays} activo={activa === "historial"} tema="celeste">
-          Historial
-        </ContenidoItem>
-      </Link>
-      <RotuloGrupo>Cuenta</RotuloGrupo>
-      <Link
-        href={rutas.perfil}
-        aria-current={activa === "perfil" ? "page" : undefined}
-        className={ITEM_CLASE(activa === "perfil", tema)}
-      >
-        <ContenidoItem icono={UserRound} activo={activa === "perfil"} tema={tema}>
-          Perfil
-        </ContenidoItem>
-      </Link>
-      {/* Vuelve a abrir la presentación de novedades vigente aunque ya se haya visto. */}
-      <button type="button" onClick={() => onAbrirModal("novedades")} className={ITEM_CLASE(false, tema)}>
-        <ContenidoItem icono={Sparkles} activo={false} tema={tema}>
-          Novedades
-        </ContenidoItem>
-      </button>
-    </>
+        <div className="mt-2 flex items-center gap-1 border-t border-ink/10 pt-3">
+          <Link
+            href={rutas.perfil}
+            onClick={(e) => alElegir(e, "perfil")}
+            aria-current={activa === "perfil" ? "page" : undefined}
+            data-activo={lugar === "perfil" || undefined}
+            className={`lateral-lugar lateral-cuenta min-w-0 flex-1 ${TEMAS.rojo.texto} ${TEMAS.rojo.anillo}`}
+          >
+            <Avatar url={alumno.fotoUrl ?? null} nombre={alumno.nombre} claseIniciales={t.avatar} />
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate text-[0.9375rem] text-ink">{alumno.nombre}</span>
+              <span className="text-sm font-medium text-muted">Ver mi perfil</span>
+            </span>
+          </Link>
+          {!esDemo && <BotonSalir tema={tema} />}
+        </div>
+      </div>
+
+      {esDemo && <HojaConversacionDemo abierta={demoAbierta} onCerrar={() => setDemoAbierta(false)} />}
+    </div>
   );
 }
 
-/** "Cerrar sesión": aparte de `ItemsNav` porque va pegado al bloque de
- * nombre/email, no mezclado en la lista de secciones (mismo criterio que
+/** "Cerrar sesión": pegado al bloque del
+ * nombre, no mezclado en la lista de secciones (mismo criterio que
  * `NavegacionAdmin`). Sólo ícono para que entre en la tarjeta del alumno; el
  * nombre queda en `aria-label` y en el tooltip nativo. */
 function BotonSalir({ tema }: { tema: ClaveTema }) {
@@ -477,7 +399,7 @@ function BotonSalir({ tema }: { tema: ClaveTema }) {
         type="submit"
         aria-label="Cerrar sesión"
         title="Cerrar sesión"
-        className={`flex h-9 w-9 items-center justify-center rounded-full text-muted outline-none transition-colors hover:bg-ink/5 focus-visible:ring-2 ${t.anillo} ${t.hoverTextoPropio}`}
+        className={`flex h-11 w-11 items-center justify-center rounded-[10px] text-muted outline-none transition-colors hover:bg-ink/5 focus-visible:ring-2 ${t.anillo} ${t.hoverTexto}`}
       >
         <LogOut className="h-4 w-4" />
       </button>
@@ -534,7 +456,7 @@ function ModalNav({
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar"
-            className={`absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors ${TEMAS[tema].hoverTextoPropio}`}
+            className={`absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-surface-high text-ink transition-colors ${TEMAS[tema].hoverTexto}`}
           >
             <X className="h-5 w-5" />
           </button>
@@ -573,7 +495,7 @@ function ModalMensajeDelProfe({
 }) {
   return (
     <ModalNav abierto={abierto} etiqueta="Mensaje del profe" onCerrar={onCerrar} tema={tema}>
-      <div className={`flex flex-col gap-4 rounded-lg border bg-surface-high p-6 ${TEMAS[tema].tarjetaModal}`}>
+      <div className="flex flex-col gap-4 rounded-[14px] border border-ink/10 bg-surface-high p-6">
         <p className="flex items-center gap-2 font-bold text-ink">
           <MessageSquare className={`h-5 w-5 ${TEMAS[tema].texto}`} />
           Mensaje del profe
