@@ -65,7 +65,7 @@ export function PortadaTitulo({
         <SobreProfe />
       </div>
       <div
-        className={`pointer-events-none relative flex flex-col gap-2 lg:mt-6 lg:max-w-[46%] ${verde ? "mt-[calc(var(--alto-personaje)+1.5rem)]" : "mt-14"}`}
+        className={`por-partes pointer-events-none relative flex flex-col gap-2 lg:mt-6 lg:max-w-[46%] ${verde ? "mt-[calc(var(--alto-personaje)+1.5rem)]" : "mt-14"}`}
       >
         <h1 className="font-display text-5xl leading-[0.95] lg:text-6xl">{titulo}</h1>
         {bajada && <p className="text-base text-ink/90">{bajada}</p>}

@@ -52,7 +52,7 @@ export function PortadaHistorial({
           <h1 className="text-base font-bold">Historial</h1>
           <SobreProfe />
         </div>
-        <div className="pointer-events-none relative mt-[calc(var(--alto-personaje)+1rem)] flex flex-col gap-2 lg:mt-16 lg:max-w-[42%]">
+        <div className="por-partes pointer-events-none relative mt-[calc(var(--alto-personaje)+1rem)] flex flex-col gap-2 lg:mt-16 lg:max-w-[42%]">
           <p aria-hidden="true" className="min-h-6 text-base font-semibold">
             {semana
               ? `Semana del ${fechaCorta(semana.desde)}: ${semana.dias} ${semana.dias === 1 ? "día" : "días"}${meta && semana.cumplida ? ", meta cumplida" : ""}`

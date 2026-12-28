@@ -68,7 +68,7 @@ export function UltimasActividades({
       ) : (
         <ul className="flex flex-col">
           {items.slice(0, CANTIDAD).map((item) => (
-            <li key={claveItem(item)} className="border-b border-surface-high/70 last:border-b-0">
+            <li key={claveItem(item)} className="aparece border-b border-surface-high/70 last:border-b-0">
               <FilaActividad item={item} hoyISO={hoyISO} onClick={() => onElegirDia(item.fecha)} />
             </li>
           ))}

@@ -30,7 +30,7 @@ export function EstaSemana({
   ];
 
   return (
-    <section className="flex flex-col gap-5 panel-regla">
+    <section className="flex flex-col gap-5 panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-3xl leading-none text-ink">Esta semana</h2>
         <span className="text-sm font-bold text-muted">

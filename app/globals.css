@@ -962,8 +962,10 @@ html:has([data-area-alumno]),
 :root {
   --verde-hecho: #1d7a54;
   /* Las graduaciones: el acero de las marcas chicas y el de las grandes. */
+  --canto-luz: inset 0 1px 0 rgb(255 255 255 / 9%), 0 1.25rem 2.5rem -1.5rem rgb(0 0 0 / 70%);
   --marca-chica: rgb(170 180 195 / 28%);
   --marca-grande: rgb(200 208 220 / 62%);
+  --tono: var(--color-blue-light);
   /* El color de la aguja en cada sección. */
   --aguja: var(--color-blue-light);
 }
@@ -1032,15 +1034,9 @@ html:has([data-area-alumno]) .rounded-full:is([class*="px-"], [class*="min-h-"],
 }
 
 /*
- * La escala: rayitas chicas, una más larga cada cinco y una aguja. Es la marca
- * de la casa y siempre mide algo: el avance, el tiempo, el esfuerzo, el IMC.
+ * La escala: rayitas chicas, una más larga cada cinco y una aguja. Sólo donde
+ * mide algo (el avance, el tiempo, el esfuerzo, el IMC), nunca de adorno.
  */
-.regla {
-  --paso: 0.5rem;
-  background:
-    repeating-linear-gradient(to right, var(--marca-grande) 0 1px, transparent 1px calc(var(--paso) * 5)) 0 0 / 100% 100%,
-    repeating-linear-gradient(to right, var(--marca-chica) 0 1px, transparent 1px var(--paso)) 0 0 / 100% 55% no-repeat;
-}
 .escala {
   position: relative;
   display: block;
@@ -1095,6 +1091,182 @@ html:has([data-area-alumno]) .rounded-full:is([class*="px-"], [class*="min-h-"],
 @keyframes escala-aguja {
   from {
     left: 0;
+  }
+}
+
+/* El color de la sección en la que está el alumno. */
+html:has([data-tono="verde"]) {
+  --tono: var(--color-verde-light);
+}
+html:has([data-tono="celeste"]) {
+  --tono: var(--color-celeste-light);
+}
+/* El de toda la app queda tapado por este: que no gaste animándose. */
+html:has([data-area-alumno]) .rain-bg {
+  display: none;
+}
+.fondo-alumno {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  background: var(--color-night);
+  color: var(--tono);
+  pointer-events: none;
+  transition: color 900ms ease;
+}
+.fondo-alumno::after {
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 -.25'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+  content: "";
+  opacity: 0.055;
+}
+.fondo-alumno > div {
+  position: absolute;
+  inset: -20% -10%;
+}
+.fondo-alumno i {
+  position: absolute;
+  top: 0;
+  left: var(--lugar);
+  width: var(--ancho);
+  height: 100%;
+  background: currentColor;
+  /* Una campana, no un triángulo: con dos tramos rectos se le ve un filo en el medio. */
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 5%) 12%, rgb(0 0 0 / 27%) 25%, rgb(0 0 0 / 74%) 39%, #000 50%, rgb(0 0 0 / 74%) 61%, rgb(0 0 0 / 27%) 75%, rgb(0 0 0 / 5%) 88%, transparent);
+  opacity: var(--fuerza);
+  rotate: 16deg;
+}
+.fondo-alumno i:nth-child(1) {
+  --lugar: 4%;
+  --ancho: 34%;
+  --fuerza: 0.13;
+  --corre: 22%;
+  --dura: 23s;
+}
+.fondo-alumno i:nth-child(2) {
+  --lugar: 40%;
+  --ancho: 13%;
+  --fuerza: 0.1;
+  --corre: -90%;
+  --dura: 31s;
+}
+.fondo-alumno i:nth-child(3) {
+  --lugar: 62%;
+  --ancho: 40%;
+  --fuerza: 0.1;
+  --corre: -24%;
+  --dura: 27s;
+}
+/* En una pantalla angosta van más anchos: si no, parecen rayas. */
+@media (max-width: 639.98px) {
+  .fondo-alumno i:nth-child(1) {
+    --lugar: -22%;
+    --ancho: 78%;
+  }
+  .fondo-alumno i:nth-child(2) {
+    --lugar: 44%;
+    --ancho: 34%;
+    --fuerza: 0.07;
+  }
+  .fondo-alumno i:nth-child(3) {
+    --lugar: 52%;
+    --ancho: 90%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fondo-alumno i {
+    animation: haz var(--dura) ease-in-out infinite alternate;
+  }
+  /* Al bajar, el fondo se queda un poco atrás del contenido. */
+  @supports (animation-timeline: scroll()) {
+    .fondo-alumno > div {
+      animation: fondo-atras linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+@keyframes haz {
+  to {
+    transform: translate3d(var(--corre), 0, 0);
+  }
+}
+@keyframes fondo-atras {
+  to {
+    transform: translate3d(-9%, 0, 0);
+  }
+}
+
+/* Lo que abre cada pantalla entra por partes, de arriba a abajo. */
+@media (prefers-reduced-motion: no-preference) {
+  .por-partes > * {
+    animation: por-partes 620ms var(--ease-out-app) backwards;
+  }
+  .por-partes > :nth-child(2) { animation-delay: 70ms; }
+  .por-partes > :nth-child(3) { animation-delay: 150ms; }
+  .por-partes > :nth-child(n + 4) { animation-delay: 230ms; }
+
+  /* Las filas y tarjetas terminan de aparecer mientras suben por la pantalla.
+     Sólo en cosas sueltas: algo así en un contenedor rompe lo `fixed` que se
+     abre desde adentro. Donde no se puede, están quietas. */
+  @supports (animation-timeline: view()) {
+    .aparece {
+      animation: aparece linear both;
+      animation-range: entry 0% cover 20%;
+      animation-timeline: view();
+    }
+  }
+
+  .dia-hecho {
+    animation: dia-hecho 420ms calc(var(--dia) * 16ms) cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+  }
+  /* Una luz con la diagonal del logo cruza el botón cada tanto. */
+  .con-brillo::after {
+    animation: brillo 7s 1.4s ease-in-out infinite;
+  }
+}
+@keyframes por-partes {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}
+@keyframes aparece {
+  from {
+    opacity: 0.1;
+    translate: 0 1.75rem;
+  }
+}
+@keyframes dia-hecho {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+.con-brillo {
+  position: relative;
+  overflow: hidden;
+}
+.con-brillo::after {
+  position: absolute;
+  top: -50%;
+  bottom: -50%;
+  left: 0;
+  width: 5rem;
+  background: linear-gradient(to right, transparent, rgb(255 255 255 / 26%), transparent);
+  content: "";
+  pointer-events: none;
+  rotate: 16deg;
+  transform: translateX(-9rem);
+}
+@keyframes brillo {
+  0% {
+    transform: translateX(-9rem);
+  }
+  22%,
+  100% {
+    transform: translateX(46rem);
   }
 }
 
@@ -1162,6 +1334,15 @@ html:has([data-area-alumno]) .rounded-full:is([class*="px-"], [class*="min-h-"],
   inset: 0;
   overflow: hidden;
   background: radial-gradient(85% 52% at 50% 34%, var(--luz), transparent 78%), var(--color-night);
+}
+/* En el celular la portada no termina en un borde: el fondo pasa por detrás. */
+@media (max-width: 639.98px) {
+  .portada-fondo-lisa {
+    background: none;
+  }
+  .portada .personaje {
+    background: radial-gradient(85% 52% at 50% 34%, var(--luz), transparent 78%);
+  }
 }
 .personaje-verde {
   --luz: #10271d;
@@ -1369,36 +1550,26 @@ html:has([data-area-alumno]) .rounded-full:is([class*="px-"], [class*="min-h-"],
     color: #fff;
   }
 
-  /* La sección que manda en una pantalla (Esta semana, Tu IMC, Tu plan): una chapa con el borde graduado. */
-  .panel-regla {
-    position: relative;
+  /* La sección que manda en una pantalla (Esta semana, Tu IMC, Tu plan): una chapa con el canto iluminado y el color de la sección en una esquina. */
+  .panel {
     border-radius: 14px;
-    background: var(--color-surface);
-    padding: 1.75rem 1rem 1.25rem;
-  }
-  .panel-regla::before {
-    position: absolute;
-    top: 0;
-    right: 1rem;
-    left: 1rem;
-    height: 0.5rem;
-    background:
-      repeating-linear-gradient(to right, var(--marca-grande) 0 1px, transparent 1px 2.5rem) 0 0 / 100% 100%,
-      repeating-linear-gradient(to right, var(--marca-chica) 0 1px, transparent 1px 0.5rem) 0 0 / 100% 55% no-repeat;
-    content: "";
+    background: radial-gradient(32rem 18rem at 100% 0%, color-mix(in srgb, var(--tono) 13%, transparent), transparent), var(--color-surface);
+    box-shadow: var(--canto-luz);
+    padding: 1.25rem 1rem;
   }
   @media (min-width: 640px) {
-    .panel-regla {
-      padding: 2rem 1.75rem 1.75rem;
+    .panel {
+      padding: 1.75rem;
     }
-    .panel-regla::before {
-      right: 1.75rem;
-      left: 1.75rem;
-    }
+  }
+  /* La luz sobre la que se apoya la imagen de un objetivo. */
+  .tarjeta-luz {
+    background: radial-gradient(75% 55% at 50% 32%, color-mix(in srgb, var(--tono) 24%, transparent), transparent), var(--color-surface);
+    box-shadow: var(--canto-luz);
   }
 }
 
-/* Los días de la semana: una sola chapa y una aguja que va hasta el elegido. */
+/* Los días de la semana: una sola chapa y un bloque que se corre hasta el elegido. */
 .tira-dias {
   position: relative;
   display: grid;
@@ -1407,38 +1578,18 @@ html:has([data-area-alumno]) .rounded-full:is([class*="px-"], [class*="min-h-"],
   overflow: hidden;
   border-radius: 14px;
   background: var(--color-surface);
+  box-shadow: var(--canto-luz);
 }
 .tira-dias-elegido {
   position: absolute;
   inset: 0 auto 0 0;
   width: calc(100% / var(--dias));
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tono) 55%, transparent);
   background: var(--color-surface-high);
   transform: translateX(calc(100% * var(--elegido)));
   transition: transform 380ms var(--ease-out-app);
 }
-.tira-dias-elegido::before {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 2px;
-  height: 0.75rem;
-  background: var(--aguja);
-  content: "";
-  translate: -50%;
-}
-/* Las marcas de alrededor de la aguja: el resto de la escala, que se aleja. */
-.tira-dias-elegido::after {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: calc(6 * 0.5rem + 1px);
-  height: 0.375rem;
-  background: repeating-linear-gradient(to right, var(--marca-grande) 0 1px, transparent 1px 0.5rem);
-  content: "";
-  mask-image: linear-gradient(to right, transparent, #000 45%, transparent 46% 54%, #000 55%, transparent);
-  translate: -50%;
-}
-
 /*
  * La carga del entrenamiento: las mismas filas de siempre. Al marcar una serie,
  * el verde la recorre de punta a punta.
@@ -1813,27 +1964,25 @@ body:has([data-barra-teclado]) .barra-alumno {
   scale: 0.94;
 }
 
-/* La carga entre pantallas: la aguja recorre la escala. Cada pasada dura lo mismo que el piso de PageTransitionLoader. */
+/* La carga entre pantallas: el logo y una luz que lo cruza. Cada pasada dura lo mismo que el piso de PageTransitionLoader. */
 html:has([data-area-alumno]) .loader {
-  width: 10rem;
-  height: 1.25rem;
-  background:
-    repeating-linear-gradient(to right, var(--marca-grande) 0 1px, transparent 1px 2.5rem) 0 0 / 100% 100%,
-    repeating-linear-gradient(to right, var(--marca-chica) 0 1px, transparent 1px 0.5rem) 0 0 / 100% 55% no-repeat;
+  width: 6rem;
+  height: 5rem;
+  background: linear-gradient(106deg, var(--tono) 42%, #fff 50%, var(--tono) 58%) 100% 0 / 300% 100%;
+  mask: url(/logorptransparente.webp) center / contain no-repeat;
+  animation: carga-luz 700ms linear infinite;
 }
-html:has([data-area-alumno]) .loader::before {
-  inset: -0.375rem auto -0.375rem 0;
-  width: 2px;
-  height: auto;
-  border-radius: 0;
-  background: var(--color-blue-light);
-  animation: carga-aguja 700ms var(--ease-in-out-app) infinite alternate;
-}
+html:has([data-area-alumno]) .loader::before,
 html:has([data-area-alumno]) .loader::after {
   display: none;
 }
-@keyframes carga-aguja {
+@keyframes carga-luz {
   to {
-    transform: translateX(10rem);
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has([data-area-alumno]) .loader {
+    animation: none;
   }
 }

@@ -9,7 +9,7 @@ export function Bowl() {
   return (
     <Modelo3D
       crear={crear}
-      quieto={<ImagenQuieta src="/bowl/quieto.webp?v=2" />}
+      quieto={<ImagenQuieta src="/bowl/quieto.webp?v=3" />}
       pista="Tocalo o giralo"
       recuerdo="rp-bowl-tocado"
       className="personaje-verde"

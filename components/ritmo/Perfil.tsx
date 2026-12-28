@@ -16,7 +16,7 @@ export function PortadaPerfil({ nombre, email, foto }: { nombre: string; email: 
       <div className="relative hidden justify-end lg:flex">
         <SobreProfe />
       </div>
-      <div className="relative flex flex-col gap-5 pt-6 lg:flex-row lg:items-center lg:gap-12 lg:pl-4 lg:pt-0">
+      <div className="por-partes relative flex flex-col gap-5 pt-6 lg:flex-row lg:items-center lg:gap-12 lg:pl-4 lg:pt-0">
         {foto}
         <div className="min-w-0">
           <h1 className="font-display text-5xl leading-[0.95] [overflow-wrap:anywhere] lg:text-6xl">{nombre}</h1>
@@ -42,7 +42,7 @@ export function SeccionPerfil({
   return (
     <section
       id={id}
-      className={`flex scroll-mt-4 flex-col gap-4 ${destacada ? "panel-regla" : "border-t border-surface-high pt-6"}`}
+      className={`flex scroll-mt-4 flex-col gap-4 ${destacada ? "panel" : "border-t border-surface-high pt-6"}`}
     >
       <h2 className="font-display text-3xl leading-none text-ink">{titulo}</h2>
       {children}

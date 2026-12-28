@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { NavEntrenamientos } from "@/app/entrenamientos/NavEntrenamientos";
 import { MotionProvider } from "@/components/MotionProvider";
+import { FondoAlumno } from "@/components/ritmo/FondoAlumno";
 import { ALUMNO_DEMO } from "./datos";
 import { GuardaDemo } from "./GuardaDemo";
 
@@ -17,7 +18,8 @@ export default function DemoLayout({ children }: { children: React.ReactNode }) 
   return (
     <MotionProvider>
       <GuardaDemo />
-      <div data-area-alumno className="flex w-full flex-1 flex-col bg-night lg:flex-row">
+      <div data-area-alumno className="flex w-full flex-1 flex-col lg:flex-row">
+        <FondoAlumno />
         <NavEntrenamientos alumno={ALUMNO_DEMO} mensajePeriodo={null} mensajeSinVer={false} novedadesSinVer={false} />
         <div className="flex min-w-0 flex-1 flex-col">
           <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-10 md:max-w-2xl lg:max-w-6xl lg:px-8">

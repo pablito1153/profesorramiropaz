@@ -14,7 +14,7 @@ import { ContenidoDia, ResumenSesion, TarjetaRami, TiraDias, TituloDia, claseDia
 import { useRutasAlumno } from "./rutas";
 
 const ENLACE_CTA =
-  "corte flex min-h-16 items-center justify-center gap-3 whitespace-nowrap px-4 font-display text-[1.375rem] min-[380px]:text-2xl sm:px-8 leading-none text-ink outline-none";
+  "corte con-brillo flex min-h-16 items-center justify-center gap-3 whitespace-nowrap px-4 font-display text-[1.375rem] min-[380px]:text-2xl sm:px-8 leading-none text-ink outline-none";
 
 /** El Inicio del alumno: qué le toca, lo que le dejó dicho el profe y un botón para empezar. */
 export function InicioAlumno({

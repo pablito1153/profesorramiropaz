@@ -50,7 +50,7 @@ export function CronometroSesion({
         // Date.now() en el manejador del toque, nunca durante el render.
         onClick={() => onCambiar({ inicioMs: Date.now(), pausadoMs: null })}
         // Verde (el mismo de las series hechas): sin él se perdía y muchos no lo tocaban.
-        className="fondo-hecho flex min-h-16 items-center justify-center gap-3 rounded-xl px-4 font-display text-2xl outline-none transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-ink active:scale-[0.98]"
+        className="fondo-hecho con-brillo flex min-h-16 items-center justify-center gap-3 rounded-xl px-4 font-display text-2xl outline-none transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-ink active:scale-[0.98]"
       >
         <Play className="h-5 w-5 fill-current" />
         Empezar entrenamiento

@@ -95,7 +95,7 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
               {visibles.map((marca, indice) => {
                 const enSuMejor = marca.ultimoPeso >= marca.mejorPeso;
                 return (
-                  <li key={marca.ejercicioId} className="flex items-center gap-3 py-3.5">
+                  <li key={marca.ejercicioId} className="aparece flex items-center gap-3 py-3.5">
                     {/* El puesto sólo tiene sentido en el ranking, no en una búsqueda. */}
                     {!buscando && (
                       <span className="w-7 shrink-0 font-display text-2xl leading-none text-celeste-light" aria-hidden="true">

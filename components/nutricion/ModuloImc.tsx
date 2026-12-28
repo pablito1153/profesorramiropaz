@@ -52,7 +52,7 @@ export function ModuloImc({
   }
 
   return (
-    <section className="panel-regla">
+    <section className="panel">
       <div className="relative flex flex-col gap-4">
         <div className="flex items-start justify-between gap-2">
           <button

@@ -15,7 +15,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Ejercicio } from "@/lib/personaje";
-import { ROJO, cargarTexturas, crearEscala, crearEstudio, revelar, type Escena3D } from "./estudio";
+import { ROJO, cargarTexturas, crearEscala, crearEstudio, crearMagnesia, revelar, type Escena3D } from "./estudio";
 
 /** Los ejercicios del día y el festejo al terminar un entrenamiento. */
 export type Gesto = Ejercicio | "festejo";
@@ -181,7 +181,11 @@ export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Gesto): 
     medicion.banda.value = -9;
   };
 
+  const magnesia = crearMagnesia();
+  escena.add(magnesia.grupo);
+
   const cadera = hueso("Hips");
+  let porCaer = false;
   let saltando = false;
   let saltos = 0;
   let daVuelta = false;
@@ -190,6 +194,7 @@ export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Gesto): 
   const saltar = () => {
     if (saltando) return;
     saltando = true;
+    porCaer = true;
     saltos++;
     if (!primera) midiendo = 0;
     daVuelta = ejercicio === "festejo" ? saltos % 2 === 1 : ejercicio !== "flexiones" && saltos % 3 === 0;
@@ -207,6 +212,11 @@ export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Gesto): 
     cuadro(dt) {
       mezcla.update(dt);
       medir(dt);
+      magnesia.mover(dt);
+      if (porCaer && gracia.time / clipGracia.duration > AIRE[1]) {
+        porCaer = false;
+        magnesia.soplar();
+      }
       paraSaltar -= dt;
       if (paraSaltar <= 0) {
         paraSaltar = Infinity;

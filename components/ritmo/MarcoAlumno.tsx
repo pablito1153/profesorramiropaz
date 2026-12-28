@@ -6,6 +6,7 @@ import { novedadesPendientes } from "@/lib/novedades";
 import { NavEntrenamientos } from "@/app/entrenamientos/NavEntrenamientos";
 import { BackButton } from "@/components/BackButton";
 import { MotionProvider } from "@/components/MotionProvider";
+import { FondoAlumno } from "@/components/ritmo/FondoAlumno";
 import { ProveedorConversacionAlumno } from "@/components/conversacion/ProveedorConversacionAlumno";
 import { RecordatorioInstalar } from "@/components/inicio/RecordatorioInstalar";
 
@@ -35,7 +36,8 @@ export async function MarcoAlumno({
   return (
     <MotionProvider>
       <ProveedorConversacionAlumno alumnoId={alumno.id} conversacionInicial={conversacion} fotos={fotos}>
-        <div data-area-alumno className="flex w-full flex-1 flex-col bg-night lg:flex-row">
+        <div data-area-alumno className="flex w-full flex-1 flex-col lg:flex-row">
+          <FondoAlumno />
           <NavEntrenamientos
             alumno={{ nombre: alumno.nombre, email: alumno.email, fotoUrl: fotos.alumno }}
             mensajePeriodo={alumno.mensajePeriodo}

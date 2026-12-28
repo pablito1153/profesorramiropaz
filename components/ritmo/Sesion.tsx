@@ -23,7 +23,7 @@ export function TituloDia({
 }) {
   const nombre = dia.nombre?.trim() || frase;
   return (
-    <div className="relative flex flex-col gap-2 lg:max-w-[48%]">
+    <div className="por-partes relative flex flex-col gap-2 lg:max-w-[48%]">
       <p className="text-base font-semibold text-ink/90">
         Día {dia.numeroDia}, semana {numeroSemana}
       </p>
@@ -39,7 +39,7 @@ export function TituloDia({
   );
 }
 
-/** Los días de una semana, todos a la vista. Una aguja va hasta el elegido. */
+/** Los días de una semana, todos a la vista. Un bloque se corre hasta el elegido. */
 export function TiraDias({
   dias,
   elegidoId,
@@ -146,7 +146,7 @@ export function ResumenSesion({
             </div>
             <ul className="flex flex-col">
               {bloque.ejercicios.map((ej) => (
-                <li key={ej.id}>
+                <li key={ej.id} className="aparece">
                   {fila(
                     bloque,
                     <>

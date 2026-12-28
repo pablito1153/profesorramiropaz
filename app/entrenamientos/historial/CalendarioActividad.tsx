@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatearDuracion } from "@/lib/actividades-extra";
@@ -172,7 +172,8 @@ export function CalendarioActividad({
                       disabled={futuro}
                       onClick={() => onElegirDia(fecha)}
                       aria-label={descripcion}
-                      className={`relative flex h-12 flex-col items-center mx-auto w-12 max-w-full justify-start gap-0.5 rounded-[10px] pt-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light disabled:cursor-default ${
+                      style={{ "--dia": dia } as CSSProperties}
+                      className={`${marca?.entrenamiento ? "dia-hecho" : ""} relative flex h-12 flex-col items-center mx-auto w-12 max-w-full justify-start gap-0.5 rounded-[10px] pt-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light disabled:cursor-default ${
                         // Hoy: borde celeste en todo el recuadro (pedido del profe). Si además
                         // entrenó, conserva el verde y el borde pasa a ser el celeste.
                         esHoy

@@ -35,7 +35,6 @@ export async function crearBowl(canvas: HTMLCanvasElement): Promise<Escena3D> {
     sube: 1.75,
     distancia: 4,
     ronda: 0.22,
-    disco: 0.98,
   });
 
   const material = new MeshStandardMaterial({

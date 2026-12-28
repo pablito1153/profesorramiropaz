@@ -35,7 +35,7 @@ export function TarjetaObjetivo({ objetivo, ancha }: { objetivo: ObjetivoNutrici
     <Link
       prefetch={false}
       href={objetivo.slug === "suplementacion" ? "/nutricion/suplementacion" : `/nutricion/objetivos/${objetivo.slug}`}
-      className={`group relative flex overflow-hidden rounded-[14px] bg-surface outline-none transition-transform duration-200 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink ${
+      className={`group relative flex overflow-hidden rounded-[14px] tarjeta-luz aparece outline-none transition-transform duration-200 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink ${
         ancha ? "col-span-2 min-h-40 flex-row-reverse items-center" : "flex-col"
       }`}
     >
@@ -46,7 +46,7 @@ export function TarjetaObjetivo({ objetivo, ancha }: { objetivo: ObjetivoNutrici
           width={560}
           height={440}
           unoptimized
-          className={`relative transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.04] ${
+          className={`relative transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-1 group-hover:scale-[1.05] ${
             ancha ? "w-[45%] max-w-64 shrink-0" : "mx-auto w-[92%] max-w-64 pt-2"
           }`}
         />

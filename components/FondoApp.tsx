@@ -7,7 +7,7 @@ import { NoiseField } from "@/components/ui/noise-field";
  * Fondo fijo detrás de toda la app, en todos los dispositivos: manchas de
  * color desenfocadas que se mueven despacio, con grano encima (NoiseField),
  * en el rojo de la marca. Quietas con "reducir movimiento". Las secciones del
- * alumno van sobre fondo liso: ahí el color lo pone la portada (components/ritmo).
+ * alumno tienen el suyo (components/ritmo/FondoAlumno).
  *
  * En el panel del profe (`/admin`) va un resplandor quieto, sin manchas ni grano: ese fondo es
  * para los alumnos, y en el constructor de rutinas repintarlo encarecía cada
