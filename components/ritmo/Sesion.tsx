@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Check, Dumbbell, Timer } from "lucide-react";
 import type { BloquePlanificado, EjercicioPlanificado, EntrenamientoDia } from "@/lib/rutinas";
 import { esCronometrada, etiquetaBloque, prescripcion } from "@/lib/bloques-cronometrados";
-import { formatearObjetivo } from "@/lib/repeticiones";
+import { formatearRepeticiones } from "@/lib/repeticiones";
 
 /**
  * El título del día en grande: el nombre que le puso el profe ("Tren superior")
@@ -43,7 +43,7 @@ export function TituloDia({
 export const TIRA_DIAS = "grid auto-cols-fr grid-flow-col gap-1.5 lg:gap-3";
 
 export function claseDia(elegido: boolean): string {
-  return `flex min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-2.5 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ink lg:items-start lg:px-4 lg:py-3 lg:text-left ${
+  return `flex min-w-0 flex-col items-center gap-0.5 dia-filo px-1 py-3.5 text-center outline-none transition-colors focus-visible:underline lg:items-start lg:px-8 lg:py-4 lg:text-left ${
     elegido ? "bg-ink text-night" : "bg-surface text-ink hover:bg-surface-high"
   }`;
 }
@@ -54,7 +54,7 @@ export function ContenidoDia({ dia, elegido, teToca }: { dia: EntrenamientoDia; 
     <>
       <span className="font-display text-2xl uppercase leading-none">Día {dia.numeroDia}</span>
       <span
-        className={`flex max-w-full items-center gap-1 text-xs font-semibold ${
+        className={`flex max-w-full items-center gap-1 text-sm font-semibold leading-tight ${
           hecho ? (elegido ? "text-emerald-700" : "text-emerald-400") : teToca ? (elegido ? "text-blue" : "text-blue-light") : elegido ? "text-night/70" : "text-muted"
         }`}
       >
@@ -75,11 +75,18 @@ export function detalleBloque(bloque: BloquePlanificado): string {
   return `${bloque.ejercicios.length} ${bloque.ejercicios.length === 1 ? "ejercicio" : "ejercicios"}`;
 }
 
+/** "4×10", "10-8-8-6", "3×40s", "2 series" (drop set). Lo de "por lado" y las bajadas va aparte, escrito. */
+export function objetivoCorto(ej: EjercicioPlanificado): string {
+  if (ej.bajadas) return `${ej.series} ${ej.series === 1 ? "serie" : "series"}`;
+  const opciones = { tipoMedida: ej.tipoMedida, unidadTiempo: ej.unidadTiempo, alFallo: ej.alFallo };
+  return formatearRepeticiones(ej.series, ej.repeticiones, opciones).replace("x", "×");
+}
+
 /** La primera foto o video del ejercicio, en chico. */
 export function Miniatura({ ejercicio, className = "" }: { ejercicio: EjercicioPlanificado; className?: string }) {
   const media = ejercicio.media[0];
   return (
-    <span aria-hidden="true" className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-high text-muted ${className}`}>
+    <span aria-hidden="true" className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-high text-muted ${className}`}>
       {media ? (
         <Image
           src={media.tipo === "imagen" ? media.url : `https://img.youtube.com/vi/${media.url}/mqdefault.jpg`}
@@ -123,21 +130,15 @@ export function ResumenSesion({
                   {fila(
                     bloque,
                     <>
-                      {/* Parada: casi todos los videos son verticales y así se ve a la persona, no las bandas. */}
-                      <Miniatura ejercicio={ej} className="h-16 w-12" />
+                      <Miniatura ejercicio={ej} className="h-15 w-15" />
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="line-clamp-2 font-bold leading-snug text-ink">{ej.nombre}</span>
-                        <span className="text-sm text-muted">
-                          {esCronometrada(bloque.modalidad)
-                            ? prescripcion(ej)
-                            : formatearObjetivo(ej.series, ej.repeticiones, {
-                                porLado: ej.porLado,
-                                tipoMedida: ej.tipoMedida,
-                                unidadTiempo: ej.unidadTiempo,
-                                alFallo: ej.alFallo,
-                                bajadas: ej.bajadas,
-                              })}
-                        </span>
+                        <span className="line-clamp-2 text-lg font-bold leading-tight text-ink">{ej.nombre}</span>
+                        {(ej.bajadas || ej.porLado) && (
+                          <span className="text-sm text-muted">{ej.bajadas ? `Drop set de ${ej.bajadas.split("-").length} bajadas` : "Por lado"}</span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-right font-display text-2xl leading-none text-ink">
+                        {esCronometrada(bloque.modalidad) ? prescripcion(ej) : objetivoCorto(ej)}
                       </span>
                     </>,
                     "-mx-2 flex items-center gap-3 rounded-xl p-2 outline-none transition-colors hover:bg-surface focus-visible:ring-2 focus-visible:ring-blue-light",

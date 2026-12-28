@@ -59,8 +59,8 @@ export function HojaDuracionManual({
       role="tab"
       aria-selected={modo === valor}
       onClick={() => setModo(valor)}
-      className={`flex-1 rounded-full py-2 text-sm font-bold transition-colors ${
-        modo === valor ? "bg-blue text-ink" : "text-muted hover:text-ink"
+      className={`min-h-12 flex-1 rounded-full font-bold transition-colors ${
+        modo === valor ? "bg-white text-night" : "text-body hover:text-ink"
       }`}
     >
       {texto}
@@ -71,8 +71,7 @@ export function HojaDuracionManual({
     <HojaInferior abierto={abierto} etiqueta="Cuánto duró el entrenamiento" onCerrar={onCerrar}>
       <div className="flex flex-col gap-4" onKeyDown={alTeclear}>
         <div className="pr-10">
-          <p className="text-xs font-bold uppercase tracking-[0.08em] text-blue-light">Antes de terminar</p>
-          <h2 className="font-display text-2xl uppercase leading-none tracking-tight text-ink">¿Cuánto tardaste?</h2>
+          <h2 className="font-display text-4xl leading-none text-ink">¿Cuánto tardaste?</h2>
           <p className="mt-1 text-sm text-body">
             No tocaste &quot;Empezar entrenamiento&quot;, así que no se tomó el tiempo. Cargalo a mano.
           </p>
@@ -85,7 +84,7 @@ export function HojaDuracionManual({
 
         {modo === "cuanto" ? (
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+            <label className="flex flex-col gap-1.5 text-base font-bold text-body">
               Horas
               <input
                 type="text"
@@ -97,7 +96,7 @@ export function HojaDuracionManual({
                 className={CAMPO}
               />
             </label>
-            <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+            <label className="flex flex-col gap-1.5 text-base font-bold text-body">
               Minutos
               <input
                 type="text"
@@ -111,7 +110,7 @@ export function HojaDuracionManual({
             </label>
           </div>
         ) : (
-          <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+          <label className="flex flex-col gap-1.5 text-base font-bold text-body">
             Empecé a las
             <input
               type="time"
@@ -135,7 +134,7 @@ export function HojaDuracionManual({
           type="button"
           onClick={confirmar}
           disabled={segundos === null}
-          className="flex items-center justify-center gap-2 rounded-full bg-emerald-600 py-3 font-extrabold text-ink transition-[transform,opacity] duration-200 disabled:cursor-not-allowed disabled:opacity-50 enabled:glow-emerald enabled:active:scale-[0.98]"
+          className="flex items-center justify-center fondo-hecho min-h-16 gap-2 rounded-full font-display text-2xl transition-[transform,opacity] duration-200 disabled:cursor-not-allowed disabled:opacity-50 enabled:active:scale-[0.98]"
         >
           Guardar y terminar
         </button>

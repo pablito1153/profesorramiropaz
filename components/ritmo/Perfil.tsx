@@ -46,9 +46,9 @@ export function SeccionPerfil({
   return (
     <section
       id={id}
-      className={`flex scroll-mt-4 flex-col gap-4 ${destacada ? "rounded-2xl bg-surface p-5 lg:p-6" : "border-t border-surface-high pt-6"}`}
+      className={`flex scroll-mt-4 flex-col gap-4 ${destacada ? "panel-filo" : "border-t border-surface-high pt-6"}`}
     >
-      <h2 className="font-display text-3xl uppercase leading-none text-ink">{titulo}</h2>
+      <h2 className="font-display text-4xl uppercase leading-none text-ink">{titulo}</h2>
       {children}
     </section>
   );

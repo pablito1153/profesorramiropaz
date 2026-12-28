@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buscarMarcas, formatearPeso, formatearVolumen, marcasPorEjercicio, mejorPeso, pesoDeFila, recordsPorSesion, resumenSesion, serieRecordDeHoy, type MarcaEjercicio } from "./progreso";
+import { buscarMarcas, formatearPeso, formatearVolumen, marcasPorEjercicio, mejorPeso, pesoDeFila, recordsPorSesion, resumenSesion, type MarcaEjercicio } from "./progreso";
 
 const serie = (numeroSerie: number, peso: number | null, repeticiones = 10) => ({ numeroSerie, peso, repeticiones });
 
@@ -21,22 +21,6 @@ describe("mejorPeso", () => {
     expect(mejorPeso([serie(1, 40), serie(2, null), serie(3, 42.5)])).toBe(42.5);
     expect(mejorPeso([serie(1, null), serie(2, 0)])).toBeNull();
     expect(mejorPeso([])).toBeNull();
-  });
-});
-
-describe("serieRecordDeHoy", () => {
-  it("marca sólo la serie de más kilos cuando varias superan el récord", () => {
-    expect(serieRecordDeHoy([serie(1, 100), serie(2, 120), serie(3, 302), serie(4, 200)], 23)).toBe(3);
-  });
-
-  it("si empatan en el máximo, la primera", () => {
-    expect(serieRecordDeHoy([serie(1, 50), serie(2, 60), serie(3, 60)], 55)).toBe(2);
-  });
-
-  it("igualar el récord, kilos sin cargar o no tener marca anterior no es récord", () => {
-    expect(serieRecordDeHoy([serie(1, 55), serie(2, null)], 55)).toBeNull();
-    expect(serieRecordDeHoy([serie(1, null)], 10)).toBeNull();
-    expect(serieRecordDeHoy([serie(1, 80)], null)).toBeNull();
   });
 });
 

@@ -22,7 +22,7 @@ const INICIALES = ["L", "M", "X", "J", "V", "S", "D"];
  * en el celeste de la sección; el ámbar queda sólo para registrarla ("Esta
  * semana", su botón y la hoja de registro).
  */
-const RECUADRO_ENTRENAMIENTO = "bg-emerald-400/15 ring-1 ring-inset ring-emerald-400/45";
+const RECUADRO_ENTRENAMIENTO = "bg-emerald-400";
 const COLOR_EXTRA = "bg-celeste-light";
 
 const BOTON_FLECHA =
@@ -30,7 +30,7 @@ const BOTON_FLECHA =
 
 /**
  * Calendario de actividad, un mes a la vez: el día en que completó una rutina
- * se pinta entero de verde suave, y el que tiene actividad extra lleva un
+ * se pinta entero de verde, y el que tiene actividad extra lleva un
  * punto celeste. Hoy lleva un borde celeste en todo el recuadro. El día
  * tocado no queda marcado (a pedido: con el verde, el punto y el aro de hoy,
  * un cuarto resaltado confundía): tocarlo avisa a `onElegirDia`, que abre su
@@ -172,19 +172,21 @@ export function CalendarioActividad({
                       disabled={futuro}
                       onClick={() => onElegirDia(fecha)}
                       aria-label={descripcion}
-                      className={`relative flex h-12 flex-col items-center justify-start gap-1 rounded-lg pt-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light disabled:cursor-default ${
+                      className={`relative flex h-12 flex-col items-center mx-auto w-12 max-w-full justify-start gap-0.5 rounded-full pt-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light disabled:cursor-default ${
                         // Hoy: borde celeste en todo el recuadro (pedido del profe). Si además
-                        // entrenó, conserva el relleno verde y el borde pasa a ser el celeste.
+                        // entrenó, conserva el verde y el borde pasa a ser el celeste.
                         esHoy
-                          ? `ring-2 ring-inset ring-celeste-light ${marca?.entrenamiento ? "bg-emerald-400/15" : "bg-celeste/10"}`
+                          ? `ring-2 ring-inset ring-celeste-light ${marca?.entrenamiento ? "bg-emerald-400" : ""}`
                           : marca?.entrenamiento
-                            ? `${RECUADRO_ENTRENAMIENTO} hover:bg-emerald-400/25`
+                            ? `${RECUADRO_ENTRENAMIENTO} hover:bg-emerald-400/85`
                             : "hover:bg-surface-high/60"
                       }`}
                     >
                       <span
-                        className={`flex h-7 w-7 items-center justify-center rounded-full text-sm tabular-nums ${
-                          esHoy
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-base tabular-nums ${
+                          marca?.entrenamiento
+                            ? "font-extrabold text-night"
+                            : esHoy
                             ? "font-extrabold text-celeste-light"
                             : futuro
                               ? "font-semibold text-muted/50"
@@ -196,7 +198,7 @@ export function CalendarioActividad({
                         {dia}
                       </span>
                       <span className="flex h-1.5 items-center gap-1" aria-hidden="true">
-                        {marca?.extra && <span className={`h-1.5 w-1.5 rounded-full ${COLOR_EXTRA}`} />}
+                        {marca?.extra && <span className={`h-1.5 w-1.5 rounded-full ${marca.entrenamiento ? "bg-celeste" : COLOR_EXTRA}`} />}
                       </span>
                     </button>
                   );
@@ -207,9 +209,9 @@ export function CalendarioActividad({
         )}
       </AnimatePresence>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-body">
         <span className="flex items-center gap-1.5">
-          <span className={`h-3 w-3 rounded-[3px] ${RECUADRO_ENTRENAMIENTO}`} />
+          <span className={`h-3 w-3 rounded-full ${RECUADRO_ENTRENAMIENTO}`} />
           Entrenamiento
         </span>
         <span className="flex items-center gap-1.5">
@@ -217,7 +219,7 @@ export function CalendarioActividad({
           Actividad extra
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-[3px] ring-[1.5px] ring-inset ring-celeste-light" />
+          <span className="h-3 w-3 rounded-full ring-[1.5px] ring-inset ring-celeste-light" />
           Hoy
         </span>
       </div>

@@ -95,10 +95,10 @@ function bloquesDe(dia: string, numero: number): BloquePlanificado[] {
         ej(`${dia}-press`, "Press de banca en Smith", 4, "10", { observaciones: "Juntá las escápulas y bajá la barra al pecho sin rebotar." }),
         ej(`${dia}-remo`, "Remo abierto con mancuerna", 3, "12", { porLado: true, observaciones: "Llevá el codo hacia la cadera." }),
         ej(`${dia}-hombros`, "Press militar con mancuernas", 3, "10", { agrupadoConAnterior: true }),
+        ej(`${dia}-plancha`, "Plancha de antebrazos", 3, "40", { agrupadoConAnterior: true, tipoMedida: "tiempo", sinPeso: true, observaciones: "Apretá glúteos y no dejes caer la cadera." }),
       ]),
       bloque(`${dia}-b2`, "Bloque 2", 3, [
         ej(`${dia}-curl`, "Curl de bíceps sentado", 2, "10", { bajadas: "10-8-6", observaciones: "Bajá el peso y seguí, sin descansar entre bajadas." }),
-        ej(`${dia}-plancha`, "Plancha de antebrazos", 3, "40", { tipoMedida: "tiempo", sinPeso: true, descansoSegundos: 45 }),
       ]),
       bloque(
         `${dia}-final`,
@@ -111,7 +111,7 @@ function bloquesDe(dia: string, numero: number): BloquePlanificado[] {
   }
   return [
     movilidad,
-    bloque(`${dia}-b1`, "Bloque 1", 2, [ej(`${dia}-bulgara`, "Sentadilla búlgara", 3, "10", { porLado: true }), ej(`${dia}-jalon`, "Jalón al pecho", 4, "10")]),
+    bloque(`${dia}-b1`, "Bloque 1", 2, [ej(`${dia}-bulgara`, "Sentadilla búlgara", 3, "10", { porLado: true }), ej(`${dia}-jalon`, "Jalón al pecho", 4, "10", { agrupadoConAnterior: true })]),
     bloque(`${dia}-emom`, "Cierre", 3, [ej(`${dia}-sentadillapress`, "Sentadilla y press", 1, "8"), ej(`${dia}-saltos`, "Saltos al cajón", 1, "10", { sinPeso: true })], { modalidad: "emom", vueltas: 4 }),
   ];
 }

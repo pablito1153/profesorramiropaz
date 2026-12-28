@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow_Condensed, Bebas_Neue, Inter } from "next/font/google";
+import { Archivo, Bebas_Neue, Inter } from "next/font/google";
 import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 import { BackButton } from "@/components/BackButton";
@@ -17,10 +17,11 @@ const bebasNeue = Bebas_Neue({
   subsets: ["latin"],
 });
 
-// Títulos del área del alumno (ver `data-area-alumno` en globals.css).
-const barlow = Barlow_Condensed({
-  variable: "--font-barlow",
-  weight: "700",
+// La letra del área del alumno (ver `data-area-alumno` en globals.css). El eje
+// de ancho deja usar una sola familia: angosta en títulos, normal en el texto.
+const archivo = Archivo({
+  variable: "--font-archivo",
+  axes: ["wdth"],
   style: ["normal", "italic"],
   subsets: ["latin"],
   preload: false,
@@ -72,7 +73,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${bebasNeue.variable} ${barlow.variable} ${inter.variable} h-full antialiased`}
+      className={`${bebasNeue.variable} ${archivo.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <FondoApp />

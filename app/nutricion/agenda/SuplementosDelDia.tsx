@@ -70,7 +70,7 @@ export function SuplementosDelDia({
   }
 
   return (
-    <section aria-label="Suplementos del día" className="fondo-detalle-comidas flex flex-col gap-3 rounded-lg p-4">
+    <section aria-label="Suplementos del día" className="fondo-detalle-comidas flex flex-col gap-3 rounded-3xl p-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-verde-light">
           <Pill className="h-4 w-4" aria-hidden="true" />
@@ -91,7 +91,7 @@ export function SuplementosDelDia({
         <button
           type="button"
           onClick={() => setAbierta(true)}
-          className="flex items-center gap-3 rounded-xl border border-dashed border-surface-high px-3 py-3 text-left text-sm font-bold text-body outline-none transition-colors hover:border-verde/60 focus-visible:ring-2 focus-visible:ring-verde-light"
+          className="flex items-center gap-3 rounded-2xl bg-night/40 px-3 py-3 text-left text-sm font-bold text-body outline-none transition-colors hover:border-verde/60 focus-visible:ring-2 focus-visible:ring-verde-light"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-verde/40 text-verde-light">
             <Plus className="h-4 w-4" />

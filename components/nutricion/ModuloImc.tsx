@@ -52,13 +52,7 @@ export function ModuloImc({
   }
 
   return (
-    <section className="relative rounded-2xl bg-surface p-5">
-      {/* Brillo verde de fondo, el mismo que "Tips generales". Sin overflow-hidden
-          en la sección para no recortar las hojas inferiores que viven adentro. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_0%_0%,rgb(63_107_76_/_32%),transparent_55%)]"
-      />
+    <section className="panel-filo">
       <div className="relative flex flex-col gap-4">
         <div className="flex items-start justify-between gap-2">
           <button
@@ -69,7 +63,7 @@ export function ModuloImc({
             className="group flex min-w-0 flex-1 items-start justify-between gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
           >
             <span>
-              <span className="block font-display text-3xl uppercase leading-none text-ink">Tu IMC</span>
+              <span className="block font-display text-4xl uppercase leading-none text-ink">Tu IMC</span>
               <span className="mt-1.5 block text-sm text-muted">Índice de masa corporal</span>
             </span>
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high/80 text-muted transition-colors group-hover:text-ink">
@@ -156,9 +150,9 @@ function ResultadoImc({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-2.5">
-        <span className="font-display text-5xl leading-none text-ink">{formatearDecimal(clasificacion.imc)}</span>
+        <span className="font-display text-7xl leading-none text-ink">{formatearDecimal(clasificacion.imc)}</span>
         <span
-          className="mb-1 rounded-full px-3 py-1 text-xs font-bold text-night"
+          className="mb-1.5 rounded-full px-3 py-1 text-sm font-bold text-night"
           style={{ backgroundColor: clasificacion.color }}
         >
           {clasificacion.etiqueta}
@@ -188,13 +182,13 @@ function ResultadoImc({
         <Link
           prefetch={false}
           href={`/nutricion/objetivos/${objetivoSugerido.slug}`}
-          className="group flex items-center justify-between gap-3 rounded-lg border border-ambar-light/40 bg-ambar-light/10 px-4 py-3 outline-none transition-colors hover:border-ambar-light focus-visible:ring-2 focus-visible:ring-ambar-light"
+          className="group flex items-center justify-between gap-3 rounded-full bg-ambar-light px-6 py-3 text-night outline-none transition-transform active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink"
         >
           <span className="text-sm">
-            <span className="block text-xs font-bold uppercase tracking-wide text-ambar-light">Podés explorar</span>
-            <span className="font-bold text-ink">Recetas para {objetivoSugerido.nombre.toLowerCase()}</span>
+            <span className="block text-sm font-medium">Podés explorar</span>
+            <span className="text-base font-bold">Recetas para {objetivoSugerido.nombre.toLowerCase()}</span>
           </span>
-          <ArrowRight className="h-4 w-4 shrink-0 text-ambar-light transition-transform group-hover:translate-x-0.5" />
+          <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-0.5" />
         </Link>
       )}
 

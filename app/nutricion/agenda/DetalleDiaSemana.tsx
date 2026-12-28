@@ -197,8 +197,8 @@ function FilaComida({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl border px-3 py-2.5 text-left outline-none transition-colors hover:border-verde/60 focus-visible:ring-2 focus-visible:ring-verde-light ${
-        planificada ? "fondo-fila-planificada border-verde/30" : "fondo-fila-vacia border-surface-high"
+      className={`flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-4 py-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
+        planificada ? "fondo-fila-planificada" : "fondo-fila-vacia"
       }`}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -218,9 +218,9 @@ function ContenidoPlanificado({ comida }: { comida: ComidaAgenda }) {
   return (
     <>
       {comida.receta ? (
-        <ImagenReceta src={comida.receta.imagenUrl} alt="" sizes="56px" className="h-14 w-14 shrink-0 rounded-lg" />
+        <ImagenReceta src={comida.receta.imagenUrl} alt="" sizes="56px" className="h-14 w-14 shrink-0 rounded-full" />
       ) : (
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-surface-high text-muted">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface-high text-muted">
           {esComidaLibre(comida) ? <Utensils className="h-5 w-5 text-verde-light" /> : <ImageOff className="h-5 w-5" />}
         </span>
       )}

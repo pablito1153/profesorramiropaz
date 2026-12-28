@@ -13,7 +13,7 @@ import {
 } from "@/lib/cronometro-sesion";
 
 const BOTON_ICONO =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-high text-ink transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light";
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-high text-ink outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ink";
 
 /**
  * Cuánto tardó el alumno en el día. Arranca a mano con "Empezar", se puede
@@ -44,7 +44,7 @@ export function CronometroSesion({
         // Date.now() en el manejador del toque, nunca durante el render.
         onClick={() => onCambiar({ inicioMs: Date.now(), pausadoMs: null })}
         // Verde, como las series hechas: en otro color se perdía y muchos no lo tocaban.
-        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-base font-bold text-ink outline-none transition-[filter,transform] hover:brightness-110 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink"
+        className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full fondo-hecho px-4 text-base font-bold outline-none transition-[filter,transform] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink [@media(hover:hover)]:hover:brightness-110"
       >
         <Play className="h-4 w-4 fill-current" />
         Empezar
@@ -74,28 +74,22 @@ export function CronometroSesion({
 
   return (
     <>
-      <div
-        role="timer"
-        aria-label="Tiempo de entrenamiento"
-        className="flex items-center justify-between gap-3 text-ink"
-      >
-        <span className="flex min-w-0 flex-col">
-          <span className={`font-display text-4xl leading-none tabular-nums ${enPausa ? "text-muted" : ""}`}>{formatearDuracion(segundos)}</span>
-          <span className="hidden text-sm text-muted lg:block">{enPausa ? "En pausa" : "Entrenando"}</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={alternarPausa}
-            aria-label={enPausa ? "Reanudar cronómetro" : "Pausar cronómetro"}
-            className={BOTON_ICONO}
-          >
-            {enPausa ? <Play className="h-5 w-5 fill-current" /> : <Pause className="h-5 w-5 fill-current" />}
-          </button>
+      <div role="timer" aria-label="Tiempo de entrenamiento" className="flex shrink-0 items-center gap-2 text-ink">
+        <span className={`font-display text-3xl leading-none tabular-nums ${enPausa ? "text-muted" : ""}`}>{formatearDuracion(segundos)}</span>
+        {/* Reiniciar aparece recién en pausa: entrenando no se usa y ocupa lugar. */}
+        {enPausa && (
           <button type="button" onClick={reiniciar} aria-label="Reiniciar cronómetro" className={BOTON_ICONO}>
             <RotateCcw className="h-5 w-5" />
           </button>
-        </span>
+        )}
+        <button
+          type="button"
+          onClick={alternarPausa}
+          aria-label={enPausa ? "Reanudar cronómetro" : "Pausar cronómetro"}
+          className={BOTON_ICONO}
+        >
+          {enPausa ? <Play className="h-5 w-5 fill-current" /> : <Pause className="h-5 w-5 fill-current" />}
+        </button>
         <input type="hidden" name="duracionSegundos" value={segundos} />
       </div>
       {/* Por portal: el día vive adentro de un contenedor animado con transform, que desplazaría el `fixed` del diálogo. */}

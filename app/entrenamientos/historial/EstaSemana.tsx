@@ -31,10 +31,10 @@ export function EstaSemana({
   ];
 
   return (
-    <section className="flex flex-col gap-5 rounded-2xl bg-surface p-5">
+    <section className="flex flex-col gap-5 panel-filo">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-3xl uppercase leading-none text-ink">Esta semana</h2>
-        <span className="text-xs font-bold text-muted">
+        <h2 className="font-display text-4xl uppercase leading-none text-ink">Esta semana</h2>
+        <span className="text-sm font-bold text-muted">
           {fechaCorta(resumen.desde)} al {fechaCorta(resumen.hasta)}
         </span>
       </div>

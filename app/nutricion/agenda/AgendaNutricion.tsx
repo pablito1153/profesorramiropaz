@@ -387,7 +387,7 @@ export function AgendaNutricion({
       )}
 
       <div className="flex items-center justify-center gap-2 lg:col-span-2 lg:row-start-1 lg:justify-start">
-        <div role="tablist" aria-label="Vista de Mis comidas" className="inline-flex gap-1 rounded-lg bg-surface p-1">
+        <div role="tablist" aria-label="Vista de Mis comidas" className="inline-flex gap-1 rounded-full bg-surface p-1">
           {(["semana", "mes"] as const).map((opcion) => (
             <button
               key={opcion}
@@ -395,7 +395,7 @@ export function AgendaNutricion({
               role="tab"
               aria-selected={vista === opcion}
               onClick={() => cambiarVista(opcion)}
-              className={`rounded-md px-6 py-2 text-sm font-bold capitalize outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
+              className={`rounded-full px-7 py-2.5 text-base font-bold capitalize outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
                 vista === opcion ? "bg-verde text-ink" : "text-muted hover:text-ink"
               }`}
             >
@@ -415,7 +415,7 @@ export function AgendaNutricion({
         )}
       </div>
 
-      <div className="fondo-calendario-comidas overflow-hidden rounded-lg p-4">
+      <div className="fondo-calendario-comidas overflow-hidden rounded-3xl p-4">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={vista}
@@ -482,7 +482,7 @@ export function AgendaNutricion({
             transform: `translate3d(${prefiereMenosMovimiento ? 0 : direccionDetalle * -8}px, 0, 0)`,
           }}
           transition={{ duration: MOTION_DURATION.fast, ease: EASE_OUT }}
-          className="fondo-detalle-comidas rounded-lg p-4 lg:col-start-2 lg:row-span-6 lg:row-start-2"
+          className="fondo-detalle-comidas rounded-3xl p-4 lg:col-start-2 lg:row-span-6 lg:row-start-2"
         >
           {vista === "semana" ? (
             <DetalleDiaSemana
@@ -521,7 +521,7 @@ export function AgendaNutricion({
         <button
           type="button"
           onClick={() => setListaAbierta(true)}
-          className="flex items-center justify-center gap-2 rounded-xl border border-verde/60 bg-verde/10 py-3.5 text-sm font-bold text-verde-light outline-none transition-colors hover:bg-verde/20 focus-visible:ring-2 focus-visible:ring-verde-light"
+          className="flex items-center justify-center gap-2 min-h-14 rounded-full bg-surface-high text-base font-bold text-ink outline-none transition-colors hover:bg-surface focus-visible:ring-2 focus-visible:ring-verde-light"
         >
           <ShoppingBasket className="h-4 w-4" />
           Ingredientes que vas a necesitar
@@ -531,7 +531,7 @@ export function AgendaNutricion({
       <Link
         prefetch={false}
         href="/nutricion/todas"
-        className="glow-verde flex items-center justify-center gap-2 rounded-xl bg-verde py-3.5 text-sm font-bold text-ink outline-none transition-colors hover:bg-verde/85 focus-visible:ring-2 focus-visible:ring-verde-light"
+        className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-verde text-base font-bold text-ink outline-none transition-colors hover:bg-verde/85 focus-visible:ring-2 focus-visible:ring-verde-light"
       >
         <Search className="h-4 w-4" />
         Explorar recetas
