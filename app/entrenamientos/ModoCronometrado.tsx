@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, Flag, Minus, Pause, Play, Plus, RotateCcw, X } from "lucide-react";
+import { Check, ChevronDown, Flag, Minus, Pause, Play, Plus, RotateCcw, Timer, X } from "lucide-react";
 import type { BloquePlanificado, EjercicioPlanificado } from "@/lib/rutinas";
 import { agruparEnCorridas } from "@/lib/agrupamiento";
 import { vibrar } from "@/lib/haptics";
@@ -29,7 +29,7 @@ import {
 } from "@/lib/bloques-cronometrados";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { fraccionRestante, tonoDelReloj, type TonoReloj } from "@/lib/reloj-visual";
-import { NivelReloj } from "./NivelReloj";
+import { AnilloProgreso } from "@/components/reloj/AnilloProgreso";
 import { DigitosReloj } from "@/components/reloj/DigitosReloj";
 import { useAhora } from "@/hooks/useAhora";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -190,14 +190,12 @@ export function ModoCronometrado({
     onCerrar();
   }
 
-  const titulo = `${esAmrap ? "AMRAP" : "EMOM"} de ${totalMinutos} min`;
+  const titulo = `${esAmrap ? "AMRAP" : "EMOM"} · ${totalMinutos} min`;
 
   // Cómo se pinta el reloj ahora (ver lib/reloj-visual.ts).
-  const tono = mostrarResultado ? (terminado ? "listo" : "pausa") : tonoDelReloj({ fase: estado.fase, pausado, segundosRestantes: segundosTramo });
+  const tono = mostrarResultado ? "base" : tonoDelReloj({ fase: estado.fase, pausado, segundosRestantes: segundosTramo });
 
   let contenido: React.ReactNode;
-  /** Cuánto color queda en el fondo: 1 lleno, 0 vacío. */
-  let nivel = 1;
   if (mostrarResultado) {
     contenido = (
       <PantallaResultado
@@ -217,65 +215,106 @@ export function ModoCronometrado({
   } else if (!ejecucion) {
     contenido = <PantallaInicio bloque={bloque} esAmrap={esAmrap} totalMinutos={totalMinutos} minutosCiclo={minutosCiclo} onEmpezar={empezar} />;
   } else if (estado.fase === "cuenta") {
-    nivel = fraccionRestante(-transcurrido, CUENTA_REGRESIVA_MS);
     contenido = (
-      <div className="relative flex flex-1 flex-col items-center justify-center px-5 pb-16 text-center">
-        <p className="font-display text-4xl text-white">Preparate</p>
-        <motion.span
-          key={estado.cuentaRegresiva}
-          initial={reducirMovimiento ? { opacity: 0 } : { opacity: 0, scale: 1.35 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.25, ease: EASE_OUT }}
-          className="font-display text-[min(70vw,42vh,20rem)] leading-none text-white"
-        >
-          {estado.cuentaRegresiva}
-        </motion.span>
-        <p className="max-w-sm text-xl font-bold leading-snug text-white">
-          Arrancás con {esAmrap ? primeraLinea(bloque.ejercicios.slice(0, 1)) : primeraLinea(minutos[0] ?? [])}
-        </p>
+      <div className="flex flex-1 flex-col items-center justify-center gap-8 px-5 pb-10 text-center">
+        <div className="relative flex items-center justify-center">
+          <AnilloProgreso
+            progreso={fraccionRestante(-transcurrido, CUENTA_REGRESIVA_MS)}
+            tono="base"
+            className={TAMANO_ANILLO}
+          >
+            <span className="text-sm font-semibold text-blue-light">Preparate</span>
+            <motion.span
+              key={estado.cuentaRegresiva}
+              initial={reducirMovimiento ? { opacity: 0 } : { opacity: 0, scale: 1.6, filter: "blur(6px)" }}
+              animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+              transition={{ duration: 0.35, ease: EASE_OUT }}
+              className="font-display text-[min(28vw,16vh,8rem)] leading-[0.9] text-ink"
+            >
+              {estado.cuentaRegresiva}
+            </motion.span>
+          </AnilloProgreso>
+        </div>
+        <div className="tarjeta-vidrio flex w-full max-w-sm flex-col gap-1 rounded-2xl px-4 py-3">
+          <span className="text-sm font-semibold text-muted">
+            {esAmrap ? "Arrancás con" : "Minuto 1"}
+          </span>
+          <span className="text-base font-bold text-ink">{esAmrap ? primeraLinea(bloque.ejercicios) : primeraLinea(minutos[0] ?? [])}</span>
+        </div>
       </div>
     );
   } else if (amrap && ejecucion) {
-    nivel = fraccionRestante(amrap.restanteTotalMs, totalSegundos * 1000);
     contenido = (
       <>
-        <div className="relative flex flex-1 flex-col items-center gap-6 overflow-y-auto px-5 pb-12 text-center">
-          <div className="flex flex-col items-center">
-            <NumeroReloj ms={amrap.restanteTotalMs} tono={tono} />
-            <p className="text-lg font-bold text-white">
-              Vas por la ronda{" "}
-              <motion.span
-                key={ejecucion.rondas}
-                initial={reducirMovimiento ? { opacity: 0 } : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, ease: EASE_OUT }}
-                className="inline-block font-display text-4xl leading-none"
-              >
-                {ejecucion.rondas + 1}
-              </motion.span>
-            </p>
+        <div className="flex flex-1 flex-col items-center gap-6 overflow-y-auto px-5 pb-6 pt-1 text-center">
+          <div className="relative flex items-center justify-center">
+            <AnilloProgreso
+              progreso={fraccionRestante(amrap.restanteTotalMs, totalSegundos * 1000)}
+                tono={tono}
+              className={TAMANO_ANILLO}
+            >
+              <span className="text-sm font-semibold text-muted">Restante</span>
+              <NumeroReloj ms={amrap.restanteTotalMs} tono={tono} />
+              <span className="mt-1 text-xs font-semibold text-muted">de {totalMinutos} min</span>
+            </AnilloProgreso>
           </div>
-          <ListaEjercicios ejercicios={bloque.ejercicios} />
+
+          <div className="tarjeta-vidrio flex w-full max-w-sm items-center justify-between gap-4 rounded-2xl px-5 py-3.5">
+            <div className="flex flex-col items-start">
+              <span className="text-sm font-semibold text-muted">Vas por la ronda</span>
+              <span className="relative">
+                <motion.span
+                  key={ejecucion.rondas}
+                  initial={reducirMovimiento ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 0.3, ease: EASE_OUT }}
+                  className="block font-display text-6xl leading-[0.95] text-ink"
+                >
+                  {ejecucion.rondas + 1}
+                </motion.span>
+              </span>
+            </div>
+            <span className="text-right text-sm text-body">
+              <span className="block font-display text-3xl leading-none tabular-nums text-ink">{ejecucion.rondas}</span>
+              {ejecucion.rondas === 1 ? "ronda completa" : "rondas completas"}
+            </span>
+          </div>
+
+          <div className="flex w-full max-w-sm flex-col gap-2">
+            <span className="px-1 text-left text-sm font-semibold text-muted">En cada ronda</span>
+            <ListaEjercicios ejercicios={bloque.ejercicios} />
+          </div>
         </div>
 
-        <div className="pie-reloj flex flex-col gap-3">
-          <div className="flex items-stretch gap-2">
+        <div className="panel-vidrio relative flex flex-col [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-md gap-3 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
+          <div className="flex items-stretch gap-3">
             <button
               type="button"
               onClick={() => sumarRonda(-1)}
               disabled={ejecucion.rondas === 0}
               aria-label="Restar una ronda"
-              className="flex w-18 shrink-0 items-center justify-center rounded-full bg-surface-high text-ink transition-transform active:scale-95 disabled:opacity-35"
+              className="tarjeta-vidrio flex w-[4.5rem] shrink-0 items-center justify-center rounded-xl text-ink transition-transform active:scale-95 disabled:opacity-35"
             >
-              <Minus className="h-6 w-6" strokeWidth={3} />
+              <Minus className="h-6 w-6" />
             </button>
             <button
               type="button"
               onClick={() => sumarRonda(1)}
-              className={`fondo-hecho flex min-h-19 flex-1 items-center justify-center gap-2 rounded-full font-display text-3xl transition-[transform,opacity] active:scale-[0.97] ${pausado ? "opacity-45" : ""}`}
+              className={`boton-rojo relative flex min-h-[4.75rem] flex-1 items-center justify-center gap-2 overflow-hidden rounded-xl font-display text-2xl transition-[transform,opacity] active:scale-[0.97] ${pausado ? "opacity-45" : ""}`}
             >
-              <Plus className="h-7 w-7" strokeWidth={3.5} />
-              Ronda completa
+              {/* Onda de confirmación en cada ronda sumada. */}
+              {!reducirMovimiento && ejecucion.rondas > 0 && (
+                <motion.span
+                  key={`onda-${ejecucion.rondas}`}
+                  aria-hidden="true"
+                  initial={{ opacity: 0.55, scale: 0.2 }}
+                  animate={{ opacity: 0, scale: 2.4 }}
+                  transition={{ duration: 0.6, ease: EASE_OUT }}
+                  className="pointer-events-none absolute h-24 w-24 rounded-full bg-white"
+                />
+              )}
+              <Plus className="relative h-7 w-7" strokeWidth={3} />
+              <span className="relative">Ronda completa</span>
             </button>
           </div>
           <ControlesReloj pausado={pausado} onPausa={alternarPausa} onTerminar={terminarAntes} />
@@ -285,40 +324,64 @@ export function ModoCronometrado({
   } else if (emom) {
     const actuales = minutos[emom.indiceEnCiclo] ?? [];
     const siguientes = emom.indiceSiguiente === null ? null : (minutos[emom.indiceSiguiente] ?? []);
-    nivel = fraccionRestante(emom.restanteIntervaloMs, SEGUNDOS_POR_INTERVALO_EMOM * 1000);
     contenido = (
       <>
-        <div className="relative flex flex-1 flex-col items-center gap-5 overflow-y-auto px-5 pb-12 text-center">
-          {/* Un tramo por minuto, como la cabecera del entrenamiento. */}
-          <div aria-hidden="true" className="flex w-full max-w-lg gap-[3px]">
-            {Array.from({ length: emom.totalIntervalos }, (_, i) => (
-              <span key={i} className={`h-1.5 min-w-0 flex-1 ${i <= emom.intervalo ? "bg-white" : "bg-white/25"}`} />
-            ))}
+        <div className="relative flex flex-1 flex-col items-center gap-5 overflow-y-auto px-5 pb-6 pt-1 text-center">
+          <div className="flex items-baseline gap-4">
+            <span className="text-lg font-bold text-ink">
+              Minuto <span className="tabular-nums">{emom.intervalo + 1}</span> / {emom.totalIntervalos}
+            </span>
+            {(bloque.vueltas ?? 1) > 1 && (
+              <span className="text-lg text-body">
+                Vuelta {emom.vuelta} / {bloque.vueltas}
+              </span>
+            )}
           </div>
-          <div className="flex flex-col items-center">
-            <p className="font-display text-2xl text-white">
-              Minuto {emom.intervalo + 1} de {emom.totalIntervalos}
-            </p>
-            <NumeroReloj ms={emom.restanteIntervaloMs} tono={tono} />
-            <p className="text-lg font-medium tabular-nums text-white">Quedan {formatearReloj(emom.restanteTotalMs)} en total</p>
+
+          <div className="relative flex items-center justify-center">
+            {/* Onda al cambiar de minuto, además del pitido y la vibración. */}
+            {!reducirMovimiento && emom.intervalo > 0 && tono !== "pausa" && (
+              <motion.span
+                key={`onda-${emom.intervalo}`}
+                aria-hidden="true"
+                initial={{ opacity: 0.7, scale: 0.92 }}
+                animate={{ opacity: 0, scale: 1.3 }}
+                transition={{ duration: 1.1, ease: EASE_OUT }}
+                className="pointer-events-none absolute inset-0 rounded-full border border-ink"
+              />
+            )}
+            <AnilloProgreso
+              progreso={fraccionRestante(emom.restanteIntervaloMs, SEGUNDOS_POR_INTERVALO_EMOM * 1000)}
+                tono={tono}
+              marcas={{ total: emom.totalIntervalos, hechas: emom.intervalo }}
+              className={TAMANO_ANILLO}
+            >
+              <span className="text-sm font-semibold text-muted">Este minuto</span>
+              <NumeroReloj ms={emom.restanteIntervaloMs} tono={tono} />
+              <span className="mt-1 text-xs font-semibold text-muted">
+                Total <span className="tabular-nums text-body">{formatearReloj(emom.restanteTotalMs)}</span>
+              </span>
+            </AnilloProgreso>
           </div>
 
           <motion.div
             key={emom.intervalo}
             initial={reducirMovimiento ? { opacity: 0 } : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: EASE_OUT }}
-            className="flex w-full flex-col items-center"
+            transition={{ duration: 0.35, ease: EASE_OUT }}
+            className="flex w-full max-w-sm flex-col gap-2"
           >
+            <span className="px-1 text-left text-sm font-semibold text-blue-light">Ahora</span>
             <ListaEjercicios ejercicios={actuales} destacada />
           </motion.div>
 
-          <p className="max-w-lg text-lg font-medium leading-snug text-white">
-            {siguientes ? <>Después: {primeraLinea(siguientes)}</> : "Es el último minuto"}
-          </p>
+          <div className="tarjeta-vidrio flex w-full max-w-sm items-center gap-3 rounded-2xl px-4 py-3 text-left">
+            <span className="text-sm font-semibold text-muted">{siguientes ? "Próximo" : "Último minuto"}</span>
+            {siguientes && <span className="min-w-0 flex-1 truncate text-base font-bold text-ink">{primeraLinea(siguientes)}</span>}
+          </div>
         </div>
 
-        <div className="pie-reloj">
+        <div className="panel-vidrio relative flex flex-col [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-md gap-3 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
           <ControlesReloj pausado={pausado} onPausa={alternarPausa} onTerminar={terminarAntes} grande />
         </div>
       </>
@@ -333,27 +396,36 @@ export function ModoCronometrado({
       role="dialog"
       aria-modal="true"
       aria-label={`${titulo} · ${bloque.nombre}`}
-      className="fixed inset-0 z-[80] flex flex-col overflow-hidden bg-surface"
+      className="fixed inset-0 z-[80] flex flex-col overflow-hidden bg-night"
     >
-      <NivelReloj progreso={nivel} tono={tono} />
-
-      <header className="relative flex items-center gap-3 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+      <header className="relative flex items-center justify-between gap-3 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
         <button
           type="button"
           onClick={onCerrar}
           aria-label={ejecucion && !mostrarResultado ? "Minimizar (el reloj sigue)" : "Cerrar"}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-night/35 text-white transition-transform active:scale-95"
+          className="tarjeta-vidrio flex h-11 w-11 items-center justify-center rounded-xl text-ink transition-colors hover:text-blue-light"
         >
-          {ejecucion && !mostrarResultado ? <ChevronDown className="h-6 w-6" /> : <X className="h-6 w-6" />}
+          {ejecucion && !mostrarResultado ? <ChevronDown className="h-5 w-5" /> : <X className="h-5 w-5" />}
         </button>
-        <div className="flex min-w-0 flex-1 flex-col text-white">
-          <span className="font-display text-2xl leading-tight">{titulo}</span>
-          <span className="truncate text-sm font-medium">{bloque.nombre}</span>
+        <div className="flex min-w-0 flex-col items-center gap-1 text-center">
+          {/* El único toque ámbar: la marca de "bloque cronometrado", la misma que en el resto de la app. */}
+          <span className="flex items-center gap-2 text-lg font-bold text-ambar-light">
+            <Timer className="h-5 w-5" />
+            {titulo}
+          </span>
+          <span className="max-w-[60vw] truncate text-xs font-semibold text-muted">{bloque.nombre}</span>
         </div>
-        {pausado && !mostrarResultado && estado.fase !== "terminado" && (
-          <span className="rounded-full bg-white px-4 py-1.5 font-bold text-night">En pausa</span>
-        )}
+        <span className="h-11 w-11" aria-hidden="true" />
       </header>
+
+      {pausado && !mostrarResultado && estado.fase !== "terminado" && (
+        <div className="relative mb-1 flex justify-center">
+          <span className="tarjeta-vidrio flex items-center gap-2 rounded-xl px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-body">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-blue-light motion-reduce:animate-none" />
+            Pausado
+          </span>
+        </div>
+      )}
 
       {contenido}
     </motion.div>,
@@ -361,14 +433,26 @@ export function ModoCronometrado({
   );
 }
 
+/** El anillo grande: entra en el ancho de un teléfono y deja lugar abajo en pantallas bajas. */
+const TAMANO_ANILLO = "h-[min(74vw,42vh,20rem)] w-[min(74vw,42vh,20rem)]";
+
+const COLOR_NUMERO = {
+  base: "text-ink",
+  urgente: "text-[#ff8a80]",
+  pausa: "text-muted",
+  listo: "text-emerald-400",
+} as const;
+
 /** El número del reloj: dígitos que ruedan, con el texto real para lectores de pantalla. */
 function NumeroReloj({ ms, tono }: { ms: number; tono: TonoReloj }) {
   const texto = formatearReloj(ms);
   return (
-    <span role="timer" aria-live="off" aria-label={texto}>
+    <span role="timer" aria-live="off" aria-label={texto} className="my-1">
       <DigitosReloj
         texto={texto}
-        className={`text-[min(38vw,25vh,14rem)] transition-colors duration-300 ${tono === "urgente" ? "text-yellow-300" : "text-white"}`}
+        className={`text-[min(17vw,10vh,4.75rem)] transition-colors duration-300 ${COLOR_NUMERO[tono]} ${
+          tono === "urgente" ? "animate-pulse motion-reduce:animate-none" : ""
+        }`}
       />
     </span>
   );
@@ -379,18 +463,31 @@ function primeraLinea(ejercicios: EjercicioPlanificado[]): string {
   return ejercicios.map((e) => `${prescripcion(e)} ${e.nombre}`).join(" + ");
 }
 
-/** Los ejercicios en renglones, sin cajas: cuánto y qué. `destacada` es el minuto actual de un EMOM. */
+/**
+ * Los ejercicios como filas de vidrio: la prescripción en una ficha coral y el
+ * nombre al lado. `destacada` es el minuto actual de un EMOM: más grande y con
+ * un borde de luz.
+ */
 function ListaEjercicios({ ejercicios, destacada = false }: { ejercicios: EjercicioPlanificado[]; destacada?: boolean }) {
   return (
-    <ul className="flex w-full max-w-lg flex-col divide-y divide-white/25 border-y border-white/25 text-white">
+    <ul className="flex w-full flex-col gap-2">
       {ejercicios.map((e) => (
-        <li key={e.id} className={`flex items-center gap-4 text-left ${destacada ? "py-4" : "py-2.5"}`}>
-          <span className={`shrink-0 text-right font-display leading-none ${destacada ? "min-w-20 text-6xl" : "min-w-14 text-4xl"}`}>
+        <li
+          key={e.id}
+          className={`tarjeta-vidrio flex items-center gap-3 rounded-2xl text-left ${
+            destacada ? "px-4 py-4" : "px-3.5 py-3"
+          }`}
+        >
+          <span
+            className={`shrink-0 text-center font-display leading-none text-ink ${
+              destacada ? "min-w-[4.25rem] px-2 py-2 text-4xl" : "min-w-14 px-2 py-1.5 text-2xl"
+            }`}
+          >
             {prescripcion(e)}
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className={`font-bold leading-tight ${destacada ? "text-2xl" : "text-lg"}`}>{e.nombre}</span>
-            {e.observaciones && <span className="text-[0.9375rem] leading-snug">{e.observaciones}</span>}
+            <span className={`font-extrabold leading-tight text-ink ${destacada ? "text-xl" : "text-base"}`}>{e.nombre}</span>
+            {e.observaciones && <span className="text-sm text-emerald-400">{e.observaciones}</span>}
           </span>
         </li>
       ))}
@@ -409,25 +506,26 @@ function ControlesReloj({
   onTerminar: () => void;
   grande?: boolean;
 }) {
-  const alto = grande ? "min-h-19 text-2xl" : "min-h-14 text-lg";
   return (
-    <div className="flex items-stretch gap-2">
+    <div className="flex items-stretch gap-3">
       <button
         type="button"
         onClick={onPausa}
-        className={`flex flex-[1.4] items-center justify-center gap-2 rounded-full font-bold transition-[transform,background-color] active:scale-[0.97] ${alto} ${
-          pausado ? "bg-white text-night" : "bg-surface-high text-ink"
-        }`}
+        className={`flex flex-[1.4] items-center justify-center gap-2 rounded-xl font-bold transition-transform active:scale-[0.97] ${
+          grande ? "min-h-16 text-lg" : "min-h-12"
+        } ${pausado ? "boton-rojo" : "tarjeta-vidrio text-ink"}`}
       >
-        {pausado ? <Play className="h-6 w-6" fill="currentColor" /> : <Pause className="h-6 w-6" fill="currentColor" />}
+        {pausado ? <Play className="h-5 w-5" fill="currentColor" /> : <Pause className="h-5 w-5" fill="currentColor" />}
         {pausado ? "Seguir" : "Pausar"}
       </button>
       <button
         type="button"
         onClick={onTerminar}
-        className={`flex flex-1 items-center justify-center gap-2 rounded-full font-bold text-body transition-[transform,color] hover:text-ink active:scale-[0.97] ${alto}`}
+        className={`flex flex-1 items-center justify-center gap-2 rounded-xl bg-ink/10 font-bold text-ink ${
+          grande ? "min-h-16 text-lg" : "min-h-12"
+        }`}
       >
-        <Flag className="h-5 w-5" />
+        <Flag className="h-4 w-4" />
         Terminar
       </button>
     </div>
@@ -450,40 +548,64 @@ function PantallaInicio({
   const minutos = agruparEnCorridas(bloque.ejercicios);
   return (
     <>
-      <div className="relative flex flex-1 flex-col items-center gap-6 overflow-y-auto px-5 pb-12 pt-2 text-center text-white">
-        <p className="flex items-baseline gap-2 font-display">
-          <span className="text-[min(48vw,30vh,14rem)] leading-[0.85]">{totalMinutos}</span>
-          <span className="text-4xl">min</span>
-        </p>
-        <p className="max-w-sm text-lg font-medium leading-snug">
-          {esAmrap
-            ? "Hacé todas las rondas que puedas. Marcá cada ronda completa a medida que la terminás."
-            : `Al empezar cada minuto hacé lo que toca y descansá lo que sobre. Son ${bloque.vueltas} vueltas de ${minutosCiclo} min.`}
-        </p>
+      <div className="flex flex-1 flex-col items-center gap-7 overflow-y-auto px-5 pb-6 pt-2">
+        <div className="flex flex-col items-center text-center">
+          <p className="flex items-baseline gap-2">
+            <span className="font-display text-[8rem] leading-[0.85] text-ink">
+              {totalMinutos}
+            </span>
+            <span className="font-display text-4xl leading-none text-ink">min</span>
+          </p>
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-body">
+            {esAmrap
+              ? "Hacé todas las rondas que puedas. Marcá cada ronda completa a medida que la terminás."
+              : "Al empezar cada minuto hacé lo que toca y descansá lo que sobre."}
+          </p>
+          {!esAmrap && (
+            <div className="mt-4 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em]">
+              <span className="tarjeta-vidrio rounded-xl px-3 py-1 text-body">Ciclo de {minutosCiclo} min</span>
+              <span className="text-muted">×</span>
+              <span className="tarjeta-vidrio rounded-xl px-3 py-1 text-body">{bloque.vueltas} vueltas</span>
+            </div>
+          )}
+        </div>
+
         {esAmrap ? (
-          <ListaEjercicios ejercicios={bloque.ejercicios} />
+          <div className="flex w-full max-w-sm flex-col gap-2">
+            <span className="px-1 text-sm font-semibold text-muted">En cada ronda</span>
+            <ListaEjercicios ejercicios={bloque.ejercicios} />
+          </div>
         ) : (
-          <ol className="flex w-full max-w-lg flex-col gap-4 text-left">
+          // Los minutos del ciclo como una línea de tiempo.
+          <ol className="flex w-full max-w-sm flex-col">
             {minutos.map((corrida, i) => (
-              <li key={corrida[0].id} className="flex flex-col gap-1.5">
-                <span className="font-display text-xl">Minuto {i + 1}</span>
-                <ListaEjercicios ejercicios={corrida} />
+              <li key={corrida[0].id} className="relative flex gap-3 pb-4 last:pb-0">
+                {i < minutos.length - 1 && (
+                  <span aria-hidden="true" className="absolute bottom-0 left-[1.0625rem] top-10 w-px bg-ink/15" />
+                )}
+                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-night font-display text-xl leading-none text-ink">
+                  {i + 1}
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <span className="pt-2 text-sm font-semibold text-muted">Minuto {i + 1}</span>
+                  <ListaEjercicios ejercicios={corrida} />
+                </div>
               </li>
             ))}
           </ol>
         )}
       </div>
 
-      <div className="pie-reloj flex flex-col gap-2">
+      <div className="panel-vidrio relative flex flex-col [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-md gap-2 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
         <button
           type="button"
           onClick={onEmpezar}
-          className="flex min-h-19 items-center justify-center gap-2.5 rounded-full bg-white font-display text-3xl text-[#a50d20] transition-transform active:scale-[0.97]"
+          className="boton-rojo flex min-h-[4.75rem] items-center justify-center gap-2.5 rounded-xl font-display text-3xl transition-transform active:scale-[0.97]"
         >
           <Play className="h-7 w-7" fill="currentColor" />
           Empezar
         </button>
-        <p className="text-center text-[0.9375rem] text-body">Arranca con una cuenta regresiva de 3 segundos.</p>
+        <p className="text-center text-xs text-muted">Arranca con una cuenta regresiva de 3 segundos.</p>
       </div>
     </>
   );
@@ -532,17 +654,24 @@ function PantallaResultado({
 
   return (
     <>
-      <div className="relative flex flex-1 flex-col items-center gap-6 overflow-y-auto px-5 pb-12 pt-4 text-center text-white">
-        <div className="flex flex-col items-center gap-2">
-          <p className="font-display text-6xl leading-none">{tiempoCumplido ? "¡Tiempo!" : "Tu resultado"}</p>
-          <p className="max-w-sm text-lg font-medium leading-snug">
+      <div className="flex flex-1 flex-col items-center gap-6 overflow-y-auto px-5 pb-6 pt-2">
+        <div className="flex flex-col items-center gap-3 text-center">
+          {tiempoCumplido && (
+            <div className="relative flex items-center justify-center">
+              <AnilloProgreso progreso={1} tono="listo" className="h-32 w-32">
+                <Check className="h-10 w-10 text-emerald-400" strokeWidth={3} />
+              </AnilloProgreso>
+            </div>
+          )}
+          <p className="font-display text-6xl leading-none text-ink">{tiempoCumplido ? "¡Tiempo!" : "Tu resultado"}</p>
+          <p className="max-w-xs text-sm leading-relaxed text-body">
             {esAmrap
               ? "¿Cuántas rondas completas hiciste y cuántas repeticiones de la que quedó a medias?"
               : "¿En cuántos minutos llegaste a hacer todo lo que tocaba?"}
           </p>
         </div>
 
-        <div className="flex w-full max-w-lg flex-col gap-6">
+        <div className="flex w-full max-w-sm flex-col gap-3">
           {esAmrap ? (
             <>
               <Contador etiqueta="Rondas completas" valor={rondas} maximo={RONDAS_MAX} onCambiar={setRondas} />
@@ -558,26 +687,26 @@ function PantallaResultado({
           )}
         </div>
 
-        {error && <p className="rounded-full bg-night px-4 py-2 font-bold text-danger">{error}</p>}
+        {error && <p className="text-center text-sm font-bold text-danger">{error}</p>}
       </div>
 
-      <div className="pie-reloj flex flex-col gap-1">
+      <div className="panel-vidrio relative flex flex-col [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-md gap-2 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
         <button
           type="button"
           onClick={guardar}
-          className="fondo-hecho flex min-h-19 items-center justify-center rounded-full font-display text-3xl transition-transform active:scale-[0.97]"
+          className="fondo-hecho flex min-h-16 items-center justify-center rounded-xl font-display text-2xl transition-transform active:scale-[0.97]"
         >
           Guardar resultado
         </button>
         {onVolverAlReloj ? (
-          <button type="button" onClick={onVolverAlReloj} className="min-h-12 rounded-full font-bold text-body hover:text-ink">
+          <button type="button" onClick={onVolverAlReloj} className="min-h-12 rounded-full text-sm font-bold text-muted hover:text-ink">
             Volver al reloj
           </button>
         ) : (
           <button
             type="button"
             onClick={onRepetir}
-            className="flex min-h-12 items-center justify-center gap-1.5 rounded-full font-bold text-body hover:text-ink"
+            className="flex min-h-12 items-center justify-center gap-1.5 rounded-full text-sm font-bold text-muted hover:text-ink"
           >
             <RotateCcw className="h-4 w-4" />
             Hacerlo de nuevo
@@ -603,17 +732,17 @@ function Contador({
 }) {
   const acotar = (n: number) => Math.min(maximo, Math.max(0, Math.round(n)));
   return (
-    <div className="flex flex-col items-center">
-      <p className="font-display text-2xl">{etiqueta}</p>
+    <div className="tarjeta-vidrio flex flex-col items-center gap-2 rounded-2xl px-4 pb-4 pt-3">
+      <p className="text-sm font-semibold text-muted">{etiqueta}</p>
       <div className="flex w-full items-center gap-3">
         <button
           type="button"
           onClick={() => onCambiar((actual) => acotar(actual - 1))}
           disabled={valor <= 0}
           aria-label={`Restar uno a ${etiqueta}`}
-          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-night/35 text-white transition-transform active:scale-95 disabled:opacity-35"
+          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-ink/10 text-ink transition-transform active:scale-95 disabled:opacity-35"
         >
-          <Minus className="h-7 w-7" strokeWidth={3} />
+          <Minus className="h-6 w-6" />
         </button>
         <input
           type="number"
@@ -623,16 +752,16 @@ function Contador({
           value={valor}
           onChange={(e) => onCambiar(acotar(Number(e.target.value) || 0))}
           aria-label={etiqueta}
-          className="tablero-numero h-24 flex-1 font-display text-8xl"
+          className="h-16 min-w-0 flex-1 rounded-xl bg-transparent text-center font-display text-6xl text-ink outline-none [appearance:textfield] focus:ring-2 focus:ring-blue-light/70 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <button
           type="button"
           onClick={() => onCambiar((actual) => acotar(actual + 1))}
           disabled={valor >= maximo}
           aria-label={`Sumar uno a ${etiqueta}`}
-          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-night/35 text-white transition-transform active:scale-95 disabled:opacity-35"
+          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-ink/10 text-ink transition-transform active:scale-95 disabled:opacity-35"
         >
-          <Plus className="h-7 w-7" strokeWidth={3} />
+          <Plus className="h-6 w-6" />
         </button>
       </div>
     </div>

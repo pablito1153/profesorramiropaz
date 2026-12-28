@@ -18,25 +18,13 @@ function esCampoNumerico(el: Element | null): el is HTMLInputElement {
 }
 
 /**
- * El casillero al que se pasa desde `actual`. Desde uno de kilos se saltean las
- * reps que ya están puestas: quien carga todo al final va de kilo en kilo.
- */
-function destinoDe(actual: HTMLInputElement, paso: 1 | -1): HTMLInputElement | undefined {
-  if (!actual.form) return undefined;
-  const campos = camposDe(actual.form);
-  const indice = campos.indexOf(actual);
-  if (indice === -1) return undefined;
-  let i = indice + paso;
-  if (actual.inputMode === "decimal") while (campos[i] && campos[i].inputMode !== "decimal" && campos[i].value !== "") i += paso;
-  return campos[i];
-}
-
-/**
  * Pasa al casillero numérico siguiente (o anterior) del mismo formulario.
  * Devuelve false si no hay más en esa dirección.
  */
 export function moverCampo(actual: HTMLInputElement, paso: 1 | -1): boolean {
-  const destino = destinoDe(actual, paso);
+  if (!actual.form) return false;
+  const campos = camposDe(actual.form);
+  const destino = campos[campos.indexOf(actual) + paso];
   if (!destino) return false;
   destino.focus();
   destino.select();
@@ -117,9 +105,11 @@ export function BarraTeclado() {
 
   if (!campo) return null;
 
+  const campos = campo.form ? camposDe(campo.form) : [];
+  const indice = campos.indexOf(campo);
   const mantenerFoco = (e: React.PointerEvent) => e.preventDefault();
   const BOTON =
-    "flex h-11 items-center justify-center rounded-full bg-surface-high px-5 text-ink transition-[transform,opacity] active:scale-95 disabled:opacity-30";
+    "flex h-11 items-center justify-center rounded-lg bg-surface-high px-4 text-ink transition-[transform,opacity] active:scale-95 disabled:opacity-30";
 
   return (
     <PortalCuerpo>
@@ -134,7 +124,7 @@ export function BarraTeclado() {
           type="button"
           onPointerDown={mantenerFoco}
           onClick={() => mover(-1)}
-          disabled={!destinoDe(campo, -1)}
+          disabled={indice <= 0}
           aria-label="Casillero anterior"
           className={BOTON}
         >
@@ -144,7 +134,7 @@ export function BarraTeclado() {
           type="button"
           onPointerDown={mantenerFoco}
           onClick={() => mover(1)}
-          disabled={!destinoDe(campo, 1)}
+          disabled={indice === -1 || indice >= campos.length - 1}
           aria-label="Casillero siguiente"
           className={BOTON}
         >
@@ -154,7 +144,7 @@ export function BarraTeclado() {
           type="button"
           onPointerDown={mantenerFoco}
           onClick={() => campo.blur()}
-          className="ml-auto flex h-11 items-center justify-center fondo-hecho rounded-full px-8 font-display text-xl transition-transform active:scale-95"
+          className="ml-auto flex h-11 items-center justify-center rounded-lg fondo-hecho px-6 font-extrabold text-ink transition-transform active:scale-95"
         >
           Listo
         </button>

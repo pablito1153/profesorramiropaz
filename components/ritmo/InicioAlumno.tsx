@@ -10,11 +10,11 @@ import { ejercicioDelDia, type Ejercicio } from "@/lib/personaje";
 import type { PlanAlumno } from "@/lib/rutinas";
 import { Portada } from "./Portada";
 import { SobreProfe } from "./SobreProfe";
-import { ContenidoDia, ResumenSesion, TIRA_DIAS, TarjetaRami, TituloDia, claseDia, contarEjercicios } from "./Sesion";
+import { ContenidoDia, ResumenSesion, TarjetaRami, TiraDias, TituloDia, claseDia, contarEjercicios } from "./Sesion";
 import { useRutasAlumno } from "./rutas";
 
 const ENLACE_CTA =
-  "corte flex min-h-16 items-center justify-center gap-3 whitespace-nowrap px-4 font-display text-[1.6rem] min-[380px]:text-[1.75rem] sm:px-8 sm:text-3xl uppercase leading-none text-ink outline-none";
+  "corte flex min-h-16 items-center justify-center gap-3 whitespace-nowrap px-4 font-display text-[1.375rem] min-[380px]:text-2xl sm:px-8 leading-none text-ink outline-none";
 
 /** El Inicio del alumno: qué le toca, lo que le dejó dicho el profe y un botón para empezar. */
 export function InicioAlumno({
@@ -45,7 +45,7 @@ export function InicioAlumno({
           className="h-9 w-10 shrink-0 bg-white"
           style={{ mask: "url(/logorptransparente.webp) center / contain no-repeat" }}
         />
-        <div className="min-w-0 border-l border-white/40 pl-3">
+        <div className="min-w-0 border-l border-white/25 pl-3">
           <p className="truncate text-lg font-bold leading-tight">Hola, {primerNombre(nombre)}</p>
           <p className="text-xs first-letter:uppercase">{diaLargo(hoyISO)}</p>
         </div>
@@ -66,7 +66,7 @@ export function InicioAlumno({
       <>
         <Portada toma="movilidad">
           {saludo}
-          <h1 className="relative mt-44 font-display text-6xl uppercase leading-[0.9] lg:mt-14 lg:max-w-[46%] lg:text-7xl">{titulo}</h1>
+          <h1 className="relative mt-44 font-display text-5xl leading-[0.95] lg:mt-14 lg:max-w-[46%] lg:text-6xl">{titulo}</h1>
         </Portada>
         <p className="flex items-start gap-3 text-body">
           {!hayDias || vencido ? <Lock className="mt-0.5 h-5 w-5 shrink-0 text-blue-light" /> : null}
@@ -86,7 +86,7 @@ export function InicioAlumno({
     <>
       <Portada personaje={ejercicio ?? ejercicioDelDia(hoyISO, orden)} className="lg:min-h-[34rem]">
         {saludo}
-        <div className="pointer-events-none relative mt-[var(--alto-personaje)] *:pointer-events-auto lg:mt-24">
+        <div className="pointer-events-none relative mt-[calc(var(--alto-personaje)+0.75rem)] *:pointer-events-auto lg:mt-24">
           <TituloDia dia={dia} numeroSemana={semana.numeroSemana} frase={fraseDelDia(hoyISO, orden)}>
             {total > 0 ? (
               <>
@@ -94,7 +94,7 @@ export function InicioAlumno({
                   Te toca hoy: {total} {total === 1 ? "ejercicio" : "ejercicios"}.
                 </p>
                 <Link href={`${enlaceDia(dia.id)}&empezar=1`} className={`${ENLACE_CTA} mt-3 lg:self-start`}>
-                  <Play className="h-6 w-6 fill-current" />
+                  <Play className="h-5 w-5 fill-current" />
                   Empezar entrenamiento
                 </Link>
               </>
@@ -105,19 +105,19 @@ export function InicioAlumno({
         </div>
       </Portada>
 
-      <nav aria-label={`Días de la semana ${semana.numeroSemana}`} className={TIRA_DIAS}>
+      <TiraDias dias={semana.dias} elegidoId={dia.id} etiqueta={`Días de la semana ${semana.numeroSemana}`}>
         {semana.dias.map((d) => (
           <Link key={d.id} href={enlaceDia(d.id)} prefetch={false} className={claseDia(d.id === dia.id)}>
-            <ContenidoDia dia={d} elegido={d.id === dia.id} teToca={d.id === dia.id} />
+            <ContenidoDia dia={d} teToca={d.id === dia.id} />
           </Link>
         ))}
-      </nav>
+      </TiraDias>
 
       {dia.mensajePrevio && <TarjetaRami titulo="Antes de empezar">{dia.mensajePrevio}</TarjetaRami>}
 
       {total > 0 && (
         <section className="mt-2 flex flex-col gap-6">
-          <h2 className="font-display text-4xl uppercase leading-none text-ink lg:text-5xl">Lo que vas a hacer</h2>
+          <h2 className="font-display text-3xl leading-none text-ink lg:text-4xl">Lo que vas a hacer</h2>
           <ResumenSesion
             bloques={dia.bloques}
             fila={(bloque, contenido, clase) => (

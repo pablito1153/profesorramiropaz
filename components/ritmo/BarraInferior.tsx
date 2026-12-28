@@ -40,8 +40,8 @@ const CANTO = "M0 0H10.19A8 8 0 0 1 18.15 7.24A34 34 0 0 0 85.85 7.24A8 8 0 0 1 
 
 /**
  * La navegación del celular: una barra fija con el nombre debajo de cada ícono
- * y Entrenar en un botón redondo que sobresale, calzado en una muesca. Una luz
- * corre hasta el lugar en el que estás; en Entrenar se enciende el botón. Inicio y Perfil viven en el menú, así que ahí
+ * y Entrenar en un botón redondo que sobresale, calzado en una muesca. Una aguja
+ * corre hasta el lugar en el que estás; en Entrenar gira la corona del botón. Inicio y Perfil viven en el menú, así que ahí
  * el activo es Menú. En compu está la barra lateral.
  */
 export function BarraInferior({
@@ -88,32 +88,14 @@ export function BarraInferior({
         <div aria-hidden="true" className="barra-fondo">
           <i />
           <svg viewBox="0 0 104 68">
-            <defs>
-              <linearGradient id="barra-chapa" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="var(--chapa-arriba)" />
-                <stop offset="1" stopColor="var(--chapa-abajo)" />
-              </linearGradient>
-              {/* El rojo del botón que rebota en la chapa. */}
-              <radialGradient id="barra-reflejo" gradientUnits="userSpaceOnUse" cx="52" cy="4" r="52">
-                <stop offset="0.6" stopColor="var(--color-blue)" stopOpacity="0.32" />
-                <stop offset="1" stopColor="var(--color-blue)" stopOpacity="0" />
-              </radialGradient>
-              <linearGradient id="barra-canto" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="104" y2="0">
-                <stop offset="0" stopColor="#fff" stopOpacity="0.2" />
-                <stop offset="0.2" stopColor="#ff8d97" stopOpacity="0.75" />
-                <stop offset="0.8" stopColor="#ff8d97" stopOpacity="0.75" />
-                <stop offset="1" stopColor="#fff" stopOpacity="0.2" />
-              </linearGradient>
-            </defs>
-            <path d={`${CANTO}V68H0Z`} fill="url(#barra-chapa)" />
-            <path d={`${CANTO}V68H0Z`} fill="url(#barra-reflejo)" />
-            <path d={CANTO} fill="none" stroke="url(#barra-canto)" strokeWidth="2" />
+            <path d={`${CANTO}V68H0Z`} fill="var(--chapa)" />
+            <path d={CANTO} fill="none" stroke="var(--canto)" strokeWidth="2" />
           </svg>
           <i />
         </div>
         <div aria-hidden="true" className="barra-riel">
           <span
-            className={`barra-luz ${lugar === null || lugar === "entrenar" ? "barra-luz-apagada" : ""} ${lugar === "comidas" ? "text-verde-light" : lugar === "historial" ? "text-celeste-light" : "text-blue-light"}`}
+            className={`barra-aguja ${lugar === null || lugar === "entrenar" ? "barra-aguja-apagada" : ""} ${lugar === "comidas" ? "text-verde-light" : lugar === "historial" ? "text-celeste-light" : "text-blue-light"}`}
             style={{ transform: `translateX(${indiceLugar * 100}%)` }}
           />
         </div>
@@ -182,7 +164,7 @@ export function BarraInferior({
         <div className="flex items-center gap-3 pb-4 pr-12">
           <Avatar url={alumno.fotoUrl ?? null} nombre={alumno.nombre} claseIniciales="bg-blue-light/15 text-blue-light" />
           <span className="flex min-w-0 flex-col">
-            <span className="truncate font-display text-2xl uppercase leading-none text-ink">{alumno.nombre}</span>
+            <span className="truncate font-display text-2xl leading-none text-ink">{alumno.nombre}</span>
             <span className="truncate text-sm text-muted">{alumno.email}</span>
           </span>
         </div>

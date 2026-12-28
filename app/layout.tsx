@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Bebas_Neue, Inter } from "next/font/google";
+import { Bebas_Neue, Inter, Mona_Sans } from "next/font/google";
 import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 import { BackButton } from "@/components/BackButton";
@@ -18,11 +18,10 @@ const bebasNeue = Bebas_Neue({
 });
 
 // La letra del área del alumno (ver `data-area-alumno` en globals.css). El eje
-// de ancho deja usar una sola familia: angosta en títulos, normal en el texto.
-const archivo = Archivo({
-  variable: "--font-archivo",
+// de ancho deja usar una sola familia para títulos, números y texto.
+const monaSans = Mona_Sans({
+  variable: "--font-mona",
   axes: ["wdth"],
-  style: ["normal", "italic"],
   subsets: ["latin"],
   preload: false,
 });
@@ -73,7 +72,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${bebasNeue.variable} ${archivo.variable} ${inter.variable} h-full antialiased`}
+      className={`${bebasNeue.variable} ${monaSans.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <FondoApp />

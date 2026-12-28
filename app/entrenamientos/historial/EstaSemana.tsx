@@ -21,19 +21,18 @@ export function EstaSemana({
   hoyISO: string;
 }) {
   const cifras = [
-    { valor: String(resumen.entrenamientos), etiqueta: resumen.entrenamientos === 1 ? "Día entrenado" : "Días entrenados", clase: "text-emerald-400" },
-    { valor: String(resumen.actividades), etiqueta: resumen.actividades === 1 ? "Actividad extra" : "Actividades extra", clase: "text-ambar-light" },
+    { valor: String(resumen.entrenamientos), etiqueta: resumen.entrenamientos === 1 ? "Día entrenado" : "Días entrenados", clase: "text-celeste-light" },
+    { valor: String(resumen.actividades), etiqueta: resumen.actividades === 1 ? "Actividad extra" : "Actividades extra" },
     {
       valor: resumen.minutosActividad > 0 ? formatearDuracion(resumen.minutosActividad) : "—",
       etiqueta: "Tiempo extra",
-      clase: "text-ambar-light",
     },
   ];
 
   return (
-    <section className="flex flex-col gap-5 panel-filo">
+    <section className="flex flex-col gap-5 panel-regla">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-4xl uppercase leading-none text-ink">Esta semana</h2>
+        <h2 className="font-display text-3xl leading-none text-ink">Esta semana</h2>
         <span className="text-sm font-bold text-muted">
           {fechaCorta(resumen.desde)} al {fechaCorta(resumen.hasta)}
         </span>

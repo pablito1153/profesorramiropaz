@@ -29,7 +29,7 @@ export function Portada({
 }) {
   return (
     <header
-      className={`relative -mx-4 overflow-hidden px-4 pb-6 pt-[calc(1rem+env(safe-area-inset-top))] text-ink sm:mx-0 sm:mt-6 sm:rounded-2xl sm:px-6 lg:p-10 ${className}`}
+      className={`portada relative -mx-4 overflow-hidden px-4 pb-6 pt-[calc(1rem+env(safe-area-inset-top))] text-ink sm:mx-0 sm:mt-6 sm:rounded-2xl sm:px-6 lg:p-10 ${className}`}
     >
       <div aria-hidden="true" className={`portada-fondo ${toma ? "" : "portada-fondo-lisa"}`}>
         {personaje ? <Personaje key={personaje} ejercicio={personaje} /> : fondo}
@@ -67,7 +67,7 @@ export function PortadaTitulo({
       <div
         className={`pointer-events-none relative flex flex-col gap-2 lg:mt-6 lg:max-w-[46%] ${verde ? "mt-[calc(var(--alto-personaje)+1.5rem)]" : "mt-14"}`}
       >
-        <h1 className="font-display text-6xl uppercase leading-[0.9] lg:text-7xl">{titulo}</h1>
+        <h1 className="font-display text-5xl leading-[0.95] lg:text-6xl">{titulo}</h1>
         {bajada && <p className="text-base text-ink/90">{bajada}</p>}
       </div>
       {children && <div className="pointer-events-none relative mt-4 *:pointer-events-auto lg:max-w-[46%]">{children}</div>}

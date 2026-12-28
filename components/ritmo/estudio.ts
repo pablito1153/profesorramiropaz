@@ -1,7 +1,13 @@
 import {
+  ACESFilmicToneMapping,
+  BoxGeometry,
+  CanvasTexture,
   DirectionalLight,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
+  MeshBasicMaterial,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
@@ -10,10 +16,13 @@ import {
   Scene,
   ShadowMaterial,
   Sprite,
+  SpriteMaterial,
   SRGBColorSpace,
   TextureLoader,
   Vector2,
   WebGLRenderer,
+  type Material,
+  type MeshStandardMaterial,
   type Object3D,
   type Texture,
 } from "three";
@@ -38,6 +47,8 @@ type Encuadre = {
   sube: number;
   /** Fija, o según la proporción del marco (ancho / alto). */
   distancia: number | ((aspecto: number) => number);
+  /** Radio de la plataforma graduada sobre la que se apoya el modelo. */
+  disco?: number;
   /** Si gira sola, a cuántos radianes por segundo. Si no, vuelve a su ángulo un rato después de soltarla. */
   ronda?: number;
 };
@@ -57,19 +68,138 @@ export async function cargarTexturas<const N extends string>(nombres: readonly N
   return Object.fromEntries(pares) as Record<N, Texture>;
 }
 
+/** El rojo de la marca y el acero de las graduaciones. */
+export const ROJO = 0xe0283a;
+const ACERO = 0x9aa5b5;
+
+const liso = (color: number, opacity: number) => new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false });
+
+/** Muchas rayitas iguales de un solo golpe: `poner` ubica cada una. */
+function rayitas(cuantas: number, material: Material, poner: (i: number, matriz: Matrix4) => void): InstancedMesh {
+  const malla = new InstancedMesh(new BoxGeometry(1, 1, 1), material, cuantas);
+  const matriz = new Matrix4();
+  for (let i = 0; i < cuantas; i++) {
+    poner(i, matriz);
+    malla.setMatrixAt(i, matriz);
+  }
+  return malla;
+}
+
+/** El borde graduado de la plataforma, como el de un instrumento: gira con el modelo y muestra que se puede girar. */
+function discoGraduado(radio: number): Group {
+  const grupo = new Group();
+  const giro = new Matrix4();
+  const marcas = 72;
+  const raya = (cada: (i: number) => boolean, largo: number, ancho: number, opacidad: number) => {
+    const cuales = Array.from({ length: marcas }, (_, i) => i).filter(cada);
+    grupo.add(
+      rayitas(cuales.length, liso(ACERO, opacidad), (n, m) => {
+        m.makeScale(ancho, 0.002, largo).setPosition(0, 0.004, radio - largo / 2);
+        m.premultiply(giro.makeRotationY((cuales[n] / marcas) * Math.PI * 2));
+      }),
+    );
+  };
+  raya((i) => i % 6 !== 0, radio * 0.06, radio * 0.007, 0.5);
+  raya((i) => i % 6 === 0, radio * 0.13, radio * 0.011, 0.95);
+  return grupo;
+}
+
+/** Un texto chico para las escalas. */
+function rotulo(texto: string, alto: number, familia: string): Sprite {
+  const lienzo = document.createElement("canvas");
+  lienzo.width = 160;
+  lienzo.height = 64;
+  const pluma = lienzo.getContext("2d");
+  if (pluma) {
+    pluma.font = `600 44px ${familia}`;
+    pluma.textAlign = "right";
+    pluma.textBaseline = "middle";
+    pluma.fillStyle = "#aab4c3";
+    pluma.fillText(texto, 154, 34);
+  }
+  const map = new CanvasTexture(lienzo);
+  map.colorSpace = SRGBColorSpace;
+  const cartel = new Sprite(new SpriteMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }));
+  cartel.scale.set(alto * 2.5, alto, 1);
+  return cartel;
+}
+
+/**
+ * La escala de altura que va detrás del personaje, como la de un antropómetro:
+ * una raya cada 5 cm, más larga cada 10, y un cursor rojo que sigue a la línea
+ * de medición.
+ */
+export function crearEscala(familia: string) {
+  const grupo = new Group();
+  const raya = (cuantas: number, paso: number, corrida: number, largo: number, opacidad: number) =>
+    grupo.add(
+      rayitas(cuantas, liso(ACERO, opacidad), (i, m) => m.makeScale(largo, 0.0045, 0.001).setPosition(-largo / 2, corrida + i * paso, 0)),
+    );
+  raya(21, 0.1, 0.05, 0.045, 0.35);
+  raya(22, 0.1, 0, 0.085, 0.7);
+  for (const metros of [0.5, 1, 1.5, 2]) {
+    const cartel = rotulo(String(metros * 100), 0.085, familia);
+    cartel.position.set(-0.2, metros, 0);
+    grupo.add(cartel);
+  }
+  const cursor = new Mesh(new BoxGeometry(0.17, 0.012, 0.002), liso(ROJO, 1));
+  cursor.position.x = -0.085;
+  grupo.add(cursor);
+  return { grupo, cursor };
+}
+
+/**
+ * Hace que un material se revele por altura: lo que está por encima de `frente`
+ * todavía no se ve, y el borde se enciende en rojo mientras pasa la medición.
+ */
+export function revelar(material: MeshStandardMaterial) {
+  const frente = { value: -0.1 };
+  const banda = { value: -9 };
+  material.onBeforeCompile = (programa) => {
+    programa.uniforms.uFrente = frente;
+    programa.uniforms.uBanda = banda;
+    programa.vertexShader = programa.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLugar;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvLugar = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    programa.fragmentShader = programa.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec3 vLugar;
+        uniform float uFrente;
+        uniform float uBanda;
+        float grano(vec3 p) { return fract(sin(dot(floor(p * 90.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`,
+      )
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+        float falta = uFrente - vLugar.y;
+        if (falta < 0.16 * grano(vLugar)) discard;`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(1.0, 0.07, 0.11) * (1.6 * (1.0 - smoothstep(0.0, 0.2, falta)) + 1.1 * (1.0 - smoothstep(0.0, 0.05, abs(vLugar.y - uBanda))));`,
+      );
+  };
+  return { frente, banda };
+}
+
 /** Las luces, el piso, la cámara y el giro con inercia: lo mismo para todas las portadas en 3D. */
-export function crearEstudio(canvas: HTMLCanvasElement, { base, altura, sube, distancia, ronda = 0 }: Encuadre) {
+export function crearEstudio(canvas: HTMLCanvasElement, { base, altura, sube, distancia, disco, ronda = 0 }: Encuadre) {
   const render = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
   render.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  render.toneMapping = ACESFilmicToneMapping;
+  render.toneMappingExposure = 1.05;
   render.shadowMap.enabled = true;
   render.shadowMap.type = PCFShadowMap;
 
   const escena = new Scene();
   const entorno = new PMREMGenerator(render);
   escena.environment = entorno.fromScene(new RoomEnvironment(), 0.04).texture;
-  escena.environmentIntensity = 0.55;
+  escena.environmentIntensity = 0.34;
   entorno.dispose();
-  const principal = new DirectionalLight(0xffffff, 2.2);
+  const principal = new DirectionalLight(0xfff4ea, 3.1);
   principal.position.set(-1.6, 4.2, 2.6);
   principal.castShadow = true;
   principal.shadow.mapSize.set(1024, 1024);
@@ -77,15 +207,25 @@ export function crearEstudio(canvas: HTMLCanvasElement, { base, altura, sube, di
   principal.shadow.bias = -0.0006;
   principal.shadow.normalBias = 0.02;
   Object.assign(principal.shadow.camera, { left: -1.6, right: 1.6, top: 2, bottom: -1.6, near: 0.5, far: 9 });
-  const contraluz = new DirectionalLight(0xbcd6ff, 1.9);
+  const contraluz = new DirectionalLight(0xcfe0ff, 4.2);
   contraluz.position.set(1.2, 2.8, -3);
-  escena.add(principal, contraluz);
+  // El filo de luz del otro lado, que despega la silueta del fondo.
+  const canto = new DirectionalLight(0xffffff, 1.6);
+  canto.position.set(-3, 1.6, -2.2);
+  escena.add(principal, contraluz, canto);
 
   const plataforma = new Group();
   const piso = new Mesh(new PlaneGeometry(6, 6), new ShadowMaterial({ opacity: 0.42 }));
   piso.rotation.x = -Math.PI / 2;
   piso.receiveShadow = true;
   escena.add(plataforma, piso);
+  if (disco) {
+    plataforma.add(discoGraduado(disco));
+    // La marca fija contra la que se lee el giro.
+    const aguja = new Mesh(new BoxGeometry(disco * 0.018, 0.002, disco * 0.16), liso(ROJO, 1));
+    aguja.position.set(0, 0.005, disco * 1.1);
+    escena.add(aguja);
+  }
 
   const camara = new PerspectiveCamera(26, 1, 0.1, 40);
   const ubicar = (aspecto: number) => {

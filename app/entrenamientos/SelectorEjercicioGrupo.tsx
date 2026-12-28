@@ -1,0 +1,176 @@
+"use client";
+
+import type { DetalleEjercicio } from "@/lib/borrador-sesion";
+import { useState } from "react";
+import type { EjercicioPlanificado, MediaEjercicio, UltimoRegistroEjercicio } from "@/lib/rutinas";
+import { CarruselDemo } from "@/components/CarruselDemo";
+import { BloqueRpe } from "@/components/BloqueRpe";
+import { type ValorSerie } from "./CampoCargaSerie";
+import { TablaSeriesEjercicio } from "./TablaSeriesEjercicio";
+import { EncabezadoEjercicio } from "./EncabezadoEjercicio";
+
+/**
+ * Todo lo de UN ejercicio del grupo: la franja de presentación (nombre,
+ * observaciones, objetivo, última vez, demos), su tabla de series y su bloque
+ * de esfuerzo percibido.
+ *
+ * Es la misma anatomía que la tarjeta de ejercicio suelto de
+ * `RegistrarEntrenamiento`; lo único propio del grupo es que va adentro de una
+ * pestaña.
+ */
+function PanelEjercicio({
+  ejercicio,
+  ultimoRegistro,
+  valores,
+  detalle,
+  comentarioAbierto,
+  onCambiarValor,
+  onCambiarDetalle,
+  onToggleComentario,
+  onAmpliarMedia,
+}: {
+  ejercicio: EjercicioPlanificado;
+  ultimoRegistro: UltimoRegistroEjercicio | undefined;
+  valores: Record<string, ValorSerie>;
+  detalle: DetalleEjercicio;
+  comentarioAbierto: boolean;
+  onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
+  onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario" | "ficha", valor: number | string | null) => void;
+  onToggleComentario: (ejercicioId: string) => void;
+  onAmpliarMedia: (media: MediaEjercicio, nombreEjercicio: string, disparador: HTMLElement) => void;
+}) {
+  return (
+    <>
+      <div className="flex flex-col gap-4">
+        <EncabezadoEjercicio ejercicio={ejercicio} ultimoRegistro={ultimoRegistro} />
+
+        <CarruselDemo
+          media={ejercicio.media}
+          nombreEjercicio={ejercicio.nombre}
+          onAmpliar={(media, disparador) => onAmpliarMedia(media, ejercicio.nombre, disparador)}
+          className="scroll-blue flex snap-x gap-2 overflow-x-auto"
+        />
+      </div>
+
+      <TablaSeriesEjercicio
+        ejercicio={ejercicio}
+        valores={valores}
+        ultimoRegistro={ultimoRegistro}
+        onCambiarValor={onCambiarValor}
+      />
+
+      {/* La etiqueta no lleva el nombre del ejercicio (a diferencia de cuando
+          los RPE del grupo se apilaban al pie): adentro de la pestaña no hay
+          con quién confundirlo, el nombre está tres bloques más arriba. */}
+      <div className="flex flex-col gap-3">
+        <BloqueRpe
+          ejercicioId={ejercicio.id}
+          rpe={detalle.rpe}
+          comentario={detalle.comentario}
+          comentarioAbierto={comentarioAbierto}
+          onCambiarRpe={(valor) => onCambiarDetalle(ejercicio.id, "rpe", valor)}
+          onCambiarComentario={(valor) => onCambiarDetalle(ejercicio.id, "comentario", valor)}
+          onToggleComentario={() => onToggleComentario(ejercicio.id)}
+          ficha={detalle.ficha ?? null}
+          onCambiarFicha={(valor) => onCambiarDetalle(ejercicio.id, "ficha", valor)}
+        />
+      </div>
+    </>
+  );
+}
+
+/**
+ * Los ejercicios de un grupo alternado, de a uno por vez: una tira de botones
+ * numerados elige cuál se está haciendo, y abajo va ese ejercicio completo —
+ * video, series para cargar y esfuerzo percibido.
+ *
+ * Antes esto elegía sólo qué demo mirar, y la carga iba en una tabla por
+ * vueltas que seguía el orden real de ejecución. Se cambió por pedido del
+ * cliente: ver el spec `2026-08-10-carga-por-ejercicio-en-grupos-design.md`,
+ * que deja anotado el costo (el orden alternado ya no se ve en pantalla).
+ *
+ * Los paneles inactivos se ocultan con `hidden`, NO se desmontan: el
+ * formulario se envía leyendo el DOM, así que un panel desmontado se llevaría
+ * los kilos que el alumno cargó antes de cambiar de pestaña. Ocultos con
+ * `display:none` viajan igual en el FormData y de paso quedan fuera del orden
+ * de tabulación y del lector de pantalla.
+ */
+export function SelectorEjercicioGrupo({
+  grupo,
+  ultimosRegistros,
+  valores,
+  detalleEjercicio,
+  comentariosAbiertos,
+  onCambiarValor,
+  onCambiarDetalle,
+  onToggleComentario,
+  onAmpliarMedia,
+}: {
+  grupo: EjercicioPlanificado[];
+  ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
+  valores: Record<string, ValorSerie>;
+  detalleEjercicio: Record<string, DetalleEjercicio>;
+  comentariosAbiertos: Set<string>;
+  onCambiarValor: (clave: string, campo: keyof ValorSerie, valor: string) => void;
+  onCambiarDetalle: (ejercicioId: string, campo: "rpe" | "comentario" | "ficha", valor: number | string | null) => void;
+  onToggleComentario: (ejercicioId: string) => void;
+  onAmpliarMedia: (media: MediaEjercicio, nombreEjercicio: string, disparador: HTMLElement) => void;
+}) {
+  const [indiceActivo, setIndiceActivo] = useState(0);
+  // Defensivo: si el grupo se achicara con una pestaña alta seleccionada, el
+  // índice guardado apuntaría al vacío.
+  const activo = grupo[indiceActivo] ?? grupo[0];
+
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex items-center gap-2">
+        {grupo.map((ej, indice) => {
+          const seleccionado = ej.id === activo.id;
+          return (
+            // `<span role="button">` y no `<button>` por el mismo motivo que
+            // CarruselDemo: en la vista previa del profe todo esto vive dentro
+            // de un `<fieldset disabled>`, y ahí un <button> no responde al
+            // click. Cambiar de ejercicio no es cargar nada, así que no tiene
+            // que caerse junto con el formulario.
+            <span
+              key={ej.id}
+              role="button"
+              tabIndex={0}
+              aria-pressed={seleccionado}
+              aria-label={`Ver ${ej.nombre}`}
+              onClick={() => setIndiceActivo(indice)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                setIndiceActivo(indice);
+              }}
+              // Amarillas, como siempre; la que se está viendo va llena.
+              className={`flex h-12 w-14 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border font-display text-2xl outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ink ${
+                seleccionado ? "border-ambar-light bg-ambar-light text-night" : "border-ambar-light/45 text-ambar-light hover:border-ambar-light"
+              }`}
+            >
+              {indice + 1}
+            </span>
+          );
+        })}
+
+      </div>
+
+      {grupo.map((ej) => (
+        <div key={ej.id} className={ej.id === activo.id ? "flex flex-col gap-4" : "hidden"}>
+          <PanelEjercicio
+            ejercicio={ej}
+            ultimoRegistro={ultimosRegistros[ej.ejercicioId]}
+            valores={valores}
+            detalle={detalleEjercicio[ej.id] ?? { rpe: null, comentario: "" }}
+            comentarioAbierto={comentariosAbiertos.has(ej.id)}
+            onCambiarValor={onCambiarValor}
+            onCambiarDetalle={onCambiarDetalle}
+            onToggleComentario={onToggleComentario}
+            onAmpliarMedia={onAmpliarMedia}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}

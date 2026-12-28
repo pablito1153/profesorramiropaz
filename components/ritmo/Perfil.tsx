@@ -2,17 +2,13 @@ import type { ReactNode } from "react";
 import { Portada } from "./Portada";
 import { SobreProfe } from "./SobreProfe";
 
-/** La portada del Perfil: la foto grande en la diagonal del logo y el nombre. */
+/** La portada del Perfil: la foto grande y el nombre. */
 export function PortadaPerfil({ nombre, email, foto }: { nombre: string; email: string; foto: ReactNode }) {
   return (
     <Portada
       fondo={
         <div className="personaje">
-          <div className="personaje-franjas">
-            <i />
-            <i />
-            <i />
-          </div>
+          <div className="personaje-cuadricula" />
         </div>
       }
       className="lg:min-h-80"
@@ -23,7 +19,7 @@ export function PortadaPerfil({ nombre, email, foto }: { nombre: string; email: 
       <div className="relative flex flex-col gap-5 pt-6 lg:flex-row lg:items-center lg:gap-12 lg:pl-4 lg:pt-0">
         {foto}
         <div className="min-w-0">
-          <h1 className="font-display text-6xl uppercase leading-[0.88] [overflow-wrap:anywhere] lg:text-7xl">{nombre}</h1>
+          <h1 className="font-display text-5xl leading-[0.95] [overflow-wrap:anywhere] lg:text-6xl">{nombre}</h1>
           <p className="mt-2 truncate text-base text-ink/90">{email}</p>
         </div>
       </div>
@@ -46,9 +42,9 @@ export function SeccionPerfil({
   return (
     <section
       id={id}
-      className={`flex scroll-mt-4 flex-col gap-4 ${destacada ? "panel-filo" : "border-t border-surface-high pt-6"}`}
+      className={`flex scroll-mt-4 flex-col gap-4 ${destacada ? "panel-regla" : "border-t border-surface-high pt-6"}`}
     >
-      <h2 className="font-display text-4xl uppercase leading-none text-ink">{titulo}</h2>
+      <h2 className="font-display text-3xl leading-none text-ink">{titulo}</h2>
       {children}
     </section>
   );

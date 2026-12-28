@@ -16,13 +16,13 @@ export function tramosCompletos(planificadas: boolean[]): boolean[] {
  * noche), no cinco colores sueltos. Un momento nuevo que agregue el admin
  * cae en el verde de la sección.
  */
-export const COLOR_MOMENTO_POR_DEFECTO = "#9ddcad";
+export const COLOR_MOMENTO_POR_DEFECTO = "#4fb584";
 const COLORES_MOMENTO: Record<string, string> = {
-  desayuno: "#f2b866",
-  colacion: "#c6d97a",
+  desayuno: "#dba352",
+  colacion: "#a9b25a",
   almuerzo: COLOR_MOMENTO_POR_DEFECTO,
-  merienda: "#72cbc3",
-  cena: "#8ea4ee",
+  merienda: "#4a9fa3",
+  cena: "#7d93d6",
 };
 
 export function colorDelMomento(slug: string): string {

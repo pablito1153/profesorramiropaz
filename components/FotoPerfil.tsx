@@ -49,15 +49,15 @@ export function Avatar({
   );
 }
 
-/** La foto grande del Perfil, en un marco con la diagonal del logo. Sin foto, las iniciales. */
-export function FotoDiagonal({ url, nombre }: { url: string | null; nombre: string }) {
+/** La foto grande del Perfil, en su marco. Sin foto, las iniciales. */
+export function FotoGrande({ url, nombre }: { url: string | null; nombre: string }) {
   return (
-    <span aria-hidden="true" className="ml-5 block h-44 w-40 -skew-x-[13deg] overflow-hidden rounded-2xl bg-night ring-4 ring-ink lg:h-52 lg:w-48">
+    <span aria-hidden="true" className="block h-40 w-40 overflow-hidden rounded-[20px] bg-surface-high ring-1 ring-ink/25 lg:h-48 lg:w-48">
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" width={LADO_FOTO_PERFIL} height={LADO_FOTO_PERFIL} decoding="async" className="h-full w-full skew-x-[13deg] scale-x-[1.27] scale-y-[1.02] object-cover" />
+        <img src={url} alt="" width={LADO_FOTO_PERFIL} height={LADO_FOTO_PERFIL} decoding="async" className="h-full w-full object-cover" />
       ) : (
-        <span className="flex h-full w-full skew-x-[13deg] items-center justify-center font-display text-8xl uppercase leading-none text-ink">
+        <span className="flex h-full w-full items-center justify-center font-display text-7xl leading-none text-ink">
           {inicialesNombre(nombre)}
         </span>
       )}
@@ -162,7 +162,7 @@ export function EditorFotoPerfil({
         className={`group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light ${diagonal ? "rounded-2xl" : "rounded-full"}`}
       >
         {diagonal ? (
-          <FotoDiagonal url={url} nombre={nombre} />
+          <FotoGrande url={url} nombre={nombre} />
         ) : (
           <Avatar url={url} nombre={nombre} className={className} claseIniciales={claseIniciales} />
         )}

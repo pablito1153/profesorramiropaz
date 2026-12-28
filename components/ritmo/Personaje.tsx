@@ -13,7 +13,7 @@ export function Personaje({ ejercicio }: { ejercicio: Ejercicio }) {
   return (
     <Modelo3D
       crear={crear}
-      quieto={<ImagenQuieta src={`/personaje/${ejercicio}.webp`} />}
+      quieto={<ImagenQuieta src={`/personaje/${ejercicio}.webp?v=2`} />}
       pista="Tocalo o giralo"
       recuerdo="rp-personaje-tocado"
     />

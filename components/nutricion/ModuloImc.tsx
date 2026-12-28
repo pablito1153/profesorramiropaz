@@ -52,7 +52,7 @@ export function ModuloImc({
   }
 
   return (
-    <section className="panel-filo">
+    <section className="panel-regla">
       <div className="relative flex flex-col gap-4">
         <div className="flex items-start justify-between gap-2">
           <button
@@ -63,7 +63,7 @@ export function ModuloImc({
             className="group flex min-w-0 flex-1 items-start justify-between gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-verde-light"
           >
             <span>
-              <span className="block font-display text-4xl uppercase leading-none text-ink">Tu IMC</span>
+              <span className="block font-display text-3xl leading-none text-ink">Tu IMC</span>
               <span className="mt-1.5 block text-sm text-muted">Índice de masa corporal</span>
             </span>
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high/80 text-muted transition-colors group-hover:text-ink">
@@ -152,14 +152,14 @@ function ResultadoImc({
       <div className="flex flex-wrap items-end gap-2.5">
         <span className="font-display text-7xl leading-none text-ink">{formatearDecimal(clasificacion.imc)}</span>
         <span
-          className="mb-1.5 rounded-full px-3 py-1 text-sm font-bold text-night"
+          className="mb-1.5 rounded-[8px] px-3 py-1 text-base font-bold text-night"
           style={{ backgroundColor: clasificacion.color }}
         >
           {clasificacion.etiqueta}
         </span>
       </div>
 
-      <p className="text-sm text-body">{clasificacion.explicacion}</p>
+      <p className="text-base text-body">{clasificacion.explicacion}</p>
 
       <BarraImc imc={clasificacion.imc} posicionBarra={clasificacion.posicionBarra} />
 
@@ -167,7 +167,7 @@ function ResultadoImc({
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-celeste-light/10 text-celeste-light">
           <GlassWater className="h-5 w-5" />
         </span>
-        <p className="text-sm text-body">
+        <p className="text-base text-body">
           Se recomienda tomar{" "}
           <span className="font-bold text-ink">
             {formatearDecimal(mlAguaRecomendados(medicion.pesoKg) / 1000)} litros de agua

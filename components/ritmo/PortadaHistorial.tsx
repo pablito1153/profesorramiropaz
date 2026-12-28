@@ -59,8 +59,8 @@ export function PortadaHistorial({
               : `Tus últimas ${semanas.length} semanas`}
           </p>
           <div className="flex items-end gap-4">
-            <p className="ritmo-inclinado font-display text-[7.5rem] leading-[0.76] lg:text-[9rem]">{racha}</p>
-            <p className="font-display text-4xl uppercase leading-[0.92]">
+            <p className="font-display text-[6.5rem] leading-[0.8] lg:text-[8rem]">{racha}</p>
+            <p className="pb-1 font-display text-2xl leading-[1.05]">
               {racha === 1 ? "Semana" : "Semanas"}
               <br />
               {racha === 1 ? "seguida" : "seguidas"}
@@ -102,7 +102,7 @@ function BarrasQuietas({ semanas, meta }: { semanas: SemanaRacha[]; meta: number
           <span className="text-sm font-bold tabular-nums">{s.dias}</span>
           <span
             style={{ height: `${Math.max(6, (s.dias / tope) * 78)}%` }}
-            className={`w-full -skew-x-[13deg] rounded-[3px] ${s.cumplida ? "bg-celeste-light" : "bg-ink/25"}`}
+            className={`w-full rounded-[3px] ${s.cumplida ? "bg-celeste-light" : "bg-ink/25"}`}
           />
         </span>
       ))}

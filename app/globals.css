@@ -930,42 +930,63 @@ h3 {
 }
 
 /*
- * Área del alumno: movimiento real en las portadas y la diagonal del logo como
- * marca de avance (components/ritmo). Los títulos pasan a una condensada
- * deportiva; el panel del profe y el resto del sitio siguen con Bebas. Va por
+ * Área del alumno. La idea es un instrumento de medición: Rami es
+ * antropometrista. Chapa de grafito, carmesí, letra ancha y escalas graduadas
+ * con su aguja para todo lo que avanza. Superficies mates: nada de brillos ni
+ * degradés. El panel del profe y el resto del sitio siguen con lo suyo. Va por
  * `:has` en <html> para que también llegue a lo que se abre por portal.
  */
 html:has([data-area-alumno]),
 [data-vista-alumno] {
-  --font-bebas-neue: var(--font-archivo);
-  --font-inter: var(--font-archivo);
-  /* Azul marino de verdad, no gris: el fondo, los planos y los controles. */
-  --color-night: #050c20;
-  --color-surface: #0c1d49;
-  --color-surface-high: #1a3270;
-  --color-ink: #ffffff;
-  --color-body: #d6dff5;
-  --color-muted: #9db0dc;
-  --color-blue: #d81c30;
-  --color-blue-light: #ff7683;
-  --color-verde: #14784a;
-  --color-verde-light: #7fe3ab;
-  --color-celeste: #1a73b5;
-  --color-celeste-light: #84ccff;
-  --color-emerald-400: #35dc90;
+  --font-bebas-neue: var(--font-mona);
+  --font-inter: var(--font-mona);
+  --ancho-digito: 0.66em;
+  --color-night: #090c13;
+  --color-surface: #12161f;
+  --color-surface-high: #1d232f;
+  --color-ink: #f1f3f6;
+  --color-body: #bfc5cf;
+  --color-muted: #8f98a6;
+  --color-blue: #c01522;
+  --color-blue-light: #f2505c;
+  --color-verde: #1f6b4a;
+  --color-verde-light: #4fb584;
+  --color-celeste: #1f5f8f;
+  --color-celeste-light: #57a3d9;
+  --color-ambar-light: #d99a2b;
+  --color-yellow-400: #d99a2b;
+  --color-emerald-400: #35b37e;
+  --color-emerald-500: #2a9c6c;
+  --color-emerald-600: #1d7a54;
+}
+:root {
+  --verde-hecho: #1d7a54;
+  /* Las graduaciones: el acero de las marcas chicas y el de las grandes. */
+  --marca-chica: rgb(170 180 195 / 28%);
+  --marca-grande: rgb(200 208 220 / 62%);
+  /* El color de la aguja en cada sección. */
+  --aguja: var(--color-blue-light);
 }
 /* La vista previa del profe vive dentro del panel: las familias se resuelven en :root y ahí hay que repetirlas. */
 [data-vista-alumno] {
-  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-family: var(--font-mona), system-ui, sans-serif;
   color: var(--color-body);
 }
-/* Títulos y números: muy pesados y como se escriben, sin mayúsculas forzadas.
-   Dos reglas sueltas a propósito: juntas en una lista, el compilador de CSS
-   descarta la del `:has`. */
+/* Títulos y números, como se escriben y sin mayúsculas forzadas. Dos reglas
+   sueltas a propósito: juntas en una lista, el compilador de CSS descarta la
+   del `:has`. */
 html:has([data-area-alumno]) .font-display {
-  font-weight: 800;
-  font-stretch: 82%;
-  letter-spacing: -0.02em;
+  font-weight: 680;
+  font-stretch: 100%;
+  letter-spacing: -0.03em;
+  word-spacing: 0.08em;
+  text-transform: none;
+}
+[data-vista-alumno] .font-display {
+  font-family: var(--font-mona), system-ui, sans-serif;
+  font-weight: 680;
+  font-stretch: 100%;
+  letter-spacing: -0.03em;
   word-spacing: 0.08em;
   text-transform: none;
 }
@@ -981,16 +1002,100 @@ html:has([data-area-alumno]) .uppercase:not(.font-display) {
 html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
   font-size: 0.875rem;
 }
-[data-vista-alumno] .font-display {
-  font-family: var(--font-archivo), system-ui, sans-serif;
-  font-weight: 800;
-  font-stretch: 82%;
-  letter-spacing: -0.02em;
-  word-spacing: 0.08em;
-  text-transform: none;
+/* Los números parejos de esta letra vienen con el cero tachado, que a muchos les cuesta leer. */
+html:has([data-area-alumno]) .tabular-nums {
+  font-variant-numeric: normal;
 }
-.ritmo-inclinado {
-  font-style: italic;
+/* Lo que en el resto del sitio brilla, acá es mate. */
+html:has([data-area-alumno]) :is(.glow-blue, .glow-verde, .glow-emerald, .glow-ambar) {
+  box-shadow: none;
+}
+html:has([data-area-alumno]) .fondo-chat {
+  background: var(--color-night);
+}
+html:has([data-area-alumno]) .fondo-detalle-comidas {
+  background: var(--color-surface);
+}
+html:has([data-area-alumno]) .fondo-calendario-comidas {
+  background: var(--color-surface);
+}
+html:has([data-area-alumno]) .fondo-fila-planificada {
+  background: var(--color-surface-high);
+}
+html:has([data-area-alumno]) .fondo-fila-vacia {
+  background: var(--color-night);
+}
+
+/* Las píldoras, en chapa: esquinas apenas redondeadas. Los botones redondos de un solo ícono quedan como están. */
+html:has([data-area-alumno]) .rounded-full:is([class*="px-"], [class*="min-h-"], .w-full, [role="tablist"]) {
+  border-radius: 10px;
+}
+
+/*
+ * La escala: rayitas chicas, una más larga cada cinco y una aguja. Es la marca
+ * de la casa y siempre mide algo: el avance, el tiempo, el esfuerzo, el IMC.
+ */
+.regla {
+  --paso: 0.5rem;
+  background:
+    repeating-linear-gradient(to right, var(--marca-grande) 0 1px, transparent 1px calc(var(--paso) * 5)) 0 0 / 100% 100%,
+    repeating-linear-gradient(to right, var(--marca-chica) 0 1px, transparent 1px var(--paso)) 0 0 / 100% 55% no-repeat;
+}
+.escala {
+  position: relative;
+  display: block;
+  height: 1.125rem;
+}
+.escala::before,
+.escala-llena {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(to right, var(--grande, var(--marca-grande)) 0 2px, transparent 2px calc((100% - 2px) / var(--total))) 0 100% / 100% 100% no-repeat,
+    repeating-linear-gradient(to right, var(--chica, var(--marca-chica)) 0 1px, transparent 1px calc((100% - 2px) / var(--total) / var(--entre, 5))) 0 100% / 100% 45% no-repeat;
+  content: "";
+}
+.escala-llena {
+  --grande: var(--aguja);
+  --chica: color-mix(in srgb, var(--aguja) 70%, transparent);
+  clip-path: inset(0 calc(100% - var(--parte) - 1px) 0 0);
+  transition: clip-path 700ms var(--ease-out-app);
+}
+.escala-aguja {
+  position: absolute;
+  inset: -0.3125rem auto -0.125rem var(--parte);
+  width: 2px;
+  background: var(--color-ink);
+  transition: left 700ms var(--ease-out-app);
+}
+.escala-aguja::before {
+  position: absolute;
+  top: -0.125rem;
+  left: 50%;
+  border: 0.25rem solid transparent;
+  border-top: 0.375rem solid var(--color-ink);
+  border-bottom: 0;
+  content: "";
+  translate: -50%;
+}
+/* Al aparecer, la aguja recorre la escala hasta su lugar. */
+@media (prefers-reduced-motion: no-preference) {
+  .escala-llena {
+    animation: escala-llena 1100ms 200ms var(--ease-out-app) backwards;
+  }
+  .escala-aguja {
+    animation: escala-aguja 1100ms 200ms var(--ease-out-app) backwards;
+  }
+}
+@keyframes escala-llena {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes escala-aguja {
+  from {
+    left: 0;
+  }
 }
 
 .portada-fondo {
@@ -1000,7 +1105,7 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
   background: var(--color-night);
 }
 .portada-fondo-lisa {
-  background: linear-gradient(115deg, #24090f, var(--color-surface) 55%);
+  background: var(--color-surface);
 }
 .portada-media {
   position: absolute;
@@ -1009,6 +1114,7 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
 .portada-media > video {
   width: 100%;
   height: 100%;
+  filter: saturate(0.55) contrast(1.08);
   object-fit: cover;
   object-position: 50% 20%;
 }
@@ -1022,16 +1128,15 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
     linear-gradient(to bottom, color-mix(in srgb, var(--color-night) 62%, transparent), transparent 26%);
 }
 @media (min-width: 1024px) {
-  /* Compu: texto a la izquierda, la toma a la derecha cortada en diagonal y las tres franjas del logo. */
+  /* Compu: texto a la izquierda y la toma a la derecha, que se funde con la chapa. */
   .portada-fondo {
     background: var(--color-surface);
   }
   .portada-media {
-    left: 46%;
-    clip-path: polygon(8.5rem 0, 100% 0, 100% 100%, 0 100%);
+    left: 40%;
   }
   .portada-media::after {
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--color-night) 35%, transparent), transparent 30%);
+    background: linear-gradient(to right, var(--color-surface), transparent 45%);
   }
 }
 
@@ -1041,8 +1146,8 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
  * hasta el borde de arriba, para que al saltar no se corte antes.
  */
 :root {
-  --verde-hecho: #22c57b;
-  --alto-personaje: clamp(16rem, 43svh, 24rem);
+  /* En los celulares bajos se achica más: el botón de empezar tiene que quedar a la vista. */
+  --alto-personaje: clamp(13.5rem, 60svh - 9.75rem, 26rem);
 }
 /* En Entrenar es más chico: los ejercicios del día tienen que quedar cerca. */
 .personaje-bajo {
@@ -1052,20 +1157,26 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
   --alto-personaje: clamp(9.5rem, 23svh, 12.5rem);
 }
 .personaje {
-  --halo: #3a0c16;
-  --franja: var(--color-blue);
+  --luz: #241319;
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: radial-gradient(120% 60% at 62% 30%, var(--halo), transparent 70%), var(--color-night);
+  background: radial-gradient(85% 52% at 50% 34%, var(--luz), transparent 78%), var(--color-night);
 }
 .personaje-verde {
-  --halo: #12351f;
-  --franja: #3b7a50;
+  --luz: #10271d;
 }
 .personaje-celeste {
-  --halo: #0d2c42;
-  --franja: var(--color-celeste);
+  --luz: #10263a;
+}
+/* La cuadrícula de las fotos de evaluación postural. */
+.personaje-cuadricula {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, rgb(190 200 216 / 13%) 1px, transparent 1px) 50% 0 / 2.75rem 2.75rem,
+    linear-gradient(to bottom, rgb(190 200 216 / 13%) 1px, transparent 1px) 50% 0 / 2.75rem 2.75rem;
+  mask-image: radial-gradient(75% 48% at 50% 32%, #000 25%, transparent 88%);
 }
 .personaje-marco {
   position: absolute;
@@ -1101,78 +1212,52 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
 .personaje-listo > .personaje-lienzo {
   opacity: 1;
 }
+/* La imagen quieta es para cuando el modelo tarda o no se baja: si llega
+   enseguida no se ve, así la medición arranca sobre el lugar vacío. */
+.personaje-quieto {
+  animation: aparecer 300ms 1.6s ease-out backwards;
+}
+.personaje-sin-modelo > .personaje-quieto {
+  animation-delay: 0s;
+}
 .personaje-listo > .personaje-quieto {
   visibility: hidden;
 }
-.personaje-pista {
-  position: absolute;
-  right: 2.5rem;
-  bottom: -0.5rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-night) 72%, transparent);
-  padding: 0.3rem 0.8rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  white-space: nowrap;
-  pointer-events: none;
-  animation: personaje-pista 400ms 600ms ease-out backwards;
-}
-.personaje-franjas {
-  position: absolute;
-  inset: 0 -20%;
-  display: flex;
-  justify-content: center;
-  gap: 1.25rem;
-  transform: skewX(-18deg);
-}
-.personaje-franjas i {
-  width: 4.75rem;
-  background: linear-gradient(to bottom, var(--franja), transparent 62%);
-  animation: personaje-franja 2.8s ease-in-out infinite;
-}
-.personaje-franjas i:nth-child(1) {
-  opacity: 0.35;
-}
-.personaje-franjas i:nth-child(2) {
-  opacity: 0.6;
-  animation-delay: -0.4s;
-}
-.personaje-franjas i:nth-child(3) {
-  opacity: 0.9;
-  animation-delay: -0.8s;
-}
-@keyframes personaje-franja {
-  50% {
-    transform: translateX(-0.75rem);
-  }
-}
-@keyframes personaje-pista {
+@keyframes aparecer {
   from {
     opacity: 0;
-    transform: translateY(0.5rem);
   }
 }
-/* Sólo se ven si el modelo tarda: si no, se pisarían con las barras 3D que crecen. */
-.barras-quietas {
-  animation: personaje-pista 300ms 1.2s ease-out backwards;
+.personaje-pista {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  color: var(--color-body);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  translate: -50%;
+  white-space: nowrap;
+  animation: personaje-pista 5.5s 1.6s ease-in-out;
+}
+@keyframes personaje-pista {
+  8%,
+  86% {
+    opacity: 1;
+  }
+}
+.personaje-petiso .personaje-pista {
+  bottom: 1.25rem;
 }
 /* Corrido a la derecha, para que no tape las flechas de la semana. */
 .personaje-bajo .personaje-marco {
-  left: 63%;
+  left: 60%;
 }
 /* El bowl y las barras no saltan hasta arriba ni pisan el título. */
 .personaje-petiso .personaje-marco,
 .personaje-ancho .personaje-marco {
   height: calc(var(--alto-personaje) + 2.5rem);
-}
-.personaje-petiso .personaje-pista {
-  right: -1.5rem;
-  bottom: 0.25rem;
-}
-.personaje-ancho .personaje-pista {
-  right: auto;
-  bottom: 0.25rem;
-  left: 1rem;
 }
 /* Las barras del Historial ocupan todo el ancho. */
 .personaje-ancho .personaje-marco {
@@ -1182,13 +1267,16 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
 }
 @media (min-width: 1024px) {
   .personaje {
-    background: radial-gradient(60% 90% at 74% 45%, var(--halo), transparent 75%), var(--color-surface);
+    background: radial-gradient(45% 95% at 70% 45%, var(--luz), transparent 80%), var(--color-surface);
+  }
+  .personaje-cuadricula {
+    mask-image: radial-gradient(38% 85% at 70% 45%, #000 25%, transparent 90%);
   }
   .personaje-marco,
   .personaje-bajo .personaje-marco,
   .personaje-petiso .personaje-marco {
     top: 0;
-    left: 74%;
+    left: 70%;
     height: 100%;
   }
   .personaje-ancho .personaje-marco {
@@ -1196,26 +1284,32 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
     left: 71%;
     width: 58%;
   }
-  .personaje-pista,
-  .personaje-petiso .personaje-pista {
-    right: 1rem;
-    bottom: 1rem;
+  .personaje-pista {
+    bottom: 0.75rem;
   }
-  .personaje-ancho .personaje-pista {
-    bottom: 1rem;
+}
+/* Al bajar, la escena queda atrás y se apaga: el contenido le pasa por delante. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .portada .personaje-marco,
+    .portada .personaje-cuadricula {
+      animation: portada-atras linear both;
+      animation-range: 0 70svh;
+      animation-timeline: scroll(root);
+    }
+    .portada .personaje-cuadricula {
+      --baja: 4.5rem;
+    }
   }
-  .personaje-franjas {
-    inset: 0 0 0 48%;
-    gap: 2rem;
-  }
-  .personaje-franjas i {
-    width: 7rem;
-    background: linear-gradient(to bottom, var(--franja), color-mix(in srgb, var(--franja) 15%, transparent));
+}
+@keyframes portada-atras {
+  to {
+    opacity: 0.25;
+    transform: translate3d(0, var(--baja, 7.5rem), 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .personaje-franjas i,
-  .barras-quietas,
+  .personaje-quieto,
   .personaje-pista {
     animation: none;
   }
@@ -1223,67 +1317,20 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
 
 /* El festejo al terminar un entrenamiento (components/ritmo/Festejo.tsx). */
 .festejo {
-  --alto-personaje: clamp(11rem, 33svh, 21rem);
-}
-.festejo .personaje {
-  background: radial-gradient(90% 55% at 50% 24%, #4a0f1b, transparent 72%), var(--color-night);
+  --alto-personaje: clamp(11rem, 36svh, 23rem);
 }
 .festejo-entra {
-  animation: festejo-entra 420ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  animation: festejo-entra 480ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
 }
-.festejo-entra:nth-child(1) { animation-delay: 180ms; }
-.festejo-entra:nth-child(2) { animation-delay: 300ms; }
-.festejo-entra:nth-child(3) { animation-delay: 380ms; }
-.festejo-entra:nth-child(4) { animation-delay: 460ms; }
-.festejo-entra:nth-child(5) { animation-delay: 540ms; }
+.festejo-entra:nth-child(1) { animation-delay: 500ms; }
+.festejo-entra:nth-child(2) { animation-delay: 640ms; }
+.festejo-entra:nth-child(3) { animation-delay: 740ms; }
+.festejo-entra:nth-child(4) { animation-delay: 840ms; }
+.festejo-entra:nth-child(5) { animation-delay: 940ms; }
 @keyframes festejo-entra {
   from {
     opacity: 0;
-    transform: translateY(1.25rem);
-  }
-}
-.festejo-franja {
-  position: relative;
-  flex: 1;
-  overflow: hidden;
-  border-radius: 3px;
-  background: rgb(255 255 255 / 15%);
-  transform: skewX(-20deg);
-}
-.festejo-franja::after {
-  position: absolute;
-  inset: 0;
-  background: var(--color-blue);
-  content: "";
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 520ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.festejo-franja[data-llena]::after {
-  transform: none;
-}
-.festejo-papelitos {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.festejo-papelitos > i {
-  position: absolute;
-  top: -2.5rem;
-  border-radius: 2px;
-  animation: festejo-papelito var(--cae) calc(250ms + var(--demora)) cubic-bezier(0.3, 0.2, 0.7, 0.9) both;
-}
-@keyframes festejo-papelito {
-  from {
-    transform: skewX(-20deg) translate3d(0, 0, 0) rotate3d(1, 0.6, 0.3, 0deg);
-  }
-  80% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: skewX(-20deg) translate3d(var(--corre), 105vh, 0) rotate3d(1, 0.6, 0.3, var(--gira));
+    transform: translateY(1rem);
   }
 }
 @media (min-width: 1024px) {
@@ -1291,33 +1338,7 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
     --alto-personaje: 0px;
   }
   .festejo .personaje {
-    background: radial-gradient(50% 80% at 70% 45%, #4a0f1b, transparent 75%), var(--color-night);
-  }
-  .festejo .personaje-pista {
-    right: auto;
-    bottom: -0.25rem;
-    left: 50%;
-    translate: -50%;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .festejo-entra,
-  .festejo-papelitos {
-    animation: none;
-  }
-  .festejo-papelitos {
-    display: none;
-  }
-  .disco {
-    transition: none;
-  }
-  .disco[data-estado="hecha"],
-  .panel-entra,
-  .marca-hecha {
-    animation: none;
-  }
-  .festejo-franja::after {
-    transition: none;
+    background: radial-gradient(38% 80% at 70% 45%, var(--luz), transparent 80%);
   }
 }
 
@@ -1326,12 +1347,15 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
   .corte {
     border-radius: 12px;
     background: var(--color-blue);
+    color: #fff;
     transition:
-      filter var(--motion-fast) ease,
+      background-color var(--motion-fast) ease,
       transform var(--motion-press) ease;
   }
-  .corte:is(a, button):hover {
-    filter: brightness(1.12);
+  @media (hover: hover) {
+    .corte:is(a, button):hover {
+      background: color-mix(in srgb, var(--color-blue) 86%, #fff);
+    }
   }
   .corte:is(a, button):active {
     transform: scale(0.98);
@@ -1340,344 +1364,199 @@ html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
     outline: 2px solid var(--color-ink);
     outline-offset: 3px;
   }
-  .corte-blanco {
-    background: var(--color-ink);
-  }
-  .corte-verde {
-    background: #10322c;
-  }
-  .corte-tenue {
-    background: var(--color-surface-high);
-  }
-  /* El verde de lo hecho, un paso más oscuro que el de los tildes: lleva texto chico encima. */
-  .corte-hecho,
   .fondo-hecho {
     background: var(--verde-hecho);
-    color: #04102b;
+    color: #fff;
   }
-}
 
-/*
- * El modo entrenamiento (app/entrenamientos/RegistrarEntrenamiento). En el
- * celular la navegación y el pie dejan su lugar al botón principal, fijo abajo.
- */
-@media (max-width: 1023.98px) {
-  body:has([data-entrenando]) .barra-alumno,
-  body:has([data-entrenando]) [data-site-footer] {
-    display: none;
-  }
-}
-.barra-entrenamiento {
-  position: fixed;
-  inset: auto 0 0;
-  z-index: 50;
-}
-/* De borde a borde y con el filo inclinado del logo: es el piso de la pantalla, no una caja flotando. */
-.barra-entrenamiento .accion {
-  border-radius: 0;
-  padding: 1.5rem 1.25rem max(1rem, env(safe-area-inset-bottom));
-  clip-path: polygon(0 1rem, 100% 0, 100% 100%, 0 100%);
-}
-.barra-entrenamiento .descanso {
-  border-radius: 0;
-  margin-bottom: -1.5rem;
-  padding: 1.25rem 1rem 1.75rem 1.25rem;
-  clip-path: polygon(0 1rem, 100% 0, 100% 100%, 0 100%);
-}
-/* Escribiendo manda la barra del teclado; las dos juntas se pisan. */
-body:has([data-barra-teclado]) .barra-entrenamiento {
-  visibility: hidden;
-}
-/* El ejercicio en curso: un plano de azul de borde a borde, cortado arriba y abajo con el filo del logo. */
-.ejercicio-activo {
-  --filo: 1.25rem;
-  position: relative;
-  isolation: isolate;
-  margin-inline: -1rem;
-  padding: calc(var(--filo) + 1.25rem) 1rem calc(var(--filo) + 0.25rem);
-}
-.ejercicio-activo::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--color-surface);
-  clip-path: polygon(0 var(--filo), 100% 0, 100% calc(100% - var(--filo)), 0 100%);
-}
-@media (min-width: 640px) {
-  .ejercicio-activo {
-    --filo: 2.25rem;
-    margin-inline: 0;
-    padding: calc(var(--filo) + 1rem) 2.25rem calc(var(--filo) + 0.5rem);
-  }
-}
-[data-vista-alumno] .ejercicio-activo {
-  --filo: 1.25rem;
-  margin-inline: -0.75rem;
-  padding: calc(var(--filo) + 1rem) 0.75rem calc(var(--filo) + 0.25rem);
-}
-
-/*
- * Un plano de borde a borde con el mismo filo, para la sección que manda en una
- * pantalla (Esta semana, Tu IMC, Tu plan). No aísla el apilado: adentro viven
- * hojas que se abren por encima de toda la app.
- */
-@layer components {
-  .panel-filo {
-    --filo: 1.25rem;
+  /* La sección que manda en una pantalla (Esta semana, Tu IMC, Tu plan): una chapa con el borde graduado. */
+  .panel-regla {
     position: relative;
-    margin-inline: -1rem;
-    padding: calc(var(--filo) + 1.25rem) 1rem calc(var(--filo) + 1rem);
-  }
-  .panel-filo::before {
-    content: "";
-    position: absolute;
-    inset: 0;
+    border-radius: 14px;
     background: var(--color-surface);
-    clip-path: polygon(0 var(--filo), 100% 0, 100% calc(100% - var(--filo)), 0 100%);
+    padding: 1.75rem 1rem 1.25rem;
   }
-  .panel-filo > * {
-    position: relative;
+  .panel-regla::before {
+    position: absolute;
+    top: 0;
+    right: 1rem;
+    left: 1rem;
+    height: 0.5rem;
+    background:
+      repeating-linear-gradient(to right, var(--marca-grande) 0 1px, transparent 1px 2.5rem) 0 0 / 100% 100%,
+      repeating-linear-gradient(to right, var(--marca-chica) 0 1px, transparent 1px 0.5rem) 0 0 / 100% 55% no-repeat;
+    content: "";
   }
   @media (min-width: 640px) {
-    .panel-filo {
-      margin-inline: 0;
-      padding-inline: 1.75rem;
+    .panel-regla {
+      padding: 2rem 1.75rem 1.75rem;
+    }
+    .panel-regla::before {
+      right: 1.75rem;
+      left: 1.75rem;
     }
   }
 }
-/* Los días de la semana, cortados con la diagonal del logo. */
-.dia-filo {
-  --corte: 0.75rem;
-  margin-inline: calc(var(--corte) / -2);
-  clip-path: polygon(var(--corte) 0, 100% 0, calc(100% - var(--corte)) 100%, 0 100%);
+
+/* Los días de la semana: una sola chapa y una aguja que va hasta el elegido. */
+.tira-dias {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--color-surface);
 }
-.dia-filo:first-child {
-  margin-left: 0;
-  clip-path: polygon(0 0, 100% 0, calc(100% - var(--corte)) 100%, 0 100%);
+.tira-dias-elegido {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / var(--dias));
+  background: var(--color-surface-high);
+  transform: translateX(calc(100% * var(--elegido)));
+  transition: transform 380ms var(--ease-out-app);
 }
-.dia-filo:last-child {
-  margin-right: 0;
-  clip-path: polygon(var(--corte) 0, 100% 0, 100% 100%, 0 100%);
+.tira-dias-elegido::before {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 0.75rem;
+  background: var(--aguja);
+  content: "";
+  translate: -50%;
+}
+/* Las marcas de alrededor de la aguja: el resto de la escala, que se aleja. */
+.tira-dias-elegido::after {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(6 * 0.5rem + 1px);
+  height: 0.375rem;
+  background: repeating-linear-gradient(to right, var(--marca-grande) 0 1px, transparent 1px 0.5rem);
+  content: "";
+  mask-image: linear-gradient(to right, transparent, #000 45%, transparent 46% 54%, #000 55%, transparent);
+  translate: -50%;
 }
 
 /*
- * Las series son discos en una barra parada, uno por renglón: cada serie que se
- * hace carga el suyo. El tramo de barra lo dibuja cada renglón.
+ * La carga del entrenamiento: las mismas filas de siempre. Al marcar una serie,
+ * el verde la recorre de punta a punta.
  */
-.series {
-  --margen: 1rem;
-  --barra: 2.75rem;
-  position: relative;
-  margin-inline: calc(var(--margen) * -1);
-}
-.serie {
+.fila-serie {
   position: relative;
   isolation: isolate;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding-inline: var(--margen);
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--color-surface-high);
 }
-.serie::before {
-  content: "";
+.fila-serie::before {
   position: absolute;
   z-index: -1;
-  inset-block: 0;
-  left: calc(var(--margen) + var(--barra) / 2 - 0.25rem);
-  width: 0.5rem;
-  background: linear-gradient(to right, #f1f5ff, #a9b9e2 45%, #6076b3);
+  inset: 0;
+  background: color-mix(in srgb, var(--verde-hecho) 34%, var(--color-surface-high));
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 420ms var(--ease-out-app);
 }
-.serie:first-child::before {
-  border-radius: 3px 3px 0 0;
+.fila-serie[data-hecha]::before {
+  transform: none;
 }
-.serie:last-child::before {
-  border-radius: 0 0 3px 3px;
-}
-/* La de ahora: un tablero rojo de borde a borde, con los kilos del otro lado de la diagonal. */
-.serie[data-serie-abierta] {
-  background-color: var(--color-blue);
-  color: #fff;
-}
-.serie[data-serie-abierta][data-partido] {
-  background-image: linear-gradient(99deg, transparent calc(50% + 1.75rem), #a50d20 calc(50% + 1.8rem));
-}
-.disco {
+.boton-serie {
   display: flex;
+  width: 2.75rem;
+  height: 2.75rem;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--barra);
-  height: 3rem;
-  border-radius: 0.625rem;
-  background: var(--color-surface-high);
-  color: var(--color-body);
-  /* El canto y el relieve del disco visto de costado. */
-  box-shadow:
-    inset 0 3px 0 rgb(255 255 255 / 14%),
-    inset 0 -4px 0 rgb(0 0 0 / 22%);
-  transition:
-    transform 150ms var(--ease-out-app),
-    background-color 160ms ease,
-    color 160ms ease;
-}
-.disco[data-estado="ahora"] {
-  height: 4.5rem;
-  background: #fff;
-  color: #a50d20;
-}
-.disco[data-estado="hecha"] {
-  background: var(--verde-hecho);
-  color: #04102b;
-  animation: disco-carga 340ms cubic-bezier(0.3, 1.45, 0.55, 1);
-}
-@keyframes disco-carga {
-  from {
-    transform: translate3d(0, -1.5rem, 0);
-  }
-}
-@media (min-width: 640px) {
-  .serie[data-serie-abierta] {
-    border-radius: 1.5rem;
-  }
-}
-[data-vista-alumno] .series {
-  --margen: 0.75rem;
-}
-[data-vista-alumno] .serie[data-serie-abierta] {
-  border-radius: 0;
-}
-/* Vuelta por vuelta: el título va arriba de su barra y el descanso la corta. */
-.vuelta-titulo {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 3rem;
-  padding: 0.625rem 0 0.25rem 3.5rem;
-  color: var(--color-ink);
-}
-.vuelta-titulo::before {
-  content: "";
-  position: absolute;
-  inset: 0.75rem auto 0 1.125rem;
-  width: 0.5rem;
-  border-radius: 3px 3px 0 0;
-  background: linear-gradient(to right, #f1f5ff, #a9b9e2 45%, #6076b3);
-}
-/* La traba que sostiene los discos. */
-.vuelta-titulo::after {
-  content: "";
-  position: absolute;
-  bottom: 0.375rem;
-  left: 0.75rem;
-  width: 1.25rem;
-  height: 0.625rem;
-  border-radius: 0.1875rem;
-  background: linear-gradient(to right, #dfe7ff, #8ea2d8 50%, #4c62a1);
-}
-.vuelta-titulo[data-hecha] {
-  color: var(--verde-hecho);
-}
-.vuelta-titulo + .series > .serie:first-child::before {
-  border-radius: 0;
-}
-.serie-pie {
-  position: relative;
-  padding: 0.5rem var(--margen) 0.5rem calc(var(--margen) + var(--barra) + 0.75rem);
-}
-.serie-pie::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  left: calc(var(--margen) + var(--barra) / 2 - 0.25rem);
-  width: 0.5rem;
-  background: linear-gradient(to right, #f1f5ff, #a9b9e2 45%, #6076b3);
-}
-@container (min-width: 38rem) {
-  .serie-pie {
-    display: none;
-  }
-}
-.vuelta-descanso {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0.875rem -1rem 0.375rem;
-  padding: 0.75rem 1rem 0.625rem 4.5rem;
-  background: #1c44a8;
+  border-radius: 9px;
+  background: var(--color-blue);
   color: #fff;
-  font-weight: 600;
-  clip-path: polygon(0 0.625rem, 100% 0, 100% calc(100% - 0.625rem), 0 100%);
+  font-size: 1.125rem;
+  font-weight: 700;
+  outline: none;
+  transition:
+    background-color 200ms ease,
+    transform var(--motion-press) ease;
 }
-.vuelta-descanso[data-hecha] {
-  background: var(--color-surface-high);
-  color: var(--color-body);
+.boton-serie[aria-pressed="true"] {
+  background: var(--verde-hecho);
 }
-.tablero-numero {
+.boton-serie:active {
+  transform: scale(0.9);
+}
+.boton-serie:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+.campo-serie {
   width: 100%;
   min-width: 0;
-  border-radius: 1rem;
-  background: transparent;
+  height: 2.75rem;
+  border: 1px solid rgb(190 200 216 / 16%);
+  border-radius: 9px;
+  background: var(--color-night);
+  color: var(--color-ink);
+  /* 16px o más: con menos, Safari en iPhone hace zoom al tocar el campo. */
+  font-size: 1.125rem;
+  font-weight: 600;
   text-align: center;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
   outline: none;
   appearance: textfield;
+  transition: border-color var(--motion-fast) ease;
 }
-.tablero-numero::-webkit-inner-spin-button {
+.campo-serie::-webkit-inner-spin-button {
   appearance: none;
 }
-.tablero-numero::placeholder {
-  color: rgb(255 255 255 / 62%);
+.campo-serie::placeholder {
+  color: var(--color-muted);
+  font-weight: 450;
 }
-.tablero-numero:focus {
-  background: #fff;
-  color: #a50d20;
+.campo-serie[data-hoy] {
+  border-color: color-mix(in srgb, var(--color-blue-light) 60%, transparent);
 }
-.tablero-numero:focus::placeholder {
-  color: rgb(165 13 32 / 45%);
+.campo-serie[data-record] {
+  border-color: var(--color-ambar-light);
 }
-
-.panel-entra {
-  animation: panel-entra 220ms var(--ease-out-app);
+.campo-serie:focus {
+  border-color: var(--color-ink);
+  box-shadow: 0 0 0 1px var(--color-ink);
 }
-@keyframes panel-entra {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
-  }
+.campo-serie:disabled {
+  opacity: 0.45;
 }
 .marca-hecha {
-  animation: marca-hecha 200ms var(--ease-out-app);
+  animation: marca-hecha 260ms var(--ease-out-app);
 }
 @keyframes marca-hecha {
   from {
     opacity: 0;
-    transform: scale(0.7);
+    transform: scale(0.5) rotate(-20deg);
+  }
+}
+/* El trofeo del récord cae sobre el casillero. */
+.marca-record {
+  animation: marca-record 420ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes marca-record {
+  from {
+    opacity: 0;
+    transform: translateY(-0.75rem) scale(1.5);
   }
 }
 
-/* El descanso, en azul: el esfuerzo es rojo y esto es lo contrario. La banda se corre hacia la izquierda a medida que pasa el tiempo. */
-.descanso {
-  --banda: #2c5fe0;
-  background: #14307a;
-  transition: background-color 300ms ease;
+/* Los relojes a pantalla completa, sobre la misma chapa. */
+.boton-rojo {
+  background: var(--color-blue);
+  box-shadow: none;
+  color: #fff;
 }
-.descanso[data-tono="urgente"] {
-  --banda: var(--color-blue);
+.panel-vidrio {
+  background: var(--color-surface);
 }
-.descanso[data-tono="listo"] {
-  --banda: #04835a;
-}
-.descanso-banda {
-  position: absolute;
-  z-index: -1;
-  inset: 0 -1.25rem 0 -2rem;
-  background: var(--banda);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 1.25rem) 100%, 0 100%);
-  transition:
-    transform 260ms linear,
-    background-color 300ms ease;
+.tarjeta-vidrio {
+  background: var(--color-surface-high);
 }
 
 /* La barra de pestañas es fija: el pie de página tiene que quedar arriba de ella. */
@@ -1693,8 +1572,8 @@ body:has([data-barra-teclado]) .barra-entrenamiento {
  */
 .barra-alumno {
   --alto-barra: 4.25rem;
-  --chapa-arriba: #1a3270;
-  --chapa-abajo: #08143a;
+  --chapa: #161b25;
+  --canto: rgb(200 208 220 / 20%);
   position: fixed;
   inset: auto 0 0;
   z-index: 50;
@@ -1706,6 +1585,10 @@ body:has([data-barra-teclado]) .barra-entrenamiento {
 body:has(.page-loader-overlay.is-visible) .barra-alumno {
   z-index: 101;
   transition: none;
+}
+/* Escribiendo manda la barra del teclado; las dos juntas se pisan. */
+body:has([data-barra-teclado]) .barra-alumno {
+  visibility: hidden;
 }
 /* Lo que pasa por detrás se va apagando antes de llegar a la barra. */
 .barra-alumno::before {
@@ -1723,66 +1606,65 @@ body:has(.page-loader-overlay.is-visible) .barra-alumno {
 .barra-fondo > i {
   flex: 1;
   height: var(--alto-barra);
-  background:
-    linear-gradient(to right, rgb(255 255 255 / 5%), rgb(255 255 255 / 20%)) top / 100% 1px no-repeat,
-    linear-gradient(to bottom, var(--chapa-arriba), var(--chapa-abajo));
-}
-.barra-fondo > i:last-of-type {
-  background:
-    linear-gradient(to left, rgb(255 255 255 / 5%), rgb(255 255 255 / 20%)) top / 100% 1px no-repeat,
-    linear-gradient(to bottom, var(--chapa-arriba), var(--chapa-abajo));
+  border-top: 1px solid var(--canto);
+  background: var(--chapa);
 }
 .barra-fondo > svg {
   width: 6.5rem;
   height: var(--alto-barra);
-  /* Se pisan apenas para que no quede una línea entre los tramos. */
-  margin: 0 -0.5px;
+  /* Se pisan para que no quede una línea entre los tramos. */
+  margin: 0 -2px;
 }
 .barra-fondo::after {
   content: "";
   position: absolute;
   inset: calc(var(--alto-barra) - 1px) 0 0;
-  background: var(--chapa-abajo);
+  background: var(--chapa);
 }
-/* La luz que marca el lugar: una línea en el canto y lo que ilumina hacia abajo. */
+/* La escala del canto y la aguja que corre hasta el lugar en el que estás. */
 .barra-riel {
   position: absolute;
   inset: 0 0 auto;
   max-width: 28rem;
-  height: var(--alto-barra);
+  height: 0.5rem;
   margin-inline: auto;
 }
-.barra-luz {
+.barra-riel::before {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(to right, var(--marca-chica) 0 1px, transparent 1px 2%) 0 0 / 100% 0.3125rem no-repeat;
+  content: "";
+  mask-image: linear-gradient(to right, #000 34%, transparent 36% 64%, #000 66%);
+}
+.barra-aguja {
   position: absolute;
   inset: 0 auto 0 0;
   width: 20%;
   transition:
-    transform 280ms var(--ease-out-app),
+    transform 420ms var(--ease-out-app),
     opacity var(--motion-fast) ease,
     color var(--motion-fast) ease;
 }
-.barra-luz-apagada {
+.barra-aguja-apagada {
   opacity: 0;
 }
-.barra-luz::before {
+.barra-aguja::before {
   content: "";
   position: absolute;
   top: 0;
-  left: calc(50% - 1rem);
-  width: 2rem;
-  height: 0.1875rem;
-  border-radius: 0 0 0.1875rem 0.1875rem;
+  left: calc(50% - 0.0625rem);
+  width: 0.125rem;
+  height: 0.6875rem;
   background: currentColor;
-  box-shadow: 0 0 12px 1px currentColor;
 }
-.barra-luz::after {
+.barra-aguja::after {
   content: "";
   position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom, currentColor, transparent 88%);
-  clip-path: polygon(calc(50% - 1rem) 0, calc(50% + 1rem) 0, calc(50% + 2.4rem) 100%, calc(50% - 2.4rem) 100%);
-  mask-image: linear-gradient(to right, transparent 8%, #000 42%, #000 58%, transparent 92%);
-  opacity: 0.34;
+  top: 0;
+  left: calc(50% - 0.25rem);
+  border: 0.25rem solid transparent;
+  border-top: 0.3125rem solid currentColor;
+  border-bottom: 0;
 }
 .barra-lugar {
   position: relative;
@@ -1795,9 +1677,9 @@ body:has(.page-loader-overlay.is-visible) .barra-alumno {
   gap: 0.4375rem;
   padding-bottom: 0.75rem;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 550;
   line-height: 1;
-  color: #a3abb7;
+  color: #9aa3b1;
   outline: none;
   -webkit-tap-highlight-color: transparent;
   transition: color var(--motion-fast) ease;
@@ -1814,10 +1696,7 @@ body:has(.page-loader-overlay.is-visible) .barra-alumno {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition:
-    scale var(--motion-press) var(--ease-out-app),
-    translate var(--motion-base) var(--ease-out-app),
-    box-shadow var(--motion-base) ease;
+  transition: scale var(--motion-press) var(--ease-out-app);
 }
 .barra-icono {
   position: relative;
@@ -1825,102 +1704,64 @@ body:has(.page-loader-overlay.is-visible) .barra-alumno {
 .barra-icono > svg {
   width: 1.5rem;
   height: 1.5rem;
-  fill: currentColor;
-  fill-opacity: 0;
-  transition: fill-opacity var(--motion-fast) ease;
 }
-.barra-lugar-activo > .barra-icono {
-  translate: 0 -0.125rem;
-}
-.barra-lugar-activo > .barra-icono > svg {
-  fill-opacity: 0.3;
-}
-/* Una pieza con volumen: luz arriba, sombra abajo y el aro oscuro que llena la muesca. */
+/* El botón de Entrenar: una perilla con su corona graduada, que gira al entrar. */
 .barra-boton {
-  --aro: 0 0 0 0.375rem var(--color-night), 0 0 0 calc(0.375rem + 1px) rgb(255 255 255 / 9%);
-  --relieve: inset 0 1.5px 1px rgb(255 255 255 / 45%), inset 0 -0.5rem 0.75rem rgb(70 0 8 / 45%);
   position: absolute;
   top: -1.5rem;
   left: calc(50% - 1.75rem);
   width: 3.5rem;
   height: 3.5rem;
-  overflow: hidden;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 8%, #f4505f, #d21c2b 52%, #a50f1c);
+  background: var(--color-blue);
   color: #fff;
-  box-shadow: var(--relieve), var(--aro), 0 0.25rem 1rem 0.25rem rgb(201 23 37 / 18%);
+  box-shadow: 0 0 0 0.375rem var(--color-night);
 }
-.barra-lugar-activo > .barra-boton {
-  box-shadow: var(--relieve), var(--aro), 0 0 1.75rem 0.625rem rgb(230 40 55 / 60%);
+.barra-boton::before {
+  position: absolute;
+  inset: -0.375rem;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -1deg, var(--marca-grande) 0 2deg, transparent 2deg 12deg);
+  content: "";
+  mask-image: radial-gradient(closest-side, transparent calc(100% - 0.25rem), #000 calc(100% - 0.1875rem));
+  transition: rotate 700ms var(--ease-out-app);
+}
+.barra-lugar-activo > .barra-boton::before {
+  background: repeating-conic-gradient(from -1deg, var(--color-blue-light) 0 2deg, transparent 2deg 12deg);
+  rotate: 120deg;
 }
 .barra-boton > svg {
-  width: 1.75rem;
-  height: 1.75rem;
-  filter: drop-shadow(0 1.5px 1px rgb(70 0 8 / 55%));
-}
-/* Un brillo con la diagonal del logo cruza el botón al entrar a Entrenar. */
-.barra-boton::after {
-  content: "";
-  position: absolute;
-  inset: -20% 30%;
-  background: linear-gradient(to right, transparent, rgb(255 255 255 / 55%), transparent);
-  transform: translateX(-300%) skewX(-18deg);
-}
-.barra-lugar-activo > .barra-boton::after {
-  transform: translateX(300%) skewX(-18deg);
-  transition: transform 600ms 60ms var(--ease-out-app);
+  width: 1.625rem;
+  height: 1.625rem;
 }
 .barra-lugar:active > .barra-icono {
   scale: 0.88;
 }
 .barra-lugar:active > .barra-boton {
   scale: 0.94;
-  translate: 0 0.125rem;
-}
-@media (prefers-reduced-motion: reduce) {
-  .barra-luz {
-    transition: opacity var(--motion-fast) ease;
-  }
-  .barra-boton::after {
-    display: none;
-  }
 }
 
-/*
- * Los relojes a pantalla completa: el color ES el reloj. Un nivel con el filo
- * inclinado del logo que baja a medida que se va el tiempo.
- */
-.nivel {
-  position: absolute;
-  inset: -4rem 0 0;
-  background: var(--color-blue);
-  clip-path: polygon(0 4rem, 100% 0, 100% 100%, 0 100%);
-  transition:
-    transform 300ms linear,
-    background-color 300ms ease;
+/* La carga entre pantallas: la aguja recorre la escala. Cada pasada dura lo mismo que el piso de PageTransitionLoader. */
+html:has([data-area-alumno]) .loader {
+  width: 10rem;
+  height: 1.25rem;
+  background:
+    repeating-linear-gradient(to right, var(--marca-grande) 0 1px, transparent 1px 2.5rem) 0 0 / 100% 100%,
+    repeating-linear-gradient(to right, var(--marca-chica) 0 1px, transparent 1px 0.5rem) 0 0 / 100% 55% no-repeat;
 }
-.nivel[data-tono="pausa"] {
-  background: var(--color-surface-high);
+html:has([data-area-alumno]) .loader::before {
+  inset: -0.375rem auto -0.375rem 0;
+  width: 2px;
+  height: auto;
+  border-radius: 0;
+  background: var(--color-blue-light);
+  animation: carga-aguja 700ms var(--ease-in-out-app) infinite alternate;
 }
-.nivel[data-tono="listo"] {
-  background: #04835a;
+html:has([data-area-alumno]) .loader::after {
+  display: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .nivel {
-    transition: none;
+@keyframes carga-aguja {
+  to {
+    transform: translateX(10rem);
   }
-}
-/* Los controles del reloj van sobre un pie con el mismo filo. */
-.pie-reloj {
-  position: relative;
-  align-self: stretch;
-  margin-top: -1.5rem;
-  padding: 2.5rem 1rem max(1.25rem, env(safe-area-inset-bottom));
-  background: var(--color-night);
-  clip-path: polygon(0 1.5rem, 100% 0, 100% 100%, 0 100%);
-}
-.pie-reloj > * {
-  width: 100%;
-  max-width: 30rem;
-  margin-inline: auto;
 }

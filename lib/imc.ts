@@ -32,25 +32,24 @@ type DefinicionCategoria = {
 // Colores propios de esta barra (no son tokens del tema): la escala
 // azul/verde/amarillo/naranja-rojo es un lenguaje visual médico estándar,
 // distinto del rol que ya cumplen --color-blue/--color-verde en el resto
-// de la app. "saludable" coincide con el verde de Nutrición a propósito. Más
-// saturados que un pastel clásico a propósito: en la tarjeta oscura una
-// paleta muy lavada quedaba apagada.
-// El "sobrepeso" (#f5b942) además está copiado como `--color-ambar-light` en
-// app/globals.css, que lo usa de acento en el CTA "Podés explorar" de la card
+// de la app. Con cuerpo pero sin
+// saturar, para que no griten en la chapa oscura.
+// El "sobrepeso" (#d99a2b) además está copiado como `--color-ambar-light` en
+// el área del alumno de app/globals.css, que lo usa de acento en el CTA "Podés explorar" de la card
 // de IMC. Si cambia acá, cambiarlo allá.
 const CATEGORIAS: DefinicionCategoria[] = [
   {
     hasta: LIMITE_BAJO_PESO,
     categoria: "bajo_peso",
     etiqueta: "Bajo peso",
-    color: "#4a90d9",
+    color: "#4f8fc4",
     explicacion: "Indica un peso inferior al esperado en relación con la altura.",
   },
   {
     hasta: LIMITE_SALUDABLE,
     categoria: "saludable",
     etiqueta: "Rango normal",
-    color: "#4ad980",
+    color: "#3fae7c",
     explicacion:
       "Indica una relación entre peso y altura dentro del rango considerado normal para la población adulta.",
   },
@@ -58,7 +57,7 @@ const CATEGORIAS: DefinicionCategoria[] = [
     hasta: LIMITE_SOBREPESO,
     categoria: "sobrepeso",
     etiqueta: "Sobrepeso",
-    color: "#f5b942",
+    color: "#d99a2b",
     explicacion:
       "Indica un peso superior al rango considerado normal en relación con la altura y puede asociarse con un mayor riesgo para la salud.",
   },
@@ -66,7 +65,7 @@ const CATEGORIAS: DefinicionCategoria[] = [
     hasta: Infinity,
     categoria: "obesidad",
     etiqueta: "Obesidad",
-    color: "#e8492a",
+    color: "#d4583f",
     explicacion:
       "Indica un peso elevado en relación con la talla y se asocia con un mayor riesgo de desarrollar diferentes problemas de salud.",
   },

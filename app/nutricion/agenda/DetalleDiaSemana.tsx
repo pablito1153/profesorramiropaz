@@ -60,7 +60,7 @@ export function DetalleDiaSemana({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3 px-1">
-        <h2 className="font-display text-3xl uppercase leading-none text-ink">
+        <h2 className="font-display text-3xl leading-none text-ink">
           {diaLargo(fecha)}
           <span className="sr-only"> · {textoCobertura(cubiertas, categorias.length)}</span>
         </h2>
@@ -136,7 +136,7 @@ function Riel({
   tramoArriba: { completo: boolean; desde: string } | null;
   tramoAbajo: { completo: boolean; hasta: string } | null;
 }) {
-  const medioTramo = "absolute left-1/2 w-[3px] -translate-x-1/2 rounded-full transition-opacity duration-500";
+  const medioTramo = "absolute left-1/2 w-0.5 -translate-x-1/2 rounded-full transition-opacity duration-500";
   return (
     <span className="relative flex w-11 shrink-0 items-center justify-center" aria-hidden="true">
       {tramoArriba && (
@@ -158,10 +158,7 @@ function Riel({
           className={`relative flex h-11 w-11 items-center justify-center rounded-full ${planificada ? "nodo-pop text-night" : "bg-night"}`}
           style={
             planificada
-              ? {
-                  background: `linear-gradient(to bottom, ${color}, color-mix(in srgb, ${color} 70%, #0b1320))`,
-                  boxShadow: `0 8px 22px -8px ${color}aa, inset 0 1px 0 rgb(255 255 255 / 45%)`,
-                }
+              ? { background: color }
               : { border: `1.5px solid ${color}73`, color }
           }
         >
@@ -231,7 +228,7 @@ function ContenidoPlanificado({ comida }: { comida: ComidaAgenda }) {
         {comida.receta && comida.receta.etiquetas.length > 0 && (
           <span className="flex flex-wrap gap-1">
             {comida.receta.etiquetas.slice(0, 2).map((etiqueta) => (
-              <span key={etiqueta.id} className="rounded-full bg-surface-high px-2 py-0.5 text-[0.6875rem] font-semibold text-body">
+              <span key={etiqueta.id} className="rounded-full bg-ink/10 px-2 py-0.5 text-xs font-semibold text-body">
                 {etiqueta.nombre}
               </span>
             ))}

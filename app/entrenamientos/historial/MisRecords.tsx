@@ -25,7 +25,7 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-3xl uppercase leading-none text-ink lg:text-4xl">Récords personales</h2>
+        <h2 className="font-display text-3xl leading-none text-ink">Récords personales</h2>
         {hayMas && (
           <button
             type="button"
@@ -98,7 +98,7 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
                   <li key={marca.ejercicioId} className="flex items-center gap-3 py-3.5">
                     {/* El puesto sólo tiene sentido en el ranking, no en una búsqueda. */}
                     {!buscando && (
-                      <span className="ritmo-inclinado w-7 shrink-0 font-display text-2xl leading-none text-celeste-light" aria-hidden="true">
+                      <span className="w-7 shrink-0 font-display text-2xl leading-none text-celeste-light" aria-hidden="true">
                         {indice + 1}
                       </span>
                     )}
@@ -106,20 +106,20 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
                       <span className="truncate text-base font-bold text-ink" title={marca.nombre}>
                         {marca.nombre}
                       </span>
-                      <span className="text-xs text-muted">
+                      <span className="text-sm text-muted">
                         {enSuMejor
                           ? `En tu mejor marca, el ${fechaCorta(marca.ultimaFecha)}`
                           : `Última vez ${formatearPeso(marca.ultimoPeso)}, el ${fechaCorta(marca.ultimaFecha)}`}
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2.5">
-                      <span className="flex items-center gap-1 font-display text-3xl leading-none text-ink">
+                      <span className="flex items-center gap-1 font-display text-2xl leading-none tabular-nums text-ink">
                         {formatearPeso(marca.mejorPeso)}
                       </span>
                       {marca.mejora ? (
-                        <span className="corte corte-verde mr-1 px-2 py-1 text-xs font-bold text-emerald-300">+{formatearPeso(marca.mejora)}</span>
+                        <span className="text-base font-bold text-emerald-400">+{formatearPeso(marca.mejora)}</span>
                       ) : (
-                        <span className="text-[0.6875rem] text-muted">el {fechaCorta(marca.fechaMejor)}</span>
+                        <span className="text-sm text-muted">el {fechaCorta(marca.fechaMejor)}</span>
                       )}
                     </span>
                   </li>

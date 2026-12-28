@@ -23,7 +23,7 @@ export function SobreProfe() {
         onClick={() => (esDemo ? setDemoAbierta(true) : conversacion.abrir())}
         aria-haspopup="dialog"
         aria-label={`Conversación con el profe${sinLeer > 0 ? `: ${etiquetaSinLeer(sinLeer)} sin leer` : ""}`}
-        className="relative hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-night/70 lg:flex text-ink outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ink"
+        className="relative hidden h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-surface-high lg:flex text-ink outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ink"
       >
         <MessageCircle className="h-5 w-5" />
         {sinLeer > 0 && (
@@ -45,7 +45,7 @@ export function HojaConversacionDemo({ abierta, onCerrar }: { abierta: boolean; 
   return (
     <PortalCuerpo>
       <HojaInferior abierto={abierta} etiqueta="Conversación de ejemplo" onCerrar={onCerrar}>
-        <h2 className="font-display text-2xl uppercase leading-none text-ink">Conversación con el profe</h2>
+        <h2 className="font-display text-2xl leading-none text-ink">Conversación con el profe</h2>
         <p className="mt-1 text-xs text-muted">Ejemplo. En la app de verdad acá se abre el chat.</p>
         <div className="mt-4 flex flex-col gap-2 text-sm text-body">
           <p className="burbuja-otra max-w-[85%] rounded-2xl rounded-bl-md px-4 py-2.5">¡Muy bien el lunes! Se notó la técnica.</p>

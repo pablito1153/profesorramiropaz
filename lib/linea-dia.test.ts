@@ -20,7 +20,7 @@ describe("colorDelMomento", () => {
   it("cada momento del día tiene su color, y el almuerzo es el verde de Nutrición", () => {
     const colores = ["desayuno", "colacion", "almuerzo", "merienda", "cena"].map(colorDelMomento);
     expect(new Set(colores).size).toBe(5);
-    expect(colorDelMomento("almuerzo")).toBe("#9ddcad");
+    expect(colorDelMomento("almuerzo")).toBe("#4fb584");
   });
 
   it("una categoría que agregue el admin cae en el verde de la sección", () => {

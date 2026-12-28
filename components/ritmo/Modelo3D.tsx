@@ -15,8 +15,8 @@ function convieneElModelo(): boolean {
 }
 
 /**
- * Un modelo 3D sobre las diagonales del logo, para las portadas. Primero se ve
- * `quieto` y, cuando carga la escena, la reemplaza: se gira arrastrando y hace
+ * Un modelo 3D sobre la cuadrícula de evaluación postural, para las portadas. Si
+ * tarda en cargar se ve `quieto`, y cuando llega la escena lo reemplaza: se gira arrastrando y hace
  * algo al tocarla. Es un adorno, así que no recibe foco ni se anuncia; si no
  * carga, queda lo quieto.
  */
@@ -44,12 +44,18 @@ export function Modelo3D({
   const escenaRef = useRef<Escena3D | null>(null);
   const dedoRef = useRef<{ inicio: number; x: number; hora: number; velocidad: number; recorrido: number } | null>(null);
   const [listo, setListo] = useState(false);
+  const [sinModelo, setSinModelo] = useState(false);
   const [conPista, setConPista] = useState(false);
 
   useEffect(() => {
     const marco = marcoRef.current;
     const lienzo = lienzoRef.current;
-    if (!marco || !lienzo || !convieneElModelo()) return;
+    if (!marco || !lienzo) return;
+    if (!convieneElModelo()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de la conexión y de las preferencias del dispositivo
+      setSinModelo(true);
+      return;
+    }
 
     // Cada escena estrena su canvas: al salir devuelve el contexto 3D y ese canvas ya no sirve para otra.
     const canvas = document.createElement("canvas");
@@ -81,7 +87,10 @@ export function Modelo3D({
         // Sin almacenamiento no se muestra la pista.
       }
     };
-    cargar().catch((error) => console.warn("No se pudo mostrar el modelo 3D", error));
+    cargar().catch((error) => {
+      console.warn("No se pudo mostrar el modelo 3D", error);
+      if (vivo) setSinModelo(true);
+    });
 
     return () => {
       vivo = false;
@@ -133,12 +142,8 @@ export function Modelo3D({
 
   return (
     <div className={`personaje ${className}`}>
-      <div className="personaje-franjas">
-        <i />
-        <i />
-        <i />
-      </div>
-      <div ref={marcoRef} className={`personaje-marco ${listo ? "personaje-listo" : ""}`}>
+      <div className="personaje-cuadricula" />
+      <div ref={marcoRef} className={`personaje-marco ${listo ? "personaje-listo" : sinModelo ? "personaje-sin-modelo" : ""}`}>
         <div className="personaje-quieto">{quieto}</div>
         <div
           ref={lienzoRef}

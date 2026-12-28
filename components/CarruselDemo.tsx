@@ -20,7 +20,7 @@ export function CarruselDemo({
   media,
   nombreEjercicio,
   onAmpliar,
-  className = "scroll-blue flex snap-x gap-2 overflow-x-auto px-1",
+  className = "scroll-blue flex snap-x gap-2 overflow-x-auto",
 }: {
   media: MediaEjercicio[];
   nombreEjercicio: string;
@@ -67,8 +67,8 @@ export function CarruselDemo({
               />
               {/* Degradé abajo para que el botón se lea sobre cualquier miniatura. */}
               <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-night/70 to-transparent" />
-              <span className="absolute bottom-2.5 right-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-blue text-ink shadow-[0_8px_24px_-8px_rgb(201_23_37_/_60%)] ring-2 ring-ink/20 backdrop-blur-sm">
-                <Play className="ml-0.5 h-4 w-4" fill="currentColor" />
+              <span className="absolute bottom-2.5 right-2.5 flex h-11 w-11 items-center justify-center rounded-[10px] bg-ink text-night">
+                <Play className="ml-0.5 h-5 w-5" fill="currentColor" />
               </span>
             </>
           )}

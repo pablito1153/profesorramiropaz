@@ -315,7 +315,7 @@ function ContenidoNav({
           }}
         />
         <span className="flex min-w-0 flex-col">
-          <span className="whitespace-nowrap font-display text-lg uppercase leading-[0.9] tracking-tight text-ink">
+          <span className="whitespace-nowrap font-display text-[0.9375rem] leading-tight text-ink">
             Profesor Ramiro Paz
           </span>
           <span className={`mt-0.5 text-[0.6875rem] font-bold uppercase tracking-[0.08em] ${t.texto}`}>

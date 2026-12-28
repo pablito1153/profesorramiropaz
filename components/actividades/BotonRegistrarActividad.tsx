@@ -19,7 +19,7 @@ export function BotonRegistrarActividad({ hoyISO, variante }: { hoyISO: string; 
         onClick={() => setAbierto(true)}
         className={
           variante === "principal"
-            ? "flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ambar-light font-extrabold text-night shadow-[0_10px_28px_-12px_rgb(245_185_66_/_70%)] transition-transform hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ambar-light focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            ? "flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ambar-light font-extrabold text-night transition-transform hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ambar-light focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             : "flex items-center gap-1.5 rounded-full border border-surface-high px-4 py-2.5 text-xs font-bold uppercase tracking-wide text-muted transition-colors hover:border-ambar-light hover:text-ambar-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ambar-light"
         }
       >

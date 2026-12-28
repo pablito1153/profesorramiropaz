@@ -1,4 +1,4 @@
-import { FotoDiagonal } from "@/components/FotoPerfil";
+import { FotoGrande } from "@/components/FotoPerfil";
 import { InterruptorFotosCompartidas } from "@/components/progreso/InterruptorFotosCompartidas";
 import { DatosPerfil, PortadaPerfil, SeccionPerfil } from "@/components/ritmo/Perfil";
 import { TarjetaRami } from "@/components/ritmo/Sesion";
@@ -14,7 +14,7 @@ export default function PerfilDemo() {
       <PortadaPerfil
         nombre={ALUMNO_DEMO.nombre}
         email={ALUMNO_DEMO.email}
-        foto={<FotoDiagonal url={ALUMNO_DEMO.fotoUrl} nombre={ALUMNO_DEMO.nombre} />}
+        foto={<FotoGrande url={ALUMNO_DEMO.fotoUrl} nombre={ALUMNO_DEMO.nombre} />}
       />
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-12">
         <SeccionPerfil titulo="Tu plan" destacada>

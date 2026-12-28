@@ -5,7 +5,7 @@ import { EASE_OUT } from "@/lib/motion";
 
 /**
  * El número de un reloj ("4:07", "12:00", "1:02:15") con cada dígito en su
- * propia caja de ancho fijo: Bebas Neue no tiene cifras tabulares, y sin esto
+ * propia caja de ancho fijo: las letras de los títulos no traen cifras parejas, y sin esto
  * el número entero baila de costado cada segundo. El dígito que cambia entra
  * desde arriba y el viejo sale hacia abajo, como un contador mecánico; con
  * movimiento reducido, cambia en el lugar.
@@ -31,7 +31,7 @@ export function DigitosReloj({ texto, className = "" }: { texto: string; classNa
           );
         }
         return (
-          <span key={`dig-${lugar}`} className="relative inline-block w-[0.5em] overflow-hidden text-center [clip-path:inset(-0.1em_-0.2em)]">
+          <span key={`dig-${lugar}`} className="relative inline-block w-[var(--ancho-digito,0.5em)] overflow-hidden text-center [clip-path:inset(-0.1em_-0.2em)]">
             <AnimatePresence initial={false} mode="popLayout">
               <motion.span
                 key={c}

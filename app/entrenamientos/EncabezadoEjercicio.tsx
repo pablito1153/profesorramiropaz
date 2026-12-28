@@ -1,36 +1,61 @@
-import { Hourglass } from "lucide-react";
-import type { EjercicioPlanificado } from "@/lib/rutinas";
-import { formatearReloj } from "@/lib/bloques-cronometrados";
-import { descansoEfectivo } from "@/lib/descanso";
-import { formatearBajadas, parsearBajadas } from "@/lib/drop-set";
-import { aSegundos, esRepeticionesVariable, formatearTiempo, parsearRepeticiones } from "@/lib/repeticiones";
+import { History, MessageSquareQuote, Target } from "lucide-react";
+import type { EjercicioPlanificado, UltimoRegistroEjercicio } from "@/lib/rutinas";
+import { fechaCorta } from "@/lib/fecha";
+import { formatearObjetivo } from "@/lib/repeticiones";
+import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
 
-/** El objetivo dicho como lo diría el profe: "4 series de 10 reps por lado". */
-function objetivoDe(ej: EjercicioPlanificado): string {
-  const lado = ej.porLado ? " por lado" : "";
-  const series = `${ej.series} ${ej.series === 1 ? "serie" : "series"}`;
-  const bajadas = parsearBajadas(ej.bajadas);
-  if (bajadas) return ej.alFallo ? `${series} de ${bajadas.length} bajadas al fallo${lado}` : `${series} de ${formatearBajadas(bajadas)} reps${lado}`;
-  if (ej.alFallo) return `${series} al fallo${lado}`;
-  const valores = parsearRepeticiones(ej.repeticiones);
-  const cuanto =
-    ej.tipoMedida === "tiempo" ? valores.map((v) => formatearTiempo(aSegundos(v, ej.unidadTiempo))).join(", ") : `${valores.join(", ")} reps`;
-  return esRepeticionesVariable(ej.repeticiones) ? `${series}: ${cuanto}${lado}` : `${series} de ${cuanto}${lado}`;
-}
+/**
+ * Presentación de UN ejercicio: nombre, observaciones del profe y los chips de
+ * objetivo y última vez. La comparten la tarjeta de ejercicio suelto
+ * (`RegistrarEntrenamiento`) y cada pestaña de un grupo alternado
+ * (`SelectorEjercicioGrupo`), que antes repetían este mismo bloque a mano.
+ *
+ * Colores de siempre: amarillo para el objetivo y verde para lo que dice el profe.
+ */
+export function EncabezadoEjercicio({
+  ejercicio,
+  ultimoRegistro,
+}: {
+  ejercicio: EjercicioPlanificado;
+  ultimoRegistro: UltimoRegistroEjercicio | undefined;
+}) {
+  const objetivo = formatearObjetivo(ejercicio.series, ejercicio.repeticiones, {
+    porLado: ejercicio.porLado,
+    tipoMedida: ejercicio.tipoMedida,
+    unidadTiempo: ejercicio.unidadTiempo,
+    alFallo: ejercicio.alFallo,
+    bajadas: ejercicio.bajadas,
+  });
 
-/** Lo primero que se lee del ejercicio que se está haciendo: el nombre, qué hay que hacer y cuánto se descansa. */
-export function EncabezadoEjercicio({ ejercicio }: { ejercicio: EjercicioPlanificado }) {
+  // El kilo más alto de la última vez, para compararlo con lo que sugiere el profe.
+  const pesos = ultimoRegistro?.series.map((s) => s.peso).filter((p): p is number => p !== null) ?? [];
+  const ultimoPeso = pesos.length > 0 ? Math.max(...pesos) : null;
+
   return (
-    <div className="flex flex-col gap-2.5 @min-[38rem]:gap-4">
-      <h3 className="font-display text-[2.125rem] leading-none text-ink @min-[38rem]:text-5xl">{ejercicio.nombre}</h3>
-      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-lg font-semibold leading-snug text-ink">
-        {objetivoDe(ejercicio)}
-        <span className="flex items-center gap-1.5 text-body">
-          <Hourglass aria-hidden="true" className="h-[1.125rem] w-[1.125rem]" strokeWidth={2.5} />
-          {formatearReloj(descansoEfectivo(ejercicio.descansoSegundos) * 1000)}
-          <span className="sr-only">de descanso</span>
+    <div className="flex flex-col gap-2.5">
+      <span className="font-display text-2xl leading-[1.08] text-ink">{ejercicio.nombre}</span>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <span className="flex items-center gap-1.5 text-base font-bold text-ambar-light">
+          <Target className="h-4 w-4" />
+          Objetivo {objetivo}
         </span>
-      </p>
+        {ultimoRegistro && (
+          <span className="flex items-center gap-1.5 text-sm text-muted">
+            <History className="h-4 w-4" />
+            Última vez: {fechaCorta(ultimoRegistro.fecha)}
+          </span>
+        )}
+      </div>
+
+      {ejercicio.observaciones && (
+        <p className="flex items-start gap-2.5 text-base leading-snug text-emerald-400">
+          <MessageSquareQuote className="mt-0.5 h-5 w-5 shrink-0" />
+          <span>{ejercicio.observaciones}</span>
+        </p>
+      )}
+
+      <AvisoDelProfe rutinaEjercicioId={ejercicio.id} ejercicioId={ejercicio.ejercicioId} ultimoPeso={ultimoPeso} />
     </div>
   );
 }

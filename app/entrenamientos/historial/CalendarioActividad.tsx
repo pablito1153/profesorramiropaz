@@ -22,7 +22,7 @@ const INICIALES = ["L", "M", "X", "J", "V", "S", "D"];
  * en el celeste de la sección; el ámbar queda sólo para registrarla ("Esta
  * semana", su botón y la hoja de registro).
  */
-const RECUADRO_ENTRENAMIENTO = "bg-emerald-400";
+const RECUADRO_ENTRENAMIENTO = "fondo-hecho";
 const COLOR_EXTRA = "bg-celeste-light";
 
 const BOTON_FLECHA =
@@ -172,20 +172,20 @@ export function CalendarioActividad({
                       disabled={futuro}
                       onClick={() => onElegirDia(fecha)}
                       aria-label={descripcion}
-                      className={`relative flex h-12 flex-col items-center mx-auto w-12 max-w-full justify-start gap-0.5 rounded-full pt-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light disabled:cursor-default ${
+                      className={`relative flex h-12 flex-col items-center mx-auto w-12 max-w-full justify-start gap-0.5 rounded-[10px] pt-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-celeste-light disabled:cursor-default ${
                         // Hoy: borde celeste en todo el recuadro (pedido del profe). Si además
                         // entrenó, conserva el verde y el borde pasa a ser el celeste.
                         esHoy
-                          ? `ring-2 ring-inset ring-celeste-light ${marca?.entrenamiento ? "bg-emerald-400" : ""}`
+                          ? `ring-2 ring-inset ring-celeste-light ${marca?.entrenamiento ? RECUADRO_ENTRENAMIENTO : ""}`
                           : marca?.entrenamiento
-                            ? `${RECUADRO_ENTRENAMIENTO} hover:bg-emerald-400/85`
+                            ? `${RECUADRO_ENTRENAMIENTO} hover:brightness-110`
                             : "hover:bg-surface-high/60"
                       }`}
                     >
                       <span
                         className={`flex h-6 w-6 items-center justify-center rounded-full text-base tabular-nums ${
                           marca?.entrenamiento
-                            ? "font-extrabold text-night"
+                            ? "font-extrabold"
                             : esHoy
                             ? "font-extrabold text-celeste-light"
                             : futuro
@@ -198,7 +198,7 @@ export function CalendarioActividad({
                         {dia}
                       </span>
                       <span className="flex h-1.5 items-center gap-1" aria-hidden="true">
-                        {marca?.extra && <span className={`h-1.5 w-1.5 rounded-full ${marca.entrenamiento ? "bg-celeste" : COLOR_EXTRA}`} />}
+                        {marca?.extra && <span className={`h-1.5 w-1.5 rounded-full ${marca.entrenamiento ? "bg-white" : COLOR_EXTRA}`} />}
                       </span>
                     </button>
                   );
@@ -211,7 +211,7 @@ export function CalendarioActividad({
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-body">
         <span className="flex items-center gap-1.5">
-          <span className={`h-3 w-3 rounded-full ${RECUADRO_ENTRENAMIENTO}`} />
+          <span className={`h-3 w-3 rounded-[3px] ${RECUADRO_ENTRENAMIENTO}`} />
           Entrenamiento
         </span>
         <span className="flex items-center gap-1.5">
@@ -219,7 +219,7 @@ export function CalendarioActividad({
           Actividad extra
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full ring-[1.5px] ring-inset ring-celeste-light" />
+          <span className="h-3 w-3 rounded-[3px] ring-[1.5px] ring-inset ring-celeste-light" />
           Hoy
         </span>
       </div>

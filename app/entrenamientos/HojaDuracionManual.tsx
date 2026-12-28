@@ -9,7 +9,7 @@ import { duracionDesdeHoraInicio, duracionDesdeHorasMinutos, formatearDuracion }
 type Modo = "cuanto" | "hora";
 
 const CAMPO =
-  "hover-field w-full rounded-md border border-blue-light/50 bg-surface px-3 py-2.5 text-center text-lg font-bold text-ink outline-none transition-shadow placeholder:text-muted/60 focus:ring-2 focus:ring-blue-light";
+  "campo-serie h-14 text-2xl";
 
 /**
  * Se abre al tocar "Terminar entrenamiento" sin haber tocado "Empezar": el
@@ -60,7 +60,7 @@ export function HojaDuracionManual({
       aria-selected={modo === valor}
       onClick={() => setModo(valor)}
       className={`min-h-12 flex-1 rounded-full font-bold transition-colors ${
-        modo === valor ? "bg-white text-night" : "text-body hover:text-ink"
+        modo === valor ? "bg-ink text-night" : "text-body hover:text-ink"
       }`}
     >
       {texto}

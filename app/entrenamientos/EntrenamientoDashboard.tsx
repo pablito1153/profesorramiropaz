@@ -9,8 +9,8 @@ import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
 import { Portada, PortadaTitulo } from "@/components/ritmo/Portada";
 import { SobreProfe } from "@/components/ritmo/SobreProfe";
-import { Franjas } from "@/components/ritmo/Franjas";
-import { ContenidoDia, TIRA_DIAS, TarjetaRami, TituloDia, claseDia } from "@/components/ritmo/Sesion";
+import { Escala } from "@/components/ritmo/Escala";
+import { ContenidoDia, TarjetaRami, TiraDias, TituloDia, claseDia } from "@/components/ritmo/Sesion";
 import { Festejo } from "@/components/ritmo/Festejo";
 import { borrarBorradorSesion } from "@/lib/borrador-sesion";
 import { acabaDeTerminar } from "@/lib/festejo";
@@ -92,10 +92,6 @@ export function EntrenamientoDashboard({
   const [diaSeleccionadoId, setDiaSeleccionadoId] = useState<string | null>(inicial?.diaId ?? null);
   const [numeroSemanaActual, setNumeroSemanaActual] = useState<number | null>(inicial?.numeroSemana ?? null);
   const [direccionDia, setDireccionDia] = useState(1);
-  // Entrenando sólo queda a la vista el entrenamiento: ni portada, ni semana, ni navegación del celular.
-  const [entrenando, setEntrenando] = useState(false);
-  // El lugar del botón de empezar, adentro de la portada; el botón lo pone `RegistrarEntrenamiento`, que tiene el cronómetro.
-  const [ranuraEmpezar, setRanuraEmpezar] = useState<HTMLElement | null>(null);
   const prefiereMenosMovimiento = useReducedMotion();
 
   // Al guardar, la página se actualiza y el plan llega con ese día ya hecho: ahí se festeja.
@@ -103,10 +99,7 @@ export function EntrenamientoDashboard({
   const [semanasVistas, setSemanasVistas] = useState(semanas);
   if (semanas !== semanasVistas) {
     setSemanasVistas(semanas);
-    if (acabaDeTerminar(semanasVistas, semanas, diaSeleccionadoId)) {
-      setFestejado(diaSeleccionadoId);
-      setEntrenando(false);
-    }
+    if (acabaDeTerminar(semanasVistas, semanas, diaSeleccionadoId)) setFestejado(diaSeleccionadoId);
   }
   useEffect(() => {
     // Se guardó de verdad: el borrador de ese día ya cumplió su función.
@@ -153,12 +146,11 @@ export function EntrenamientoDashboard({
   const cuentaVencida = diasParaVencer !== null && diasParaVencer < 0;
 
   // La semana se elige en la portada; sin plan vigente no hay nada que elegir.
-  const porEntrenar = tienePlanContenido && !diaSeleccionado?.sesion;
   const conPortadaDeDia = !cuentaVencida && !requierePeriodoInicio && semanaActual !== null && diaSeleccionado !== null;
 
   return (
     <div className="flex flex-col gap-6">
-      {entrenando ? null : conPortadaDeDia ? (
+      {conPortadaDeDia ? (
         <>
           {/* Durante el festejo el personaje está allá: dos escenas 3D a la vez es mucho para un celular. */}
           <Portada personaje={festejado ? undefined : ejercicioDelDia(hoyISO, orden)} className="personaje-bajo lg:min-h-96">
@@ -194,14 +186,13 @@ export function EntrenamientoDashboard({
                   <p className="text-sm text-ink/90">
                     {finalizados} de {diasDelPeriodo.length} entrenamientos del período
                   </p>
-                  <Franjas total={diasDelPeriodo.length} hechas={finalizados} />
+                  <Escala total={diasDelPeriodo.length} hechas={finalizados} />
                 </div>
-                {porEntrenar && <div ref={setRanuraEmpezar} className="mt-3 flex min-h-16" />}
               </TituloDia>
             </div>
           </Portada>
 
-          <div className={TIRA_DIAS}>
+          <TiraDias dias={semanaActual.dias} elegidoId={diaSeleccionadoId}>
             {semanaActual.dias.map((dia) => (
               <button
                 key={dia.id}
@@ -210,16 +201,16 @@ export function EntrenamientoDashboard({
                 aria-pressed={dia.id === diaSeleccionadoId}
                 className={claseDia(dia.id === diaSeleccionadoId)}
               >
-                <ContenidoDia dia={dia} elegido={dia.id === diaSeleccionadoId} teToca={dia.id === idQueToca} />
+                <ContenidoDia dia={dia} teToca={dia.id === idQueToca} />
               </button>
             ))}
-          </div>
+          </TiraDias>
         </>
       ) : (
         <PortadaTitulo titulo="Entrenar" toma="movilidad" />
       )}
 
-      {!entrenando && porVencer && periodoFin && (
+      {porVencer && periodoFin && (
         <div className="flex items-center gap-3 rounded-lg bg-amber-500/10 p-4 text-sm text-amber-500">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <span>
@@ -288,7 +279,7 @@ export function EntrenamientoDashboard({
                 {/* Mientras el día no esté completado; texto plano (React lo escapa), con los saltos de línea del profe. */}
                 {(() => {
                   const mensaje = mensajePrevioVisible(diaSeleccionado.mensajePrevio, Boolean(diaSeleccionado.sesion));
-                  return mensaje && !entrenando ? (
+                  return mensaje ? (
                     <section aria-label="Antes de empezar" className="mb-6">
                       <TarjetaRami titulo="Antes de empezar">{mensaje}</TarjetaRami>
                     </section>
@@ -309,10 +300,6 @@ export function EntrenamientoDashboard({
                     plan={diaSeleccionado.bloques}
                     ultimosRegistros={ultimosRegistros}
                     ultimosBloques={plan.ultimosBloques}
-                    titulo={`Día ${diaSeleccionado.numeroDia}`}
-                    entrenando={entrenando}
-                    onEntrenar={setEntrenando}
-                    ranuraEmpezar={ranuraEmpezar}
                     alTerminarDemo={alTerminarDemo && (() => alTerminarDemo(diaSeleccionado.id))}
                   />
                 )}

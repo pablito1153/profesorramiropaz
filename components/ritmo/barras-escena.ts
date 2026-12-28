@@ -4,26 +4,37 @@ import {
   Color,
   CylinderGeometry,
   Group,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
-  MeshPhysicalMaterial,
+  MeshStandardMaterial,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { topeDeDias, type SemanaRacha } from "@/lib/racha";
-import { crearEstudio, type Escena3D } from "./estudio";
+import { ROJO, crearEstudio, type Escena3D } from "./estudio";
 
 const ANCHO = 0.36;
 const PASO = 0.5;
 const FONDO = 0.44;
 const ALTO_MAXIMO = 1.95;
-/** La diagonal del logo. */
-const INCLINACION = Math.tan((13 * Math.PI) / 180);
+/** La luz que queda entre dos placas. */
+const RANURA = 0.022;
 
-const CLARO = new Color(0xd4efff);
+const CLARO = new Color(0xc4e4fa);
+
+/** La pila de placas de una máquina: una por cada día entrenado. Sin días queda la base sola. */
+function pila(placas: number, altoPlaca: number) {
+  const alto = placas ? altoPlaca - RANURA : 0.03;
+  const formas = Array.from({ length: Math.max(1, placas) }, (_, i) =>
+    new RoundedBoxGeometry(ANCHO, alto, FONDO, 3, Math.min(0.022, alto / 2.2)).translate(0, i * altoPlaca + alto / 2, 0),
+  );
+  const junta = mergeGeometries(formas);
+  for (const forma of formas) forma.dispose();
+  return junta;
+}
 
 /** Un número dibujado con la letra de los títulos. */
 function numero(texto: string, familia: string, color: string): Sprite {
@@ -31,7 +42,7 @@ function numero(texto: string, familia: string, color: string): Sprite {
   lienzo.width = lienzo.height = 128;
   const pluma = lienzo.getContext("2d");
   if (pluma) {
-    pluma.font = `700 112px ${familia}`;
+    pluma.font = `680 104px ${familia}`;
     pluma.textAlign = "center";
     pluma.textBaseline = "middle";
     pluma.fillStyle = color;
@@ -45,8 +56,8 @@ function numero(texto: string, familia: string, color: string): Sprite {
 }
 
 /**
- * Las últimas semanas del alumno en barras 3D, con la inclinación del logo: en
- * celeste las que llegaron a la meta. Crecen al entrar y se pueden girar; al
+ * Las últimas semanas del alumno como pilas de placas de una máquina, una placa
+ * por día: en celeste las que llegaron a la meta. Crecen al entrar y se pueden girar; al
  * tocar una rebota y avisa cuál es (`alElegir`); al tocar afuera pasa una ola.
  */
 export async function crearBarras(
@@ -56,7 +67,7 @@ export async function crearBarras(
   alElegir: (indice: number) => void,
 ): Promise<Escena3D> {
   const familia = getComputedStyle(canvas).fontFamily;
-  await document.fonts.load(`700 112px ${familia}`).catch(() => []);
+  await document.fonts.load(`680 104px ${familia}`).catch(() => []);
 
   const largo = semanas.length * PASO;
   const { plataforma, principal, apuntado, poner } = crearEstudio(canvas, {
@@ -70,22 +81,20 @@ export async function crearBarras(
   principal.shadow.camera.updateProjectionMatrix();
 
   const tope = topeDeDias(semanas, meta);
-  const altoDe = (dias: number) => 0.1 + (dias / tope) * (ALTO_MAXIMO - 0.1);
-  const inclinar = new Matrix4().set(1, INCLINACION, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+  const altoPlaca = ALTO_MAXIMO / tope;
 
   const barras = semanas.map((semana, i) => {
-    const alto = altoDe(semana.dias);
-    const forma = new RoundedBoxGeometry(ANCHO, alto, FONDO, 6, Math.min(0.05, alto / 2.2));
-    forma.translate(0, alto / 2, 0).applyMatrix4(inclinar);
+    const alto = Math.max(0.03, semana.dias * altoPlaca);
+    const forma = pila(semana.dias, altoPlaca);
     // Más oscura hacia el piso.
     const puntos = forma.getAttribute("position");
     const tonos = new Float32Array(puntos.count * 3);
     for (let n = 0; n < puntos.count; n++) tonos.fill(0.42 + 0.58 * (puntos.getY(n) / ALTO_MAXIMO) ** 0.6, n * 3, n * 3 + 3);
     forma.setAttribute("color", new BufferAttribute(tonos, 3));
-    const material = new MeshPhysicalMaterial(
+    const material = new MeshStandardMaterial(
       semana.cumplida
-        ? { color: 0x3f9fd8, roughness: 0.34, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.12, emissive: 0x1b6fa3, emissiveIntensity: 0.12 }
-        : { color: 0x2c3a4f, roughness: 0.42, metalness: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.25, emissive: 0x1b6fa3, emissiveIntensity: 0 },
+        ? { color: 0x2a6c9e, roughness: 0.46, metalness: 0.4, emissive: 0x1b6fa3, emissiveIntensity: 0.05 }
+        : { color: 0x4a5362, roughness: 0.4, metalness: 0.6, emissive: 0x1b6fa3, emissiveIntensity: 0 },
     );
     material.vertexColors = true;
     const malla = new Mesh(forma, material);
@@ -93,7 +102,7 @@ export async function crearBarras(
     malla.receiveShadow = true;
     const cartel = numero(String(semana.dias), familia, semana.cumplida ? "#ffffff" : "#b9c3d1");
     const grupo = new Group();
-    grupo.position.x = (i - (semanas.length - 1) / 2) * PASO - (INCLINACION * ALTO_MAXIMO) / 2;
+    grupo.position.x = (i - (semanas.length - 1) / 2) * PASO;
     grupo.add(malla, cartel);
     plataforma.add(grupo);
     return {
@@ -120,10 +129,10 @@ export async function crearBarras(
   if (meta) {
     const linea = new Mesh(
       new CylinderGeometry(0.011, 0.011, largo + 0.25, 12),
-      new MeshBasicMaterial({ color: 0xd9f1ff, transparent: true, opacity: 0.7 }),
+      new MeshBasicMaterial({ color: ROJO, toneMapped: false }),
     );
     linea.rotation.z = Math.PI / 2;
-    linea.position.set(0, altoDe(meta), FONDO / 2 + 0.05);
+    linea.position.set(0, meta * altoPlaca - RANURA / 2, FONDO / 2 + 0.05);
     plataforma.add(linea);
   }
 
@@ -163,7 +172,7 @@ export async function crearBarras(
         const ancho = 1 + (1 - alto) * 0.3;
         b.malla.scale.set(ancho, alto, ancho);
         b.grupo.position.y = b.y;
-        b.cartel.position.set(INCLINACION * (b.alto * alto + 0.2), b.alto * alto + 0.2, 0);
+        b.cartel.position.set(0, b.alto * alto + 0.2, 0);
         b.cartel.material.opacity = Math.min(1, Math.max(0, b.crece * 1.6 - 0.6));
         // La semana en curso late apenas: todavía puede crecer.
         const late = i === barras.length - 1 ? 0.12 + 0.1 * Math.sin(reloj * 2.4) : 0;

@@ -1,8 +1,7 @@
 "use client";
 
-import { CheckCircle2, Dumbbell, Eye, Repeat } from "lucide-react";
+import { CheckCircle2, Eye, Repeat } from "lucide-react";
 import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
-import { claseTamanioNombre } from "@/lib/texto";
 import { agruparPorSerie } from "@/lib/drop-set";
 import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
 import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
@@ -70,11 +69,10 @@ export function PlanSoloLectura({
                   const previa = sesion?.ejercicios.find((e) => e.rutinaEjercicioId === ej.id);
 
                   return (
-                    <div key={ej.id} className="flex flex-col gap-2 rounded-2xl bg-surface p-4">
-                      <div className="flex items-center gap-2 px-1 font-bold text-ink">
-                        <Dumbbell className={`h-4 w-4 shrink-0 ${acento}`} />
-                        <span className={claseTamanioNombre(ej.nombre)}>{ej.nombre}</span>
-                        <span className="ml-auto text-xs font-normal normal-case text-muted">
+                    <div key={ej.id} className="flex flex-col gap-3 border-t border-ink/10 pt-4">
+                      <div className="flex items-baseline justify-between gap-4 text-ink">
+                        <span className="min-w-0 font-display text-xl leading-tight">{ej.nombre}</span>
+                        <span className="shrink-0 text-base tabular-nums text-muted">
                           {formatearRepeticiones(ej.series, ej.repeticiones, {
                             porLado: ej.porLado,
                             tipoMedida: ej.tipoMedida,
@@ -94,20 +92,20 @@ export function PlanSoloLectura({
                                 // Drop set: la serie ocupa todo el ancho, con sus bajadas en fila.
                                 <div
                                   key={numeroSerie}
-                                  className="col-span-full flex flex-col items-center gap-1 rounded-lg bg-surface-high p-2.5"
+                                  className="col-span-full flex flex-col items-center gap-1 rounded-[10px] bg-surface p-3"
                                 >
-                                  <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                                    <CheckCircle2 className={`h-3 w-3 shrink-0 ${acento}`} />
-                                    Serie {numeroSerie} · drop set
+                                  <span className="flex items-center gap-1.5 text-sm text-muted">
+                                    <CheckCircle2 className={`h-4 w-4 shrink-0 ${acento}`} />
+                                    Serie {numeroSerie}, drop set
                                   </span>
                                   <span className="flex flex-wrap items-baseline justify-center gap-x-1.5 text-ink">
                                     {tramos.map((s, i) => (
                                       <span key={s.bajada ?? i} className="flex items-baseline gap-1">
                                         {i > 0 && <span className={`text-sm ${acento}`}>→</span>}
                                         <span className={`text-base font-extrabold ${s.peso === null ? "text-muted" : ""}`}>
-                                          {s.peso === null ? "Sin kg" : `${s.peso}kg`}
+                                          {s.peso === null ? "Sin kg" : `${s.peso} kg`}
                                         </span>
-                                        <span className="text-xs text-muted">
+                                        <span className="text-sm text-muted">
                                           × {formatearValorRegistrado(s.repeticiones, previa)}
                                         </span>
                                       </span>
@@ -118,22 +116,22 @@ export function PlanSoloLectura({
                                 tramos.map((s) => (
                                   <div
                                     key={numeroSerie}
-                                    className="flex flex-col items-center gap-1 rounded-lg bg-surface-high p-2.5"
+                                    className="flex flex-col items-center gap-1 rounded-[10px] bg-surface p-3"
                                   >
-                                    <span className="flex items-center gap-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                                      <CheckCircle2 className={`h-3 w-3 shrink-0 ${acento}`} />
+                                    <span className="flex items-center gap-1.5 text-sm text-muted">
+                                      <CheckCircle2 className={`h-4 w-4 shrink-0 ${acento}`} />
                                       Serie {s.numeroSerie}
                                     </span>
                                     {previa.sinPeso ? (
-                                      <span className="text-lg font-extrabold text-ink">
+                                      <span className="font-display text-2xl leading-none text-ink">
                                         {formatearValorRegistrado(s.repeticiones, previa)}
                                       </span>
                                     ) : (
                                       <>
-                                        <span className={`text-lg font-extrabold ${s.peso === null ? "text-muted" : "text-ink"}`}>
-                                          {s.peso === null ? "Sin kg" : `${s.peso}kg`}
+                                        <span className={`font-display text-2xl leading-none ${s.peso === null ? "text-muted" : "text-ink"}`}>
+                                          {s.peso === null ? "Sin kg" : `${s.peso} kg`}
                                         </span>
-                                        <span className="text-xs text-muted">
+                                        <span className="text-sm text-muted">
                                           × {formatearValorRegistrado(s.repeticiones, previa)}
                                         </span>
                                       </>
@@ -155,13 +153,11 @@ export function PlanSoloLectura({
                 return (
                   <div
                     key={corrida[0].id}
-                    className={`flex flex-col gap-2 rounded-md border p-2 ${
-                      celeste ? "border-celeste-light/40 bg-celeste-light/5" : "border-blue-light/40 bg-blue-light/5"
-                    }`}
+                    className="flex flex-col gap-4 border-t border-ink/10 pt-4"
                   >
-                    <span className={`flex items-center gap-1.5 px-1 text-[0.65rem] font-bold uppercase tracking-wide ${acento}`}>
-                      <Repeat className="h-3 w-3" />
-                      {nombreDeGrupo(corrida.length)} · alternados
+                    <span className={`flex items-center gap-2 text-base font-bold ${acento}`}>
+                      <Repeat className="h-4 w-4" />
+                      {nombreDeGrupo(corrida.length)}
                     </span>
                     {tarjetas}
                   </div>

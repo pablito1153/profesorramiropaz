@@ -4,6 +4,7 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { useAhora } from "@/hooks/useAhora";
 import { PortalCuerpo } from "@/components/PortalCuerpo";
 import { useConfirm } from "@/components/useConfirm";
+import { Escala } from "@/components/ritmo/Escala";
 import {
   formatearDuracion,
   pausarCronometro,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/cronometro-sesion";
 
 const BOTON_ICONO =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-high text-ink outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ink";
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-ink/10 text-ink outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ink";
 
 /**
  * Cuánto tardó el alumno en el día. Arranca a mano con "Empezar", se puede
@@ -27,9 +28,14 @@ const BOTON_ICONO =
  */
 export function CronometroSesion({
   cronometro,
+  hechos,
+  total,
   onCambiar,
 }: {
   cronometro: Cronometro | null;
+  /** Cuántos ejercicios lleva terminados, para la escala que va con el tiempo. */
+  hechos: number;
+  total: number;
   onCambiar: (cronometro: Cronometro | null) => void;
 }) {
   const enPausa = cronometro?.pausadoMs != null;
@@ -43,11 +49,11 @@ export function CronometroSesion({
         type="button"
         // Date.now() en el manejador del toque, nunca durante el render.
         onClick={() => onCambiar({ inicioMs: Date.now(), pausadoMs: null })}
-        // Verde, como las series hechas: en otro color se perdía y muchos no lo tocaban.
-        className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full fondo-hecho px-4 text-base font-bold outline-none transition-[filter,transform] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink [@media(hover:hover)]:hover:brightness-110"
+        // Verde (el mismo de las series hechas): sin él se perdía y muchos no lo tocaban.
+        className="fondo-hecho flex min-h-16 items-center justify-center gap-3 rounded-xl px-4 font-display text-2xl outline-none transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-ink active:scale-[0.98]"
       >
-        <Play className="h-4 w-4 fill-current" />
-        Empezar
+        <Play className="h-5 w-5 fill-current" />
+        Empezar entrenamiento
       </button>
     );
   }
@@ -74,22 +80,30 @@ export function CronometroSesion({
 
   return (
     <>
-      <div role="timer" aria-label="Tiempo de entrenamiento" className="flex shrink-0 items-center gap-2 text-ink">
-        <span className={`font-display text-3xl leading-none tabular-nums ${enPausa ? "text-muted" : ""}`}>{formatearDuracion(segundos)}</span>
-        {/* Reiniciar aparece recién en pausa: entrenando no se usa y ocupa lugar. */}
-        {enPausa && (
+      <div
+        role="timer"
+        aria-label="Tiempo de entrenamiento"
+        // Queda a la vista mientras se baja por los ejercicios.
+        className="sticky top-[calc(0.5rem+env(safe-area-inset-top))] z-30 flex items-center gap-3 rounded-[14px] border border-ink/10 bg-surface-high py-2 pl-3.5 pr-2 text-ink shadow-[0_12px_28px_-14px_#000]"
+      >
+        <span className={`min-w-16 font-display text-3xl leading-none tabular-nums ${enPausa ? "text-muted" : ""}`}>{formatearDuracion(segundos)}</span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="truncate text-sm leading-none text-body">{enPausa ? "En pausa" : `${hechos} de ${total} ejercicios`}</span>
+          <Escala total={total} hechas={hechos} />
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={alternarPausa}
+            aria-label={enPausa ? "Reanudar cronómetro" : "Pausar cronómetro"}
+            className={BOTON_ICONO}
+          >
+            {enPausa ? <Play className="h-5 w-5 fill-current" /> : <Pause className="h-5 w-5 fill-current" />}
+          </button>
           <button type="button" onClick={reiniciar} aria-label="Reiniciar cronómetro" className={BOTON_ICONO}>
             <RotateCcw className="h-5 w-5" />
           </button>
-        )}
-        <button
-          type="button"
-          onClick={alternarPausa}
-          aria-label={enPausa ? "Reanudar cronómetro" : "Pausar cronómetro"}
-          className={BOTON_ICONO}
-        >
-          {enPausa ? <Play className="h-5 w-5 fill-current" /> : <Pause className="h-5 w-5 fill-current" />}
-        </button>
+        </span>
         <input type="hidden" name="duracionSegundos" value={segundos} />
       </div>
       {/* Por portal: el día vive adentro de un contenedor animado con transform, que desplazaría el `fixed` del diálogo. */}

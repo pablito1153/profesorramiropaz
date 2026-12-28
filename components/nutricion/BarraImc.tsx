@@ -1,42 +1,39 @@
+import type { CSSProperties } from "react";
 import { DOMINIO_BARRA, LIMITES_IMC, SEGMENTOS_BARRA_IMC, formatearDecimal, posicionEnBarra } from "@/lib/imc";
 
+const PUNTOS = DOMINIO_BARRA.max - DOMINIO_BARRA.min;
+
 /**
- * Barra de rangos de IMC (bajo peso/saludable/sobrepeso/obesidad) con un
- * indicador en la posición del IMC actual. El dominio visual está
- * clampeado (ver `DOMINIO_BARRA` en lib/imc.ts): un IMC extremo se marca
- * pegado a un extremo de la barra en vez de romper el layout.
+ * La escala de IMC (bajo peso/saludable/sobrepeso/obesidad): una raya por
+ * punto, los rangos en color y la aguja en el IMC actual. El dominio visual
+ * está clampeado (ver `DOMINIO_BARRA` en lib/imc.ts): un IMC extremo se marca
+ * pegado a un extremo en vez de romper el layout.
  */
 export function BarraImc({ imc, posicionBarra }: { imc: number; posicionBarra: number }) {
   return (
     <div
       role="img"
       aria-label={`IMC ${formatearDecimal(imc)} dentro de la escala de bajo peso a obesidad`}
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-2 pt-2"
     >
-      <div className="relative h-4 w-full">
-        <div className="flex h-full w-full overflow-hidden rounded-full">
+      <div aria-hidden="true" className="relative" style={{ "--parte": `${posicionBarra}%` } as CSSProperties}>
+        <div
+          className="h-5"
+          style={{
+            background: `repeating-linear-gradient(to right, var(--marca-grande) 0 1px, transparent 1px calc((100% - 1px) / ${PUNTOS}))`,
+          }}
+        />
+        <div className="flex h-1.5 gap-0.5">
           {SEGMENTOS_BARRA_IMC.map((segmento) => (
-            <span
-              key={segmento.categoria}
-              aria-hidden="true"
-              style={{ width: `${segmento.anchoPorcentaje}%`, backgroundColor: segmento.color }}
-            />
+            <span key={segmento.categoria} style={{ width: `${segmento.anchoPorcentaje}%`, backgroundColor: segmento.color }} />
           ))}
         </div>
-        <span
-          aria-hidden="true"
-          className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink bg-night"
-          style={{ left: `${posicionBarra}%`, boxShadow: "0 0 0 3px rgb(6 13 25 / 60%)" }}
-        />
+        <i className="escala-aguja -ml-px" />
       </div>
 
-      <div aria-hidden="true" className="relative h-4 text-[0.625rem] font-bold text-muted">
+      <div aria-hidden="true" className="relative h-5 text-sm tabular-nums text-body">
         {LIMITES_IMC.map((limite) => (
-          <span
-            key={limite}
-            className="absolute -translate-x-1/2"
-            style={{ left: `${posicionEnBarra(limite)}%` }}
-          >
+          <span key={limite} className="absolute -translate-x-1/2" style={{ left: `${posicionEnBarra(limite)}%` }}>
             {formatearDecimal(limite, limite % 1 === 0 ? 0 : 1)}
           </span>
         ))}
@@ -46,14 +43,10 @@ export function BarraImc({ imc, posicionBarra }: { imc: number; posicionBarra: n
           mobile los tramos son demasiado angostos para un texto propio
           debajo de cada uno sin solaparse, así que se listan aparte y
           envuelven en la línea que haga falta. */}
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[0.625rem] text-muted">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-body">
         {SEGMENTOS_BARRA_IMC.map((segmento) => (
           <span key={segmento.categoria} className="flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: segmento.color }}
-            />
+            <span aria-hidden="true" className="h-1.5 w-3" style={{ backgroundColor: segmento.color }} />
             {segmento.etiqueta}
           </span>
         ))}

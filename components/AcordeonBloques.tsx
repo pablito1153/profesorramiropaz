@@ -13,7 +13,7 @@ import {
 } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
-import { Franjas } from "./ritmo/Franjas";
+import { Escala } from "./ritmo/Escala";
 
 type ContextoAcordeon = {
   bloqueAbierto: string | null;
@@ -116,7 +116,7 @@ export function BloqueDesplegable({
   nombre: string;
   /** Línea chica debajo del nombre, ej. "4 ejercicios". */
   detalle?: string;
-  /** Ejercicios hechos sobre el total, en franjas. Sin esto no se muestra avance. */
+  /** Ejercicios hechos sobre el total, en una escala. Sin esto no se muestra avance. */
   avance?: { hechos: number; total: number };
   children: ReactNode;
 }) {
@@ -160,8 +160,8 @@ export function BloqueDesplegable({
         className="group flex min-h-20 cursor-pointer items-center justify-between gap-4 rounded-md py-4 outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="font-display text-3xl uppercase leading-[0.95] text-ink sm:text-4xl">{nombre}</h3>
-          {detalle && <span className="text-sm text-muted">{detalle}</span>}
+          <h3 className="font-display text-[1.75rem] leading-tight text-ink sm:text-3xl">{nombre}</h3>
+          {detalle && <span className="text-base text-muted">{detalle}</span>}
         </span>
         {avance && (
           <span className="flex shrink-0 items-center gap-3">
@@ -171,13 +171,15 @@ export function BloqueDesplegable({
             {avance.hechos >= avance.total ? (
               <Check aria-hidden="true" className="h-6 w-6 text-emerald-400" strokeWidth={3} />
             ) : (
-              <span style={{ width: `${Math.min(avance.total, 8) * 0.75}rem` }}>
-                <Franjas total={avance.total} hechas={avance.hechos} />
-              </span>
+              avance.total > 1 && (
+                <span className="w-16">
+                  <Escala total={avance.total} hechas={avance.hechos} />
+                </span>
+              )
             )}
           </span>
         )}
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-ink transition-colors group-hover:text-ink">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-high text-ink">
           <ChevronDown className={`h-5 w-5 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`} />
         </span>
       </div>
@@ -195,7 +197,7 @@ export function BloqueDesplegable({
         hidden={!abierto}
         className="overflow-hidden"
       >
-        <div className="flex flex-col gap-4 pb-8">{children}</div>
+        <div className="flex flex-col gap-7 pb-9 pt-1">{children}</div>
       </div>
     </section>
   );

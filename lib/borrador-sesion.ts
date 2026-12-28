@@ -1,4 +1,4 @@
-import type { ValorSerie } from "@/lib/registro-serie";
+import type { ValorSerie } from "@/app/entrenamientos/CampoCargaSerie";
 import type { Ficha } from "@/lib/fichas";
 import type { EjecucionEnCurso, ResultadoBloque } from "@/lib/bloques-cronometrados";
 
