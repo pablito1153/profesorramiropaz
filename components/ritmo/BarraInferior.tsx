@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -40,9 +40,9 @@ const CANTO = "M0 0H10.19A8 8 0 0 1 18.15 7.24A34 34 0 0 0 85.85 7.24A8 8 0 0 1 
 
 /**
  * La navegación del celular: una barra fija con el nombre debajo de cada ícono
- * y Entrenar en un botón redondo que sobresale, calzado en una muesca. Una aguja
- * corre hasta el lugar en el que estás; en Entrenar gira la corona del botón. Inicio y Perfil viven en el menú, así que ahí
- * el activo es Menú. En compu está la barra lateral.
+ * y Entrenar en un botón redondo que sobresale, calzado en una muesca. Un
+ * bloque de color se corre hasta el lugar en el que estás; en Entrenar lo marca
+ * un aro. Inicio y Perfil viven en el menú, así que ahí el activo es Menú. En compu está la barra lateral.
  */
 export function BarraInferior({
   alumno,
@@ -95,8 +95,13 @@ export function BarraInferior({
         </div>
         <div aria-hidden="true" className="barra-riel">
           <span
-            className={`barra-aguja ${lugar === null || lugar === "entrenar" ? "barra-aguja-apagada" : ""} ${lugar === "comidas" ? "text-verde-light" : lugar === "historial" ? "text-celeste-light" : "text-blue-light"}`}
-            style={{ transform: `translateX(${indiceLugar * 100}%)` }}
+            className={`barra-marca ${lugar === null || lugar === "entrenar" ? "barra-marca-apagada" : ""}`}
+            style={
+              {
+                transform: `translateX(${indiceLugar * 100}%)`,
+                "--fondo-marca": lugar === "comidas" ? "var(--color-verde)" : lugar === "historial" ? "var(--color-celeste)" : "rgb(255 255 255 / 12%)",
+              } as CSSProperties
+            }
           />
         </div>
         <ul className="relative mx-auto grid h-17 max-w-md grid-cols-5">

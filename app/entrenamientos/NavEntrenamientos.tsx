@@ -192,7 +192,7 @@ export function NavEntrenamientos({
 
   return (
     <>
-      <nav aria-label="Navegación del alumno" className="hidden shrink-0 bg-surface lg:sticky lg:top-0 lg:block lg:h-screen lg:w-64 lg:overflow-y-auto">
+      <nav aria-label="Navegación del alumno" className="hidden shrink-0 bg-surface lg:sticky lg:top-0 lg:block lg:h-screen lg:w-60 lg:overflow-y-auto">
         <ContenidoNav
           alumno={alumno}
           hayMensaje={Boolean(mensajePeriodo)}
@@ -222,9 +222,8 @@ export function NavEntrenamientos({
 }
 
 /**
- * La barra lateral de compu. El borde derecho es una regla de alto completo y
- * una aguja corre hasta el lugar en el que estás, igual que en la barra del
- * celular. Arriba las secciones; al pie, las novedades y la cuenta.
+ * La barra lateral de compu. Un bloque del color de la sección se corre hasta el
+ * lugar en el que estás. Arriba las secciones; al pie, las novedades y la cuenta.
  */
 function ContenidoNav({
   alumno,
@@ -255,7 +254,7 @@ function ContenidoNav({
   const lugar: Lugar | null = conversacion.abierta || demoAbierta ? "sobre" : (elegido ?? activa);
   const sinLeer = esDemo ? 2 : conversacion.cantidadSinLeer;
 
-  // La aguja va a la altura del renglón activo. Se mide porque el pie se corre
+  // El bloque de color va detrás del renglón activo. Se mide porque el pie se corre
   // con el alto de la ventana y la nota del profe puede estar o no.
   const caja = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -263,14 +262,19 @@ function ContenidoNav({
     if (!nodo) return;
     function medir() {
       const renglon = nodo!.querySelector<HTMLElement>("[data-activo]");
-      if (!renglon) return nodo!.style.removeProperty("--altura");
-      const y = renglon.getBoundingClientRect().top - nodo!.getBoundingClientRect().top + renglon.offsetHeight / 2;
-      nodo!.style.setProperty("--altura", `${Math.round(y)}px`);
+      if (!renglon) return;
+      nodo!.style.setProperty("--altura", `${renglon.getBoundingClientRect().top - nodo!.getBoundingClientRect().top}px`);
+      nodo!.style.setProperty("--alto", `${renglon.offsetHeight}px`);
     }
     medir();
     const observador = new ResizeObserver(medir);
     observador.observe(nodo);
-    return () => observador.disconnect();
+    // La primera vez aparece en su lugar; recién después se anima.
+    const cuadro = requestAnimationFrame(() => requestAnimationFrame(() => nodo.setAttribute("data-medida", "")));
+    return () => {
+      observador.disconnect();
+      cancelAnimationFrame(cuadro);
+    };
   }, [lugar, hayMensaje]);
 
   function alElegir(e: MouseEvent, clave: Lugar) {
@@ -280,9 +284,7 @@ function ContenidoNav({
 
   return (
     <div ref={caja} className="lateral">
-      <span aria-hidden="true" className={`lateral-regla ${lugar === null ? "lateral-regla-apagada" : ""} ${TEMAS[temaDe(lugar)].texto}`}>
-        <i />
-      </span>
+      {lugar && <span aria-hidden="true" className={`lateral-marca ${TEMAS[temaDe(lugar)].boton}`} />}
 
       {/* El logo real (public/logorptransparente.webp) usado como máscara, así
           toma el color del tema. Todo el bloque lleva al inicio. */}
@@ -352,7 +354,7 @@ function ContenidoNav({
             >
               <Mail aria-hidden="true" />
               <span>Mensajes</span>
-              {sinLeer > 0 && <GlobitoSinLeer cantidad={sinLeer} className="ml-auto shrink-0" />}
+              {sinLeer > 0 && <GlobitoSinLeer cantidad={sinLeer} className={`ml-auto shrink-0 ${lugar === "sobre" ? "ring-2 ring-white" : ""}`} />}
             </button>
           </li>
         )}
@@ -372,10 +374,10 @@ function ContenidoNav({
             data-activo={lugar === "perfil" || undefined}
             className={`lateral-lugar lateral-cuenta min-w-0 flex-1 ${TEMAS.rojo.texto} ${TEMAS.rojo.anillo}`}
           >
-            <Avatar url={alumno.fotoUrl ?? null} nombre={alumno.nombre} claseIniciales={t.avatar} />
+            <Avatar url={alumno.fotoUrl ?? null} nombre={alumno.nombre} claseIniciales={lugar === "perfil" ? "bg-white/20 text-white" : t.avatar} />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="truncate text-[0.9375rem] text-ink">{alumno.nombre}</span>
-              <span className="text-sm font-medium text-muted">Ver mi perfil</span>
+              <span className={`text-sm font-medium ${lugar === "perfil" ? "text-white" : "text-muted"}`}>Ver mi perfil</span>
             </span>
           </Link>
           {!esDemo && <BotonSalir tema={tema} />}
