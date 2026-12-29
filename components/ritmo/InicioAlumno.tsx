@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Lock, Play } from "lucide-react";
 import { primerNombre } from "@/lib/inicio";
 import { diaLargo, fechaCorta } from "@/lib/fecha";
 import { diaQueToca, ordenDelDia } from "@/lib/dia-que-toca";
 import { fraseDelDia } from "@/lib/frases-dia";
+import { mensajePrevioVisible } from "@/lib/mensaje-previo";
 import type { PlanAlumno } from "@/lib/rutinas";
 import { PesasSemana } from "./PesasSemana";
 import { Portada } from "./Portada";
@@ -16,7 +18,11 @@ import { useRutasAlumno } from "./rutas";
 const ENLACE_CTA =
   "corte con-brillo flex min-h-16 items-center justify-center gap-3 whitespace-nowrap px-4 font-display text-[1.6rem] min-[380px]:text-[1.75rem] sm:px-8 sm:text-3xl leading-none text-ink outline-none";
 
-/** El Inicio del alumno: qué le toca, lo que le dejó dicho el profe y un botón para empezar. */
+/**
+ * El Inicio del alumno: qué le toca, lo que le dejó dicho el profe y un botón
+ * para empezar. Los otros días de la semana se miran acá mismo: a Entrenar se
+ * pasa recién al empezar.
+ */
 export function InicioAlumno({
   nombre,
   plan,
@@ -29,6 +35,7 @@ export function InicioAlumno({
   hoyISO: string;
 }) {
   const { rutas } = useRutasAlumno();
+  const [diaElegidoId, setDiaElegidoId] = useState<string | null>(null);
   const vencido = periodoFin !== null && periodoFin < hoyISO;
   const hayDias = plan.semanas.some((s) => s.dias.length > 0);
   const toca = vencido || plan.requierePeriodoInicio ? null : diaQueToca(plan.semanas);
@@ -76,7 +83,10 @@ export function InicioAlumno({
     );
   }
 
-  const { semana, dia } = toca;
+  const { semana } = toca;
+  const dia = semana.dias.find((d) => d.id === diaElegidoId) ?? toca.dia;
+  const hecho = Boolean(dia.sesion);
+  const mensaje = mensajePrevioVisible(dia.mensajePrevio, hecho);
   const orden = ordenDelDia(plan.semanas, dia.id);
   const total = contarEjercicios(dia.bloques);
   const hechos = semana.dias.filter((d) => d.sesion).length;
@@ -89,11 +99,12 @@ export function InicioAlumno({
             {total > 0 ? (
               <>
                 <p className="text-base text-ink/90">
-                  Te toca hoy: {total} {total === 1 ? "ejercicio" : "ejercicios"}.
+                  {hecho ? "Ya lo hiciste" : dia.id === toca.dia.id ? "Te toca hoy" : "Por hacer"}: {total}{" "}
+                  {total === 1 ? "ejercicio" : "ejercicios"}.
                 </p>
-                <Link href={`${enlaceDia(dia.id)}&empezar=1`} className={`${ENLACE_CTA} mt-3 lg:self-start`}>
-                  <Play className="h-5 w-5 fill-current" />
-                  Empezar entrenamiento
+                <Link href={hecho ? enlaceDia(dia.id) : `${enlaceDia(dia.id)}&empezar=1`} className={`${ENLACE_CTA} mt-3 lg:self-start`}>
+                  {!hecho && <Play className="h-5 w-5 fill-current" />}
+                  {hecho ? "Ver lo que hiciste" : "Empezar entrenamiento"}
                 </Link>
               </>
             ) : (
@@ -103,19 +114,25 @@ export function InicioAlumno({
         </div>
       </Portada>
 
-      <TiraDias etiqueta={`Días de la semana ${semana.numeroSemana}`}>
+      <TiraDias>
         {semana.dias.map((d) => (
-          <Link key={d.id} href={enlaceDia(d.id)} prefetch={false} className={claseDia(d.id === dia.id)}>
-            <ContenidoDia dia={d} elegido={d.id === dia.id} teToca={d.id === dia.id} />
-          </Link>
+          <button
+            key={d.id}
+            type="button"
+            onClick={() => setDiaElegidoId(d.id)}
+            aria-pressed={d.id === dia.id}
+            className={claseDia(d.id === dia.id)}
+          >
+            <ContenidoDia dia={d} elegido={d.id === dia.id} teToca={d.id === toca.dia.id} />
+          </button>
         ))}
       </TiraDias>
 
-      {dia.mensajePrevio && <TarjetaRami titulo="Antes de empezar">{dia.mensajePrevio}</TarjetaRami>}
+      {mensaje && <TarjetaRami titulo="Antes de empezar">{mensaje}</TarjetaRami>}
 
       {total > 0 && (
         <section className="mt-2 flex flex-col gap-6">
-          <h2 className="font-display text-4xl leading-none text-ink lg:text-5xl">Lo que vas a hacer</h2>
+          <h2 className="font-display text-4xl leading-none text-ink lg:text-5xl">{hecho ? "Los ejercicios de ese día" : "Lo que vas a hacer"}</h2>
           <ResumenSesion
             bloques={dia.bloques}
             fila={(bloque, contenido, clase) => (

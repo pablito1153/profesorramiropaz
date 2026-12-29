@@ -40,20 +40,8 @@ export function TituloDia({
 }
 
 /** Los días de una semana, todos a la vista: una tarjeta para cada uno, y en blanco el elegido. */
-export function TiraDias({
-  etiqueta,
-  children,
-}: {
-  /** Cuando son enlaces: el nombre de la navegación. */
-  etiqueta?: string;
-  children: ReactNode;
-}) {
-  const Caja = etiqueta ? "nav" : "div";
-  return (
-    <Caja aria-label={etiqueta} className="grid auto-cols-fr grid-flow-col gap-1.5 lg:gap-3">
-      {children}
-    </Caja>
-  );
+export function TiraDias({ children }: { children: ReactNode }) {
+  return <div className="grid auto-cols-fr grid-flow-col gap-1.5 lg:gap-3">{children}</div>;
 }
 
 export function claseDia(elegido: boolean): string {
