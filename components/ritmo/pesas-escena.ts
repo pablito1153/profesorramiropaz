@@ -24,18 +24,14 @@ const TOPE = 0.05;
 const RADIO = 0.5;
 /** La altura del eje cuando descansa en el soporte. */
 const EJE = 0.62;
-/** Desde qué distancia entra un disco. */
+/** Desde qué distancia entra el disco de hoy, y a los cuántos segundos. */
 const LEJOS = 0.75;
+const ESPERA = 0.75;
 
 type Pesas = {
   /** Días entrenados y días de la semana: un disco por lado para cada uno. */
   hechos: number;
   total: number;
-  /** Cuántos de los hechos entran a la vista (los últimos); los demás ya están puestos. */
-  entran: number;
-  /** Cuándo entra el primero, en segundos, y si el último golpea fuerte. */
-  espera: number;
-  conGolpe?: boolean;
   /** Lo que llevan escrito arriba los discos, en mayúsculas. */
   nombre: string;
   alCompletar?: () => void;
@@ -145,12 +141,12 @@ function perfilDisco(grueso: number): LatheGeometry {
 }
 
 /**
- * La barra de la semana: un disco por lado por cada entrenamiento hecho y el
- * lugar marcado de los que faltan. Al tocarla se levanta del soporte y cae.
+ * La barra de la semana: un disco por lado por cada entrenamiento hecho (el de
+ * hoy entra a la vista) y el lugar marcado de los que faltan. Al tocarla se levanta del soporte y cae.
  */
 export async function crearPesas(
   canvas: HTMLCanvasElement,
-  { hechos, total, entran, espera, conGolpe = false, nombre, alCompletar }: Pesas,
+  { hechos, total, nombre, alCompletar }: Pesas,
 ): Promise<Escena3D> {
   const familia = getComputedStyle(canvas).fontFamily;
   await document.fonts.load(`700 122px ${familia}`, nombre).catch(() => []);
@@ -226,7 +222,7 @@ export async function crearPesas(
   const formaCara = new RingGeometry(0.2, 0.398, 96);
   const lugarDe = (i: number) => AGARRE + TOPE + grueso * (i + 0.5);
   const discos = Array.from({ length: hechos }, (_, i) => {
-    const turno = i - (hechos - entran);
+    const deHoy = i === hechos - 1;
     const lados = [-1, 1].map((lado) => {
       const disco = new Group();
       const cuerpo = new Group();
@@ -241,11 +237,11 @@ export async function crearPesas(
         disco.add(texto);
       }
       // Cada disco quedó puesto en otra posición, como en el gimnasio.
-      disco.rotation.x = (i === hechos - 1 ? 0.12 : i * 1.9) * lado;
+      disco.rotation.x = (deHoy ? 0.12 : i * 1.9) * lado;
       barra.add(disco);
       return { lado, disco };
     });
-    return { lados, lugar: lugarDe(i), falta: turno < 0 ? 0 : LEJOS, ritmo: 0, nace: turno < 0 ? 0 : espera + turno * 0.17, puesto: turno < 0 };
+    return { lados, lugar: lugarDe(i), falta: deHoy ? LEJOS : 0, ritmo: 0, nace: deHoy ? ESPERA : 0, puesto: !deHoy };
   });
 
   // Los que faltan: el contorno del disco en su lugar. El próximo late en rojo.
@@ -267,7 +263,6 @@ export async function crearPesas(
   let balanceo = 0;
   let vuelta = 0;
   let meta = 0;
-  let avisado = entran === 0;
   let golpes = 0;
 
   const saltar = (fuerza: number) => {
@@ -292,11 +287,8 @@ export async function crearPesas(
             if (!d.puesto) {
               d.puesto = true;
               balanceo += (i % 2 ? 1 : -1) * 0.22;
-              if (i === hechos - 1) {
-                if (conGolpe) saltar(1.75);
-                if (!avisado) alCompletar?.();
-                avisado = true;
-              }
+              saltar(1.75);
+              alCompletar?.();
             }
           }
         }

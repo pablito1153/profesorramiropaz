@@ -8,7 +8,7 @@ import { diaLargo, fechaCorta } from "@/lib/fecha";
 import { diaQueToca, ordenDelDia } from "@/lib/dia-que-toca";
 import { fraseDelDia } from "@/lib/frases-dia";
 import type { EntrenamientoDia, PlanAlumno } from "@/lib/rutinas";
-import { PesasSemana } from "./PesasSemana";
+import { Movimiento, tomaDelDia } from "./Movimiento";
 import { Portada } from "./Portada";
 import { SobreProfe } from "./SobreProfe";
 import { ContenidoDia, ResumenSesion, TiraDias, TituloDia, claseDia, contarEjercicios } from "./Sesion";
@@ -66,9 +66,9 @@ export function InicioAlumno({
           : ["Sin rutina todavía", "Todavía no hay ningún plan cargado. Hablá con el profe."];
     return (
       <>
-        <Portada>
+        <Portada fondo={<Movimiento toma="movilidad" />}>
           {saludo}
-          <h1 className="relative mt-14 font-display text-6xl leading-[0.9] lg:mt-14 lg:max-w-[46%] lg:text-7xl">{titulo}</h1>
+          <h1 className="relative mt-[clamp(9rem,46svh-9rem,17rem)] font-display text-6xl leading-[0.9] lg:mt-14 lg:max-w-[46%] lg:text-7xl">{titulo}</h1>
         </Portada>
         <p className="flex items-start gap-3 text-body">
           {!hayDias || vencido ? <Lock className="mt-0.5 h-5 w-5 shrink-0 text-blue-light" /> : null}
@@ -85,13 +85,12 @@ export function InicioAlumno({
   const dia = semana.dias.find((d) => d.id === diaElegidoId) ?? toca.dia;
   const hecho = Boolean(dia.sesion);
   const total = contarEjercicios(dia.bloques);
-  const hechos = semana.dias.filter((d) => d.sesion).length;
   return (
     <>
-      <Portada fondo={<PesasSemana hechos={hechos} total={semana.dias.length} />} className="modelo-inicio lg:min-h-[30rem]">
+      <Portada fondo={<Movimiento toma={tomaDelDia(dia.numeroDia)} />} className="lg:min-h-[30rem]">
         {saludo}
         {/* Los títulos de toda la semana ocupan el mismo lugar y se ve uno: la altura es la del más largo y, al cambiar de día, los botones no se mueven. */}
-        <div className="pointer-events-none relative mt-[calc(var(--alto-modelo)+0.5rem)] grid grid-cols-1 items-end lg:mt-20">
+        <div className="pointer-events-none relative mt-[clamp(8.5rem,52svh-11.5rem,17rem)] grid grid-cols-1 items-end lg:mt-20">
           {semana.dias.map((d) => (
             <div key={d.id} className={`col-start-1 row-start-1 min-w-0 *:pointer-events-auto ${d.id === dia.id ? "" : "invisible"}`}>
               <TituloDia dia={d} numeroSemana={semana.numeroSemana} frase={fraseDelDia(hoyISO, ordenDelDia(plan.semanas, d.id))}>

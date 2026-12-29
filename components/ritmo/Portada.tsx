@@ -4,7 +4,7 @@ import { SobreProfe } from "./SobreProfe";
 
 /**
  * Lo que abre cada pantalla del alumno. De fondo va una luz roja
- * o, en Inicio, Nutrición e Historial, un modelo 3D. El fondo va en una capa aparte (ver
+ * o un video (Inicio) o un modelo 3D (Nutrición e Historial). El fondo va en una capa aparte (ver
  * `.portada-fondo` en globals.css): un z-index en el contenedor taparía los
  * diálogos `fixed` que se abren desde adentro.
  */

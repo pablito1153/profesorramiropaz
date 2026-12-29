@@ -6,18 +6,15 @@ import { Modelo3D } from "./Modelo3D";
 /** Cuántos discos por lado entran bien en la barra. */
 const TOPE_DISCOS = 7;
 
-/** La barra que se carga con los entrenamientos de la semana: un disco por lado por cada uno. */
+/** La barra del festejo: un disco por lado por cada entrenamiento de la semana. Los anteriores ya están puestos y el de hoy entra solo, con un golpe. */
 export function PesasSemana({
   hechos,
   total,
-  festejo = false,
   nombre,
   alCompletar,
 }: {
   hechos: number;
   total: number;
-  /** En el festejo los anteriores ya están puestos y el de hoy entra solo, con un golpe. */
-  festejo?: boolean;
   /** De quién son los discos (`nombreEnDisco`); si no, de Rami. */
   nombre?: string | null;
   /** Avisa cuando entró el último disco. Que sea siempre la misma función. */
@@ -30,13 +27,10 @@ export function PesasSemana({
       (await import("./pesas-escena")).crearPesas(canvas, {
         hechos: puestos,
         total: lugares,
-        entran: festejo ? Math.min(1, puestos) : puestos,
-        espera: festejo ? 0.75 : 0.25,
-        conGolpe: festejo,
         nombre: nombre || "RAMIRO PAZ",
         alCompletar,
       }),
-    [puestos, lugares, festejo, nombre, alCompletar],
+    [puestos, lugares, nombre, alCompletar],
   );
   const quieto = useMemo(() => <PesasQuietas hechos={puestos} total={lugares} />, [puestos, lugares]);
   return (
