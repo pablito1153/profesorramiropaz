@@ -8,11 +8,12 @@ import { diaLargo, fechaCorta } from "@/lib/fecha";
 import { diaQueToca, ordenDelDia } from "@/lib/dia-que-toca";
 import { fraseDelDia } from "@/lib/frases-dia";
 import { mensajePrevioVisible } from "@/lib/mensaje-previo";
-import type { PlanAlumno } from "@/lib/rutinas";
+import type { EntrenamientoDia, PlanAlumno } from "@/lib/rutinas";
+import { MensajeDelDia } from "./MensajeDelDia";
 import { PesasSemana } from "./PesasSemana";
 import { Portada } from "./Portada";
 import { SobreProfe } from "./SobreProfe";
-import { ContenidoDia, ResumenSesion, TarjetaRami, TiraDias, TituloDia, claseDia, contarEjercicios } from "./Sesion";
+import { ContenidoDia, ResumenSesion, TiraDias, TituloDia, claseDia, contarEjercicios } from "./Sesion";
 import { useRutasAlumno } from "./rutas";
 
 const ENLACE_CTA =
@@ -87,30 +88,21 @@ export function InicioAlumno({
   const dia = semana.dias.find((d) => d.id === diaElegidoId) ?? toca.dia;
   const hecho = Boolean(dia.sesion);
   const mensaje = mensajePrevioVisible(dia.mensajePrevio, hecho);
-  const orden = ordenDelDia(plan.semanas, dia.id);
   const total = contarEjercicios(dia.bloques);
   const hechos = semana.dias.filter((d) => d.sesion).length;
   return (
     <>
       <Portada fondo={<PesasSemana hechos={hechos} total={semana.dias.length} />} className="modelo-inicio lg:min-h-[30rem]">
         {saludo}
-        <div className="pointer-events-none relative mt-[calc(var(--alto-modelo)+0.5rem)] *:pointer-events-auto lg:mt-20">
-          <TituloDia dia={dia} numeroSemana={semana.numeroSemana} frase={fraseDelDia(hoyISO, orden)}>
-            {total > 0 ? (
-              <>
-                <p className="text-base text-ink/90">
-                  {hecho ? "Ya lo hiciste" : dia.id === toca.dia.id ? "Te toca hoy" : "Por hacer"}: {total}{" "}
-                  {total === 1 ? "ejercicio" : "ejercicios"}.
-                </p>
-                <Link href={hecho ? enlaceDia(dia.id) : `${enlaceDia(dia.id)}&empezar=1`} className={`${ENLACE_CTA} mt-3 lg:self-start`}>
-                  {!hecho && <Play className="h-5 w-5 fill-current" />}
-                  {hecho ? "Ver lo que hiciste" : "Empezar entrenamiento"}
-                </Link>
-              </>
-            ) : (
-              <p className="text-base text-ink/90">El profe todavía no cargó los ejercicios de este día.</p>
-            )}
-          </TituloDia>
+        {/* Los títulos de toda la semana ocupan el mismo lugar y se ve uno: la altura es la del más largo y, al cambiar de día, los botones no se mueven. */}
+        <div className="pointer-events-none relative mt-[calc(var(--alto-modelo)+0.5rem)] grid grid-cols-1 items-end lg:mt-20">
+          {semana.dias.map((d) => (
+            <div key={d.id} className={`col-start-1 row-start-1 min-w-0 *:pointer-events-auto ${d.id === dia.id ? "" : "invisible"}`}>
+              <TituloDia dia={d} numeroSemana={semana.numeroSemana} frase={fraseDelDia(hoyISO, ordenDelDia(plan.semanas, d.id))}>
+                <Empezar dia={d} teToca={d.id === toca.dia.id} enlace={enlaceDia(d.id)} />
+              </TituloDia>
+            </div>
+          ))}
         </div>
       </Portada>
 
@@ -128,7 +120,7 @@ export function InicioAlumno({
         ))}
       </TiraDias>
 
-      {mensaje && <TarjetaRami titulo="Antes de empezar">{mensaje}</TarjetaRami>}
+      {mensaje && <MensajeDelDia key={dia.id}>{mensaje}</MensajeDelDia>}
 
       {total > 0 && (
         <section className="mt-2 flex flex-col gap-6">
@@ -143,6 +135,29 @@ export function InicioAlumno({
           />
         </section>
       )}
+    </>
+  );
+}
+
+/** Cuántos ejercicios tiene el día y el botón que lleva a Entrenar. */
+function Empezar({ dia, teToca, enlace }: { dia: EntrenamientoDia; teToca: boolean; enlace: string }) {
+  const total = contarEjercicios(dia.bloques);
+  const hecho = Boolean(dia.sesion);
+  if (total === 0) return <p className="text-base text-ink/90">El profe todavía no cargó los ejercicios de este día.</p>;
+  return (
+    <>
+      <p className="text-base text-ink/90">
+        {hecho ? "Ya lo hiciste" : teToca ? "Te toca hoy" : "Por hacer"}: {total} {total === 1 ? "ejercicio" : "ejercicios"}.
+      </p>
+      {/* Sólo se adelanta la carga del que le toca: están los de toda la semana. */}
+      <Link
+        href={hecho ? enlace : `${enlace}&empezar=1`}
+        prefetch={teToca ? undefined : false}
+        className={`${ENLACE_CTA} mt-3 lg:self-start`}
+      >
+        {!hecho && <Play className="h-5 w-5 fill-current" />}
+        {hecho ? "Ver lo que hiciste" : "Empezar entrenamiento"}
+      </Link>
     </>
   );
 }
