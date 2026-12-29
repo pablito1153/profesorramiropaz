@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { EntrenamientoDashboard } from "@/app/entrenamientos/EntrenamientoDashboard";
-import { completarDiaDemo, planDemo, ultimosDemo } from "../datos";
+import { ALUMNO_DEMO, completarDiaDemo, planDemo, ultimosDemo } from "../datos";
 
 /** Entrenar con datos inventados: al terminar un día queda hecho sólo en esta pantalla, así se ve el recorrido entero. */
 export function EntrenarDemo({ hoyISO, diaInicialId }: { hoyISO: string; diaInicialId: string | null }) {
@@ -16,6 +16,7 @@ export function EntrenarDemo({ hoyISO, diaInicialId }: { hoyISO: string; diaInic
       periodoFin={null}
       hoyISO={hoyISO}
       diaInicialId={diaInicialId}
+      nombreAlumno={ALUMNO_DEMO.nombre}
       alTerminarDemo={(diaId) => setPlan((actual) => completarDiaDemo(actual, diaId, hoyISO))}
     />
   );

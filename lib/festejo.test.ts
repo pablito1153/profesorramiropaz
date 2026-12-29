@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acabaDeTerminar, avanceFestejo, cifrasDeSesion, recordsDeSesion } from "./festejo";
+import { acabaDeTerminar, avanceFestejo, cifrasDeSesion, nombreEnDisco, recordsDeSesion } from "./festejo";
 import type { EntrenamientoSemana, SesionRegistrada } from "./rutinas";
 
 const sesion: SesionRegistrada = {
@@ -88,5 +88,20 @@ describe("cifrasDeSesion", () => {
   it("omite lo que no se cargó", () => {
     const vacia = { ...sesion, duracionSegundos: null, ejercicios: [] };
     expect(cifrasDeSesion(vacia, true)).toEqual([]);
+  });
+});
+
+describe("nombreEnDisco", () => {
+  it("el nombre completo en mayúsculas, con acentos y eñes", () => {
+    expect(nombreEnDisco("  Martina  Gómez ")).toBe("MARTINA GÓMEZ");
+    expect(nombreEnDisco("Iñaki Núñez")).toBe("IÑAKI NÚÑEZ");
+  });
+  it("si no entra en el arco, sólo el primero", () => {
+    expect(nombreEnDisco("María de los Ángeles Fernández")).toBe("MARÍA");
+  });
+  it("de un correo, lo de antes de la arroba; sin nombre, null", () => {
+    expect(nombreEnDisco("martina@ejemplo.com")).toBe("MARTINA");
+    expect(nombreEnDisco("  ")).toBeNull();
+    expect(nombreEnDisco(undefined)).toBeNull();
   });
 });

@@ -36,6 +36,8 @@ type Pesas = {
   /** Cuándo entra el primero, en segundos, y si el último golpea fuerte. */
   espera: number;
   conGolpe?: boolean;
+  /** Lo que llevan escrito arriba los discos, en mayúsculas. */
+  nombre: string;
   alCompletar?: () => void;
 };
 
@@ -86,17 +88,21 @@ function moleteado(): CanvasTexture {
   return textura;
 }
 
-/** Lo que va escrito en la cara del disco, en arco. */
-function letras(familia: string): CanvasTexture {
+/** Lo que va escrito en la cara del disco, en arco: el nombre arriba, achicado si llega a la altura de la barra (que le taparía las puntas). */
+function letras(familia: string, nombre: string): CanvasTexture {
   const textura = lienzoDe(1024, (p) => {
     p.translate(512, 512);
     p.fillStyle = "#f4f1ee";
     p.textAlign = "center";
     p.textBaseline = "middle";
-    p.font = `700 122px ${familia}`;
     const arco = (texto: string, abajo: boolean) => {
       const radio = 398;
-      const anchos = [...texto].map((l) => p.measureText(l).width + 11);
+      const medir = (cuerpo: number) => {
+        p.font = `700 ${cuerpo}px ${familia}`;
+        return [...texto].map((l) => p.measureText(l).width + cuerpo * 0.09);
+      };
+      const largo = medir(122).reduce((a, b) => a + b, 0);
+      const anchos = medir(122 * Math.min(1, (radio * Math.PI * 0.82) / largo));
       let angulo = -anchos.reduce((a, b) => a + b, 0) / radio / 2;
       [...texto].forEach((letra, i) => {
         angulo += anchos[i] / radio / 2;
@@ -108,7 +114,7 @@ function letras(familia: string): CanvasTexture {
         angulo += anchos[i] / radio / 2;
       });
     };
-    arco("RAMIRO PAZ", false);
+    arco(nombre, false);
     arco("ENTRENAMIENTO", true);
   });
   textura.colorSpace = SRGBColorSpace;
@@ -144,10 +150,10 @@ function perfilDisco(grueso: number): LatheGeometry {
  */
 export async function crearPesas(
   canvas: HTMLCanvasElement,
-  { hechos, total, entran, espera, conGolpe = false, alCompletar }: Pesas,
+  { hechos, total, entran, espera, conGolpe = false, nombre, alCompletar }: Pesas,
 ): Promise<Escena3D> {
   const familia = getComputedStyle(canvas).fontFamily;
-  await document.fonts.load(`700 122px ${familia}`).catch(() => []);
+  await document.fonts.load(`700 122px ${familia}`, nombre).catch(() => []);
 
   const grueso = Math.min(0.13, 0.5 / total);
   const manga = total * grueso + 0.14;
@@ -175,7 +181,7 @@ export async function crearPesas(
   const pintura = new MeshStandardMaterial({ color: 0x161c27, metalness: 0.35, roughness: 0.5, envMapIntensity: 1.4 });
   const goma = new MeshStandardMaterial({ color: 0x9c0e1b, roughness: 0.6, bumpMap: grano(), bumpScale: 0.5, envMapIntensity: 1.1 });
   const escrito = new MeshStandardMaterial({
-    map: letras(familia),
+    map: letras(familia, nombre),
     transparent: true,
     roughness: 0.6,
     polygonOffset: true,

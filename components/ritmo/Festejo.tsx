@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { PortalCuerpo } from "@/components/PortalCuerpo";
-import { avanceFestejo, cifrasDeSesion, recordsDeSesion } from "@/lib/festejo";
+import { avanceFestejo, cifrasDeSesion, nombreEnDisco, recordsDeSesion } from "@/lib/festejo";
 import { vibrar } from "@/lib/haptics";
 import { MOTION_DURATION } from "@/lib/motion";
 import type { EntrenamientoDia, EntrenamientoSemana } from "@/lib/rutinas";
@@ -17,7 +17,18 @@ import { Records } from "./Records";
  * los números del día y cómo viene la semana. Lo abre el panel de Entrenar y no
  * el formulario, que desaparece de la pantalla apenas se guarda.
  */
-export function Festejo({ dia, semanas, onCerrar }: { dia: EntrenamientoDia; semanas: EntrenamientoSemana[]; onCerrar: () => void }) {
+export function Festejo({
+  dia,
+  semanas,
+  nombreAlumno,
+  onCerrar,
+}: {
+  dia: EntrenamientoDia;
+  semanas: EntrenamientoSemana[];
+  /** Va escrito en los discos de la barra. */
+  nombreAlumno?: string;
+  onCerrar: () => void;
+}) {
   const botonRef = useRef<HTMLButtonElement>(null);
   const avance = avanceFestejo(semanas, dia.id);
   // La marca de hoy se llena cuando el disco golpea (o un rato después, si la barra no carga).
@@ -61,7 +72,7 @@ export function Festejo({ dia, semanas, onCerrar }: { dia: EntrenamientoDia; sem
         <div className="relative mx-auto flex min-h-full w-full max-w-lg flex-col justify-end px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:max-w-6xl lg:justify-center lg:px-12">
           <div aria-hidden="true" className="absolute inset-0 -mx-[50vw] px-[50vw]">
             <div className="relative h-full">
-              <PesasSemana hechos={avance.hechos} total={avance.total} festejo alCompletar={lanzar} />
+              <PesasSemana hechos={avance.hechos} total={avance.total} festejo nombre={nombreEnDisco(nombreAlumno)} alCompletar={lanzar} />
             </div>
           </div>
           <div className="pointer-events-none relative flex flex-col gap-4 pt-[calc(var(--alto-modelo)+3.5rem)] lg:gap-6 *:pointer-events-auto lg:max-w-[46%] lg:pt-0">

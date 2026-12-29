@@ -11,12 +11,15 @@ export function PesasSemana({
   hechos,
   total,
   festejo = false,
+  nombre,
   alCompletar,
 }: {
   hechos: number;
   total: number;
   /** En el festejo los anteriores ya están puestos y el de hoy entra solo, con un golpe. */
   festejo?: boolean;
+  /** De quién son los discos (`nombreEnDisco`); si no, de Rami. */
+  nombre?: string | null;
   /** Avisa cuando entró el último disco. Que sea siempre la misma función. */
   alCompletar?: () => void;
 }) {
@@ -30,9 +33,10 @@ export function PesasSemana({
         entran: festejo ? Math.min(1, puestos) : puestos,
         espera: festejo ? 0.75 : 0.25,
         conGolpe: festejo,
+        nombre: nombre || "RAMIRO PAZ",
         alCompletar,
       }),
-    [puestos, lugares, festejo, alCompletar],
+    [puestos, lugares, festejo, nombre, alCompletar],
   );
   const quieto = useMemo(() => <PesasQuietas hechos={puestos} total={lugares} />, [puestos, lugares]);
   return (

@@ -54,6 +54,7 @@ export default async function EntrenamientosPage({
         periodoFin={alumno?.periodoFin ?? null}
         hoyISO={fechaISO(hoyArgentina())}
         alumnoId={alumno?.id ?? null}
+        nombreAlumno={alumno?.nombre}
         diaInicialId={typeof diaPedido === "string" ? diaPedido : null}
       />
 

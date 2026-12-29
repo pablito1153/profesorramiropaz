@@ -43,13 +43,14 @@ export function EntrenamientoDashboard({
   alumnoId = null,
   diaInicialId = null,
   alTerminarDemo,
+  nombreAlumno,
 }: {
   /** Día con el que arranca seleccionado (viene de ?dia= en la URL). */
   diaInicialId?: string | null;
   /** Sólo en /demo: ahí terminar un día no manda nada al servidor. */
   alTerminarDemo?: (diaId: string) => void;
   alumnoId?: string | null;
-  /** Ya no se usa acá (la conversación está en el sobre); queda porque la pasan la página y app/dev-reel. */
+  /** Para los discos del festejo. */
   nombreAlumno?: string;
   plan: PlanAlumno;
   ultimosRegistros: Record<string, UltimoRegistroEjercicio>;
@@ -300,7 +301,7 @@ export function EntrenamientoDashboard({
 
       <AnimatePresence>
         {festejado && diaSeleccionado?.id === festejado && (
-          <Festejo key={festejado} dia={diaSeleccionado} semanas={semanas} onCerrar={cerrarFestejo} />
+          <Festejo key={festejado} dia={diaSeleccionado} semanas={semanas} nombreAlumno={nombreAlumno} onCerrar={cerrarFestejo} />
         )}
       </AnimatePresence>
     </div>

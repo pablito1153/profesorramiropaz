@@ -1,5 +1,6 @@
 /** Lo que se cuenta al terminar un entrenamiento: qué se completó, cuánto falta y los números del día. */
 import { formatearDuracion } from "./cronometro-sesion";
+import { primerNombre } from "./inicio";
 import { formatearVolumen, resumenSesion } from "./progreso";
 import type { EntrenamientoDia, EntrenamientoSemana, SesionRegistrada } from "./rutinas";
 
@@ -54,6 +55,17 @@ export function cifrasDeSesion(sesion: SesionRegistrada, conEsfuerzo = false): C
   if (resumen.seriesConPeso > 0 && resumen.volumenKg > 0) cifras.push({ valor: formatearVolumen(resumen.volumenKg), etiqueta: "movidos" });
   if (conEsfuerzo && resumen.rpePromedio !== null) cifras.push({ valor: String(resumen.rpePromedio).replace(".", ","), etiqueta: "esfuerzo promedio" });
   return cifras;
+}
+
+/** Hasta cuántas letras entran en el arco de un disco sin quedar chicas. */
+const LARGO_EN_DISCO = 22;
+
+/** Lo que llevan escrito los discos del festejo: el nombre completo o, si no entra, sólo el primero. Null si no hay nombre. */
+export function nombreEnDisco(nombre: string | null | undefined): string | null {
+  const limpio = nombre?.trim().replace(/\s+/g, " ") ?? "";
+  const entero = limpio.length <= LARGO_EN_DISCO && !limpio.includes("@");
+  const elegido = entero ? limpio : primerNombre(limpio).slice(0, LARGO_EN_DISCO);
+  return elegido ? elegido.toLocaleUpperCase("es") : null;
 }
 
 /** Los ejercicios en los que ese día superó su mejor peso. */
