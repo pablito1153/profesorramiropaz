@@ -36,6 +36,12 @@ export async function fotoPerfilAdmin(adminId: string): Promise<string | null> {
   return urlFotoPerfil("admins", adminId, data?.foto_perfil_path ?? null);
 }
 
+/** La cara de Rami para /demo, que no tiene alumno ni responsable. Null si no se puede leer (quedan las iniciales). */
+export async function caraDeRami(): Promise<CaraAdmin | null> {
+  const caras = Object.values(await carasDeAdmins());
+  return caras.find((c) => c.nombre === "Ramiro Paz") ?? null;
+}
+
 /** Todos los admins (son pocos), por id: su foto firmada si tiene y su nombre. */
 async function carasDeAdmins(): Promise<Record<string, CaraAdmin>> {
   if (!supabaseAdmin) return {};

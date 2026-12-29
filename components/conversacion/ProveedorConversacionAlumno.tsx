@@ -43,6 +43,12 @@ const VACIO: Contexto = {
 
 const ContextoConversacion = createContext<Contexto>(VACIO);
 
+/** Para /demo: sin conversación, sólo la cara del profe. */
+export function ProveedorCaraProfe({ cara, children }: { cara: CaraAdmin | null; children: React.ReactNode }) {
+  const valor = useMemo<Contexto>(() => ({ ...VACIO, caraProfe: cara }), [cara]);
+  return <ContextoConversacion value={valor}>{children}</ContextoConversacion>;
+}
+
 /**
  * La conversación del alumno en sus pantallas (/entrenamientos y /nutricion):
  * UN canal de Realtime, el estado "sin leer" del sobre y el modal, que se abre

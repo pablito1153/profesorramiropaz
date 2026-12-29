@@ -14,7 +14,7 @@ export function DichoPorProfe({ texto }: { texto: string }) {
       <Avatar
         url={caraProfe?.url ?? null}
         nombre={caraProfe?.nombre ?? "Ramiro Paz"}
-        className="h-10 w-10 text-sm"
+        className="h-12 w-12 text-base"
         claseIniciales="bg-blue text-ink"
       />
       {/* Con un renglón queda centrado con la cara; con más, arranca arriba. */}
