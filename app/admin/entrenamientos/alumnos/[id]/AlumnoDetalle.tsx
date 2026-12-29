@@ -43,7 +43,9 @@ import type {
   PerfilAlumno as PerfilAlumnoData,
 } from "@/lib/perfil-alumno";
 import type { ResultadoAntropometria } from "@/lib/antropometria";
-import { fechaCorta, fechaCortaConAnio, fechaFinDesdeSemanas, fechaISODesdeTimestamp, momentoRelativo } from "@/lib/fecha";
+import { fechaCorta, fechaCortaConAnio, fechaFinDesdeSemanas, fechaISO, fechaISODesdeTimestamp, hoyArgentina, momentoRelativo } from "@/lib/fecha";
+import { inicioDeRenovacion, mesDeLaCuota } from "@/lib/renovacion";
+import { ElegirMes, ElegirRutina, type Rutina } from "../OpcionesRenovacion";
 import type { PeriodoArchivado } from "@/lib/periodos";
 import type { Admin } from "@/lib/admin-auth";
 import { esMontoAtipico } from "@/lib/finanzas-montos";
@@ -623,12 +625,26 @@ function AccionesDelPeriodo({
   const [cantidadSemanas, setCantidadSemanas] = useState("");
   const [montoMensualidad, setMontoMensualidad] = useState(montoSugerido != null ? String(montoSugerido) : "");
   const [estadoPago, setEstadoPago] = useState<"pendiente" | "pagado">("pendiente");
+  const [rutina, setRutina] = useState<Rutina>("repetir");
+  const [mesElegido, setMesElegido] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  const hoy = fechaISO(hoyArgentina());
   const semanasNum = Number(cantidadSemanas);
   const finCalculado =
     inicio && Number.isInteger(semanasNum) && semanasNum > 0 ? fechaFinDesdeSemanas(inicio, semanasNum) : null;
+  const mesSugerido = finCalculado ? mesDeLaCuota(inicio, semanasNum) : hoy.slice(0, 7);
+  const mes = mesElegido ?? mesSugerido;
+
+  /** Al abrir propone seguir donde termina el actual, con las mismas semanas. */
+  function alternarFormulario() {
+    if (!abierto && !inicio && !cantidadSemanas) {
+      setInicio(inicioDeRenovacion(alumno.periodoFin, hoy));
+      setCantidadSemanas(alumno.cantidadSemanas != null ? String(alumno.cantidadSemanas) : "");
+    }
+    setAbierto((v) => !v);
+  }
 
   async function crearPeriodo() {
     if (!inicio || !finCalculado) {
@@ -655,6 +671,8 @@ function AccionesDelPeriodo({
     formData.set("cantidadSemanas", cantidadSemanas);
     formData.set("montoMensualidad", montoMensualidad);
     formData.set("estadoPago", estadoPago);
+    formData.set("mesCuota", mes);
+    formData.set("repetirRutina", rutina === "repetir" ? "1" : "0");
 
     startTransition(async () => {
       const res = await crearNuevoPeriodoAction(undefined, formData);
@@ -663,6 +681,7 @@ function AccionesDelPeriodo({
         setInicio("");
         setCantidadSemanas("");
         setEstadoPago("pendiente");
+        setMesElegido(null);
         if (res.aviso) onAviso(res.aviso);
         onPeriodoNuevo();
       } else {
@@ -701,7 +720,7 @@ function AccionesDelPeriodo({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => setAbierto((v) => !v)}
+          onClick={alternarFormulario}
           aria-expanded={abierto}
           className="flex items-center gap-2 rounded-full border border-surface-high px-4 py-2 text-sm font-bold text-muted transition-colors hover:border-blue-light hover:text-blue-light"
         >
@@ -723,8 +742,9 @@ function AccionesDelPeriodo({
         <div className="flex flex-col gap-2 rounded-md bg-surface-high p-3">
           <p className="text-xs text-muted">
             El período actual queda archivado como historial (con sus días y todo lo que el alumno registró) y arranca
-            uno nuevo, con las semanas vacías.
+            uno nuevo.
           </p>
+          <ElegirRutina valor={rutina} onCambiar={setRutina} deshabilitado={pending} />
           <div className="flex gap-2">
             <label className="flex w-full flex-col gap-1">
               <span className="text-xs text-muted">
@@ -776,8 +796,17 @@ function AccionesDelPeriodo({
               />
             </label>
           </div>
+          {estadoPago === "pagado" && (
+            <ElegirMes hoy={hoy} sugerido={mesSugerido} valor={mes} onCambiar={setMesElegido} deshabilitado={pending} />
+          )}
           {finCalculado && (
             <p className="text-xs text-muted">Acceso hasta el {fechaCorta(finCalculado)}.</p>
+          )}
+          {finCalculado && inicio > hoy && !alumno.esControl && (
+            <p className="flex items-start gap-1.5 text-xs text-amber-500">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              Hasta el {fechaCorta(inicio)} no va a ver la rutina ni poder escribirte, porque el período actual se cierra ahora.
+            </p>
           )}
           <button
             type="button"

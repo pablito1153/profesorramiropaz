@@ -5,7 +5,7 @@ import type { BloquePlanificado, SesionRegistrada } from "@/lib/rutinas";
 import { agruparPorSerie } from "@/lib/drop-set";
 import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
 import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
-import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
+import { agruparEnCorridas, rotuloDeGrupo } from "@/lib/agrupamiento";
 import { esCronometrada, etiquetaBloque } from "@/lib/bloques-cronometrados";
 import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
 import { ResumenHecho } from "@/components/ritmo/ResumenHecho";
@@ -157,7 +157,7 @@ export function PlanSoloLectura({
                   >
                     <span className={`flex items-center gap-2 text-base font-bold ${acento}`}>
                       <Repeat className="h-4 w-4" />
-                      {nombreDeGrupo(corrida.length)}
+                      {rotuloDeGrupo(corrida)}
                     </span>
                     {tarjetas}
                   </div>

@@ -8,6 +8,8 @@ export type Alumno = {
   periodoInicio: string | null;
   periodoFin: string | null;
   estadoPeriodo: EstadoPeriodo;
+  /** Semanas del período actual; null si nunca se le cargó uno. */
+  cantidadSemanas: number | null;
   esPrueba: boolean;
   /** Sin acceso a la app (lib/alumnos-control.ts): `email` llega vacío. Cuenta como alumno real en todos los filtros. */
   esControl: boolean;

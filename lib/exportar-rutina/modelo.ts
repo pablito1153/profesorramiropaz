@@ -1,4 +1,4 @@
-import { agruparEnCorridas, cantidadDeVueltas, nombreDeGrupo } from "../agrupamiento";
+import { agruparEnCorridas, cantidadDeVueltas, esGrupoSeguido, nombreDeGrupo } from "../agrupamiento";
 import { DESCANSO_POR_DEFECTO, descansoEfectivo } from "../descanso";
 import { aSegundos, formatearTiempo, parsearRepeticiones, partirTiempo, type TipoMedida, type UnidadTiempo } from "../repeticiones";
 import { minutosDelCiclo, type Modalidad } from "../bloques-cronometrados";
@@ -27,6 +27,8 @@ export type EjercicioEntrada = {
   sinPeso: boolean;
   alFallo: boolean;
   agrupadoConAnterior: boolean;
+  /** Va seguido del anterior en la misma serie, sin parar ("10 bolitas + 10 crunch"). Ver esGrupoSeguido. */
+  seguidoConAnterior?: boolean;
   descansoSegundos: number | null;
   /** Drop set: repeticiones de cada bajada ("8-6-10"), o null. Ver lib/drop-set.ts. */
   bajadas?: string | null;
@@ -93,7 +95,7 @@ export type EjercicioDoc = {
 export type PasoDoc = {
   numero: number;
   /** null = ejercicio suelto. */
-  grupo: { nombre: string; vueltas: number } | null;
+  grupo: { nombre: string; vueltas: number; seguido: boolean } | null;
   ejercicios: EjercicioDoc[];
 };
 
@@ -333,7 +335,13 @@ function armarBloque(
     const esGrupo = corrida.length > 1;
     const paso: PasoDoc = {
       numero,
-      grupo: esGrupo ? { nombre: nombreDeGrupo(corrida.length), vueltas: cantidadDeVueltas(corrida) } : null,
+      grupo: esGrupo
+        ? {
+            nombre: esGrupoSeguido(corrida) ? "Misma serie" : nombreDeGrupo(corrida.length),
+            vueltas: cantidadDeVueltas(corrida),
+            seguido: esGrupoSeguido(corrida),
+          }
+        : null,
       ejercicios: corrida.map((e, i) => armarEjercicio(e, esGrupo ? `${numero}${letra(i)}` : String(numero), opciones, false)),
     };
     numero += 1;
@@ -379,7 +387,7 @@ export function armarDia(dia: DiaEntrada, opciones: OpcionesExport): DiaDoc {
 
 /** Lo que aparece en el documento decide qué se explica en "Cómo leer esta guía". */
 export function armarLeyenda(dias: DiaEntrada[], opciones: OpcionesExport): ItemLeyenda[] {
-  const usa = { lado: false, fallo: false, tiempo: false, grupo: false, amrap: false, emom: false, variable: false, normal: false, dropSet: false };
+  const usa = { lado: false, fallo: false, tiempo: false, grupo: false, seguido: false, amrap: false, emom: false, variable: false, normal: false, dropSet: false };
   for (const d of dias) {
     for (const b of d.bloques) {
       if (b.ejercicios.length === 0) continue;
@@ -387,7 +395,11 @@ export function armarLeyenda(dias: DiaEntrada[], opciones: OpcionesExport): Item
       else if (b.modalidad === "emom") usa.emom = true;
       else {
         usa.normal = true;
-        if (agruparEnCorridas(b.ejercicios).some((c) => c.length > 1)) usa.grupo = true;
+        for (const corrida of agruparEnCorridas(b.ejercicios)) {
+          if (corrida.length < 2) continue;
+          if (esGrupoSeguido(corrida)) usa.seguido = true;
+          else usa.grupo = true;
+        }
       }
       for (const e of b.ejercicios) {
         if (e.porLado) usa.lado = true;
@@ -413,6 +425,9 @@ export function armarLeyenda(dias: DiaEntrada[], opciones: OpcionesExport): Item
   if (usa.tiempo) items.push({ clave: "tiempo", titulo: "30 s · 2:30", texto: "Ejercicios por tiempo: segundos (s) o minutos y segundos." });
   if (usa.grupo) {
     items.push({ clave: "grupo", titulo: "Biserie · Triserie", texto: "Ejercicios unidos por una línea. Hacés uno, pasás al siguiente, y cuando terminás todos es una vuelta. Se numeran 3A, 3B…" });
+  }
+  if (usa.seguido) {
+    items.push({ clave: "seguidos", titulo: "Misma serie", texto: "Ejercicios unidos por una línea que se hacen seguidos, sin parar. Cuando terminás todos es una serie, y ahí descansás." });
   }
   if (usa.amrap) items.push({ clave: "amrap", titulo: "AMRAP", texto: "Un circuito que repetís las veces que puedas durante el tiempo indicado. Al final anotás cuántas vueltas completaste." });
   if (usa.emom) items.push({ clave: "emom", titulo: "EMOM", texto: "Cada minuto empieza un ejercicio nuevo: hacés lo indicado y descansás lo que te sobre del minuto." });

@@ -26,9 +26,17 @@ import {
   obtenerAlumnoPorId,
   obtenerHistorialEjerciciosAlumno,
 } from "@/lib/rutina-admin";
-import { crearNuevoPeriodo, listarPeriodosArchivados, vaciarRutinasDelPeriodo } from "@/lib/periodos";
+import {
+  crearNuevoPeriodo,
+  listarDatosDeRenovacion,
+  listarModalidades,
+  listarPeriodosArchivados,
+  sumarSemanas,
+  vaciarRutinasDelPeriodo,
+} from "@/lib/periodos";
+import { fechaDeCobro } from "@/lib/renovacion";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { fechaFinDesdeSemanas } from "@/lib/fecha";
+import { fechaFinDesdeSemanas, fechaISO, hoyArgentina } from "@/lib/fecha";
 import { parsearMontoCuota, sincronizarCuotaConPeriodo } from "@/lib/finanzas";
 import type { EstadoPago } from "@/lib/finanzas";
 
@@ -353,7 +361,9 @@ export async function listarPeriodosArchivadosAction(alumnoId: string) {
 
 /**
  * Cierra el período vigente (queda como historial, con sus días y lo que el
- * alumno registró) y arranca uno nuevo, en blanco, con las semanas ya creadas.
+ * alumno registró) y arranca uno nuevo con las semanas ya creadas: en blanco, o
+ * con la misma rutina si viene `repetirRutina`. `mesCuota` ("2027-01") es el mes
+ * en el que cuenta la plata si la cuota ya está pagada; sin eso cuenta hoy.
  */
 export async function crearNuevoPeriodoAction(_state: AccionState, formData: FormData): Promise<AccionState> {
   const admin = await getAdminActual();
@@ -378,17 +388,52 @@ export async function crearNuevoPeriodoAction(_state: AccionState, formData: For
     return { ok: false, error: "Para marcar la cuota como pagada cargá un monto mayor a $0." };
   }
 
-  const resultado = await crearNuevoPeriodo(alumnoId, inicio, cantidadSemanas, {
-    actorAdminId: admin.id,
-    monto: monto.data,
-    estadoPago,
-  });
+  const mesCuota = String(formData.get("mesCuota") ?? "").trim();
+  let fechaPago: string | null = null;
+  if (estadoPago === "pagado" && mesCuota) {
+    fechaPago = fechaDeCobro(mesCuota, fechaISO(hoyArgentina()));
+    if (!fechaPago) return { ok: false, error: "Elegí en qué mes cuenta la plata." };
+  }
+  // Ausente = no se controla (la ficha de un alumno siempre se ve al día).
+  const finEsperado = formData.has("finEsperado") ? String(formData.get("finEsperado")).trim() || null : undefined;
+
+  const resultado = await crearNuevoPeriodo(
+    alumnoId,
+    inicio,
+    cantidadSemanas,
+    { actorAdminId: admin.id, monto: monto.data, estadoPago, fechaPago },
+    { repetirRutina: formData.get("repetirRutina") === "1", finEsperado },
+  );
   if ("error" in resultado) return { ok: false, error: resultado.error };
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
   revalidatePath("/entrenamientos");
   revalidatePath("/admin/finanzas", "layout");
   return resultado.aviso ? { ok: true, aviso: resultado.aviso } : { ok: true };
+}
+
+/** Estira el período de un alumno (más semanas, mismo período y misma cuota). */
+export async function sumarSemanasAction(alumnoId: string, semanas: number, finEsperado: string): Promise<AccionState> {
+  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
+  if (!alumnoId || !finEsperado) return { ok: false, error: "Falta el alumno." };
+
+  const resultado = await sumarSemanas(alumnoId, semanas, finEsperado);
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+
+  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
+  revalidatePath("/entrenamientos");
+  return { ok: true };
+}
+
+/** Lo que muestra la revisión antes de renovar a varios; null si no se pudo leer. */
+export async function listarDatosDeRenovacionAction(alumnoIds: string[]) {
+  if (!(await getAdminActual())) return null;
+  return listarDatosDeRenovacion(alumnoIds.slice(0, 200));
+}
+
+export async function listarModalidadesAction() {
+  if (!(await getAdminActual())) return {};
+  return listarModalidades();
 }
 
 /** Deja el período actual sin rutinas cargadas, conservando semanas, días e historial. */

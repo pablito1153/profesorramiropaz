@@ -957,17 +957,22 @@ export async function obtenerRutinaAlumno(alumnoId: string): Promise<Record<stri
  * de "no se pudo leer" (null). Lo usa pegar una semana: con un mapa vacío por
  * error pegaría los días sin ejercicios y diría que salió bien.
  */
-async function leerRutinaAlumno(alumnoId: string): Promise<Record<string, BloquePlanificado[]> | null> {
+async function leerRutinaAlumno(
+  alumnoId: string,
+  /** Sólo la rutina de estos días. Sin esto, la de todos (también los archivados). */
+  diaIds?: string[],
+): Promise<Record<string, BloquePlanificado[]> | null> {
   if (!supabaseAdmin) return null;
 
-  const respuesta = await supabaseAdmin
+  const consulta = supabaseAdmin
     .from("rutina_bloques")
     .select(
-      "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, progresion_semanal, bajadas, ejercicio_id, ejercicios(nombre))",
+      "id, dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, seguido_con_anterior, descanso_segundos, progresion_semanal, bajadas, ejercicio_id, ejercicios(nombre))",
     )
     .eq("alumno_id", alumnoId)
     .order("orden", { ascending: true })
     .order("orden", { referencedTable: "rutina_ejercicios", ascending: true });
+  const respuesta = await (diaIds ? consulta.in("dia_id", diaIds) : consulta);
   if (respuesta.error) {
     console.error(`[rutina-admin:obtenerRutinaAlumno] ${respuesta.error.message}`);
     return null;
@@ -986,6 +991,7 @@ async function leerRutinaAlumno(alumnoId: string): Promise<Record<string, Bloque
     sin_peso: boolean;
     al_fallo: boolean;
     agrupado_con_anterior: boolean;
+    seguido_con_anterior?: boolean | null;
     descanso_segundos: number | null;
     progresion_semanal: number | null;
     bajadas: string | null;
@@ -1023,6 +1029,7 @@ async function leerRutinaAlumno(alumnoId: string): Promise<Record<string, Bloque
           sinPeso: re.sin_peso,
           alFallo: re.al_fallo,
           agrupadoConAnterior: re.agrupado_con_anterior,
+          seguidoConAnterior: re.seguido_con_anterior ?? false,
           descansoSegundos: re.descanso_segundos ?? null,
           progresionSemanal: re.progresion_semanal ?? 0,
           bajadas: re.bajadas ?? null,
@@ -1134,6 +1141,8 @@ export type EjercicioBorradorPayload = {
   alFallo: boolean;
   /** true si va alternado con el ejercicio anterior del bloque. El RPC lo fuerza a false si es el primero. */
   agrupadoConAnterior: boolean;
+  /** Va seguido del anterior en la misma serie, sin parar ("10 bolitas + 10 crunch"). Ver esGrupoSeguido. */
+  seguidoConAnterior?: boolean;
   /**
    * Descanso entre series (null = el de siempre). Ausente = no se manda la
    * clave y el RPC conserva lo guardado: es lo que pasa con un bundle viejo.
@@ -1210,6 +1219,8 @@ export async function guardarRutinaDia(
       sinPeso: boolean;
       alFallo: boolean;
       agrupadoConAnterior: boolean;
+      /** Va seguido del anterior en la misma serie, sin parar ("10 bolitas + 10 crunch"). Ver esGrupoSeguido. */
+      seguidoConAnterior?: boolean;
       descansoSegundos: number | null;
       progresionSemanal?: number | null;
       bajadas?: string | null;
@@ -1237,6 +1248,7 @@ export async function guardarRutinaDia(
       sinPeso: e.sinPeso,
       alFallo: e.alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
+      seguidoConAnterior: e.seguidoConAnterior ?? false,
       descansoSegundos: e.descansoSegundos,
       progresionSemanal: e.progresionSemanal ?? 0,
       bajadas: e.bajadas ?? null,
@@ -1282,6 +1294,7 @@ export function bloquesAPayload(bloques: BloquePlanificado[], semanasAdelante = 
       sinPeso: e.sinPeso,
       alFallo: e.alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
+      seguidoConAnterior: e.seguidoConAnterior ?? false,
       descansoSegundos: e.descansoSegundos,
       progresionSemanal: e.progresionSemanal ?? 0,
       bajadas: e.bajadas,
@@ -1442,6 +1455,102 @@ export async function pegarSemana(params: {
   }
 
   return { numeroSemana };
+}
+
+/** Un día de la rutina de un período, listo para copiarse a otro. */
+export type DiaParaCopiar = {
+  numeroSemana: number;
+  numeroDia: number;
+  nombre: string | null;
+  bloques: BloquePlanificado[];
+};
+
+/**
+ * La rutina entera del período vigente, con sus semanas y sus días. Se lee
+ * ANTES de archivarlo: si falla (null), no hay que empezar la renovación.
+ */
+export async function leerRutinaDelPeriodo(alumnoId: string): Promise<DiaParaCopiar[] | null> {
+  if (!supabaseAdmin) return null;
+  const { data, error } = await supabaseAdmin
+    .from("entrenamiento_dias")
+    .select("id, numero_semana, numero_dia, nombre")
+    .eq("alumno_id", alumnoId)
+    .is("periodo_archivado_id", null)
+    .order("numero_semana", { ascending: true })
+    .order("numero_dia", { ascending: true });
+  if (error) {
+    console.error(`[rutina-admin:leerRutinaDelPeriodo] ${error.message}`);
+    return null;
+  }
+  const dias = (data ?? []) as { id: string; numero_semana: number; numero_dia: number; nombre: string | null }[];
+  if (dias.length === 0) return [];
+  const rutina = await leerRutinaAlumno(alumnoId, dias.map((d) => d.id));
+  if (rutina === null) return null;
+  return dias.map((d) => ({
+    numeroSemana: d.numero_semana,
+    numeroDia: d.numero_dia,
+    nombre: d.nombre,
+    bloques: rutina[d.id] ?? [],
+  }));
+}
+
+/** Cuántos días se guardan a la vez al repetir una rutina. */
+const DIAS_EN_PARALELO = 5;
+
+/**
+ * Repite en el período nuevo (que tiene que estar vacío) la rutina que tenía el
+ * anterior: mismas semanas, mismos días, mismos ejercicios. Las semanas que no
+ * entran en el período nuevo no se copian. Los días arrancan pendientes: lo que
+ * el alumno registró queda en el historial.
+ *
+ * Devuelve cuántos días quedaron sin su rutina, para avisarlo: el período ya
+ * está creado y un día que falla no tiene que frenar a los demás.
+ */
+export async function repetirRutina(
+  alumnoId: string,
+  dias: DiaParaCopiar[],
+  cantidadSemanas: number,
+): Promise<{ copiados: number; fallidos: number } | { error: string }> {
+  if (!supabaseAdmin) return { error: "Falta configurar Supabase." };
+  const entran = dias.filter((d) => d.numeroSemana <= cantidadSemanas);
+  if (entran.length === 0) return { copiados: 0, fallidos: 0 };
+
+  // Todos los días en un solo insert: o se crean todos o ninguno.
+  const { data, error } = await supabaseAdmin
+    .from("entrenamiento_dias")
+    .insert(
+      entran.map((d) => ({
+        alumno_id: alumnoId,
+        numero_semana: d.numeroSemana,
+        numero_dia: d.numeroDia,
+        nombre: d.nombre,
+      })),
+    )
+    .select("id, numero_semana, numero_dia");
+  if (error || !data) {
+    if (error) console.error(`[rutina-admin:repetirRutina] ${error.message}`);
+    return { error: "No se pudieron crear los días." };
+  }
+  const idDe = new Map(
+    (data as { id: string; numero_semana: number; numero_dia: number }[]).map((d) => [`${d.numero_semana}-${d.numero_dia}`, d.id]),
+  );
+
+  const conRutina = entran.filter((d) => d.bloques.length > 0);
+  let fallidos = 0;
+  for (let i = 0; i < conRutina.length; i += DIAS_EN_PARALELO) {
+    const resultados = await Promise.all(
+      conRutina.slice(i, i + DIAS_EN_PARALELO).map(async (d) => {
+        const diaId = idDe.get(`${d.numeroSemana}-${d.numeroDia}`);
+        if (!diaId) return false;
+        // Sin avanzar la progresión semanal: es la misma semana del mismo plan.
+        const guardado = await guardarRutinaDia(alumnoId, diaId, bloquesAPayload(d.bloques));
+        if ("error" in guardado) console.error(`[rutina-admin:repetirRutina] ${guardado.error}`);
+        return !("error" in guardado);
+      }),
+    );
+    fallidos += resultados.filter((ok) => !ok).length;
+  }
+  return { copiados: entran.length - fallidos, fallidos };
 }
 
 /**

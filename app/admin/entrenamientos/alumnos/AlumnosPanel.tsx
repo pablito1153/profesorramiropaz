@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Loader2, Users, X } from "lucide-react";
+import { AlertCircle, CalendarPlus, Loader2, Users, X } from "lucide-react";
 import { diasDesde } from "@/lib/fecha";
 import { normalizarTexto } from "@/lib/texto";
 import {
@@ -16,6 +16,7 @@ import {
   listarAlumnosAction,
   listarFijadosAction,
   listarListasAction,
+  listarModalidadesAction,
   listarUltimaActividadAction,
   renombrarListaAction,
   reordenarFijadosAction,
@@ -25,9 +26,11 @@ import { useConfirm } from "@/components/useConfirm";
 import type { Admin } from "@/lib/admin-auth";
 import type { Fijado } from "@/lib/alumnos-fijados";
 import type { ListaAlumnos } from "@/lib/listas-alumnos";
+import type { Modalidad } from "@/lib/finanzas-modalidad";
 import { normalizarNombreLista } from "@/lib/nombre-lista-alumnos";
 import type { ColorNota } from "@/lib/nota-fijado";
 import { FiltrosAlumnos } from "./FiltrosAlumnos";
+import { ElegirParaRenovar, HojaRenovar } from "./RenovarVarios";
 import { TablaAlumnos } from "./TablaAlumnos";
 import {
   confirmacionEliminarAlumno,
@@ -83,6 +86,15 @@ export function AlumnosPanel({
   const [listas, setListas] = useState<ListaAlumnos[]>([]);
   const [listaActivaId, setListaActivaId] = useState<string | null>(null);
   const listaActiva = listas.find((l) => l.id === listaActivaId) ?? null;
+  /** Los elegidos para renovar juntos; null = la lista está como siempre, sin casillas. */
+  const [aRenovar, setARenovar] = useState<Set<string> | null>(null);
+  const [revisando, setRevisando] = useState(false);
+  const [modalidades, setModalidades] = useState<Record<string, Modalidad>>({});
+
+  function empezarARenovar() {
+    setARenovar(new Set());
+    listarModalidadesAction().then(setModalidades);
+  }
 
   const recargar = useCallback(() => {
     // En paralelo: son dos consultas independientes y la de actividad no tiene
@@ -258,6 +270,16 @@ export function AlumnosPanel({
     });
   }, [alumnos, ultimaActividad, busqueda, filtro, orden, listaActiva]);
 
+  /** Para renovar: sólo los dados de alta, y los que vencen antes van primero. */
+  const paraRenovar = useMemo(
+    () =>
+      visibles
+        .filter((a) => a.activo)
+        .sort((a, b) => (a.periodoFin ?? "9999").localeCompare(b.periodoFin ?? "9999") || a.nombre.localeCompare(b.nombre)),
+    [visibles],
+  );
+  const elegidosARenovar = (alumnos ?? []).filter((a) => aRenovar?.has(a.id));
+
   const { fijados, resto } = useMemo(() => separarFijados(visibles, idsFijados), [visibles, idsFijados]);
 
   return (
@@ -269,10 +291,22 @@ export function AlumnosPanel({
       </div>
 
       <section className="flex flex-col gap-3 rounded-lg bg-surface p-4 lg:order-1">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
-          <Users className="h-5 w-5 text-blue-light" />
-          Alumnos
-        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+            <Users className="h-5 w-5 text-blue-light" />
+            {aRenovar ? "¿A quiénes renovás?" : "Alumnos"}
+          </h2>
+          {!aRenovar && alumnos && alumnos.length > 0 && (
+            <button
+              type="button"
+              onClick={empezarARenovar}
+              className="flex shrink-0 items-center gap-2 rounded-full border border-blue-light/40 px-3.5 py-1.5 text-xs font-bold text-blue-light transition-colors hover:border-blue-light hover:bg-blue-light/10"
+            >
+              <CalendarPlus className="h-4 w-4" />
+              Renovar varios
+            </button>
+          )}
+        </div>
 
         {!alumnos ? (
           <div className="flex items-center justify-center gap-3 p-8 text-muted">
@@ -313,6 +347,16 @@ export function AlumnosPanel({
                 </button>
               </div>
             )}
+            {aRenovar ? (
+              <ElegirParaRenovar
+                visibles={paraRenovar}
+                modalidades={modalidades}
+                elegidos={aRenovar}
+                onCambiar={setARenovar}
+                onRenovar={() => setRevisando(true)}
+                onSalir={() => setARenovar(null)}
+              />
+            ) : (
             <TablaAlumnos
               fijados={fijados}
               resto={resto}
@@ -337,9 +381,22 @@ export function AlumnosPanel({
                   : undefined
               }
             />
+            )}
           </>
         )}
       </section>
+      {aRenovar && revisando && elegidosARenovar.length > 0 && (
+        <HojaRenovar
+          alumnos={elegidosARenovar}
+          onQuitar={(id) => setARenovar((prev) => new Set([...(prev ?? [])].filter((x) => x !== id)))}
+          onCerrar={() => setRevisando(false)}
+          onHecho={() => {
+            setRevisando(false);
+            setARenovar(null);
+            recargar();
+          }}
+        />
+      )}
       {dialog}
     </div>
   );

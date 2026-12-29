@@ -21,6 +21,7 @@ export type FilaRutinaEjercicio = {
   sin_peso: boolean;
   al_fallo: boolean;
   agrupado_con_anterior: boolean;
+  seguido_con_anterior?: boolean | null;
   descanso_segundos: number | null;
   /** Ausente en filas leídas antes de que existiera la columna. */
   bajadas?: string | null;
@@ -63,6 +64,7 @@ function ejercicioDe(fila: FilaRutinaEjercicio, urlPublica: UrlPublica): Ejercic
     sinPeso: fila.sin_peso,
     alFallo: fila.al_fallo,
     agrupadoConAnterior: fila.agrupado_con_anterior,
+    seguidoConAnterior: fila.seguido_con_anterior ?? false,
     descansoSegundos: fila.descanso_segundos ?? null,
     bajadas: fila.bajadas ?? null,
     fotoUrl: imagen ? urlPublica(imagen.valor) : null,

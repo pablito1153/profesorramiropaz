@@ -55,6 +55,8 @@ export type EjercicioBorrador = {
   alFallo: boolean;
   /** true si va alternado con el ejercicio anterior del bloque (biserie/triserie). Ver lib/agrupamiento.ts. */
   agrupadoConAnterior: boolean;
+  /** Va seguido del anterior en la misma serie, sin parar ("10 bolitas + 10 crunch"). Ver esGrupoSeguido. */
+  seguidoConAnterior?: boolean;
   /** Descanso entre series en segundos; null = el de siempre (1:30). Ver lib/descanso.ts. */
   descansoSegundos: number | null;
   /** Repeticiones que suma (o resta) por semana al copiar el día o la semana hacia adelante; 0 = igual. Ver lib/repeticiones.ts. */
@@ -90,6 +92,7 @@ export function ejercicioParaModalidad<T extends EjercicioBorrador>(ejercicio: T
     repeticiones: String(primero > 0 ? primero : REPETICIONES_POR_DEFECTO),
     alFallo: false,
     agrupadoConAnterior: modalidad === "amrap" ? false : ejercicio.agrupadoConAnterior,
+    seguidoConAnterior: false,
     descansoSegundos: null,
     progresionSemanal: 0,
     bajadas: null,
@@ -180,6 +183,7 @@ export function bloquesDesdePlan(bloques: BloquePlanificado[]): BloqueBorrador[]
           sinPeso: e.sinPeso,
           alFallo: e.alFallo,
           agrupadoConAnterior: e.agrupadoConAnterior,
+          seguidoConAnterior: e.seguidoConAnterior ?? false,
           descansoSegundos: e.descansoSegundos,
           progresionSemanal: e.progresionSemanal ?? 0,
           bajadas: e.bajadas ?? null,
@@ -210,6 +214,7 @@ function ejercicioDesdePlantilla(e: EjercicioPlantilla | EjercicioPlantillaDia):
     sinPeso: e.sinPeso,
     alFallo: e.alFallo,
     agrupadoConAnterior: e.agrupadoConAnterior,
+    seguidoConAnterior: e.seguidoConAnterior ?? false,
     descansoSegundos: e.descansoSegundos,
     // Las plantillas no guardan la progresión: es de la planificación de un alumno.
     progresionSemanal: 0,
@@ -295,6 +300,7 @@ export function bloquesParaVistaPrevia(bloques: BloqueBorrador[]): BloquePlanifi
       // anterior): mismo saneo que hace el RPC al guardar, para que la vista
       // previa no muestre una biserie que el guardado va a deshacer.
       agrupadoConAnterior: indice === 0 ? false : e.agrupadoConAnterior,
+      seguidoConAnterior: indice > 0 && e.agrupadoConAnterior && (e.seguidoConAnterior ?? false),
       descansoSegundos: e.descansoSegundos,
       bajadas: e.bajadas,
     })),
@@ -319,6 +325,7 @@ export function serializarBorrador(bloques: BloqueBorrador[]) {
       sinPeso: e.sinPeso,
       alFallo: e.alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
+      seguidoConAnterior: e.seguidoConAnterior ?? false,
       descansoSegundos: e.descansoSegundos,
       progresionSemanal: e.progresionSemanal,
       bajadas: e.bajadas,

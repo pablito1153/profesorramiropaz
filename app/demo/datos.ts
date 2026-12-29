@@ -99,6 +99,9 @@ function bloquesDe(dia: string, numero: number): BloquePlanificado[] {
       ]),
       bloque(`${dia}-b2`, "Bloque 2", 3, [
         ej(`${dia}-curl`, "Curl de bíceps sentado", 2, "10", { bajadas: "10-8-6", observaciones: "Bajá el peso y seguí, sin descansar entre bajadas." }),
+        // Dos ejercicios seguidos, sin parar, en la misma serie.
+        ej(`${dia}-bolitas`, "Bolitas", 3, "10", { sinPeso: true }),
+        ej(`${dia}-crunch`, "Crunch", 3, "10", { agrupadoConAnterior: true, seguidoConAnterior: true, sinPeso: true, descansoSegundos: 60 }),
       ]),
       bloque(
         `${dia}-final`,

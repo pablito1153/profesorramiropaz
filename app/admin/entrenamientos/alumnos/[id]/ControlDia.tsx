@@ -23,7 +23,7 @@ import { ResumenDia } from "@/components/ResumenDia";
 import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
 import { RespuestaPorEjercicio } from "@/components/conversacion/RespuestaPorEjercicio";
 import { MensajePrevioDia } from "./MensajePrevioDia";
-import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
+import { agruparEnCorridas, rotuloDeGrupo } from "@/lib/agrupamiento";
 
 /**
  * Vista de solo lectura para un día puntual: lo planificado contra lo que
@@ -288,7 +288,7 @@ export function ControlDia({
                     <div key={corrida[0].id} className="flex flex-col gap-2 rounded-md border border-blue-light/40 bg-blue-light/5 p-2">
                       <span className="flex items-center gap-1.5 px-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">
                         <Repeat className="h-3 w-3" />
-                        {nombreDeGrupo(corrida.length)} · alternados
+                        {rotuloDeGrupo(corrida)}
                       </span>
                       {filas}
                     </div>
