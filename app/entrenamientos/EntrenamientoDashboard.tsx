@@ -151,7 +151,7 @@ export function EntrenamientoDashboard({
     <div className="flex flex-col gap-6">
       {conPortadaDeDia ? (
         <>
-          <Portada className="lg:min-h-80">
+          <Portada>
             <div className="relative flex items-center justify-between gap-3">
               <div className="-ml-2 flex items-center">
                 <button
@@ -178,7 +178,7 @@ export function EntrenamientoDashboard({
               </div>
               <SobreProfe />
             </div>
-            <div className="pointer-events-none relative mt-20 *:pointer-events-auto lg:mt-10">
+            <div className="pointer-events-none relative mt-5 *:pointer-events-auto lg:mt-6">
               <TituloDia dia={diaSeleccionado} numeroSemana={semanaActual.numeroSemana} frase={fraseDelDia(hoyISO, orden)}>
                 <div className="mt-2 flex max-w-sm flex-col gap-2">
                   <p className="text-sm text-ink/90">

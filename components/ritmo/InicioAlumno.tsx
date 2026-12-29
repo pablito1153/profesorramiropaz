@@ -7,6 +7,7 @@ import { diaLargo, fechaCorta } from "@/lib/fecha";
 import { diaQueToca, ordenDelDia } from "@/lib/dia-que-toca";
 import { fraseDelDia } from "@/lib/frases-dia";
 import type { PlanAlumno } from "@/lib/rutinas";
+import { PesasSemana } from "./PesasSemana";
 import { Portada } from "./Portada";
 import { SobreProfe } from "./SobreProfe";
 import { ContenidoDia, ResumenSesion, TarjetaRami, TiraDias, TituloDia, claseDia, contarEjercicios } from "./Sesion";
@@ -62,7 +63,7 @@ export function InicioAlumno({
       <>
         <Portada>
           {saludo}
-          <h1 className="relative mt-32 font-display text-6xl leading-[0.9] lg:mt-14 lg:max-w-[46%] lg:text-7xl">{titulo}</h1>
+          <h1 className="relative mt-14 font-display text-6xl leading-[0.9] lg:mt-14 lg:max-w-[46%] lg:text-7xl">{titulo}</h1>
         </Portada>
         <p className="flex items-start gap-3 text-body">
           {!hayDias || vencido ? <Lock className="mt-0.5 h-5 w-5 shrink-0 text-blue-light" /> : null}
@@ -78,11 +79,12 @@ export function InicioAlumno({
   const { semana, dia } = toca;
   const orden = ordenDelDia(plan.semanas, dia.id);
   const total = contarEjercicios(dia.bloques);
+  const hechos = semana.dias.filter((d) => d.sesion).length;
   return (
     <>
-      <Portada className="lg:min-h-[30rem]">
+      <Portada fondo={<PesasSemana hechos={hechos} total={semana.dias.length} />} className="modelo-inicio lg:min-h-[30rem]">
         {saludo}
-        <div className="pointer-events-none relative mt-32 *:pointer-events-auto lg:mt-20">
+        <div className="pointer-events-none relative mt-[calc(var(--alto-modelo)+0.5rem)] *:pointer-events-auto lg:mt-20">
           <TituloDia dia={dia} numeroSemana={semana.numeroSemana} frase={fraseDelDia(hoyISO, orden)}>
             {total > 0 ? (
               <>

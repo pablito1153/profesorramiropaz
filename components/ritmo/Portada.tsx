@@ -1,20 +1,19 @@
 import type { ReactNode } from "react";
 import { Bowl } from "./Bowl";
-import { FranjasPortada } from "./FranjasPortada";
 import { SobreProfe } from "./SobreProfe";
 
 /**
- * Lo que abre cada pantalla del alumno. De fondo van las franjas del logo o, en
- * Nutrición e Historial, un modelo 3D. El fondo va en una capa aparte (ver
+ * Lo que abre cada pantalla del alumno. De fondo va una luz roja
+ * o, en Inicio, Nutrición e Historial, un modelo 3D. El fondo va en una capa aparte (ver
  * `.portada-fondo` en globals.css): un z-index en el contenedor taparía los
  * diálogos `fixed` que se abren desde adentro.
  */
 export function Portada({
-  fondo = <FranjasPortada />,
+  fondo = <div className="modelo" />,
   className = "",
   children,
 }: {
-  /** Lo que va en lugar de las franjas (ver `Modelo3D`). */
+  /** Lo que va en lugar de la luz sola (ver `Modelo3D`). */
   fondo?: ReactNode;
   className?: string;
   children: ReactNode;

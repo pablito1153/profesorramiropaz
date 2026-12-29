@@ -5,7 +5,7 @@ import { SobreProfe } from "./SobreProfe";
 /** La portada del Perfil: la foto grande y el nombre. */
 export function PortadaPerfil({ nombre, email, foto }: { nombre: string; email: string; foto: ReactNode }) {
   return (
-    <Portada fondo={<div className="modelo" />} className="lg:min-h-80">
+    <Portada className="lg:min-h-80">
       <div className="relative hidden justify-end lg:flex">
         <SobreProfe />
       </div>

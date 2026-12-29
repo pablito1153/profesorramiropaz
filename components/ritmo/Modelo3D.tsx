@@ -25,7 +25,6 @@ export function Modelo3D({
   quieto,
   pista,
   recuerdo,
-  alMostrar,
   className = "",
 }: {
   /** Arma la escena en ese canvas. Si cambia, se arma de nuevo: que sea siempre la misma función. */
@@ -35,8 +34,6 @@ export function Modelo3D({
   pista: string;
   /** Con qué nombre se guarda que ya lo tocó. */
   recuerdo: string;
-  /** Avisa cuando ya se ve el modelo. Que sea siempre la misma función. */
-  alMostrar?: () => void;
   className?: string;
 }) {
   const marcoRef = useRef<HTMLDivElement>(null);
@@ -80,7 +77,6 @@ export function Modelo3D({
       vista.observe(marco);
       document.addEventListener("visibilitychange", andar);
       setListo(true);
-      alMostrar?.();
       try {
         setConPista(!localStorage.getItem(recuerdo));
       } catch {
@@ -102,7 +98,7 @@ export function Modelo3D({
       canvas.remove();
       setListo(false);
     };
-  }, [crear, recuerdo, alMostrar]);
+  }, [crear, recuerdo]);
 
   const agarrar = (e: PointerEvent<HTMLDivElement>) => {
     if (!escenaRef.current || !e.isPrimary) return;
