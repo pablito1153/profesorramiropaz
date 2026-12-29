@@ -13,7 +13,7 @@ import { aSegundos, partirTiempo, repeticionesDeLaSerie } from "@/lib/repeticion
 import { SERIE_VACIA, type ValorSerie } from "./CampoCargaSerie";
 import { parsearBajadas, sufijoBajada } from "@/lib/drop-set";
 import { TablaSeriesEjercicio } from "./TablaSeriesEjercicio";
-import { agruparEnCorridas } from "@/lib/agrupamiento";
+import { agruparEnCorridas, esGrupoSeguido } from "@/lib/agrupamiento";
 import { estiloGradienteTarjeta } from "@/lib/gradiente-tarjeta";
 import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
@@ -24,6 +24,7 @@ import { CarruselDemo } from "@/components/CarruselDemo";
 import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
 import { BloqueRpe } from "@/components/BloqueRpe";
 import { GrupoAlternado } from "./GrupoAlternado";
+import { SerieCombinada } from "./SerieCombinada";
 import { BloqueCronometrado } from "./BloqueCronometrado";
 import { TemporizadorDescanso } from "./TemporizadorDescanso";
 import { CronometroSesion } from "./CronometroSesion";
@@ -359,8 +360,10 @@ export function RegistrarEntrenamiento({
                 </>
               ) : agruparEnCorridas(bloque.ejercicios).map((corrida) => {
                 if (corrida.length > 1) {
+                  // Seguidos en la misma serie: una sola tarjeta que se marca una vez.
+                  const Grupo = esGrupoSeguido(corrida) ? SerieCombinada : GrupoAlternado;
                   return (
-                    <GrupoAlternado
+                    <Grupo
                       key={corrida[0].id}
                       grupo={corrida}
                       ultimosRegistros={ultimosRegistros}

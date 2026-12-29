@@ -11,7 +11,11 @@
  * tiene tests.
  */
 
-export type ConFlagDeGrupo = { agrupadoConAnterior: boolean };
+export type ConFlagDeGrupo = {
+  agrupadoConAnterior: boolean;
+  /** Dentro de un grupo: va pegado al anterior en la misma serie, sin parar. */
+  seguidoConAnterior?: boolean;
+};
 
 /**
  * Parte una lista plana de ejercicios en corridas. Una corrida de un solo
@@ -77,7 +81,33 @@ export function conEjercicioInsertado<T extends ConFlagDeGrupo>(ejercicios: T[],
       ? [{ ...ocupante, agrupadoConAnterior: false }, ...ejercicios.slice(1)]
       : ejercicios.slice(posicion);
 
-  return [...ejercicios.slice(0, posicion), { ...nuevo, agrupadoConAnterior: heredado }, ...resto];
+  return [
+    ...ejercicios.slice(0, posicion),
+    {
+      ...nuevo,
+      agrupadoConAnterior: heredado,
+      // También hereda si el grupo va seguido: el que venía de otro lado con
+      // la marca prendida no puede convertir una biserie en una serie combinada.
+      seguidoConAnterior: heredado && (ocupante?.seguidoConAnterior ?? false),
+    },
+    ...resto,
+  ];
+}
+
+/**
+ * true si los ejercicios del grupo se hacen seguidos adentro de cada serie
+ * ("10 bolitas y, sin parar, 10 crunch"), en vez de alternar series completas
+ * con su descanso como en una biserie. Alcanza con que uno esté marcado: el
+ * grupo es una sola cosa, no se puede hacer mitad y mitad. La marca del
+ * primero se ignora, igual que la de agrupado.
+ */
+export function esGrupoSeguido(grupo: { seguidoConAnterior?: boolean }[]): boolean {
+  return grupo.length > 1 && grupo.slice(1).some((e) => e.seguidoConAnterior);
+}
+
+/** Cómo se rotula un grupo en las vistas de solo lectura: "Biserie · alternados" o "Misma serie · seguidos". */
+export function rotuloDeGrupo(grupo: { seguidoConAnterior?: boolean }[]): string {
+  return esGrupoSeguido(grupo) ? "Misma serie · seguidos, sin parar" : `${nombreDeGrupo(grupo.length)} · alternados`;
 }
 
 /** Cómo se llama un grupo según cuántos ejercicios tiene. No se guarda en ningún lado. */

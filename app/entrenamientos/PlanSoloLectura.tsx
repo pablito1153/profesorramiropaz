@@ -6,7 +6,7 @@ import { claseTamanioNombre } from "@/lib/texto";
 import { agruparPorSerie } from "@/lib/drop-set";
 import { formatearRepeticiones, formatearValorRegistrado } from "@/lib/repeticiones";
 import { AcordeonBloques, BloqueDesplegable } from "@/components/AcordeonBloques";
-import { agruparEnCorridas, nombreDeGrupo } from "@/lib/agrupamiento";
+import { agruparEnCorridas, rotuloDeGrupo } from "@/lib/agrupamiento";
 import { estiloGradienteTarjeta, RGB_CELESTE } from "@/lib/gradiente-tarjeta";
 import { esCronometrada, etiquetaBloque } from "@/lib/bloques-cronometrados";
 import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronometrado";
@@ -165,7 +165,7 @@ export function PlanSoloLectura({
                   >
                     <span className={`flex items-center gap-1.5 px-1 text-[0.65rem] font-bold uppercase tracking-wide ${acento}`}>
                       <Repeat className="h-3 w-3" />
-                      {nombreDeGrupo(corrida.length)} · alternados
+                      {rotuloDeGrupo(corrida)}
                     </span>
                     {tarjetas}
                   </div>

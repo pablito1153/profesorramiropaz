@@ -270,7 +270,11 @@ function Grupo({ paso, ctx }: { paso: PasoDoc; ctx: Ctx }) {
           <Text style={{ color: "#ffffff", fontFamily: TEXTO, fontWeight: 700, fontSize: t.chip, letterSpacing: 1.2 }}>{g.nombre.toUpperCase()}</Text>
         </View>
         <Text style={{ fontFamily: TEXTO, fontWeight: 600, fontSize: facil ? t.base - 1 : t.base - 1.5, color: TINTA, backgroundColor: "#ffffff", paddingHorizontal: 3 }}>
-          {facil ? `Hacé un ejercicio y pasá al siguiente · ${g.vueltas} vueltas` : `Alterná los ejercicios · ${g.vueltas} vueltas`}
+          {g.seguido
+            ? `Seguidos, sin parar · ${g.vueltas} ${g.vueltas === 1 ? "serie" : "series"}`
+            : facil
+              ? `Hacé un ejercicio y pasá al siguiente · ${g.vueltas} vueltas`
+              : `Alterná los ejercicios · ${g.vueltas} vueltas`}
         </Text>
       </View>
       {paso.ejercicios.map((e, i) => (

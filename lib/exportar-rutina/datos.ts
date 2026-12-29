@@ -19,7 +19,7 @@ export type DatosExport = {
 };
 
 const SELECT_BLOQUES =
-  "dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, bajadas, ejercicios(nombre, ejercicio_media(tipo, valor)))";
+  "dia_id, nombre, orden, modalidad, duracion_segundos, vueltas, rutina_ejercicios(series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, seguido_con_anterior, descanso_segundos, bajadas, ejercicios(nombre, ejercicio_media(tipo, valor)))";
 
 export type ResultadoDatos = { ok: true; datos: DatosExport } | { ok: false; estado: 404 | 500; error: string };
 

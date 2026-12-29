@@ -4,13 +4,19 @@ import {
   cantidadDeVueltas,
   conEjercicioEliminado,
   conEjercicioInsertado,
+  esGrupoSeguido,
   esSeleccionContigua,
   nombreDeGrupo,
+  rotuloDeGrupo,
   tieneSeriesDistintas,
 } from "./agrupamiento";
 
 /** Ejercicio mínimo con lo que las funciones puras necesitan. */
-function ej(nombre: string, agrupadoConAnterior: boolean, series = 4) {
+function ej(
+  nombre: string,
+  agrupadoConAnterior: boolean,
+  series = 4,
+): { nombre: string; agrupadoConAnterior: boolean; series: number; seguidoConAnterior?: boolean } {
   return { nombre, agrupadoConAnterior, series };
 }
 
@@ -275,5 +281,37 @@ describe("esSeleccionContigua", () => {
   it("rechaza una selección de menos de dos", () => {
     expect(esSeleccionContigua([1])).toBe(false);
     expect(esSeleccionContigua([])).toBe(false);
+  });
+});
+
+describe("grupos seguidos (misma serie)", () => {
+  const seguido = (nombre: string, agrupadoConAnterior: boolean, seguidoConAnterior: boolean) => ({
+    ...ej(nombre, agrupadoConAnterior),
+    seguidoConAnterior,
+  });
+
+  it("es seguido si alguno, sin contar al primero, está marcado", () => {
+    expect(esGrupoSeguido([seguido("Bolitas", false, false), seguido("Crunch", true, true)])).toBe(true);
+    expect(esGrupoSeguido([seguido("Remo", false, true), seguido("Press", true, false)])).toBe(false);
+    expect(esGrupoSeguido([seguido("Bolitas", false, true)])).toBe(false);
+  });
+
+  it("los datos viejos, sin la marca, siguen siendo una biserie", () => {
+    expect(esGrupoSeguido([ej("Remo", false), ej("Press", true)])).toBe(false);
+    expect(rotuloDeGrupo([ej("Remo", false), ej("Press", true)])).toBe("Biserie · alternados");
+  });
+
+  it("el que se suelta en medio de un grupo seguido queda seguido", () => {
+    const con = conEjercicioInsertado([seguido("Bolitas", false, false), seguido("Crunch", true, true)], 1, ej("Plancha", false));
+    expect(con.map((e) => [e.nombre, e.agrupadoConAnterior, e.seguidoConAnterior])).toEqual([
+      ["Bolitas", false, false],
+      ["Plancha", true, true],
+      ["Crunch", true, true],
+    ]);
+  });
+
+  it("llevar un seguido a una biserie no la convierte en serie combinada", () => {
+    const con = conEjercicioInsertado([seguido("Remo", false, false), seguido("Press", true, false)], 1, seguido("Crunch", true, true));
+    expect(esGrupoSeguido(con)).toBe(false);
   });
 });

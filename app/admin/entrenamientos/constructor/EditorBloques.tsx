@@ -5,11 +5,13 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
+  Check,
   GripVertical,
   Layers,
   Link2,
   Link2Off,
   ArrowUp,
+  ListPlus,
   Plus,
   Repeat,
   Table2,
@@ -21,6 +23,7 @@ import {
   agruparEnCorridas,
   conEjercicioEliminado,
   conEjercicioInsertado,
+  esGrupoSeguido,
   esSeleccionContigua,
   nombreDeGrupo,
   tieneSeriesDistintas,
@@ -393,9 +396,10 @@ export function EditorBloques({
    * Prende o apaga el flag de agrupamiento en un conjunto de tarjetas de un
    * bloque. Agrupar = prenderlo en todas las seleccionadas menos la primera
    * (la primera es la cabeza del grupo). Desagrupar = apagarlo en todas.
+   * `seguido`: van en la misma serie, sin parar (ver esGrupoSeguido).
    */
   const cambiarAgrupamiento = useCallback(
-    (indiceBloque: number, claves: Set<string>, agrupado: boolean) =>
+    (indiceBloque: number, claves: Set<string>, agrupado: boolean, seguido = false) =>
       setBloques((prev) =>
         prev.map((b, i) => {
           if (i !== indiceBloque) return b;
@@ -406,7 +410,7 @@ export function EditorBloques({
               if (!claves.has(e.clave)) return e;
               const valor = agrupado && !esPrimeraDelGrupo && j > 0;
               esPrimeraDelGrupo = false;
-              return { ...e, agrupadoConAnterior: valor };
+              return { ...e, agrupadoConAnterior: valor, seguidoConAnterior: valor && seguido };
             }),
           };
         }),
@@ -692,7 +696,7 @@ const BloqueRutina = memo(function BloqueRutina({
   onEliminar: (indiceBloque: number) => void;
   onCambiarEjercicio: (bloqueClave: string, ejercicioClave: string, cambios: Partial<EjercicioBorrador>) => void;
   onEliminarEjercicio: (bloqueClave: string, ejercicioClave: string) => void;
-  onCambiarAgrupamiento: (indiceBloque: number, claves: Set<string>, agrupado: boolean) => void;
+  onCambiarAgrupamiento: (indiceBloque: number, claves: Set<string>, agrupado: boolean, seguido?: boolean) => void;
 }) {
   // Atados a este bloque. Se rehacen en cada render del bloque, pero sólo los
   // usan controles del propio encabezado, no las tarjetas (que van con memo).
@@ -702,7 +706,8 @@ const BloqueRutina = memo(function BloqueRutina({
   const onCambiarParametros = (cambios: { duracionSegundos?: number; vueltas?: number }) =>
     cambiarParametros(indice, cambios);
   const onEliminar = () => eliminar(indice);
-  const onCambiarAgrupamiento = (claves: Set<string>, agrupado: boolean) => cambiarAgrupamiento(indice, claves, agrupado);
+  const onCambiarAgrupamiento = (claves: Set<string>, agrupado: boolean, seguido = false) =>
+    cambiarAgrupamiento(indice, claves, agrupado, seguido);
 
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
 
@@ -758,8 +763,8 @@ const BloqueRutina = memo(function BloqueRutina({
     });
   }, []);
 
-  function agruparSeleccion() {
-    onCambiarAgrupamiento(new Set(seleccion), true);
+  function agruparSeleccion(seguido = false) {
+    onCambiarAgrupamiento(new Set(seleccion), true, seguido);
     setSeleccion(new Set());
   }
 
@@ -844,13 +849,26 @@ const BloqueRutina = memo(function BloqueRutina({
           <button
             type="button"
             data-sin-arrastre
-            onClick={agruparSeleccion}
+            onClick={() => agruparSeleccion()}
             disabled={!puedeAgrupar}
             title={motivoNoAgrupar}
             className="flex shrink-0 items-center gap-1 rounded-full border border-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-surface-high disabled:hover:text-muted"
           >
             <Link2 className="h-3 w-3" />
             {esEmom ? "Mismo minuto" : "Agrupar"} ({cantidadSeleccionada})
+          </button>
+        )}
+        {cantidadSeleccionada > 0 && !cronometrado && (
+          <button
+            type="button"
+            data-sin-arrastre
+            onClick={() => agruparSeleccion(true)}
+            disabled={!puedeAgrupar}
+            title={motivoNoAgrupar ?? "Se hacen seguidos, sin parar, adentro de cada serie: 10 bolitas + 10 crunch"}
+            className="flex shrink-0 items-center gap-1 rounded-full border border-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted transition-colors hover:border-blue-light hover:text-blue-light disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-surface-high disabled:hover:text-muted"
+          >
+            <ListPlus className="h-3 w-3" />
+            Misma serie ({cantidadSeleccionada})
           </button>
         )}
         {onPlantillaCreada && (
@@ -987,11 +1005,32 @@ const BloqueRutina = memo(function BloqueRutina({
               key={corrida.ejercicios[0].clave}
               className="flex flex-col gap-2 rounded-md border border-blue-light/40 bg-blue-light/5 p-2"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="flex items-center gap-1.5 rounded-full bg-blue-light/15 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-blue-light">
                   <Repeat className="h-3 w-3" />
-                  {nombreDeGrupo(corrida.ejercicios.length)}
+                  {esGrupoSeguido(corrida.ejercicios) ? "Misma serie" : nombreDeGrupo(corrida.ejercicios.length)}
                 </span>
+                <button
+                  type="button"
+                  data-sin-arrastre
+                  aria-pressed={esGrupoSeguido(corrida.ejercicios)}
+                  title="Prendido: se hacen uno atrás del otro adentro de cada serie, y se descansa al final. Apagado: se alternan series completas."
+                  onClick={() =>
+                    onCambiarAgrupamiento(
+                      new Set(corrida.ejercicios.map((e) => e.clave)),
+                      true,
+                      !esGrupoSeguido(corrida.ejercicios),
+                    )
+                  }
+                  className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide transition-colors ${
+                    esGrupoSeguido(corrida.ejercicios)
+                      ? "bg-emerald-500/15 text-emerald-500"
+                      : "border border-surface-high text-muted hover:border-blue-light hover:text-blue-light"
+                  }`}
+                >
+                  {esGrupoSeguido(corrida.ejercicios) && <Check className="h-3 w-3" />}
+                  Seguidos, sin parar
+                </button>
                 {!cronometrado && tieneSeriesDistintas(corrida.ejercicios) && (
                   <span className="flex items-center gap-1 text-[0.65rem] font-bold text-amber-500">
                     <AlertCircle className="h-3 w-3 shrink-0" />
@@ -1009,6 +1048,13 @@ const BloqueRutina = memo(function BloqueRutina({
                   Desagrupar
                 </button>
               </div>
+              {esGrupoSeguido(corrida.ejercicios) && (
+                <p className="px-1 text-[0.7rem] text-muted">
+                  El alumno marca la serie una sola vez. Descansa al terminar{" "}
+                  <span className="font-bold text-body">{corrida.ejercicios[corrida.ejercicios.length - 1].nombre}</span>: vale el
+                  descanso de ese ejercicio.
+                </p>
+              )}
               {tarjetas}
             </div>
           );

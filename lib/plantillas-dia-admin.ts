@@ -18,6 +18,8 @@ export type EjercicioPlantillaDia = {
   sinPeso: boolean;
   alFallo: boolean;
   agrupadoConAnterior: boolean;
+  /** Va seguido del anterior en la misma serie, sin parar ("10 bolitas + 10 crunch"). Ver esGrupoSeguido. */
+  seguidoConAnterior?: boolean;
   descansoSegundos: number | null;
   /** Drop set: reps por bajada ("8-6-10"), null si no es. Ver lib/drop-set.ts. */
   bajadas: string | null;
@@ -41,7 +43,7 @@ export type PlantillaDia = {
 };
 
 const SELECT_PLANTILLA_DIA =
-  "id, nombre, plantilla_dia_bloques(id, nombre, orden, modalidad, duracion_segundos, vueltas, plantilla_dia_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, descanso_segundos, bajadas, ejercicio_id, ejercicios(nombre)))";
+  "id, nombre, plantilla_dia_bloques(id, nombre, orden, modalidad, duracion_segundos, vueltas, plantilla_dia_ejercicios(id, series, repeticiones, orden, observaciones, por_lado, tipo_medida, unidad_tiempo, sin_peso, al_fallo, agrupado_con_anterior, seguido_con_anterior, descanso_segundos, bajadas, ejercicio_id, ejercicios(nombre)))";
 
 type EjercicioRow = {
   id: string;
@@ -55,6 +57,7 @@ type EjercicioRow = {
   sin_peso: boolean;
   al_fallo: boolean;
   agrupado_con_anterior: boolean;
+  seguido_con_anterior?: boolean | null;
   descanso_segundos: number | null;
   bajadas: string | null;
   ejercicio_id: string;
@@ -97,6 +100,7 @@ function mapearFilaPlantillaDia(row: { id: string; nombre: string; plantilla_dia
             sinPeso: pe.sin_peso,
             alFallo: pe.al_fallo,
             agrupadoConAnterior: pe.agrupado_con_anterior,
+            seguidoConAnterior: pe.seguido_con_anterior ?? false,
             descansoSegundos: pe.descanso_segundos ?? null,
             bajadas: pe.bajadas ?? null,
           };
@@ -148,6 +152,8 @@ export type BloquePlantillaDiaPayload = {
     sinPeso: boolean;
     alFallo: boolean;
     agrupadoConAnterior: boolean;
+    /** Va seguido del anterior en la misma serie, sin parar ("10 bolitas + 10 crunch"). Ver esGrupoSeguido. */
+    seguidoConAnterior?: boolean;
     descansoSegundos: number | null;
     /** Drop set: reps por bajada ("8-6-10"), null si no es. Ver lib/drop-set.ts. */
     bajadas: string | null;
@@ -194,6 +200,7 @@ async function insertarBloquesPlantillaDia(
       sin_peso: e.sinPeso,
       al_fallo: e.alFallo,
       agrupado_con_anterior: e.agrupadoConAnterior,
+      seguido_con_anterior: e.seguidoConAnterior ?? false,
       descanso_segundos: e.descansoSegundos ?? null,
       bajadas: e.bajadas ?? null,
     }));

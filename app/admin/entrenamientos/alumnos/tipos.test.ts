@@ -10,6 +10,7 @@ function alumno(parcial: Partial<Alumno> = {}): Alumno {
     periodoInicio: "2026-06-02",
     periodoFin: "2026-09-02",
     estadoPeriodo: "activo",
+    cantidadSemanas: 4,
     esPrueba: false,
     esControl: false,
     ...parcial,

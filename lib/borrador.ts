@@ -97,6 +97,7 @@ export function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
       if (typeof e.porLado !== "boolean") return null;
       if (typeof e.sinPeso !== "boolean") return null;
       if (typeof e.agrupadoConAnterior !== "boolean") return null;
+      if (e.seguidoConAnterior !== undefined && typeof e.seguidoConAnterior !== "boolean") return null;
       const descansoSegundos = parsearDescanso(e.descansoSegundos);
       if (descansoSegundos === "invalido") return null;
       const progresionSemanal = parsearProgresionSemanal(e.progresionSemanal);
@@ -116,6 +117,7 @@ export function parsearBorrador(crudo: string): BloqueBorradorPayload[] | null {
         sinPeso: e.sinPeso,
         alFallo,
         agrupadoConAnterior: e.agrupadoConAnterior,
+        seguidoConAnterior: e.seguidoConAnterior,
         // undefined (no vino) viaja como clave ausente y el RPC conserva lo guardado.
         descansoSegundos,
         progresionSemanal,
@@ -139,6 +141,8 @@ export type EjercicioPlantillaParseado = {
   sinPeso: boolean;
   alFallo: boolean;
   agrupadoConAnterior: boolean;
+  /** Va seguido del anterior en la misma serie, sin parar ("10 bolitas + 10 crunch"). Ver esGrupoSeguido. */
+  seguidoConAnterior?: boolean;
   descansoSegundos: number | null;
   bajadas: string | null;
 };
@@ -172,6 +176,7 @@ export function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaPar
     if (typeof e.porLado !== "boolean") return null;
     if (typeof e.sinPeso !== "boolean") return null;
     if (typeof e.agrupadoConAnterior !== "boolean") return null;
+    if (e.seguidoConAnterior !== undefined && typeof e.seguidoConAnterior !== "boolean") return null;
     const descansoSegundos = parsearDescanso(e.descansoSegundos);
     if (descansoSegundos === "invalido") return null;
     const bajadas = parsearBajadasPayload(e.bajadas);
@@ -187,6 +192,7 @@ export function parsearEjerciciosPlantilla(crudo: string): EjercicioPlantillaPar
       sinPeso: e.sinPeso,
       alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
+      seguidoConAnterior: e.seguidoConAnterior ?? false,
       // Una plantilla siempre crea filas nuevas: si no vino, es el de siempre.
       descansoSegundos: descansoSegundos ?? null,
       bajadas: bajadas ?? null,
@@ -213,6 +219,7 @@ export function bloquesParaPlantilla(bloques: BloqueBorradorPayload[]) {
       sinPeso: e.sinPeso,
       alFallo: e.alFallo,
       agrupadoConAnterior: e.agrupadoConAnterior,
+      seguidoConAnterior: e.seguidoConAnterior ?? false,
       descansoSegundos: e.descansoSegundos ?? null,
       bajadas: e.bajadas ?? null,
     })),

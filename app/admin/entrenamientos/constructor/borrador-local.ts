@@ -46,7 +46,11 @@ export function claveBorradorLocal(params: { adminId: string; tipo: string; id: 
 
 /** Firma del contenido (y nombre, si hay) para compararlo sin mirar claves de React. */
 export function baseDe(bloques: BloqueBorrador[], nombre?: string): string {
-  return JSON.stringify({ n: nombre ?? null, b: serializarBorrador(bloques) });
+  // `seguidoConAnterior` sólo cuenta si está prendido: así un borrador guardado
+  // antes de que existiera no aparece como si otro hubiera tocado el día.
+  return JSON.stringify({ n: nombre ?? null, b: serializarBorrador(bloques) }, (clave, valor) =>
+    clave === "seguidoConAnterior" && valor === false ? undefined : valor,
+  );
 }
 
 function almacenPorDefecto(): Almacen | null {
