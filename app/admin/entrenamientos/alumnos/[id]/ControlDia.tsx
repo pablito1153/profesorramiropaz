@@ -22,7 +22,6 @@ import { ResultadoBloqueCronometrado } from "@/components/ResultadoBloqueCronome
 import { ResumenDia } from "@/components/ResumenDia";
 import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
 import { RespuestaPorEjercicio } from "@/components/conversacion/RespuestaPorEjercicio";
-import { MensajePrevioDia } from "./MensajePrevioDia";
 import { agruparEnCorridas, rotuloDeGrupo } from "@/lib/agrupamiento";
 
 /**
@@ -110,11 +109,6 @@ export function ControlDia({
         catalogo={catalogo}
         onCerrar={() => setVistaPreviaAbierta(false)}
       />
-
-      {/* Va con `conversacion` porque ahí llega el alumno; el mensaje es de este día y no se copia a plantillas. */}
-      {conversacion && (
-        <MensajePrevioDia key={dia.id} alumnoId={conversacion.alumnoId} diaId={dia.id} inicial={dia.mensajePrevio} />
-      )}
 
       {sesion && <ResumenDia sesion={sesion} />}
 

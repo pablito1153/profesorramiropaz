@@ -28,7 +28,6 @@ export function dia(parcial: Partial<DiaEntrada> & { numeroSemana: number; numer
   return {
     id: `dia-${parcial.numeroSemana}-${parcial.numeroDia}`,
     nombre: null,
-    mensajePrevio: null,
     bloques: [],
     ...parcial,
   };
@@ -53,7 +52,6 @@ export function diaCorto(semana = 1, numero = 1): DiaEntrada {
     numeroSemana: semana,
     numeroDia: numero,
     nombre: "Movilidad y fuerza base",
-    mensajePrevio: "Tomate 5 minutos para caminar y soltar el cuerpo antes de arrancar.",
     bloques: [
       bloque({
         nombre: "Movilidad",
@@ -79,7 +77,6 @@ export function diaCompleto(semana = 1, numero = 2): DiaEntrada {
     numeroSemana: semana,
     numeroDia: numero,
     nombre: null,
-    mensajePrevio: NOTA_LARGA,
     bloques: [
       bloque({
         nombre: "Activación",

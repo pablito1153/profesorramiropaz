@@ -51,7 +51,6 @@ export type DiaEntrada = {
   numeroSemana: number;
   numeroDia: number;
   nombre: string | null;
-  mensajePrevio: string | null;
   bloques: BloqueEntrada[];
 };
 
@@ -130,7 +129,6 @@ export type DiaDoc = {
   eyebrow: string;
   titulo: string;
   resumen: string;
-  mensajePrevio: string | null;
   bloques: BloqueDoc[];
   vacio: boolean;
 };
@@ -375,7 +373,6 @@ export function armarDia(dia: DiaEntrada, opciones: OpcionesExport): DiaDoc {
     resumen: vacio
       ? ""
       : `${pluralizar(bloques.length, "bloque", "bloques")} · ${pluralizar(ejerciciosTotales, "ejercicio", "ejercicios")}`,
-    mensajePrevio: limpiarNota(dia.mensajePrevio),
     bloques,
     vacio,
   };

@@ -157,7 +157,7 @@ export function ResumenSesion({
   );
 }
 
-/** Lo que dice Rami, con su cara: la nota antes de empezar o la indicación de un ejercicio. */
+/** Lo que dice Rami, con su cara: la indicación de un ejercicio. */
 export function TarjetaRami({ titulo, chica = false, children }: { titulo?: string; chica?: boolean; children: ReactNode }) {
   return (
     <div className="flex items-start gap-3">

@@ -41,7 +41,6 @@ export type FilaDia = {
   numero_semana: number;
   numero_dia: number;
   nombre: string | null;
-  mensaje_previo: string | null;
 };
 
 /** Convierte la ruta guardada en el bucket en una URL pública. Se inyecta para poder probar sin Supabase. */
@@ -92,7 +91,6 @@ export function armarDiasEntrada(dias: FilaDia[], bloques: FilaBloque[], urlPubl
     numeroSemana: d.numero_semana,
     numeroDia: d.numero_dia,
     nombre: d.nombre,
-    mensajePrevio: d.mensaje_previo,
     bloques: porDia.get(d.id) ?? [],
   }));
 }

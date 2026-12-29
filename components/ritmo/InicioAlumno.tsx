@@ -7,9 +7,7 @@ import { primerNombre } from "@/lib/inicio";
 import { diaLargo, fechaCorta } from "@/lib/fecha";
 import { diaQueToca, ordenDelDia } from "@/lib/dia-que-toca";
 import { fraseDelDia } from "@/lib/frases-dia";
-import { mensajePrevioVisible } from "@/lib/mensaje-previo";
 import type { EntrenamientoDia, PlanAlumno } from "@/lib/rutinas";
-import { MensajeDelDia } from "./MensajeDelDia";
 import { PesasSemana } from "./PesasSemana";
 import { Portada } from "./Portada";
 import { SobreProfe } from "./SobreProfe";
@@ -20,8 +18,7 @@ const ENLACE_CTA =
   "corte con-brillo flex min-h-16 items-center justify-center gap-3 whitespace-nowrap px-4 font-display text-[1.6rem] min-[380px]:text-[1.75rem] sm:px-8 sm:text-3xl leading-none text-ink outline-none";
 
 /**
- * El Inicio del alumno: qué le toca, lo que le dejó dicho el profe y un botón
- * para empezar. Los otros días de la semana se miran acá mismo: a Entrenar se
+ * El Inicio del alumno: qué le toca y un botón para empezar. Los otros días de la semana se miran acá mismo: a Entrenar se
  * pasa recién al empezar.
  */
 export function InicioAlumno({
@@ -87,7 +84,6 @@ export function InicioAlumno({
   const { semana } = toca;
   const dia = semana.dias.find((d) => d.id === diaElegidoId) ?? toca.dia;
   const hecho = Boolean(dia.sesion);
-  const mensaje = mensajePrevioVisible(dia.mensajePrevio, hecho);
   const total = contarEjercicios(dia.bloques);
   const hechos = semana.dias.filter((d) => d.sesion).length;
   return (
@@ -119,8 +115,6 @@ export function InicioAlumno({
           </button>
         ))}
       </TiraDias>
-
-      {mensaje && <MensajeDelDia key={dia.id}>{mensaje}</MensajeDelDia>}
 
       {total > 0 && (
         <section className="mt-2 flex flex-col gap-6">

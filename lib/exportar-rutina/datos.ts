@@ -41,7 +41,7 @@ export async function cargarDatosExport(pedido: PedidoExport): Promise<Resultado
 
   const consultaDias = supabaseAdmin
     .from("entrenamiento_dias")
-    .select("id, numero_semana, numero_dia, nombre, mensaje_previo")
+    .select("id, numero_semana, numero_dia, nombre")
     .eq("alumno_id", pedido.alumnoId)
     .in("id", pedido.diaIds);
   const { data: diaRows, error: errorDias } = await (pedido.periodoArchivadoId

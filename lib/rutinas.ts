@@ -106,8 +106,6 @@ export type EntrenamientoDia = {
   id: string; // entrenamiento_dias id
   numeroDia: number;
   nombre: string | null;
-  /** "Antes de empezar": lo que el profe quiere que lea el alumno antes de este día; null si no escribió nada. */
-  mensajePrevio: string | null;
   bloques: BloquePlanificado[];
   sesion: SesionRegistrada | null;
 };
@@ -199,7 +197,7 @@ type SesionRow = {
   sesion_bloques: FilaSesionBloque[] | null;
 };
 
-type DiaRow = { id: string; numero_semana: number; numero_dia: number; nombre: string | null; mensaje_previo?: string | null };
+type DiaRow = { id: string; numero_semana: number; numero_dia: number; nombre: string | null };
 
 /** Bloques con sus ejercicios, agrupados por día. Lo comparten el plan vigente y los períodos archivados. */
 function agruparBloquesPorDia(filas: unknown[], supabase: ClienteSupabase): Map<string, BloquePlanificado[]> {
@@ -311,7 +309,6 @@ function armarSemanas(
       id: row.id,
       numeroDia: row.numero_dia,
       nombre: row.nombre,
-      mensajePrevio: row.mensaje_previo ?? null,
       bloques: bloquesPorDia.get(row.id) ?? [],
       sesion: sesionPorDia.get(row.id) ?? null,
     };
@@ -354,7 +351,7 @@ export async function getPlanAlumno(alumno: Alumno | null): Promise<PlanAlumno> 
   const [{ data: diaRows }, { data: bloqueRows }, { data: sesionRows }] = await Promise.all([
     supabase
       .from("entrenamiento_dias")
-      .select("id, numero_semana, numero_dia, nombre, mensaje_previo")
+      .select("id, numero_semana, numero_dia, nombre")
       .eq("alumno_id", alumno.id)
       // Los días de períodos ya cerrados no son parte del plan: se miran desde
       // el historial (ver getPeriodosArchivadosAlumno).

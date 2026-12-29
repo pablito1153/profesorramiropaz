@@ -17,7 +17,6 @@ import {
   listarEjerciciosMasUtilizados,
   listarEjerciciosRecientes,
   listarSemanasAlumno,
-  guardarMensajePrevioDia,
   moverDia,
   obtenerEjercicioPorId,
   obtenerRutinaAlumno,
@@ -38,7 +37,6 @@ import {
   type PlantillaDia,
 } from "@/lib/plantillas-dia-admin";
 import type { BloquePlanificado } from "@/lib/rutinas";
-import { normalizarMensajePrevio } from "@/lib/mensaje-previo";
 import { MAX_DIAS_POR_SEMANA } from "@/lib/orden-dias";
 
 export async function listarAlumnosAction() {
@@ -314,25 +312,6 @@ export async function renombrarDiaAction(alumnoId: string, diaId: string, nombre
 
   revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
   return { ok: true };
-}
-
-/** Mensaje previo del día ("Antes de empezar"): vacío lo borra, más de 1000 caracteres se rechaza. */
-export async function guardarMensajePrevioDiaAction(
-  alumnoId: string,
-  diaId: string,
-  texto: string,
-): Promise<{ ok: true; valor: string | null } | { ok: false; error: string }> {
-  if (!(await getAdminActual())) return { ok: false, error: "No autorizado." };
-  if (!alumnoId || !diaId) return { ok: false, error: "Faltan datos." };
-
-  const normalizado = normalizarMensajePrevio(String(texto ?? ""));
-  if (!normalizado.ok) return { ok: false, error: normalizado.error };
-
-  const resultado = await guardarMensajePrevioDia(alumnoId, diaId, normalizado.valor);
-  if ("error" in resultado) return { ok: false, error: resultado.error };
-
-  revalidatePath(`/admin/entrenamientos/alumnos/${alumnoId}`);
-  return { ok: true, valor: normalizado.valor };
 }
 
 export async function reabrirDiaAction(alumnoId: string, diaId: string): Promise<AccionState> {

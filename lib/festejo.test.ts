@@ -37,7 +37,6 @@ function plan(...semanas: number[][]): EntrenamientoSemana[] {
       id: `d${i + 1}${j + 1}`,
       numeroDia: j + 1,
       nombre: null,
-      mensajePrevio: null,
       bloques: [],
       sesion: hecho ? sesion : null,
     })),

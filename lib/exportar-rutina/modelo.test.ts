@@ -10,7 +10,7 @@ import {
   prescripcionEnPalabras,
   urlVideo,
 } from "./modelo";
-import { bloque, dia, diaCompleto, diaCorto, diaSinEjercicios, ejercicio, PERIODO_VIGENTE } from "./fixtures";
+import { bloque, dia, diaCompleto, diaCorto, diaSinEjercicios, ejercicio, NOTA_LARGA, PERIODO_VIGENTE } from "./fixtures";
 import { opcionesPorDefecto } from "./tipos";
 
 const facil = opcionesPorDefecto("lectura-facil", 3);
@@ -141,7 +141,8 @@ describe("armarDia", () => {
 
   it("conserva la nota larga literal, con sus saltos de línea", () => {
     const d = armarDia(diaCompleto(), pro);
-    expect(d.mensajePrevio?.split("\n\n")).toHaveLength(3);
+    const notas = d.bloques.flatMap((b) => (b.tipo === "normal" ? b.pasos.flatMap((p) => p.ejercicios.map((e) => e.nota)) : []));
+    expect(notas).toContain(NOTA_LARGA);
   });
 });
 

@@ -158,12 +158,6 @@ function alturaAproxPasoDoc(p: PasoDoc, ctx: Ctx): number {
   return p.ejercicios.reduce((s, e) => s + alturaAproxTarjeta(e, ctx.t, Boolean(e.fotoUrl && ctx.fotos.has(e.fotoUrl))), p.grupo ? 30 : 0);
 }
 
-/** Alto aproximado del título del día con su "Antes de empezar". */
-export function alturaAproxCabecera(mensajePrevio: string | null, t: Tema): number {
-  const facil = t.estilo === "lectura-facil";
-  return t.tituloDia + 60 + (mensajePrevio ? 30 + lineas(mensajePrevio, facil ? 56 : 96) * (t.base + 1) * 1.45 : 0);
-}
-
 export function Tarjeta({ e, ctx, ultima = false }: { e: EjercicioDoc; ctx: Ctx; ultima?: boolean }) {
   const { t } = ctx;
   const facil = t.estilo === "lectura-facil";
@@ -433,19 +427,21 @@ function pasoPartible(p: PasoDoc, ctx: Ctx): boolean {
 }
 
 /**
- * `prefijo` es lo que va justo antes del primer bloque del día (título y "Antes de empezar"):
+ * `prefijo` es lo que va justo antes del primer bloque del día (su título):
  * viaja pegado al primer ejercicio, así un título nunca queda solo al pie de una página.
+ *
+ * Las partes van sueltas en la página, sin un View que las envuelva (acá y en `Dia`): si lo primero de
+ * un envoltorio no entra en lo que queda de hoja, react-pdf no lo pasa a la siguiente, lo aplasta ahí
+ * mismo; un QR queda con alto 0 y el PDF no se genera.
  */
 export function Bloque({
   bloque,
   ctx,
   prefijo,
-  prefijoPartible = false,
 }: {
   bloque: BloqueDoc;
   ctx: Ctx;
   prefijo?: React.ReactNode;
-  prefijoPartible?: boolean;
 }) {
   const { t } = ctx;
   const separacion = prefijo ? <View style={{ height: t.gapBloque }} /> : null;
@@ -454,8 +450,8 @@ export function Bloque({
     const [primero, ...resto] = bloque.pasos;
     const color = colorBloquePapel(bloque.nombre);
     return (
-      <View style={{ marginTop: prefijo ? 0 : t.gapBloque }}>
-        <View wrap={pasoPartible(primero, ctx) || prefijoPartible}>
+      <>
+        <View wrap={pasoPartible(primero, ctx)} style={{ marginTop: prefijo ? 0 : t.gapBloque }}>
           {prefijo}
           {separacion}
           <EncabezadoBloque nombre={bloque.nombre} ctx={ctx} />
@@ -468,12 +464,12 @@ export function Bloque({
             <Pasos pasos={resto} ctx={ctx} />
           </Filete>
         ) : null}
-      </View>
+      </>
     );
   }
   const corto = bloque.tipo === "amrap" ? bloque.ejercicios.length <= 8 : bloque.minutos.length <= 8;
   return (
-    <View wrap={!corto || prefijoPartible} style={{ marginTop: prefijo ? 0 : t.gapBloque }}>
+    <View wrap={!corto} style={{ marginTop: prefijo ? 0 : t.gapBloque }}>
       {prefijo}
       {separacion}
       {bloque.tipo === "amrap" ? <Amrap bloque={bloque} ctx={ctx} /> : <Emom bloque={bloque} ctx={ctx} />}

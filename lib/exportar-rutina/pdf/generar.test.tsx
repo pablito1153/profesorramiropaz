@@ -145,7 +145,6 @@ describe("generación del PDF", () => {
     const d = dia({
       numeroSemana: 1,
       numeroDia: 1,
-      mensajePrevio: enorme,
       bloques: [
         bloque({
           nombre: "Bloque 1",
@@ -162,13 +161,23 @@ describe("generación del PDF", () => {
     expect(f.paginas).toBeGreaterThan(p.paginas);
   }, 60_000);
 
-  it("el peor caso a la vez no rompe: Lectura fácil con foto, QR, 9 series, nota y mensaje largos", async () => {
+  it("un día con QR que arranca cerca del final de la hoja pasa a la siguiente en vez de aplastarse", async () => {
+    const ej = (i: number) => ejercicio({ nombre: `Ejercicio ${i}`, series: 3, repeticiones: "10", videoValor: "JZsmBBg_ETQ", observaciones: i % 2 === 0 ? "Bajá controlado y sin apuro, cuidando la espalda." : null });
+    const dias = (n: number) => [
+      dia({ numeroSemana: 1, numeroDia: 1, bloques: [bloque({ nombre: "A", ejercicios: Array.from({ length: n }, (_, i) => ej(i)) })] }),
+      dia({ numeroSemana: 1, numeroDia: 2, bloques: [bloque({ nombre: "B", ejercicios: [ej(1), ej(2)] }), bloque({ nombre: "C", ejercicios: [ej(3)] })] }),
+    ];
+    // El largo del primer día corre el arranque del segundo por toda la hoja.
+    for (let n = 4; n <= 8; n++) expect((await hacer(`corte-${n}`, dias(n), pro(2, { qr: true }), "periodo")).pdf.length).toBeGreaterThan(0);
+    expect((await hacer("corte-facil", [diaCompleto()], facil(1, { qr: true, portada: false }), "dia")).pdf.length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("el peor caso a la vez no rompe: Lectura fácil con foto, QR, 9 series y nota larga", async () => {
     const url = "https://ejemplo.test/x.jpg";
     const media = NOTA_LARGA.slice(0, 700);
     const d = dia({
       numeroSemana: 1,
       numeroDia: 1,
-      mensajePrevio: NOTA_LARGA.slice(0, 800),
       bloques: [
         bloque({ nombre: "Bloque 1", ejercicios: [ejercicio({ nombre: "Ejercicio con foto, QR, nota y muchas series para anotar", series: 9, repeticiones: "10", observaciones: media, fotoUrl: url, videoValor: "JZsmBBg_ETQ" })] }),
         bloque({

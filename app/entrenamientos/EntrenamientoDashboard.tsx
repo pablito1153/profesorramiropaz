@@ -10,14 +10,12 @@ import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
 import { Portada, PortadaTitulo } from "@/components/ritmo/Portada";
 import { SobreProfe } from "@/components/ritmo/SobreProfe";
 import { Franjas } from "@/components/ritmo/Franjas";
-import { MensajeDelDia } from "@/components/ritmo/MensajeDelDia";
 import { ContenidoDia, TiraDias, TituloDia, claseDia } from "@/components/ritmo/Sesion";
 import { Festejo } from "@/components/ritmo/Festejo";
 import { borrarBorradorSesion } from "@/lib/borrador-sesion";
 import { acabaDeTerminar } from "@/lib/festejo";
 import { diaQueToca, ordenDelDia } from "@/lib/dia-que-toca";
 import { fraseDelDia } from "@/lib/frases-dia";
-import { mensajePrevioVisible } from "@/lib/mensaje-previo";
 import { PlanSoloLectura } from "./PlanSoloLectura";
 import { RegistrarEntrenamiento } from "./RegistrarEntrenamiento";
 
@@ -275,11 +273,6 @@ export function EntrenamientoDashboard({
                   lado="alumno"
                   nombresAncla={nombresAncla}
                 >
-                {/* Mientras el día no esté completado. */}
-                {(() => {
-                  const mensaje = mensajePrevioVisible(diaSeleccionado.mensajePrevio, Boolean(diaSeleccionado.sesion));
-                  return mensaje ? <MensajeDelDia>{mensaje}</MensajeDelDia> : null;
-                })()}
                 {!tienePlanContenido ? (
                   <div className="flex items-center gap-3 rounded-lg bg-surface p-5">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-blue-light">

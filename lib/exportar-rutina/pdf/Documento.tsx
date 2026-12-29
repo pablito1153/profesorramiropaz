@@ -2,7 +2,7 @@
 import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import type { DiaDoc, DocumentoModelo, ItemLeyenda, PortadaDoc } from "../modelo";
 import { CRIMSON, FILETE, GRIS, TINTA, TINTA_SUAVE, temaDe } from "./paleta";
-import { Bloque, CorteMarca, EncabezadoFijo, PieFijo, RegistroDia, alturaAproxCabecera, type Ctx } from "./piezas";
+import { Bloque, CorteMarca, EncabezadoFijo, PieFijo, RegistroDia, type Ctx } from "./piezas";
 
 const DISPLAY = "Bebas Neue";
 const TEXTO = "Inter";
@@ -122,12 +122,9 @@ function Materiales({ items, ctx, aparte }: { items: string[]; ctx: Ctx; aparte:
 
 function Dia({ d, ctx, primero }: { d: DiaDoc; ctx: Ctx; primero: boolean }) {
   const { t } = ctx;
-  const facil = t.estilo === "lectura-facil";
-  // Título + nota + primer ejercicio viajan juntos sólo si el conjunto entra con margen en una página.
-  const previoLargo = alturaAproxCabecera(d.mensajePrevio, t) > 300;
 
   const cabecera = (
-    <View>
+    <View style={{ marginTop: primero ? 0 : 30 }}>
       <View wrap={false}>
         <Text style={{ fontFamily: TEXTO, fontWeight: 700, fontSize: t.eyebrow, letterSpacing: 2.4, color: CRIMSON }}>{d.eyebrow}</Text>
         <Text style={{ fontFamily: DISPLAY, fontSize: t.tituloDia, lineHeight: 1, color: TINTA, marginTop: 3, textTransform: "uppercase" }}>{d.titulo}</Text>
@@ -136,17 +133,11 @@ function Dia({ d, ctx, primero }: { d: DiaDoc; ctx: Ctx; primero: boolean }) {
           {d.resumen ? <Text style={{ fontFamily: TEXTO, fontWeight: 500, fontSize: t.base, color: TINTA_SUAVE }}>{d.resumen}</Text> : null}
         </View>
       </View>
-      {d.mensajePrevio ? (
-        <View wrap={previoLargo} style={{ marginTop: 14, borderLeftWidth: 3, borderLeftColor: CRIMSON, paddingLeft: 12 }}>
-          <Text style={{ fontFamily: TEXTO, fontWeight: 700, fontSize: t.eyebrow - 0.5, letterSpacing: 2, color: CRIMSON, marginBottom: 4 }}>ANTES DE EMPEZAR</Text>
-          <Text style={{ fontFamily: TEXTO, fontWeight: 400, fontSize: facil ? t.base + 1 : t.base + 0.5, lineHeight: 1.45, color: TINTA }}>{d.mensajePrevio}</Text>
-        </View>
-      ) : null}
     </View>
   );
 
   return (
-    <View style={{ marginTop: primero ? 0 : 30 }}>
+    <>
       {d.vacio ? (
         <>
           {cabecera}
@@ -156,12 +147,12 @@ function Dia({ d, ctx, primero }: { d: DiaDoc; ctx: Ctx; primero: boolean }) {
         </>
       ) : (
         d.bloques.map((b, i) => (
-          <Bloque key={i} bloque={b} ctx={ctx} prefijo={i === 0 ? cabecera : undefined} prefijoPartible={i === 0 && previoLargo} />
+          <Bloque key={i} bloque={b} ctx={ctx} prefijo={i === 0 ? cabecera : undefined} />
         ))
       )}
 
       {ctx.anotar && !d.vacio ? <RegistroDia ctx={ctx} /> : null}
-    </View>
+    </>
   );
 }
 

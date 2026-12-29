@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { armarDiasEntrada, type FilaBloque, type FilaDia, type FilaRutinaEjercicio } from "./mapeo";
 
 const url = (ruta: string) => `https://storage.test/ejercicio-media/${ruta}`;
-const dia: FilaDia = { id: "d1", numero_semana: 2, numero_dia: 1, nombre: null, mensaje_previo: "Hola" };
+const dia: FilaDia = { id: "d1", numero_semana: 2, numero_dia: 1, nombre: null };
 
 function fila(media: { tipo: "imagen" | "youtube"; valor: string }[] | null, extra: Partial<FilaRutinaEjercicio> = {}): FilaRutinaEjercicio {
   return {
