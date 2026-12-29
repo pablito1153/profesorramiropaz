@@ -1,15 +1,48 @@
-import { Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+import { Group, Mesh, MeshPhysicalMaterial, Quaternion, Vector2, Vector3, type MeshPhysicalMaterialParameters } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { cargarTexturas, crearEstudio, type Escena3D } from "./estudio";
 
 /** Los archivos se guardan un año en el celular (next.config.ts): si cambian, subir este número. */
-const VERSION = 1;
+const VERSION = 2;
 const archivo = (nombre: string) => `/bowl/${nombre}?v=${VERSION}`;
 
-/** El modelo está en metros (el bowl mide 31 cm): acá se agranda. */
-const ESCALA = 4.9;
+/** El modelo está en metros (el bowl mide 30 cm): acá se agranda. */
+const ESCALA = 5.4;
 /** Cuánto antes de que salten las frutas baja el bowl a tomar impulso, en segundos. */
 const IMPULSO = 0.1;
+
+/** La piel de cada pieza: el nombre es el del modelo. Lo que no figura va mate. */
+const PIEL: Record<string, MeshPhysicalMaterialParameters> = {
+  bowl: { roughness: 1.15, envMapIntensity: 0.6, normalScale: new Vector2(0.55, 0.55) },
+  food_apple_01: { roughness: 0.8, clearcoat: 0.55, clearcoatRoughness: 0.22 },
+  food_pomegranate_01: { roughness: 0.85, clearcoat: 0.3, clearcoatRoughness: 0.35 },
+  food_lime_01: { roughness: 0.75, clearcoat: 0.25, clearcoatRoughness: 0.35 },
+  lemon: { roughness: 0.75, clearcoat: 0.2, clearcoatRoughness: 0.4 },
+  food_pears_asian_01: { roughness: 0.85, clearcoat: 0.2, clearcoatRoughness: 0.4 },
+};
+
+/** Cuánta luz le llega a cada punto entre las demás piezas (viene calculado en el modelo). Al saltar, la fruta queda a plena luz. */
+function conSombraDeContacto(material: MeshPhysicalMaterial) {
+  const enElAire = { value: 0 };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.enElAire = enElAire;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float _ao;\nvarying float vContacto;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvContacto = _ao;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float enElAire;\nvarying float vContacto;")
+      .replace(
+        "#include <aomap_fragment>",
+        `float contacto = mix(vContacto, 1.0, enElAire);
+        reflectedLight.indirectDiffuse *= contacto;
+        reflectedLight.indirectSpecular *= contacto * contacto;
+        reflectedLight.directDiffuse *= mix(0.45, 1.0, contacto);
+        reflectedLight.directSpecular *= contacto;`,
+      );
+  };
+  material.customProgramCacheKey = () => "contacto";
+  return enElAire;
+}
 
 type Fruta = {
   malla: Mesh;
@@ -21,6 +54,7 @@ type Fruta = {
   dura: number;
   eje: Vector3;
   vueltas: number;
+  enElAire: { value: number };
 };
 
 /** El bowl con frutas de Nutrición: gira despacio y, al tocarlo, las frutas saltan como en un salteado y caen cada una en su lugar. */
@@ -29,26 +63,17 @@ export async function crearBowl(canvas: HTMLCanvasElement): Promise<Escena3D> {
     new GLTFLoader().loadAsync(archivo("modelo.glb")),
     cargarTexturas(["color", "normal", "rugosidad"], (nombre) => archivo(`${nombre}.webp`)),
   ]);
-  const { plataforma, camara, apuntado, poner } = crearEstudio(canvas, {
+  const { plataforma, camara, principal, apuntado, poner } = crearEstudio(canvas, {
     base: 0.5,
     altura: 0.5,
     sube: 1.75,
     distancia: 4,
     ronda: 0.22,
+    nitidez: 3,
   });
+  // La sombra de las frutas en el aire cae lejos: que no se corte.
+  Object.assign(principal.shadow.camera, { left: -2, right: 2.4, bottom: -2 });
 
-  const material = new MeshStandardMaterial({
-    map: texturas.color,
-    normalMap: texturas.normal,
-    roughnessMap: texturas.rugosidad,
-    roughness: 0.85,
-    metalness: 0,
-  });
-  // La madera, más cálida y sin brillo: el reflejo del estudio la lavaba.
-  const madera = material.clone();
-  madera.color.set(0xe0b48a);
-  madera.roughness = 1.25;
-  madera.envMapIntensity = 0.45;
   const todo = new Group();
   todo.scale.setScalar(ESCALA);
   const frutas: Fruta[] = [];
@@ -56,7 +81,14 @@ export async function crearBowl(canvas: HTMLCanvasElement): Promise<Escena3D> {
   for (const malla of [...gltf.scene.children]) {
     if (!(malla instanceof Mesh)) continue;
     const esFruta = malla.name.startsWith("fruta");
-    malla.material = esFruta ? material : madera;
+    const material = new MeshPhysicalMaterial({
+      map: texturas.color,
+      normalMap: texturas.normal,
+      roughnessMap: texturas.rugosidad,
+      ...PIEL[malla.name.replace(/^fruta-\d+-/, "")],
+    });
+    malla.material = material;
+    const enElAire = conSombraDeContacto(material);
     malla.castShadow = true;
     malla.receiveShadow = true;
     todo.add(malla);
@@ -70,6 +102,7 @@ export async function crearBowl(canvas: HTMLCanvasElement): Promise<Escena3D> {
       dura: 0,
       eje: new Vector3(),
       vueltas: 1,
+      enElAire,
     });
   }
   plataforma.add(todo);
@@ -103,6 +136,7 @@ export async function crearBowl(canvas: HTMLCanvasElement): Promise<Escena3D> {
         f.malla.position.copy(f.lugar).multiplyScalar(1 + vuelo * 0.22);
         f.malla.position.y = f.lugar.y + vuelo * f.alto;
         f.malla.quaternion.copy(giro.setFromAxisAngle(f.eje, s * f.vueltas * Math.PI * 2)).multiply(f.pose);
+        f.enElAire.value = Math.min(1, vuelo * 1.6);
         arriba = Math.max(arriba, vuelo * f.alto);
         if (s < 1) continue;
         f.malla.position.copy(f.lugar);

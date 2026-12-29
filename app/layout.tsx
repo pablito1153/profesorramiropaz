@@ -21,6 +21,7 @@ const bebasNeue = Bebas_Neue({
 const barlow = Barlow_Condensed({
   variable: "--font-barlow",
   weight: "700",
+  style: ["normal", "italic"],
   subsets: ["latin"],
   preload: false,
 });

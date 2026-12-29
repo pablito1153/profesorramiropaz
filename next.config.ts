@@ -84,8 +84,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // Los modelos 3D de las portadas: pesan y no cambian nunca bajo el mismo `?v=` (components/ritmo/*-escena.ts).
-        source: "/:modelo(personaje|bowl)/:archivo(modelo.glb|color.webp|normal.webp|rugosidad.webp)",
+        // El modelo 3D de Nutrición: pesa y no cambia nunca bajo el mismo `?v=` (components/ritmo/bowl-escena.ts).
+        source: "/bowl/:archivo(modelo.glb|color.webp|normal.webp|rugosidad.webp)",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {

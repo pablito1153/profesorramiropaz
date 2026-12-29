@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { PortalCuerpo } from "@/components/PortalCuerpo";
 import { avanceFestejo, cifrasDeSesion, recordsDeSesion } from "@/lib/festejo";
@@ -9,27 +9,24 @@ import { MOTION_DURATION } from "@/lib/motion";
 import type { EntrenamientoDia, EntrenamientoSemana } from "@/lib/rutinas";
 import { Cifras } from "./Cifras";
 import { Franjas } from "./Franjas";
-import { ImagenQuieta, Modelo3D } from "./Modelo3D";
+import { FranjasPortada } from "./FranjasPortada";
 import { Records } from "./Records";
 
-const crear = async (canvas: HTMLCanvasElement) => (await import("./personaje-escena")).crearEscena(canvas, "festejo");
-
 /**
- * El festejo al guardar un entrenamiento: el personaje con los puños arriba,
+ * El festejo al guardar un entrenamiento: las franjas del logo que suben,
  * los números del día y cómo viene la semana. Lo abre el panel de Entrenar y no
  * el formulario, que desaparece de la pantalla apenas se guarda.
  */
 export function Festejo({ dia, semanas, onCerrar }: { dia: EntrenamientoDia; semanas: EntrenamientoSemana[]; onCerrar: () => void }) {
   const botonRef = useRef<HTMLButtonElement>(null);
   const avance = avanceFestejo(semanas, dia.id);
-  // La marca de hoy espera a que se vea el personaje (o un ratito, si no carga).
+  // La marca de hoy se llena cuando ya subieron las franjas.
   const [lanzado, setLanzado] = useState(false);
-  const lanzar = useCallback(() => setLanzado(true), []);
 
   useEffect(() => {
     vibrar([18, 60, 28]);
     botonRef.current?.focus({ preventScroll: true });
-    const reloj = setTimeout(lanzar, 1500);
+    const reloj = setTimeout(() => setLanzado(true), 1100);
     function alTeclear(e: KeyboardEvent) {
       if (e.key === "Escape") onCerrar();
     }
@@ -41,7 +38,7 @@ export function Festejo({ dia, semanas, onCerrar }: { dia: EntrenamientoDia; sem
       window.removeEventListener("keydown", alTeclear);
       document.body.style.overflow = antes;
     };
-  }, [onCerrar, lanzar]);
+  }, [onCerrar]);
 
   if (!dia.sesion || !avance) return null;
   const hechos = lanzado ? avance.hechos : avance.hechos - 1;
@@ -58,19 +55,11 @@ export function Festejo({ dia, semanas, onCerrar }: { dia: EntrenamientoDia; sem
         aria-labelledby="festejo-titulo"
         className="festejo fixed inset-0 z-[110] overflow-y-auto overflow-x-hidden overscroll-contain bg-night text-ink"
       >
+        <div aria-hidden="true" className="fixed inset-0">
+          <FranjasPortada />
+        </div>
         <div className="relative mx-auto flex min-h-full w-full max-w-lg flex-col justify-end px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:max-w-6xl lg:justify-center lg:px-12">
-          <div aria-hidden="true" className="absolute inset-0 -mx-[50vw] px-[50vw]">
-            <div className="relative h-full">
-              <Modelo3D
-                crear={crear}
-                quieto={<ImagenQuieta src="/personaje/festejo.webp?v=3" />}
-                pista="Tocalo o giralo"
-                recuerdo="rp-personaje-tocado"
-                alMostrar={lanzar}
-              />
-            </div>
-          </div>
-          <div className="pointer-events-none relative flex flex-col gap-4 pt-[calc(var(--alto-personaje)+3.75rem)] lg:gap-6 *:pointer-events-auto lg:max-w-[46%] lg:pt-0">
+          <div className="pointer-events-none relative flex flex-col gap-4 pt-28 lg:gap-6 *:pointer-events-auto lg:max-w-[46%] lg:pt-0">
             <div className="festejo-entra flex flex-col gap-2">
               <p className="text-base font-semibold text-ink/90">
                 Día {dia.numeroDia}, semana {avance.numeroSemana}

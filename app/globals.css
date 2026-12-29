@@ -1233,61 +1233,98 @@ html:has([data-area-alumno]) .rain-bg {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: var(--color-night);
 }
-.portada-fondo-lisa {
-  background: var(--color-surface);
-}
-.portada-media {
-  position: absolute;
-  inset: 0;
-}
-.portada-media > video {
-  width: 100%;
-  height: 100%;
-  filter: saturate(0.55) contrast(1.08);
-  object-fit: cover;
-  object-position: 50% 20%;
-}
-/* Celular: el texto va sobre la toma, que se funde con la página. */
-.portada-media::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 -2px;
-  background:
-    linear-gradient(to top, var(--color-night) 4%, color-mix(in srgb, var(--color-night) 82%, transparent) 34%, transparent 72%),
-    linear-gradient(to bottom, color-mix(in srgb, var(--color-night) 62%, transparent), transparent 26%);
-}
-@media (min-width: 1024px) {
-  /* Compu: texto a la izquierda y la toma a la derecha, que se funde con la chapa. */
+/* Compu: la portada es una tarjeta. En el celular no termina en un borde. */
+@media (min-width: 640px) {
   .portada-fondo {
     background: var(--color-surface);
   }
-  .portada-media {
-    left: 40%;
+}
+
+/* Las tres franjas del logo, en grande, detrás del título (components/ritmo/FranjasPortada). */
+.franjas-portada {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(90% 60% at 82% 12%, color-mix(in srgb, var(--color-blue) 26%, transparent), transparent 75%);
+}
+.franjas-portada > i {
+  --subida: -110%;
+  position: absolute;
+  top: -4%;
+  right: calc(var(--lugar) * 6.75rem - 3.25rem);
+  width: 5.25rem;
+  height: 104%;
+  overflow: hidden;
+  border-radius: 0 0 0.5rem 0.5rem;
+  background: linear-gradient(to bottom, #e0202f, var(--color-blue) 28%, transparent 92%);
+  opacity: var(--fuerza);
+  transform: skewX(-20deg);
+}
+.franjas-portada > i:nth-child(1) {
+  --lugar: 0;
+  --fuerza: 0.95;
+}
+.franjas-portada > i:nth-child(2) {
+  --lugar: 1;
+  --fuerza: 0.5;
+}
+.franjas-portada > i:nth-child(3) {
+  --lugar: 2;
+  --fuerza: 0.2;
+}
+.franjas-portada > i::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent, rgb(255 255 255 / 30%), transparent);
+  content: "";
+  transform: translateY(-100%);
+}
+@media (min-width: 1024px) {
+  .franjas-portada > i {
+    right: calc(var(--lugar) * 11.5rem + 1.5rem);
+    width: 9rem;
   }
-  .portada-media::after {
-    background: linear-gradient(to right, var(--color-surface), transparent 45%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .franjas-portada > i {
+    animation: franja-entra 900ms calc(var(--lugar) * 110ms) var(--ease-out-app) backwards;
+  }
+  .franjas-portada > i::after {
+    animation: franja-luz 6.5s calc(1.1s + var(--lugar) * 260ms) ease-in-out infinite;
+  }
+  @supports (animation-timeline: scroll()) {
+    .portada .franjas-portada {
+      animation: portada-atras linear both;
+      animation-range: 0 70svh;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+@keyframes franja-entra {
+  from {
+    transform: skewX(-20deg) translateY(var(--subida));
+  }
+}
+@keyframes franja-luz {
+  38%,
+  100% {
+    transform: translateY(100%);
   }
 }
 
 /*
- * El personaje de RP: en el celular, entre el saludo y el título; en compu, a la
- * derecha. El marco es cuadrado (así lo dibuja personaje-escena.ts) y llega
- * hasta el borde de arriba, para que al saltar no se corte antes.
+ * El modelo 3D de Nutrición y del Historial: en el celular, arriba del título;
+ * en compu, a la derecha. El marco llega hasta el borde de arriba, para que al
+ * saltar no se corte antes.
  */
-:root {
-  /* En los celulares bajos se achica más: el botón de empezar tiene que quedar a la vista. */
-  --alto-personaje: clamp(13.5rem, 60svh - 9.75rem, 26rem);
+.modelo-bajo {
+  --alto-modelo: clamp(12rem, 29svh, 16rem);
 }
-/* En Entrenar es más chico: los ejercicios del día tienen que quedar cerca. */
-.personaje-bajo {
-  --alto-personaje: clamp(12rem, 29svh, 16rem);
+.modelo-petiso {
+  --alto-modelo: clamp(9.5rem, 23svh, 12.5rem);
 }
-.personaje-petiso {
-  --alto-personaje: clamp(9.5rem, 23svh, 12.5rem);
-}
-.personaje {
+.modelo {
   --luz: #2b0d1a;
   position: absolute;
   inset: 0;
@@ -1296,62 +1333,59 @@ html:has([data-area-alumno]) .rain-bg {
 }
 /* En el celular la portada no termina en un borde: el fondo pasa por detrás. */
 @media (max-width: 639.98px) {
-  .portada-fondo-lisa {
-    background: none;
-  }
-  .portada .personaje {
+  .portada .modelo {
     background: radial-gradient(85% 52% at 50% 34%, var(--luz), transparent 78%);
   }
 }
-.personaje-verde {
+.modelo-verde {
   --luz: #10271d;
 }
-.personaje-celeste {
+.modelo-celeste {
   --luz: #10263a;
 }
-.personaje-marco {
+.modelo-marco {
   position: absolute;
   top: env(safe-area-inset-top);
   left: 50%;
-  height: calc(var(--alto-personaje) + 4.75rem);
+  height: calc(var(--alto-modelo) + 4.75rem);
   aspect-ratio: 1;
   translate: -50% 0;
 }
-.personaje-quieto,
-.personaje-lienzo {
+.modelo-quieto,
+.modelo-lienzo {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.personaje-lienzo {
+.modelo-lienzo {
   opacity: 0;
   cursor: grab;
-  /* De costado gira al personaje; para arriba y abajo sigue moviendo la página. */
+  /* De costado gira el modelo; para arriba y abajo sigue moviendo la página. */
   touch-action: pan-y;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.personaje-lienzo > canvas {
+.modelo-lienzo > canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
-.personaje-lienzo:active {
+.modelo-lienzo:active {
   cursor: grabbing;
 }
-.personaje-listo > .personaje-lienzo {
+.modelo-listo > .modelo-lienzo {
   opacity: 1;
 }
 /* La imagen quieta es para cuando el modelo tarda o no se baja: si llega
-   enseguida no se ve, así el personaje aparece sobre el lugar vacío. */
-.personaje-quieto {
+   enseguida no se ve, así el modelo aparece sobre el lugar vacío. */
+.modelo-quieto {
   animation: aparecer 300ms 1.6s ease-out backwards;
 }
-.personaje-sin-modelo > .personaje-quieto {
+.modelo-sin-modelo > .modelo-quieto {
   animation-delay: 0s;
 }
-.personaje-listo > .personaje-quieto {
+.modelo-listo > .modelo-quieto {
   visibility: hidden;
 }
 @keyframes aparecer {
@@ -1359,7 +1393,7 @@ html:has([data-area-alumno]) .rain-bg {
     opacity: 0;
   }
 }
-.personaje-pista {
+.modelo-pista {
   position: absolute;
   bottom: 0;
   left: 50%;
@@ -1373,56 +1407,56 @@ html:has([data-area-alumno]) .rain-bg {
   pointer-events: none;
   translate: -50%;
   white-space: nowrap;
-  animation: personaje-pista 5.5s 1.6s ease-in-out;
+  animation: modelo-pista 5.5s 1.6s ease-in-out;
 }
-@keyframes personaje-pista {
+@keyframes modelo-pista {
   8%,
   86% {
     opacity: 1;
   }
 }
-.personaje-petiso .personaje-pista {
+.modelo-petiso .modelo-pista {
   bottom: 1.25rem;
 }
 /* Corrido a la derecha, para que no tape las flechas de la semana. */
-.personaje-bajo .personaje-marco {
+.modelo-bajo .modelo-marco {
   left: 60%;
 }
 /* El bowl y las barras no saltan hasta arriba ni pisan el título. */
-.personaje-petiso .personaje-marco,
-.personaje-ancho .personaje-marco {
-  height: calc(var(--alto-personaje) + 2.5rem);
+.modelo-petiso .modelo-marco,
+.modelo-ancho .modelo-marco {
+  height: calc(var(--alto-modelo) + 2.5rem);
 }
 /* Las barras del Historial ocupan todo el ancho. */
-.personaje-ancho .personaje-marco {
+.modelo-ancho .modelo-marco {
   left: 50%;
   width: 100%;
   aspect-ratio: auto;
 }
 @media (min-width: 1024px) {
-  .personaje {
+  .modelo {
     background: radial-gradient(45% 95% at 70% 45%, var(--luz), transparent 80%), var(--color-surface);
   }
-  .personaje-marco,
-  .personaje-bajo .personaje-marco,
-  .personaje-petiso .personaje-marco {
+  .modelo-marco,
+  .modelo-bajo .modelo-marco,
+  .modelo-petiso .modelo-marco {
     top: 0;
     left: 70%;
     height: 100%;
   }
-  .personaje-ancho .personaje-marco {
+  .modelo-ancho .modelo-marco {
     height: 100%;
     left: 71%;
     width: 58%;
   }
-  .personaje-pista {
+  .modelo-pista {
     bottom: 0.75rem;
   }
 }
 /* Al bajar, la escena queda atrás y se apaga: el contenido le pasa por delante. */
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
-    .portada .personaje-marco {
+    .portada .modelo-marco {
       animation: portada-atras linear both;
       animation-range: 0 70svh;
       animation-timeline: scroll(root);
@@ -1436,15 +1470,17 @@ html:has([data-area-alumno]) .rain-bg {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .personaje-quieto,
-  .personaje-pista {
+  .modelo-quieto,
+  .modelo-pista {
     animation: none;
   }
 }
 
 /* El festejo al terminar un entrenamiento (components/ritmo/Festejo.tsx). */
-.festejo {
-  --alto-personaje: clamp(11rem, 36svh, 23rem);
+/* Las franjas suben desde abajo, a pantalla completa. */
+.festejo .franjas-portada > i {
+  --subida: 110%;
+  background: linear-gradient(to bottom, transparent, var(--color-blue) 22%, var(--color-blue) 34%, transparent 88%);
 }
 .festejo-entra {
   animation: festejo-entra 480ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
@@ -1460,15 +1496,6 @@ html:has([data-area-alumno]) .rain-bg {
     transform: translateY(1rem);
   }
 }
-@media (min-width: 1024px) {
-  .festejo {
-    --alto-personaje: 0px;
-  }
-  .festejo .personaje {
-    background: radial-gradient(38% 80% at 70% 45%, var(--luz), transparent 80%);
-  }
-}
-
 @layer components {
   /* Botón de acción: el texto y el alto los pone quien lo usa. */
   .corte {
@@ -1729,18 +1756,15 @@ html:has([data-area-alumno]) .rain-bg {
   }
 }
 
-/*
- * La navegación del celular (components/ritmo/BarraInferior). El fondo son dos
- * tramos lisos y, en el medio, un dibujo con la muesca donde calza el botón.
- */
+/* La navegación del celular: piezas flotantes con la diagonal del logo (components/ritmo/BarraInferior). */
 .barra-alumno {
-  --alto-barra: 4.25rem;
-  --chapa: #121d2d;
-  --canto: rgb(200 208 220 / 20%);
   position: fixed;
   inset: auto 0 0;
   z-index: 50;
-  padding-bottom: max(0px, env(safe-area-inset-bottom) - 0.5rem);
+  padding: 2.5rem 1.375rem max(0.875rem, env(safe-area-inset-bottom));
+  pointer-events: none;
+  /* Apaga lo que pasa por detrás para que las piezas se despeguen del contenido. */
+  background: linear-gradient(to top, var(--color-night) 15%, color-mix(in srgb, var(--color-night) 78%, transparent) 50%, transparent);
   /* Al terminar la carga espera a que se apague la pantalla antes de volver a su capa. */
   transition: z-index 0s 300ms;
 }
@@ -1753,140 +1777,62 @@ body:has(.page-loader-overlay.is-visible) .barra-alumno {
 body:has([data-barra-teclado]) .barra-alumno {
   visibility: hidden;
 }
-/* Lo que pasa por detrás se va apagando antes de llegar a la barra. */
-.barra-alumno::before {
-  content: "";
-  position: absolute;
-  inset: -2.75rem 0 100%;
-  background: linear-gradient(to top, color-mix(in srgb, var(--color-night) 85%, transparent), transparent);
-  pointer-events: none;
-}
-.barra-fondo {
+.barra-pieza {
   position: absolute;
   inset: 0;
-  display: flex;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  background: linear-gradient(to bottom, #29374d, #1b2638);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 16%),
+    inset 0 0 0 1px rgb(255 255 255 / 7%),
+    0 10px 24px -8px rgb(0 0 0 / 70%);
+  transform: skewX(-13deg);
+  transition: transform var(--motion-press) var(--ease-out-app);
 }
-.barra-fondo > i {
-  flex: 1;
-  height: var(--alto-barra);
-  border-top: 1px solid var(--canto);
-  background: var(--chapa);
+.group:active > .barra-pieza {
+  transform: skewX(-13deg) scale(0.95);
 }
-.barra-fondo > svg {
-  width: 6.5rem;
-  height: var(--alto-barra);
-  /* Se pisan para que no quede una línea entre los tramos. */
-  margin: 0 -2px;
+:focus-visible > .barra-pieza {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
-.barra-fondo::after {
-  content: "";
+/* El color de la sección se derrama un poco por debajo de la pieza activa. */
+.barra-resplandor {
   position: absolute;
-  inset: calc(var(--alto-barra) - 1px) 0 0;
-  background: var(--chapa);
+  inset: 45% 8% -14%;
+  filter: blur(14px);
 }
-/* El bloque que se corre por detrás del ícono hasta el lugar en el que estás. */
-.barra-riel {
+/* La luz que cruza la pieza cuando llega el color. */
+.barra-luz {
   position: absolute;
-  inset: 0 0 auto;
-  max-width: 28rem;
-  margin-inline: auto;
+  inset: 0 auto 0 0;
+  width: 2.75rem;
+  background: linear-gradient(to right, transparent, rgb(255 255 255 / 42%), transparent);
+  transform: translateX(-3rem);
 }
-.barra-marca {
-  display: flex;
-  width: 20%;
-  justify-content: center;
-  transition:
-    transform 380ms var(--ease-out-app),
-    opacity var(--motion-fast) ease;
+@media (prefers-reduced-motion: no-preference) {
+  .barra-luz {
+    animation: barra-luz 750ms 220ms var(--ease-out-app);
+  }
+  .barra-entra li {
+    animation: barra-entra 520ms cubic-bezier(0.3, 1.25, 0.5, 1) backwards;
+  }
+  .barra-entra li:nth-child(2) { animation-delay: 50ms; }
+  .barra-entra li:nth-child(3) { animation-delay: 100ms; }
+  .barra-entra li:nth-child(4) { animation-delay: 150ms; }
+  .barra-entra li:nth-child(5) { animation-delay: 200ms; }
 }
-.barra-marca::before {
-  width: 3.5rem;
-  height: 2rem;
-  margin-top: 0.5625rem;
-  border-radius: 10px;
-  background: var(--fondo-marca);
-  content: "";
-  transition: background-color 300ms ease;
+@keyframes barra-luz {
+  to {
+    transform: translateX(13rem);
+  }
 }
-.barra-marca-apagada {
-  opacity: 0;
-}
-.barra-lugar {
-  position: relative;
-  display: flex;
-  width: 100%;
-  height: 100%;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4375rem;
-  padding-bottom: 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 550;
-  line-height: 1;
-  color: #9aa3b1;
-  outline: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: color var(--motion-fast) ease;
-}
-.barra-lugar-activo {
-  color: #fff;
-}
-.barra-lugar:focus-visible {
-  border-radius: 0.75rem;
-  box-shadow: inset 0 0 0 2px var(--color-ink);
-}
-.barra-icono,
-.barra-boton {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: scale var(--motion-press) var(--ease-out-app);
-}
-.barra-icono {
-  position: relative;
-}
-.barra-icono > svg {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-/* El botón de Entrenar. Adentro de la sección, un aro lo marca. */
-.barra-boton {
-  position: absolute;
-  top: -1.5rem;
-  left: calc(50% - 1.75rem);
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 50%;
-  background: var(--color-blue);
-  color: #fff;
-  box-shadow: 0 0 0 0.375rem var(--color-night);
-}
-.barra-boton::before {
-  position: absolute;
-  inset: -0.3125rem;
-  border: 0.125rem solid var(--color-blue-light);
-  border-radius: 50%;
-  content: "";
-  opacity: 0;
-  scale: 0.9;
-  transition:
-    opacity 200ms ease,
-    scale 300ms var(--ease-out-app);
-}
-.barra-lugar-activo > .barra-boton::before {
-  opacity: 1;
-  scale: 1;
-}
-.barra-boton > svg {
-  width: 1.625rem;
-  height: 1.625rem;
-}
-.barra-lugar:active > .barra-icono {
-  scale: 0.88;
-}
-.barra-lugar:active > .barra-boton {
-  scale: 0.94;
+@keyframes barra-entra {
+  from {
+    opacity: 0;
+    transform: translateY(4.5rem);
+  }
 }
 
 /* La carga entre pantallas: el logo y una luz que lo cruza. Cada pasada dura lo mismo que el piso de PageTransitionLoader. */

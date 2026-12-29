@@ -6,7 +6,6 @@ import { primerNombre } from "@/lib/inicio";
 import { diaLargo, fechaCorta } from "@/lib/fecha";
 import { diaQueToca, ordenDelDia } from "@/lib/dia-que-toca";
 import { fraseDelDia } from "@/lib/frases-dia";
-import { ejercicioDelDia, type Ejercicio } from "@/lib/personaje";
 import type { PlanAlumno } from "@/lib/rutinas";
 import { Portada } from "./Portada";
 import { SobreProfe } from "./SobreProfe";
@@ -22,14 +21,11 @@ export function InicioAlumno({
   plan,
   periodoFin,
   hoyISO,
-  ejercicio,
 }: {
   nombre: string;
   plan: PlanAlumno;
   periodoFin: string | null;
   hoyISO: string;
-  /** Lo que hace el personaje de la portada; si no se pide uno, sale solo. */
-  ejercicio?: Ejercicio;
 }) {
   const { rutas } = useRutasAlumno();
   const vencido = periodoFin !== null && periodoFin < hoyISO;
@@ -64,9 +60,9 @@ export function InicioAlumno({
           : ["Sin rutina todavía", "Todavía no hay ningún plan cargado. Hablá con el profe."];
     return (
       <>
-        <Portada toma="movilidad">
+        <Portada>
           {saludo}
-          <h1 className="relative mt-44 font-display text-6xl leading-[0.9] lg:mt-14 lg:max-w-[46%] lg:text-7xl">{titulo}</h1>
+          <h1 className="relative mt-32 font-display text-6xl leading-[0.9] lg:mt-14 lg:max-w-[46%] lg:text-7xl">{titulo}</h1>
         </Portada>
         <p className="flex items-start gap-3 text-body">
           {!hayDias || vencido ? <Lock className="mt-0.5 h-5 w-5 shrink-0 text-blue-light" /> : null}
@@ -84,9 +80,9 @@ export function InicioAlumno({
   const total = contarEjercicios(dia.bloques);
   return (
     <>
-      <Portada personaje={ejercicio ?? ejercicioDelDia(hoyISO, orden)} className="lg:min-h-[34rem]">
+      <Portada className="lg:min-h-[30rem]">
         {saludo}
-        <div className="pointer-events-none relative mt-[calc(var(--alto-personaje)+0.75rem)] *:pointer-events-auto lg:mt-24">
+        <div className="pointer-events-none relative mt-32 *:pointer-events-auto lg:mt-20">
           <TituloDia dia={dia} numeroSemana={semana.numeroSemana} frase={fraseDelDia(hoyISO, orden)}>
             {total > 0 ? (
               <>

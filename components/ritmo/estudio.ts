@@ -1,31 +1,22 @@
 import {
   ACESFilmicToneMapping,
-  CanvasTexture,
   DirectionalLight,
   Group,
   Mesh,
-  MeshBasicMaterial,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
   Raycaster,
-  RingGeometry,
   Scene,
   ShadowMaterial,
   Sprite,
   SRGBColorSpace,
   TextureLoader,
   Vector2,
-  Vector3,
   WebGLRenderer,
-  type MeshStandardMaterial,
   type Object3D,
   type Texture,
-  BufferAttribute,
-  BufferGeometry,
-  Points,
-  PointsMaterial,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
@@ -48,10 +39,10 @@ type Encuadre = {
   sube: number;
   /** Fija, o según la proporción del marco (ancho / alto). */
   distancia: number | ((aspecto: number) => number);
-  /** Radio de la plataforma sobre la que se apoya el modelo. */
-  disco?: number;
   /** Si gira sola, a cuántos radianes por segundo. Si no, vuelve a su ángulo un rato después de soltarla. */
   ronda?: number;
+  /** Hasta cuántos puntos por píxel se dibuja en pantallas densas. */
+  nitidez?: number;
 };
 
 /** Las cuatro texturas de un modelo van aparte del GLB: adentro, la CSP no deja leerlas. */
@@ -69,137 +60,13 @@ export async function cargarTexturas<const N extends string>(nombres: readonly N
   return Object.fromEntries(pares) as Record<N, Texture>;
 }
 
-/** El rojo de la marca y el gris de la plataforma. */
+/** El rojo de la marca. */
 export const ROJO = 0xe0283a;
-const ACERO = 0x9aa5b5;
-
-const liso = (color: number, opacity: number) => new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false });
-
-/** El borde de la plataforma: tres arcos, que giran con el modelo y muestran que se puede girar. */
-function aro(radio: number): Group {
-  const grupo = new Group();
-  const LUZ = 0.16;
-  for (let i = 0; i < 3; i++) {
-    const largo = (Math.PI * 2) / 3 - LUZ;
-    const arco = new Mesh(new RingGeometry(radio * 0.955, radio, 64, 1, i * (largo + LUZ), largo), liso(i === 0 ? ROJO : ACERO, i === 0 ? 1 : 0.45));
-    arco.rotation.x = -Math.PI / 2;
-    arco.position.y = 0.004;
-    grupo.add(arco);
-  }
-  return grupo;
-}
-
-/** Una pizca de polvo: un punto redondo de borde blando. */
-function granos(cuantos: number, tamano: number, opacity: number) {
-  const lienzo = document.createElement("canvas");
-  lienzo.width = lienzo.height = 32;
-  const pluma = lienzo.getContext("2d");
-  if (pluma) {
-    const luz = pluma.createRadialGradient(16, 16, 0, 16, 16, 16);
-    luz.addColorStop(0, "#fff");
-    luz.addColorStop(0.35, "rgb(255 255 255 / 55%)");
-    luz.addColorStop(1, "rgb(255 255 255 / 0%)");
-    pluma.fillStyle = luz;
-    pluma.fillRect(0, 0, 32, 32);
-  }
-  const lugares = new BufferAttribute(new Float32Array(cuantos * 3), 3);
-  const forma = new BufferGeometry().setAttribute("position", lugares);
-  const material = new PointsMaterial({ map: new CanvasTexture(lienzo), color: 0xf3ece6, size: tamano, transparent: true, opacity, depthWrite: false, toneMapped: false });
-  const malla = new Points(forma, material);
-  malla.frustumCulled = false;
-  return { malla, lugares, material };
-}
-
-/**
- * Magnesia en el aire, la que se ponen en las manos para levantar: unas motas
- * que flotan alrededor y, con `soplar`, la nubecita que levanta al caer.
- */
-export function crearMagnesia() {
-  const grupo = new Group();
-  const TECHO = 2.3;
-  const motas = granos(60, 0.036, 0.8);
-  const datos = Array.from({ length: motas.lugares.count }, (_, i) => ({
-    angulo: i * 2.4,
-    radio: 0.35 + Math.random() * 0.95,
-    y: Math.random() * TECHO,
-    sube: 0.02 + Math.random() * 0.045,
-    fase: Math.random() * 6.28,
-  }));
-  const nube = granos(56, 0.15, 0);
-  const vuelo = Array.from({ length: nube.lugares.count }, () => new Vector3());
-  grupo.add(motas.malla, nube.malla);
-  let hora = 0;
-  let vida = 0;
-  return {
-    grupo,
-    soplar() {
-      vida = 1;
-      vuelo.forEach((v, i) => {
-        const a = (i / vuelo.length) * Math.PI * 2 + Math.random() * 0.3;
-        nube.lugares.setXYZ(i, Math.cos(a) * 0.14, 0.02, Math.sin(a) * 0.14);
-        const fuerza = 0.5 + Math.random() * 1.1;
-        v.set(Math.cos(a) * fuerza, 0.12 + Math.random() * 0.45, Math.sin(a) * fuerza);
-      });
-    },
-    mover(dt: number) {
-      hora += dt;
-      datos.forEach((d, i) => {
-        d.y = (d.y + d.sube * dt) % TECHO;
-        const a = d.angulo + hora * 0.035 + Math.sin(hora * 0.4 + d.fase) * 0.09;
-        motas.lugares.setXYZ(i, Math.cos(a) * d.radio, d.y, Math.sin(a) * d.radio);
-      });
-      motas.lugares.needsUpdate = true;
-      if (vida <= 0) return;
-      vida = Math.max(0, vida - dt / 1.2);
-      const freno = Math.exp(-3.4 * dt);
-      vuelo.forEach((v, i) => {
-        v.multiplyScalar(freno);
-        nube.lugares.setXYZ(i, nube.lugares.getX(i) + v.x * dt, nube.lugares.getY(i) + v.y * dt, nube.lugares.getZ(i) + v.z * dt);
-      });
-      nube.lugares.needsUpdate = true;
-      nube.material.opacity = vida * vida * 0.45;
-    },
-  };
-}
-
-/**
- * Hace que un material se revele por altura: lo que está por encima de `frente`
- * todavía no se ve, y el borde se enciende en rojo mientras sube.
- */
-export function revelar(material: MeshStandardMaterial) {
-  const frente = { value: -0.1 };
-  material.onBeforeCompile = (programa) => {
-    programa.uniforms.uFrente = frente;
-    programa.vertexShader = programa.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLugar;")
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvLugar = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    programa.fragmentShader = programa.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-        varying vec3 vLugar;
-        uniform float uFrente;
-        float grano(vec3 p) { return fract(sin(dot(floor(p * 90.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`,
-      )
-      .replace(
-        "#include <clipping_planes_fragment>",
-        `#include <clipping_planes_fragment>
-        float falta = uFrente - vLugar.y;
-        if (falta < 0.16 * grano(vLugar)) discard;`,
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(1.0, 0.07, 0.11) * 1.6 * (1.0 - smoothstep(0.0, 0.2, falta));`,
-      );
-  };
-  return frente;
-}
 
 /** Las luces, el piso, la cámara y el giro con inercia: lo mismo para todas las portadas en 3D. */
-export function crearEstudio(canvas: HTMLCanvasElement, { base, altura, sube, distancia, disco, ronda = 0 }: Encuadre) {
+export function crearEstudio(canvas: HTMLCanvasElement, { base, altura, sube, distancia, ronda = 0, nitidez = 2 }: Encuadre) {
   const render = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
-  render.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  render.setPixelRatio(Math.min(window.devicePixelRatio, nitidez));
   render.toneMapping = ACESFilmicToneMapping;
   render.toneMappingExposure = 1.05;
   render.shadowMap.enabled = true;
@@ -230,7 +97,6 @@ export function crearEstudio(canvas: HTMLCanvasElement, { base, altura, sube, di
   piso.rotation.x = -Math.PI / 2;
   piso.receiveShadow = true;
   escena.add(plataforma, piso);
-  if (disco) plataforma.add(aro(disco));
 
   const camara = new PerspectiveCamera(26, 1, 0.1, 40);
   const ubicar = (aspecto: number) => {
@@ -313,7 +179,7 @@ export function crearEstudio(canvas: HTMLCanvasElement, { base, altura, sube, di
           cancelAnimationFrame(pedido);
           alSalir?.();
           escena.traverse((o) => {
-            if (!(o instanceof Mesh || o instanceof Sprite || o instanceof Points)) return;
+            if (!(o instanceof Mesh || o instanceof Sprite)) return;
             o.geometry.dispose();
             for (const m of [o.material].flat()) {
               for (const valor of Object.values(m)) if ((valor as Texture | null)?.isTexture) (valor as Texture).dispose();

@@ -141,18 +141,18 @@ export function Modelo3D({
   };
 
   return (
-    <div className={`personaje ${className}`}>
-      <div ref={marcoRef} className={`personaje-marco ${listo ? "personaje-listo" : sinModelo ? "personaje-sin-modelo" : ""}`}>
-        <div className="personaje-quieto">{quieto}</div>
+    <div className={`modelo ${className}`}>
+      <div ref={marcoRef} className={`modelo-marco ${listo ? "modelo-listo" : sinModelo ? "modelo-sin-modelo" : ""}`}>
+        <div className="modelo-quieto">{quieto}</div>
         <div
           ref={lienzoRef}
-          className="personaje-lienzo font-display"
+          className="modelo-lienzo font-display"
           onPointerDown={agarrar}
           onPointerMove={mover}
           onPointerUp={soltar}
           onPointerCancel={soltar}
         />
-        {conPista && <span className="personaje-pista">{pista}</span>}
+        {conPista && <span className="modelo-pista">{pista}</span>}
       </div>
     </div>
   );

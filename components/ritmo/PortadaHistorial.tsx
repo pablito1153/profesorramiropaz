@@ -43,16 +43,16 @@ export function PortadaHistorial({
             quieto={quieto}
             pista="Tocá una semana"
             recuerdo="rp-semanas-tocadas"
-            className="personaje-celeste personaje-ancho"
+            className="modelo-celeste modelo-ancho"
           />
         }
-        className="personaje-bajo lg:min-h-[26rem]"
+        className="modelo-bajo lg:min-h-[26rem]"
       >
         <div className="pointer-events-none relative flex items-start justify-between gap-4 *:pointer-events-auto">
           <h1 className="text-base font-bold">Historial</h1>
           <SobreProfe />
         </div>
-        <div className="por-partes pointer-events-none relative mt-[calc(var(--alto-personaje)+1rem)] flex flex-col gap-2 lg:mt-16 lg:max-w-[42%]">
+        <div className="por-partes pointer-events-none relative mt-[calc(var(--alto-modelo)+1rem)] flex flex-col gap-2 lg:mt-16 lg:max-w-[42%]">
           <p aria-hidden="true" className="min-h-6 text-base font-semibold">
             {semana
               ? `Semana del ${fechaCorta(semana.desde)}: ${semana.dias} ${semana.dias === 1 ? "día" : "días"}${meta && semana.cumplida ? ", meta cumplida" : ""}`

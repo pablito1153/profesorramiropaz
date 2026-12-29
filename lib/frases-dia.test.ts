@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { FRASES_DIA, fraseDelDia } from "./frases-dia";
-import { EJERCICIOS, ejercicioDelDia, esEjercicio } from "./personaje";
 
 const fechas = Array.from({ length: 600 }, (_, i) => new Date(Date.UTC(2026, 11, 26 + i)).toISOString().slice(0, 10));
 
-describe.each([
-  { que: "ejercicioDelDia", elegir: ejercicioDelDia as (f: string, o?: number) => string, lista: EJERCICIOS as readonly string[] },
-  { que: "fraseDelDia", elegir: fraseDelDia, lista: FRASES_DIA as readonly string[] },
-])("$que", ({ elegir, lista }) => {
+describe("fraseDelDia", () => {
+  const elegir = fraseDelDia;
+  const lista: readonly string[] = FRASES_DIA;
   const dias = fechas.map((f) => elegir(f));
 
   it("da siempre lo mismo para la misma fecha y el mismo entrenamiento", () => {
@@ -41,13 +39,5 @@ describe("FRASES_DIA", () => {
       for (const palabra of frase.split(" ")) expect(palabra.length).toBeLessThanOrEqual(11);
       expect(frase.toLowerCase()).not.toMatch(/\bhoy\b/);
     }
-  });
-});
-
-describe("esEjercicio", () => {
-  it("reconoce sólo los que existen", () => {
-    expect(esEjercicio("flexiones")).toBe(true);
-    expect(esEjercicio("dormir")).toBe(false);
-    expect(esEjercicio(undefined)).toBe(false);
   });
 });
