@@ -8,7 +8,7 @@ import { vibrar } from "@/lib/haptics";
 import { MOTION_DURATION } from "@/lib/motion";
 import type { EntrenamientoDia, EntrenamientoSemana } from "@/lib/rutinas";
 import { Cifras } from "./Cifras";
-import { Escala } from "./Escala";
+import { Franjas } from "./Franjas";
 import { ImagenQuieta, Modelo3D } from "./Modelo3D";
 import { Records } from "./Records";
 
@@ -63,7 +63,7 @@ export function Festejo({ dia, semanas, onCerrar }: { dia: EntrenamientoDia; sem
             <div className="relative h-full">
               <Modelo3D
                 crear={crear}
-                quieto={<ImagenQuieta src="/personaje/festejo.webp?v=2" />}
+                quieto={<ImagenQuieta src="/personaje/festejo.webp?v=3" />}
                 pista="Tocalo o giralo"
                 recuerdo="rp-personaje-tocado"
                 alMostrar={lanzar}
@@ -76,7 +76,7 @@ export function Festejo({ dia, semanas, onCerrar }: { dia: EntrenamientoDia; sem
                 Día {dia.numeroDia}, semana {avance.numeroSemana}
                 {dia.nombre?.trim() ? `: ${dia.nombre.trim()}` : ""}
               </p>
-              <h2 id="festejo-titulo" className="font-display text-[clamp(2.75rem,13.5vw,4rem)] leading-[0.95] lg:text-7xl">
+              <h2 id="festejo-titulo" className="font-display text-[clamp(3.5rem,17vw,5rem)] leading-[0.86] lg:text-8xl">
                 {avance.titulo}
               </h2>
             </div>
@@ -87,14 +87,14 @@ export function Festejo({ dia, semanas, onCerrar }: { dia: EntrenamientoDia; sem
               </div>
             )}
             <div className="festejo-entra flex flex-col gap-2.5">
-              <Escala total={avance.total} hechas={hechos} />
+              <Franjas total={avance.total} hechas={hechos} />
               <p className="text-base text-ink/90">{avance.detalle}</p>
             </div>
             <button
               ref={botonRef}
               type="button"
               onClick={onCerrar}
-              className="festejo-entra corte sticky bottom-[calc(1rem+env(safe-area-inset-bottom))] mt-1 flex min-h-16 shrink-0 items-center justify-center px-8 font-display text-2xl leading-none outline-none lg:self-start lg:px-16"
+              className="festejo-entra corte sticky bottom-[calc(1rem+env(safe-area-inset-bottom))] mt-1 flex min-h-16 shrink-0 items-center justify-center px-8 font-display text-3xl leading-none outline-none lg:self-start lg:px-16"
             >
               Listo
             </button>

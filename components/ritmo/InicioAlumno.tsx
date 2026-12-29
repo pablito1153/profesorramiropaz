@@ -14,7 +14,7 @@ import { ContenidoDia, ResumenSesion, TarjetaRami, TiraDias, TituloDia, claseDia
 import { useRutasAlumno } from "./rutas";
 
 const ENLACE_CTA =
-  "corte con-brillo flex min-h-16 items-center justify-center gap-3 whitespace-nowrap px-4 font-display text-[1.375rem] min-[380px]:text-2xl sm:px-8 leading-none text-ink outline-none";
+  "corte con-brillo flex min-h-16 items-center justify-center gap-3 whitespace-nowrap px-4 font-display text-[1.6rem] min-[380px]:text-[1.75rem] sm:px-8 sm:text-3xl leading-none text-ink outline-none";
 
 /** El Inicio del alumno: qué le toca, lo que le dejó dicho el profe y un botón para empezar. */
 export function InicioAlumno({
@@ -66,7 +66,7 @@ export function InicioAlumno({
       <>
         <Portada toma="movilidad">
           {saludo}
-          <h1 className="relative mt-44 font-display text-5xl leading-[0.95] lg:mt-14 lg:max-w-[46%] lg:text-6xl">{titulo}</h1>
+          <h1 className="relative mt-44 font-display text-6xl leading-[0.9] lg:mt-14 lg:max-w-[46%] lg:text-7xl">{titulo}</h1>
         </Portada>
         <p className="flex items-start gap-3 text-body">
           {!hayDias || vencido ? <Lock className="mt-0.5 h-5 w-5 shrink-0 text-blue-light" /> : null}
@@ -105,10 +105,10 @@ export function InicioAlumno({
         </div>
       </Portada>
 
-      <TiraDias dias={semana.dias} elegidoId={dia.id} etiqueta={`Días de la semana ${semana.numeroSemana}`}>
+      <TiraDias etiqueta={`Días de la semana ${semana.numeroSemana}`}>
         {semana.dias.map((d) => (
           <Link key={d.id} href={enlaceDia(d.id)} prefetch={false} className={claseDia(d.id === dia.id)}>
-            <ContenidoDia dia={d} teToca={d.id === dia.id} />
+            <ContenidoDia dia={d} elegido={d.id === dia.id} teToca={d.id === dia.id} />
           </Link>
         ))}
       </TiraDias>
@@ -117,7 +117,7 @@ export function InicioAlumno({
 
       {total > 0 && (
         <section className="mt-2 flex flex-col gap-6">
-          <h2 className="font-display text-3xl leading-none text-ink lg:text-4xl">Lo que vas a hacer</h2>
+          <h2 className="font-display text-4xl leading-none text-ink lg:text-5xl">Lo que vas a hacer</h2>
           <ResumenSesion
             bloques={dia.bloques}
             fila={(bloque, contenido, clase) => (

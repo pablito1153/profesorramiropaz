@@ -13,7 +13,7 @@ import {
 } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
-import { Escala } from "./ritmo/Escala";
+import { Franjas } from "./ritmo/Franjas";
 
 type ContextoAcordeon = {
   bloqueAbierto: string | null;
@@ -116,7 +116,7 @@ export function BloqueDesplegable({
   nombre: string;
   /** Línea chica debajo del nombre, ej. "4 ejercicios". */
   detalle?: string;
-  /** Ejercicios hechos sobre el total, en una escala. Sin esto no se muestra avance. */
+  /** Ejercicios hechos sobre el total, en franjas. Sin esto no se muestra avance. */
   avance?: { hechos: number; total: number };
   children: ReactNode;
 }) {
@@ -160,7 +160,7 @@ export function BloqueDesplegable({
         className="group flex min-h-20 cursor-pointer items-center justify-between gap-4 rounded-md py-4 outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="font-display text-[1.75rem] leading-tight text-ink sm:text-3xl">{nombre}</h3>
+          <h3 className="font-display text-3xl leading-[0.95] text-ink sm:text-4xl">{nombre}</h3>
           {detalle && <span className="text-base text-muted">{detalle}</span>}
         </span>
         {avance && (
@@ -173,13 +173,13 @@ export function BloqueDesplegable({
             ) : (
               avance.total > 1 && (
                 <span className="w-16">
-                  <Escala total={avance.total} hechas={avance.hechos} />
+                  <Franjas total={avance.total} hechas={avance.hechos} />
                 </span>
               )
             )}
           </span>
         )}
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-high text-ink">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-high text-ink">
           <ChevronDown className={`h-5 w-5 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`} />
         </span>
       </div>

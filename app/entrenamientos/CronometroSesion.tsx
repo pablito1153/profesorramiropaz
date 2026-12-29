@@ -4,7 +4,7 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { useAhora } from "@/hooks/useAhora";
 import { PortalCuerpo } from "@/components/PortalCuerpo";
 import { useConfirm } from "@/components/useConfirm";
-import { Escala } from "@/components/ritmo/Escala";
+import { Franjas } from "@/components/ritmo/Franjas";
 import {
   formatearDuracion,
   pausarCronometro,
@@ -33,7 +33,7 @@ export function CronometroSesion({
   onCambiar,
 }: {
   cronometro: Cronometro | null;
-  /** Cuántos ejercicios lleva terminados, para la escala que va con el tiempo. */
+  /** Cuántos ejercicios lleva terminados, para las franjas que van con el tiempo. */
   hechos: number;
   total: number;
   onCambiar: (cronometro: Cronometro | null) => void;
@@ -50,7 +50,7 @@ export function CronometroSesion({
         // Date.now() en el manejador del toque, nunca durante el render.
         onClick={() => onCambiar({ inicioMs: Date.now(), pausadoMs: null })}
         // Verde (el mismo de las series hechas): sin él se perdía y muchos no lo tocaban.
-        className="fondo-hecho con-brillo flex min-h-16 items-center justify-center gap-3 rounded-xl px-4 font-display text-2xl outline-none transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-ink active:scale-[0.98]"
+        className="fondo-hecho con-brillo flex min-h-16 items-center justify-center gap-3 rounded-xl px-4 font-display text-[1.75rem] leading-none outline-none transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-ink active:scale-[0.98]"
       >
         <Play className="h-5 w-5 fill-current" />
         Empezar entrenamiento
@@ -86,10 +86,10 @@ export function CronometroSesion({
         // Queda a la vista mientras se baja por los ejercicios.
         className="sticky top-[calc(0.5rem+env(safe-area-inset-top))] z-30 flex items-center gap-3 rounded-[14px] border border-ink/10 bg-surface-high py-2 pl-3.5 pr-2 text-ink shadow-[0_12px_28px_-14px_#000]"
       >
-        <span className={`min-w-16 font-display text-3xl leading-none tabular-nums ${enPausa ? "text-muted" : ""}`}>{formatearDuracion(segundos)}</span>
+        <span className={`min-w-16 font-display text-4xl leading-none tabular-nums ${enPausa ? "text-muted" : ""}`}>{formatearDuracion(segundos)}</span>
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="truncate text-sm leading-none text-body">{enPausa ? "En pausa" : `${hechos} de ${total} ejercicios`}</span>
-          <Escala total={total} hechas={hechos} />
+          <Franjas total={total} hechas={hechos} />
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
           <button

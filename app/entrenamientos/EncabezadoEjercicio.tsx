@@ -33,7 +33,7 @@ export function EncabezadoEjercicio({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <span className="font-display text-2xl leading-[1.08] text-ink">{ejercicio.nombre}</span>
+      <span className="font-display text-[1.75rem] leading-none text-ink">{ejercicio.nombre}</span>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <span className="flex items-center gap-1.5 text-base font-bold text-ambar-light">

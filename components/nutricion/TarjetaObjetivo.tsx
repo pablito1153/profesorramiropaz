@@ -53,7 +53,7 @@ export function TarjetaObjetivo({ objetivo, ancha }: { objetivo: ObjetivoNutrici
       )}
       {/* El nombre se achica con la tarjeta: "Suplementación" tiene que entrar entera en el celular más angosto. */}
       <span className="relative flex w-full min-w-0 flex-1 flex-col gap-1.5 p-4 [container-type:inline-size]">
-        <span className="font-display text-[clamp(1.05rem,12.5cqi,1.6rem)] leading-[1.05] text-ink">{objetivo.nombre}</span>
+        <span className="font-display text-[clamp(1.15rem,15cqi,1.9rem)] leading-[0.95] text-ink">{objetivo.nombre}</span>
         {texto && <span className="text-sm leading-snug text-body">{texto}</span>}
       </span>
       <ArrowRight aria-hidden="true" className="absolute right-3 top-3 h-5 w-5 text-ink/80 transition-transform group-hover:translate-x-0.5" />

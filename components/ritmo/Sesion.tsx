@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Check, Dumbbell, Timer } from "lucide-react";
 import type { BloquePlanificado, EjercicioPlanificado, EntrenamientoDia } from "@/lib/rutinas";
 import { esCronometrada, etiquetaBloque, prescripcion } from "@/lib/bloques-cronometrados";
@@ -28,8 +28,8 @@ export function TituloDia({
         Día {dia.numeroDia}, semana {numeroSemana}
       </p>
       <h1
-        className={`font-display leading-[0.95] [overflow-wrap:anywhere] ${
-          nombre.length > 22 ? "text-4xl lg:text-5xl" : "text-[clamp(2.75rem,13.5vw,4rem)] lg:text-7xl"
+        className={`font-display leading-[0.86] [overflow-wrap:anywhere] ${
+          nombre.length > 22 ? "text-5xl lg:text-6xl" : "text-[clamp(3.5rem,18vw,5rem)] lg:text-8xl"
         }`}
       >
         {nombre}
@@ -39,45 +39,42 @@ export function TituloDia({
   );
 }
 
-/** Los días de una semana, todos a la vista. Un bloque se corre hasta el elegido. */
+/** Los días de una semana, todos a la vista: una tarjeta para cada uno, y en blanco el elegido. */
 export function TiraDias({
-  dias,
-  elegidoId,
   etiqueta,
   children,
 }: {
-  dias: EntrenamientoDia[];
-  elegidoId: string | null;
   /** Cuando son enlaces: el nombre de la navegación. */
   etiqueta?: string;
   children: ReactNode;
 }) {
-  const elegido = dias.findIndex((d) => d.id === elegidoId);
   const Caja = etiqueta ? "nav" : "div";
   return (
-    <Caja aria-label={etiqueta} className="tira-dias" style={{ "--dias": dias.length, "--elegido": Math.max(0, elegido) } as CSSProperties}>
-      {elegido >= 0 && <i aria-hidden="true" className="tira-dias-elegido" />}
+    <Caja aria-label={etiqueta} className="grid auto-cols-fr grid-flow-col gap-1.5 lg:gap-3">
       {children}
     </Caja>
   );
 }
 
 export function claseDia(elegido: boolean): string {
-  return `relative flex min-w-0 flex-col items-center gap-1 px-1 pb-3.5 pt-5 text-center outline-none transition-colors focus-visible:underline lg:px-4 ${
-    elegido ? "text-ink" : "text-body hover:text-ink"
+  return `flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-3 text-center outline-none transition-[background-color,color,transform] duration-200 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-night justify-center lg:items-start lg:px-4 lg:text-left ${
+    elegido ? "bg-ink text-night" : "bg-surface text-ink hover:bg-surface-high"
   }`;
 }
 
-export function ContenidoDia({ dia, teToca }: { dia: EntrenamientoDia; teToca: boolean }) {
+/** El color de lo que dice abajo: verde lo hecho, rojo lo que toca. Sobre la tarjeta blanca, los tonos oscuros. */
+function tonoDia(hecho: boolean, teToca: boolean, elegido: boolean): string {
+  if (hecho) return elegido ? "text-emerald-700" : "text-emerald-400";
+  if (teToca) return elegido ? "text-blue" : "text-blue-light";
+  return elegido ? "text-night/70" : "text-muted";
+}
+
+export function ContenidoDia({ dia, elegido, teToca }: { dia: EntrenamientoDia; elegido: boolean; teToca: boolean }) {
   const hecho = Boolean(dia.sesion);
   return (
     <>
-      <span className="font-display text-xl leading-none">Día {dia.numeroDia}</span>
-      <span
-        className={`flex max-w-full items-center gap-1 text-sm font-semibold leading-tight ${
-          hecho ? "text-emerald-400" : teToca ? "text-blue-light" : "text-muted"
-        }`}
-      >
+      <span className="font-display text-2xl leading-none">Día {dia.numeroDia}</span>
+      <span className={`flex max-w-full items-center gap-1 text-[0.8125rem] font-semibold leading-tight ${tonoDia(hecho, teToca, elegido)}`}>
         {hecho && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={3} />}
         {hecho ? "Hecho" : teToca ? "Te toca" : "Por hacer"}
       </span>
@@ -138,7 +135,7 @@ export function ResumenSesion({
         .map((bloque) => (
           <section key={bloque.id} className="min-w-0">
             <div className="flex items-baseline justify-between gap-3 pb-2">
-              <h3 className="font-display text-2xl leading-none text-ink">{bloque.nombre}</h3>
+              <h3 className="font-display text-[1.75rem] leading-none text-ink">{bloque.nombre}</h3>
               <span className="flex items-center gap-1.5 text-sm text-muted">
                 {esCronometrada(bloque.modalidad) && <Timer className="h-4 w-4 text-ambar-light" />}
                 {detalleBloque(bloque)}
@@ -181,9 +178,9 @@ export function TarjetaRami({ titulo, chica = false, children }: { titulo?: stri
         alt={titulo ? "" : "Rami"}
         width={48}
         height={48}
-        className={`shrink-0 rounded-[10px] object-cover ${chica ? "h-9 w-9" : "h-12 w-12"}`}
+        className={`shrink-0 rounded-full object-cover ${chica ? "h-9 w-9" : "h-12 w-12"}`}
       />
-      <div className={`min-w-0 rounded-[14px] bg-surface-high px-4 text-ink ${chica ? "py-2 text-sm" : "py-3 text-base"}`}>
+      <div className={`min-w-0 rounded-2xl rounded-tl-sm bg-surface-high px-4 text-ink ${chica ? "py-2 text-sm" : "py-3 text-base"}`}>
         {titulo && <p className="text-sm font-bold text-muted">{titulo}</p>}
         <div className="whitespace-pre-line break-words leading-relaxed">{children}</div>
       </div>

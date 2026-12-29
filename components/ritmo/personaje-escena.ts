@@ -1,12 +1,10 @@
 import {
   AnimationClip,
   AnimationMixer,
-  BoxGeometry,
   CylinderGeometry,
   Group,
   LoopOnce,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   Quaternion,
   SkinnedMesh,
@@ -15,7 +13,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Ejercicio } from "@/lib/personaje";
-import { ROJO, cargarTexturas, crearEscala, crearEstudio, crearMagnesia, revelar, type Escena3D } from "./estudio";
+import { cargarTexturas, crearEstudio, crearMagnesia, revelar, type Escena3D } from "./estudio";
 
 /** Los ejercicios del día y el festejo al terminar un entrenamiento. */
 export type Gesto = Ejercicio | "festejo";
@@ -48,9 +46,9 @@ const RAD = Math.PI / 180;
 const SUBE = 0.42;
 /** Altura de la cadera cuando está parado, en metros. */
 const CADERA_PARADO = 0.97;
-/** La medición: de dónde a dónde sube la línea y cuánto tarda, en segundos. */
-const TOPE_MEDICION = 2.1;
-const DURA_MEDICION = 1.25;
+/** Hasta qué altura sube el borde que lo hace aparecer y cuánto tarda, en segundos. */
+const ALTO_APARICION = 2.1;
+const DURA_APARICION = 1.25;
 /** Entre qué momentos del salto está en el aire: ahí entra la vuelta entera. */
 const AIRE = [0.33, 0.72] as const;
 
@@ -90,7 +88,7 @@ export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Gesto): 
     cargarTexturas(["color", "normal", "rugosidad"], (nombre) => archivo(`${nombre}.webp`)),
   ]);
   const { giro, altura, distancia, adelante, arranque } = ENCUADRE[ejercicio];
-  const { escena, plataforma, camara, poner } = crearEstudio(canvas, { base: giro * RAD, altura, sube: SUBE, distancia, disco: 0.62 });
+  const { escena, plataforma, camara, poner } = crearEstudio(canvas, { base: giro * RAD, altura, sube: SUBE, distancia, disco: 0.48 });
 
   const material = new MeshStandardMaterial({
     map: texturas.color,
@@ -99,7 +97,7 @@ export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Gesto): 
     roughness: 1,
     metalness: 0,
   });
-  const medicion = revelar(material);
+  const frente = revelar(material);
   gltf.scene.traverse((o) => {
     if (!(o instanceof SkinnedMesh)) return;
     o.material = material;
@@ -153,32 +151,12 @@ export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Gesto): 
     }
   };
 
-  // La escala va quieta detrás; la línea roja recorre el cuerpo al entrar y en cada toque.
-  const { grupo: escala, cursor } = crearEscala(getComputedStyle(canvas).fontFamily);
-  escala.position.set(1.02, 0, -0.45);
-  const linea = new Mesh(
-    new BoxGeometry(1.9, 0.004, 0.002),
-    new MeshBasicMaterial({ color: ROJO, transparent: true, depthWrite: false, toneMapped: false }),
-  );
-  linea.position.z = -0.4;
-  escena.add(escala, linea);
-  let midiendo = 0;
-  let primera = true;
-  const medir = (dt: number) => {
-    if (midiendo > 1) return;
-    midiendo += dt / DURA_MEDICION;
-    const t = Math.min(1, midiendo);
-    const y = t * t * (3 - 2 * t) * TOPE_MEDICION;
-    if (primera) medicion.frente.value = y + 0.08;
-    else medicion.banda.value = y;
-    linea.position.y = y;
-    linea.material.opacity = Math.min(1, (1 - t) * 5) * 0.9;
-    // Al terminar, el cursor queda en la altura del personaje.
-    cursor.position.y = Math.min(y, 1.78);
-    if (midiendo <= 1) return;
-    primera = false;
-    medicion.frente.value = 99;
-    medicion.banda.value = -9;
+  // Al entrar, el personaje aparece de los pies a la cabeza.
+  let aparicion = 0;
+  const aparecer = (dt: number) => {
+    if (aparicion >= 1) return;
+    aparicion = Math.min(1, aparicion + dt / DURA_APARICION);
+    frente.value = aparicion < 1 ? aparicion * aparicion * (3 - 2 * aparicion) * ALTO_APARICION + 0.08 : 99;
   };
 
   const magnesia = crearMagnesia();
@@ -196,7 +174,6 @@ export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Gesto): 
     saltando = true;
     porCaer = true;
     saltos++;
-    if (!primera) midiendo = 0;
     daVuelta = ejercicio === "festejo" ? saltos % 2 === 1 : ejercicio !== "flexiones" && saltos % 3 === 0;
     gracia.reset().play();
     rutina.crossFadeTo(gracia, 0.16, false);
@@ -211,7 +188,7 @@ export async function crearEscena(canvas: HTMLCanvasElement, ejercicio: Gesto): 
   return poner({
     cuadro(dt) {
       mezcla.update(dt);
-      medir(dt);
+      aparecer(dt);
       magnesia.mover(dt);
       if (porCaer && gracia.time / clipGracia.duration > AIRE[1]) {
         porCaer = false;

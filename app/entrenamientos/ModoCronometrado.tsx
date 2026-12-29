@@ -229,7 +229,7 @@ export function ModoCronometrado({
               initial={reducirMovimiento ? { opacity: 0 } : { opacity: 0, scale: 1.6, filter: "blur(6px)" }}
               animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
               transition={{ duration: 0.35, ease: EASE_OUT }}
-              className="font-display text-[min(28vw,16vh,8rem)] leading-[0.9] text-ink"
+              className="font-display text-[min(34vw,19vh,9.5rem)] leading-[0.9] text-ink"
             >
               {estado.cuentaRegresiva}
             </motion.span>

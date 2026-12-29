@@ -9,7 +9,7 @@ import { EASE_OUT, MOTION_DURATION } from "@/lib/motion";
 import { ProveedorMensajesDia } from "@/components/conversacion/MensajesDelDia";
 import { Portada, PortadaTitulo } from "@/components/ritmo/Portada";
 import { SobreProfe } from "@/components/ritmo/SobreProfe";
-import { Escala } from "@/components/ritmo/Escala";
+import { Franjas } from "@/components/ritmo/Franjas";
 import { ContenidoDia, TarjetaRami, TiraDias, TituloDia, claseDia } from "@/components/ritmo/Sesion";
 import { Festejo } from "@/components/ritmo/Festejo";
 import { borrarBorradorSesion } from "@/lib/borrador-sesion";
@@ -186,13 +186,13 @@ export function EntrenamientoDashboard({
                   <p className="text-sm text-ink/90">
                     {finalizados} de {diasDelPeriodo.length} entrenamientos del período
                   </p>
-                  <Escala total={diasDelPeriodo.length} hechas={finalizados} />
+                  <Franjas total={diasDelPeriodo.length} hechas={finalizados} />
                 </div>
               </TituloDia>
             </div>
           </Portada>
 
-          <TiraDias dias={semanaActual.dias} elegidoId={diaSeleccionadoId}>
+          <TiraDias>
             {semanaActual.dias.map((dia) => (
               <button
                 key={dia.id}
@@ -201,7 +201,7 @@ export function EntrenamientoDashboard({
                 aria-pressed={dia.id === diaSeleccionadoId}
                 className={claseDia(dia.id === diaSeleccionadoId)}
               >
-                <ContenidoDia dia={dia} teToca={dia.id === idQueToca} />
+                <ContenidoDia dia={dia} elegido={dia.id === diaSeleccionadoId} teToca={dia.id === idQueToca} />
               </button>
             ))}
           </TiraDias>

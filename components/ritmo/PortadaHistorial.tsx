@@ -59,8 +59,8 @@ export function PortadaHistorial({
               : `Tus últimas ${semanas.length} semanas`}
           </p>
           <div className="flex items-end gap-4">
-            <p className="font-display text-[6.5rem] leading-[0.8] lg:text-[8rem]">{racha}</p>
-            <p className="pb-1 font-display text-2xl leading-[1.05]">
+            <p className="font-display text-[7.5rem] leading-[0.76] lg:text-[9rem]">{racha}</p>
+            <p className="font-display text-4xl leading-[0.92]">
               {racha === 1 ? "Semana" : "Semanas"}
               <br />
               {racha === 1 ? "seguida" : "seguidas"}

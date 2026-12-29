@@ -67,7 +67,7 @@ export function PortadaTitulo({
       <div
         className={`por-partes pointer-events-none relative flex flex-col gap-2 lg:mt-6 lg:max-w-[46%] ${verde ? "mt-[calc(var(--alto-personaje)+1.5rem)]" : "mt-14"}`}
       >
-        <h1 className="font-display text-5xl leading-[0.95] lg:text-6xl">{titulo}</h1>
+        <h1 className="font-display text-6xl leading-[0.9] lg:text-7xl">{titulo}</h1>
         {bajada && <p className="text-base text-ink/90">{bajada}</p>}
       </div>
       {children && <div className="pointer-events-none relative mt-4 *:pointer-events-auto lg:max-w-[46%]">{children}</div>}

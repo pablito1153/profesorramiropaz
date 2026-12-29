@@ -5,21 +5,14 @@ import { SobreProfe } from "./SobreProfe";
 /** La portada del Perfil: la foto grande y el nombre. */
 export function PortadaPerfil({ nombre, email, foto }: { nombre: string; email: string; foto: ReactNode }) {
   return (
-    <Portada
-      fondo={
-        <div className="personaje">
-          <div className="personaje-cuadricula" />
-        </div>
-      }
-      className="lg:min-h-80"
-    >
+    <Portada fondo={<div className="personaje" />} className="lg:min-h-80">
       <div className="relative hidden justify-end lg:flex">
         <SobreProfe />
       </div>
       <div className="por-partes relative flex flex-col gap-5 pt-6 lg:flex-row lg:items-center lg:gap-12 lg:pl-4 lg:pt-0">
         {foto}
         <div className="min-w-0">
-          <h1 className="font-display text-5xl leading-[0.95] [overflow-wrap:anywhere] lg:text-6xl">{nombre}</h1>
+          <h1 className="font-display text-6xl leading-[0.88] [overflow-wrap:anywhere] lg:text-7xl">{nombre}</h1>
           <p className="mt-2 truncate text-base text-ink/90">{email}</p>
         </div>
       </div>

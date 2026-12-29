@@ -15,7 +15,7 @@ function convieneElModelo(): boolean {
 }
 
 /**
- * Un modelo 3D sobre la cuadrícula de evaluación postural, para las portadas. Si
+ * Un modelo 3D para las portadas. Si
  * tarda en cargar se ve `quieto`, y cuando llega la escena lo reemplaza: se gira arrastrando y hace
  * algo al tocarla. Es un adorno, así que no recibe foco ni se anuncia; si no
  * carga, queda lo quieto.
@@ -142,7 +142,6 @@ export function Modelo3D({
 
   return (
     <div className={`personaje ${className}`}>
-      <div className="personaje-cuadricula" />
       <div ref={marcoRef} className={`personaje-marco ${listo ? "personaje-listo" : sinModelo ? "personaje-sin-modelo" : ""}`}>
         <div className="personaje-quieto">{quieto}</div>
         <div

@@ -930,24 +930,21 @@ h3 {
 }
 
 /*
- * Área del alumno. La idea es un instrumento de medición: Rami es
- * antropometrista. Chapa de grafito, carmesí, letra ancha y escalas graduadas
- * con su aguja para todo lo que avanza. Superficies mates: nada de brillos ni
- * degradés. El panel del profe y el resto del sitio siguen con lo suyo. Va por
- * `:has` en <html> para que también llegue a lo que se abre por portal.
+ * Área del alumno. Azul noche, títulos condensados en mayúscula y la diagonal
+ * del logo en todo lo que avanza (components/ritmo/Franjas). El panel del profe
+ * y el resto del sitio siguen con lo suyo. Va por `:has` en <html> para que
+ * también llegue a lo que se abre por portal.
  */
 html:has([data-area-alumno]),
 [data-vista-alumno] {
-  --font-bebas-neue: var(--font-mona);
-  --font-inter: var(--font-mona);
-  --ancho-digito: 0.66em;
-  --color-night: #090c13;
-  --color-surface: #12161f;
-  --color-surface-high: #1d232f;
-  --color-ink: #f1f3f6;
-  --color-body: #bfc5cf;
-  --color-muted: #8f98a6;
-  --color-blue: #c01522;
+  --font-bebas-neue: var(--font-barlow);
+  --color-night: #060d19;
+  --color-surface: #0f1927;
+  --color-surface-high: #1a2434;
+  --color-ink: #f2f5fb;
+  --color-body: #cbd1da;
+  --color-muted: #8e96a2;
+  --color-blue: #c91725;
   --color-blue-light: #f2505c;
   --color-verde: #1f6b4a;
   --color-verde-light: #4fb584;
@@ -961,36 +958,26 @@ html:has([data-area-alumno]),
 }
 :root {
   --verde-hecho: #1d7a54;
-  /* Las graduaciones: el acero de las marcas chicas y el de las grandes. */
   --canto-luz: inset 0 1px 0 rgb(255 255 255 / 9%), 0 1.25rem 2.5rem -1.5rem rgb(0 0 0 / 70%);
-  --marca-chica: rgb(170 180 195 / 28%);
-  --marca-grande: rgb(200 208 220 / 62%);
   --tono: var(--color-blue-light);
-  /* El color de la aguja en cada sección. */
-  --aguja: var(--color-blue-light);
 }
 /* La vista previa del profe vive dentro del panel: las familias se resuelven en :root y ahí hay que repetirlas. */
 [data-vista-alumno] {
-  font-family: var(--font-mona), system-ui, sans-serif;
   color: var(--color-body);
 }
-/* Títulos y números, como se escriben y sin mayúsculas forzadas. Dos reglas
+/* Títulos y números, en mayúscula como en el resto del sitio (Bebas no tiene minúsculas). Dos reglas
    sueltas a propósito: juntas en una lista, el compilador de CSS descarta la
    del `:has`. */
 html:has([data-area-alumno]) .font-display {
-  font-weight: 680;
-  font-stretch: 100%;
-  letter-spacing: -0.03em;
-  word-spacing: 0.08em;
-  text-transform: none;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
 }
 [data-vista-alumno] .font-display {
-  font-family: var(--font-mona), system-ui, sans-serif;
-  font-weight: 680;
-  font-stretch: 100%;
-  letter-spacing: -0.03em;
-  word-spacing: 0.08em;
-  text-transform: none;
+  font-family: var(--font-barlow), Impact, system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
 }
 /* Las etiquetas del área van en minúsculas y a un tamaño que se lea de lejos. */
 html:has([data-area-alumno]) .uppercase:not(.font-display) {
@@ -1003,10 +990,6 @@ html:has([data-area-alumno]) .uppercase:not(.font-display) {
 }
 html:has([data-area-alumno]) .uppercase:is(.text-xs, [class*="text-[0.6"]) {
   font-size: 0.875rem;
-}
-/* Los números parejos de esta letra vienen con el cero tachado, que a muchos les cuesta leer. */
-html:has([data-area-alumno]) .tabular-nums {
-  font-variant-numeric: normal;
 }
 /* Lo que en el resto del sitio brilla, acá es mate. */
 html:has([data-area-alumno]) :is(.glow-blue, .glow-verde, .glow-emerald, .glow-ambar) {
@@ -1028,69 +1011,45 @@ html:has([data-area-alumno]) .fondo-fila-vacia {
   background: var(--color-night);
 }
 
-/* Las píldoras, en chapa: esquinas apenas redondeadas. Los botones redondos de un solo ícono quedan como están. */
-html:has([data-area-alumno]) .rounded-full:is([class*="px-"], [class*="min-h-"], .w-full, [role="tablist"]) {
-  border-radius: 10px;
+/* El avance en franjas con la diagonal del logo (components/ritmo/Franjas). Al aparecer se llenan de a una. */
+.franjas {
+  display: flex;
+  height: 0.75rem;
+  gap: 0.25rem;
+  padding-inline: 0.1875rem;
 }
-
-/*
- * La escala: rayitas chicas, una más larga cada cinco y una aguja. Sólo donde
- * mide algo (el avance, el tiempo, el esfuerzo, el IMC), nunca de adorno.
- */
-.escala {
+.franjas-muchas {
+  gap: 0.125rem;
+}
+.franjas > i {
   position: relative;
-  display: block;
-  height: 1.125rem;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 15%);
+  transform: skewX(-20deg);
 }
-.escala::before,
-.escala-llena {
+.franjas > i::after {
   position: absolute;
   inset: 0;
-  background:
-    repeating-linear-gradient(to right, var(--grande, var(--marca-grande)) 0 2px, transparent 2px calc((100% - 2px) / var(--total))) 0 100% / 100% 100% no-repeat,
-    repeating-linear-gradient(to right, var(--chica, var(--marca-chica)) 0 1px, transparent 1px calc((100% - 2px) / var(--total) / var(--entre, 5))) 0 100% / 100% 45% no-repeat;
+  background: var(--color-blue);
   content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 520ms var(--ease-out-app);
 }
-.escala-llena {
-  --grande: var(--aguja);
-  --chica: color-mix(in srgb, var(--aguja) 70%, transparent);
-  clip-path: inset(0 calc(100% - var(--parte) - 1px) 0 0);
-  transition: clip-path 700ms var(--ease-out-app);
+.franjas > i[data-llena]::after {
+  transform: none;
 }
-.escala-aguja {
-  position: absolute;
-  inset: -0.3125rem auto -0.125rem var(--parte);
-  width: 2px;
-  background: var(--color-ink);
-  transition: left 700ms var(--ease-out-app);
-}
-.escala-aguja::before {
-  position: absolute;
-  top: -0.125rem;
-  left: 50%;
-  border: 0.25rem solid transparent;
-  border-top: 0.375rem solid var(--color-ink);
-  border-bottom: 0;
-  content: "";
-  translate: -50%;
-}
-/* Al aparecer, la aguja recorre la escala hasta su lugar. */
 @media (prefers-reduced-motion: no-preference) {
-  .escala-llena {
-    animation: escala-llena 1100ms 200ms var(--ease-out-app) backwards;
-  }
-  .escala-aguja {
-    animation: escala-aguja 1100ms 200ms var(--ease-out-app) backwards;
+  .franjas > i[data-llena]::after {
+    animation: franja-llena 420ms calc(150ms + var(--turno) * 45ms) var(--ease-out-app) backwards;
   }
 }
-@keyframes escala-llena {
+@keyframes franja-llena {
   from {
-    clip-path: inset(0 100% 0 0);
-  }
-}
-@keyframes escala-aguja {
-  from {
-    left: 0;
+    transform: scaleX(0);
   }
 }
 
@@ -1141,21 +1100,21 @@ html:has([data-area-alumno]) .rain-bg {
 .fondo-alumno i:nth-child(1) {
   --lugar: 4%;
   --ancho: 34%;
-  --fuerza: 0.13;
+  --fuerza: 0.09;
   --corre: 22%;
   --dura: 23s;
 }
 .fondo-alumno i:nth-child(2) {
   --lugar: 40%;
   --ancho: 13%;
-  --fuerza: 0.1;
+  --fuerza: 0.07;
   --corre: -90%;
   --dura: 31s;
 }
 .fondo-alumno i:nth-child(3) {
   --lugar: 62%;
   --ancho: 40%;
-  --fuerza: 0.1;
+  --fuerza: 0.07;
   --corre: -24%;
   --dura: 27s;
 }
@@ -1168,7 +1127,7 @@ html:has([data-area-alumno]) .rain-bg {
   .fondo-alumno i:nth-child(2) {
     --lugar: 44%;
     --ancho: 34%;
-    --fuerza: 0.07;
+    --fuerza: 0.05;
   }
   .fondo-alumno i:nth-child(3) {
     --lugar: 52%;
@@ -1329,7 +1288,7 @@ html:has([data-area-alumno]) .rain-bg {
   --alto-personaje: clamp(9.5rem, 23svh, 12.5rem);
 }
 .personaje {
-  --luz: #241319;
+  --luz: #2b0d1a;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -1349,15 +1308,6 @@ html:has([data-area-alumno]) .rain-bg {
 }
 .personaje-celeste {
   --luz: #10263a;
-}
-/* La cuadrícula de las fotos de evaluación postural. */
-.personaje-cuadricula {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(to right, rgb(190 200 216 / 13%) 1px, transparent 1px) 50% 0 / 2.75rem 2.75rem,
-    linear-gradient(to bottom, rgb(190 200 216 / 13%) 1px, transparent 1px) 50% 0 / 2.75rem 2.75rem;
-  mask-image: radial-gradient(75% 48% at 50% 32%, #000 25%, transparent 88%);
 }
 .personaje-marco {
   position: absolute;
@@ -1394,7 +1344,7 @@ html:has([data-area-alumno]) .rain-bg {
   opacity: 1;
 }
 /* La imagen quieta es para cuando el modelo tarda o no se baja: si llega
-   enseguida no se ve, así la medición arranca sobre el lugar vacío. */
+   enseguida no se ve, así el personaje aparece sobre el lugar vacío. */
 .personaje-quieto {
   animation: aparecer 300ms 1.6s ease-out backwards;
 }
@@ -1413,6 +1363,9 @@ html:has([data-area-alumno]) .rain-bg {
   position: absolute;
   bottom: 0;
   left: 50%;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--color-night) 88%, transparent);
+  padding: 0.25rem 0.75rem;
   color: var(--color-body);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -1450,9 +1403,6 @@ html:has([data-area-alumno]) .rain-bg {
   .personaje {
     background: radial-gradient(45% 95% at 70% 45%, var(--luz), transparent 80%), var(--color-surface);
   }
-  .personaje-cuadricula {
-    mask-image: radial-gradient(38% 85% at 70% 45%, #000 25%, transparent 90%);
-  }
   .personaje-marco,
   .personaje-bajo .personaje-marco,
   .personaje-petiso .personaje-marco {
@@ -1472,21 +1422,17 @@ html:has([data-area-alumno]) .rain-bg {
 /* Al bajar, la escena queda atrás y se apaga: el contenido le pasa por delante. */
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
-    .portada .personaje-marco,
-    .portada .personaje-cuadricula {
+    .portada .personaje-marco {
       animation: portada-atras linear both;
       animation-range: 0 70svh;
       animation-timeline: scroll(root);
-    }
-    .portada .personaje-cuadricula {
-      --baja: 4.5rem;
     }
   }
 }
 @keyframes portada-atras {
   to {
     opacity: 0.25;
-    transform: translate3d(0, var(--baja, 7.5rem), 0);
+    transform: translate3d(0, 7.5rem, 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1569,27 +1515,6 @@ html:has([data-area-alumno]) .rain-bg {
   }
 }
 
-/* Los días de la semana: una sola chapa y un bloque que se corre hasta el elegido. */
-.tira-dias {
-  position: relative;
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  overflow: hidden;
-  border-radius: 14px;
-  background: var(--color-surface);
-  box-shadow: var(--canto-luz);
-}
-.tira-dias-elegido {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(100% / var(--dias));
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tono) 55%, transparent);
-  background: var(--color-surface-high);
-  transform: translateX(calc(100% * var(--elegido)));
-  transition: transform 380ms var(--ease-out-app);
-}
 /*
  * La carga del entrenamiento: las mismas filas de siempre. Al marcar una serie,
  * el verde la recorre de punta a punta.
@@ -1810,7 +1735,7 @@ html:has([data-area-alumno]) .rain-bg {
  */
 .barra-alumno {
   --alto-barra: 4.25rem;
-  --chapa: #161b25;
+  --chapa: #121d2d;
   --canto: rgb(200 208 220 / 20%);
   position: fixed;
   inset: auto 0 0;

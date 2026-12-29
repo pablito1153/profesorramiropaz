@@ -45,7 +45,7 @@ export function SliderEsfuerzo({
   onChange,
 }: {
   id: string;
-  /** null = sin marcar: la escala se ve sin aguja hasta el primer toque. */
+  /** null = sin marcar: la barra se ve vacía y sin manija hasta el primer toque. */
   valor: number | null;
   onChange: (valor: number) => void;
 }) {
@@ -104,24 +104,25 @@ export function SliderEsfuerzo({
       onPointerCancel={alSoltar}
       className="relative mx-3 h-14 touch-none select-none [container-type:inline-size]"
     >
-      {/* La escala, del 1 al 10: las marcas ya pasadas toman el color del nivel elegido. */}
-      {Array.from({ length: VALOR_MAXIMO }, (_, i) => i + 1).map((n) => {
-        const pasada = valor !== null && n <= valor;
-        return (
+      {/* La barra se llena hasta el nivel elegido, con su color; abajo, los números para tocar. */}
+      <span aria-hidden="true" className="absolute -inset-x-3 top-2.5 h-3 overflow-hidden rounded-full bg-ink/15">
+        {valor !== null && (
           <span
-            key={n}
-            aria-hidden="true"
-            style={{ left: `${posicionDesdeValor(n)}%` }}
-            className="absolute top-0 flex h-full -translate-x-1/2 flex-col items-center justify-between"
-          >
-            <span
-              style={pasada ? { background: CARA_RPE[valor].color } : undefined}
-              className={`mt-1 w-0.5 bg-ink/35 transition-colors duration-150 ${n === 1 || n === VALOR_MEDIO || n === VALOR_MAXIMO ? "h-6" : "h-4"}`}
-            />
-            <span className={`text-base tabular-nums leading-none ${n === valor ? "font-bold text-ink" : "text-muted"}`}>{n}</span>
-          </span>
-        );
-      })}
+            style={{ width: `calc(0.75rem + ${posicion}cqw)`, background: CARA_RPE[valor].color }}
+            className={`block h-full rounded-full ${arrastrando ? "" : "transition-[width,background-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"}`}
+          />
+        )}
+      </span>
+      {Array.from({ length: VALOR_MAXIMO }, (_, i) => i + 1).map((n) => (
+        <span
+          key={n}
+          aria-hidden="true"
+          style={{ left: `${posicionDesdeValor(n)}%` }}
+          className={`absolute bottom-0 -translate-x-1/2 text-base tabular-nums leading-none ${n === valor ? "font-bold text-ink" : "text-muted"}`}
+        >
+          {n}
+        </span>
+      ))}
       <div
         id={id}
         role="slider"
@@ -136,12 +137,12 @@ export function SliderEsfuerzo({
         // así toda la posición vive en `transform` sin crear una caja ancha
         // invisible ni recalcular layout mediante `left`.
         style={{ transform: `translate3d(calc(${posicion}cqw - 50%), 0, 0)` }}
-        className={`absolute left-0 top-0 flex h-8 w-6 justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ink ${valor === null ? "opacity-0 focus-visible:opacity-60" : ""} ${
+        className={`absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ink ${valor === null ? "opacity-0 focus-visible:opacity-60" : ""} ${
           arrastrando ? "" : "transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
         }`}
       >
-        {/* La aguja, con una manija para agarrarla. */}
-        <span className={`h-full rounded-[3px] bg-ink shadow-[0_2px_8px_#000] transition-[width] duration-150 ${arrastrando ? "w-3" : "w-2"}`} />
+        {/* La manija: crece apenas mientras se arrastra. */}
+        <span className={`h-7 w-7 rounded-full bg-ink shadow-[0_2px_8px_#000] transition-transform duration-150 ${arrastrando ? "scale-115" : ""}`} />
       </div>
     </div>
   );

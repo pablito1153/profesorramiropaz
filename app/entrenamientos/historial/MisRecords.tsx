@@ -25,7 +25,7 @@ export function MisRecords({ marcas }: { marcas: MarcaEjercicio[] }) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-3xl leading-none text-ink">Récords personales</h2>
+        <h2 className="font-display text-3xl leading-none text-ink lg:text-4xl">Récords personales</h2>
         {hayMas && (
           <button
             type="button"
