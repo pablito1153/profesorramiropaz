@@ -4,9 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { CategoriaNutricion, ObjetivoNutricion, RecetaNutricion } from "@/lib/nutricion";
-import { nombreSinObjetivo, recetasDe } from "@/lib/recetas-recomendadas";
-import { ChipFiltro, comidaEnPlural } from "./ChipFiltro";
-import { ImagenReceta } from "./ImagenReceta";
+import { recetasDe } from "@/lib/recetas-recomendadas";
+import { IconoCategoria } from "@/app/nutricion/agenda/IconoCategoria";
+import { MazoRecetas } from "./MazoRecetas";
 
 /**
  * Lo primero de Nutrición: recetas del objetivo que va con el IMC del alumno,
@@ -38,35 +38,29 @@ export function RecetasParaVos({
         <p className="text-base text-body">Ideas para {objetivo.nombre.toLowerCase()}, según tu IMC.</p>
       </div>
 
-      <div className="scroll-verde -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 lg:mx-0 lg:flex-wrap lg:px-0 lg:pb-0" role="group" aria-label="Comida">
-        {comidas.map(({ categoria }) => (
-          <ChipFiltro key={categoria.id} activo={categoria.id === comida.categoria.id} onClick={() => setElegida(categoria.slug)}>
-            {comidaEnPlural(categoria.nombre)}
-          </ChipFiltro>
-        ))}
+      {/* Todas las comidas a la vista, sin deslizar de costado. */}
+      <div className="flex gap-1 rounded-2xl bg-surface p-1" role="group" aria-label="Comida">
+        {comidas.map(({ categoria }) => {
+          const activa = categoria.id === comida.categoria.id;
+          return (
+            <button
+              key={categoria.id}
+              type="button"
+              onClick={() => setElegida(categoria.slug)}
+              aria-pressed={activa}
+              className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl text-[clamp(0.6875rem,3.4vw,0.8125rem)] font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light sm:text-[0.9375rem] ${
+                activa ? "bg-verde text-ink" : "text-body hover:text-ink"
+              }`}
+            >
+              <IconoCategoria slug={categoria.slug} className="h-6 w-6" />
+              {categoria.nombre}
+            </button>
+          );
+        })}
       </div>
 
-      {/* En el celular se deslizan de costado; en compu son dos filas de tres y el resto queda en el enlace de abajo.
-          Con `key`, al cambiar de comida la tira vuelve al principio. */}
-      <ul
-        key={comida.categoria.id}
-        className="scroll-verde -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0 lg:pb-0"
-      >
-        {comida.recetas.map((receta) => (
-          <li key={receta.id} className="w-[62%] max-w-60 shrink-0 snap-start lg:w-auto lg:max-w-none lg:[&:nth-child(n+7)]:hidden">
-            <Link
-              prefetch={false}
-              href={`/nutricion/recetas/${receta.slug}`}
-              className="group flex h-full flex-col overflow-hidden rounded-[14px] tarjeta-luz outline-none transition-transform duration-200 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
-            >
-              <ImagenReceta src={receta.imagenUrl} alt="" sizes="240px" className="aspect-[4/3] w-full" />
-              <span className="p-3.5 text-base font-bold leading-snug text-ink">
-                {nombreSinObjetivo(receta.nombre, objetivo.nombre)}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {/* Con `key`, al cambiar de comida el mazo arranca de nuevo. */}
+      <MazoRecetas key={comida.categoria.id} recetas={comida.recetas} objetivo={objetivo.nombre} />
 
       <Link
         prefetch={false}
