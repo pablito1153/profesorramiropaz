@@ -3,7 +3,7 @@ import { TrendingUp } from "lucide-react";
 import type { ComplementoMes, PuntoFinanciero, ResumenFinanciero } from "@/lib/finanzas";
 import { claveMes, MESES } from "@/lib/fecha";
 import { formatearUsd } from "@/lib/finanzas-dolares";
-import { etiquetaCategoriaGasto } from "@/lib/finanzas-gastos";
+import { etiquetaCategoriaGasto, type CategoriaPropia } from "@/lib/finanzas-gastos";
 import { porcentajeGastado } from "@/lib/finanzas-montos";
 import { formatearPesos, formatearPesosCorto } from "@/lib/formato";
 
@@ -326,11 +326,13 @@ export function ResumenMensual({
   resumen,
   historial,
   complemento,
+  propias,
 }: {
   resumen: ResumenFinanciero;
   historial: PuntoFinanciero[];
   /** null si no se pudo cargar: el resto del Resumen se muestra igual. */
   complemento: ComplementoMes | null;
+  propias: CategoriaPropia[];
 }) {
   const nombreMes = MESES[resumen.mes - 1].toLowerCase();
 
@@ -352,7 +354,7 @@ export function ResumenMensual({
   ];
   const gastado: FilaDesglose[] = resumen.gastosPorCategoria.map((c, indice) => ({
     clave: c.categoria,
-    etiqueta: etiquetaCategoriaGasto(c.categoria),
+    etiqueta: etiquetaCategoriaGasto(c.categoria, propias),
     valor: c.monto,
     clase: TONOS[indice % TONOS.length],
   }));
@@ -378,7 +380,7 @@ export function ResumenMensual({
             resumen.mayorGasto && (
               <>
                 Mayor gasto: <strong className="text-body">{formatearPesos(resumen.mayorGasto.monto)}</strong> ·{" "}
-                {etiquetaCategoriaGasto(resumen.mayorGasto.categoria)}
+                {etiquetaCategoriaGasto(resumen.mayorGasto.categoria, propias)}
               </>
             )
           }

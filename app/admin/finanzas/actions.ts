@@ -3,6 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { getAdminActual } from "@/lib/admin-auth";
 import { validarCompraUsd } from "@/lib/finanzas-dolares";
+import {
+  crearCategoriaPropia,
+  listarCategoriasPropias,
+  renombrarCategoriaPropia,
+  sacarCategoriaPropia,
+} from "@/lib/finanzas-categorias";
+import { esCategoriaFija, type CategoriaPropia } from "@/lib/finanzas-gastos";
 import { esModalidad, type Modalidad } from "@/lib/finanzas-modalidad";
 import {
   actualizarCompraUsd,
@@ -177,11 +184,48 @@ function camposGasto(formData: FormData) {
   };
 }
 
+/** Valida el gasto. Sólo si no es una categoría fija hay que mirar las del admin. */
+async function validarGastoDe(adminId: string, formData: FormData): Promise<ReturnType<typeof validarGasto>> {
+  const campos = camposGasto(formData);
+  if (esCategoriaFija(campos.categoria)) return validarGasto(campos);
+  const propias = await listarCategoriasPropias(adminId);
+  return propias.ok ? validarGasto(campos, propias.data) : propias;
+}
+
+export async function crearCategoriaAction(
+  nombre: string,
+): Promise<{ ok: true; categoria: CategoriaPropia } | { ok: false; error: string }> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  const resultado = await crearCategoriaPropia({ adminId: admin.id, nombre: String(nombre) });
+  if (!resultado.ok) return resultado;
+  revalidarFinanzas();
+  return { ok: true, categoria: resultado.data };
+}
+
+export async function renombrarCategoriaAction(id: string, nombre: string): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  const resultado = await renombrarCategoriaPropia({ adminId: admin.id, id, nombre: String(nombre) });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
+export async function sacarCategoriaAction(id: string): Promise<AccionFinanzasState> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: "No autorizado." };
+  const resultado = await sacarCategoriaPropia({ adminId: admin.id, id });
+  if ("error" in resultado) return { ok: false, error: resultado.error };
+  revalidarFinanzas();
+  return { ok: true };
+}
+
 export async function registrarGastoAction(_state: AccionFinanzasState, formData: FormData): Promise<AccionFinanzasState> {
   const admin = await getAdminActual();
   if (!admin) return { ok: false, error: "No autorizado." };
 
-  const datos = validarGasto(camposGasto(formData));
+  const datos = await validarGastoDe(admin.id, formData);
   if (!datos.ok) return datos;
 
   const resultado = await registrarGasto({ adminId: admin.id, ...datos.data });
@@ -194,7 +238,7 @@ export async function actualizarGastoAction(id: string, formData: FormData): Pro
   const admin = await getAdminActual();
   if (!admin) return { ok: false, error: "No autorizado." };
 
-  const datos = validarGasto(camposGasto(formData));
+  const datos = await validarGastoDe(admin.id, formData);
   if (!datos.ok) return datos;
 
   const resultado = await actualizarGasto({ adminId: admin.id, id, ...datos.data });

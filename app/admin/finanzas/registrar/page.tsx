@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAdminActual } from "@/lib/admin-auth";
+import { listarCategoriasPropias } from "@/lib/finanzas-categorias";
 import { RegistrarGastoForm } from "./RegistrarGastoForm";
 import { RegistrarIngresoForm } from "./RegistrarIngresoForm";
 
@@ -28,11 +29,13 @@ export default async function AdminFinanzasRegistrarPage({ searchParams }: { sea
 
   const { tipo } = await searchParams;
   const esGasto = tipo === "gasto";
+  // Si no se pueden leer las propias, igual se puede cargar con las generales.
+  const propias = esGasto ? await listarCategoriasPropias(admin.id) : null;
 
   return (
     <div className="flex max-w-lg flex-col gap-4">
       <SelectorTipo esGasto={esGasto} />
-      {esGasto ? <RegistrarGastoForm /> : <RegistrarIngresoForm />}
+      {esGasto ? <RegistrarGastoForm propias={propias?.ok ? propias.data : []} /> : <RegistrarIngresoForm />}
     </div>
   );
 }

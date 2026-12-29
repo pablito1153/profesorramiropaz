@@ -2,13 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import { CATEGORIAS_GASTO, NOTA_GASTO_MAX, etiquetaCategoriaGasto, type CategoriaGasto } from "@/lib/finanzas-gastos";
+import { NOTA_GASTO_MAX, etiquetaCategoriaGasto, type CategoriaPropia } from "@/lib/finanzas-gastos";
 import type { Gasto } from "@/lib/finanzas";
 import { fechaCorta } from "@/lib/fecha";
 import { formatearPesos } from "@/lib/formato";
 import { useConfirm } from "@/components/useConfirm";
 import { actualizarGastoAction, eliminarGastoAction, registrarGastoAction } from "../actions";
 import { valoresGastoAFormData, type ValoresGasto } from "../CamposGasto";
+import { SelectorCategoria } from "../SelectorCategoria";
 import {
   CampoMonto,
   claseCampo,
@@ -26,37 +27,12 @@ import {
 const COLUMNAS = 5;
 
 /** Lo que se lee de un gasto en los avisos: la nota si la tiene, si no la categoría. */
-function titulo(gasto: Gasto): string {
-  return gasto.nota ?? etiquetaCategoriaGasto(gasto.categoria);
+function titulo(gasto: Gasto, propias: CategoriaPropia[]): string {
+  return gasto.nota ?? etiquetaCategoriaGasto(gasto.categoria, propias);
 }
 
 function valoresDe(gasto: Gasto): ValoresGasto {
   return { categoria: gasto.categoria, nota: gasto.nota ?? "", monto: String(gasto.monto), fecha: gasto.fecha };
-}
-
-function SelectorCategoria({
-  valor,
-  onChange,
-  ariaLabel,
-}: {
-  valor: CategoriaGasto;
-  onChange: (categoria: CategoriaGasto) => void;
-  ariaLabel: string;
-}) {
-  return (
-    <select
-      value={valor}
-      onChange={(e) => onChange(e.target.value as CategoriaGasto)}
-      aria-label={ariaLabel}
-      className={claseCampo}
-    >
-      {CATEGORIAS_GASTO.map((c) => (
-        <option key={c.codigo} value={c.codigo}>
-          {c.etiqueta}
-        </option>
-      ))}
-    </select>
-  );
 }
 
 /**
@@ -65,12 +41,20 @@ function SelectorCategoria({
  * para corregirlo — p. ej. pasar a "Otros" pide escribir la nota — y el aviso
  * ofrece volver a lo guardado.
  */
-function FilaGasto({ gasto, confirm }: { gasto: Gasto; confirm: ReturnType<typeof useConfirm>["confirm"] }) {
+function FilaGasto({
+  gasto,
+  propias,
+  confirm,
+}: {
+  gasto: Gasto;
+  propias: CategoriaPropia[];
+  confirm: ReturnType<typeof useConfirm>["confirm"];
+}) {
   const guardado = valoresDe(gasto);
   const { borrador, setBorrador, sinCambios, deshacer } = useBorradorFila(guardado);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const nombre = titulo(gasto);
+  const nombre = titulo(gasto, propias);
 
   function guardar(valores: ValoresGasto) {
     setError(null);
@@ -125,7 +109,9 @@ function FilaGasto({ gasto, confirm }: { gasto: Gasto; confirm: ReturnType<typeo
               setBorrador(valores);
               guardar(valores);
             }}
+            propias={propias}
             ariaLabel={`Categoría de ${nombre}`}
+            className={claseCampo}
           />
         </td>
         <td className={claseCelda}>
@@ -171,7 +157,7 @@ function FilaGasto({ gasto, confirm }: { gasto: Gasto; confirm: ReturnType<typeo
 }
 
 /** La última fila: cargar un gasto sin salir de la planilla. Fecha y categoría se quedan para cargar el siguiente. */
-function FilaNuevoGasto({ fechaPorDefecto }: { fechaPorDefecto: string }) {
+function FilaNuevoGasto({ fechaPorDefecto, propias }: { fechaPorDefecto: string; propias: CategoriaPropia[] }) {
   const [valores, setValores] = useState<ValoresGasto>({ categoria: "alquiler", nota: "", monto: "", fecha: fechaPorDefecto });
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -206,7 +192,9 @@ function FilaNuevoGasto({ fechaPorDefecto }: { fechaPorDefecto: string }) {
           <SelectorCategoria
             valor={valores.categoria}
             onChange={(categoria) => set({ categoria })}
+            propias={propias}
             ariaLabel="Categoría del gasto nuevo"
+            className={claseCampo}
           />
         </td>
         <td className={claseCelda}>
@@ -250,7 +238,15 @@ function FilaNuevoGasto({ fechaPorDefecto }: { fechaPorDefecto: string }) {
   );
 }
 
-export function GastosPanel({ gastos, fechaPorDefecto }: { gastos: Gasto[]; fechaPorDefecto: string }) {
+export function GastosPanel({
+  gastos,
+  propias,
+  fechaPorDefecto,
+}: {
+  gastos: Gasto[];
+  propias: CategoriaPropia[];
+  fechaPorDefecto: string;
+}) {
   const { confirm, dialog } = useConfirm();
   const total = gastos.reduce((acc, g) => acc + g.monto, 0);
 
@@ -268,7 +264,7 @@ export function GastosPanel({ gastos, fechaPorDefecto }: { gastos: Gasto[]; fech
         </thead>
         <tbody>
           {gastos.map((g) => (
-            <FilaGasto key={g.id} gasto={g} confirm={confirm} />
+            <FilaGasto key={g.id} gasto={g} propias={propias} confirm={confirm} />
           ))}
           {gastos.length === 0 && (
             <tr className="border-b border-surface-high">
@@ -278,7 +274,7 @@ export function GastosPanel({ gastos, fechaPorDefecto }: { gastos: Gasto[]; fech
             </tr>
           )}
           {/* La clave la reinicia al cambiar de mes: arranca con una fecha de ese mes. */}
-          <FilaNuevoGasto key={fechaPorDefecto} fechaPorDefecto={fechaPorDefecto} />
+          <FilaNuevoGasto key={fechaPorDefecto} fechaPorDefecto={fechaPorDefecto} propias={propias} />
         </tbody>
         <tfoot>
           <tr className={claseFilaTotal}>

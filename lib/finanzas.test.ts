@@ -831,6 +831,14 @@ describe("validarGasto", () => {
     expect(validarGasto({ ...base, categoria: "" }).ok).toBe(false);
   });
 
+  it("acepta una categoría propia sólo si es del admin", () => {
+    const propias = [{ id: "c1", nombre: "Ocio", archivada: false }];
+    expect(validarGasto({ ...base, categoria: "c1" }, propias)).toMatchObject({ ok: true, data: { categoria: "c1" } });
+    expect(validarGasto({ ...base, categoria: "c2" }, propias).ok).toBe(false);
+    // 'propia' es cómo se guarda en la base, no una opción.
+    expect(validarGasto({ ...base, categoria: "propia" }, propias).ok).toBe(false);
+  });
+
   it("rechaza monto 0, negativo, decimal o vacío", () => {
     for (const monto of ["0", "-5", "10.5", ""]) expect(validarGasto({ ...base, monto }).ok).toBe(false);
   });
@@ -934,6 +942,17 @@ describe("gastos", () => {
     );
     expect(res).toEqual({ ok: true });
     expect(tablas.finanzas_gastos[1]).toMatchObject({ nota: "Hosting anual", monto: 15000, fecha: "2026-09-21" });
+  });
+
+  it("una categoría propia se guarda con su id y vuelve igual; al pasar a una fija, el id se limpia", async () => {
+    const { cliente, tablas } = inicial();
+    const datos = { adminId: RAMI, id: "g2", nota: null, monto: 12000, fecha: "2026-09-20" };
+    await actualizarGasto({ ...datos, categoria: "c1" }, cliente);
+    expect(tablas.finanzas_gastos[1]).toMatchObject({ categoria: "propia", categoria_id: "c1" });
+    const lista = await listarGastosEntre(RAMI, "2026-09-01", "2026-10-01", cliente);
+    expect(lista.ok && lista.data[0].categoria).toBe("c1");
+    await actualizarGasto({ ...datos, categoria: "impuestos" }, cliente);
+    expect(tablas.finanzas_gastos[1]).toMatchObject({ categoria: "impuestos", categoria_id: null });
   });
 
   it("no se puede editar ni borrar uno de otro admin", async () => {

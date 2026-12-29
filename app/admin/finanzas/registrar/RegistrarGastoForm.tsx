@@ -6,8 +6,9 @@ import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { registrarGastoAction } from "../actions";
 import { CamposGasto, valoresGastoAFormData, type ValoresGasto } from "../CamposGasto";
 import { hoyArgentina, fechaISO } from "@/lib/fecha";
+import type { CategoriaPropia } from "@/lib/finanzas-gastos";
 
-export function RegistrarGastoForm() {
+export function RegistrarGastoForm({ propias }: { propias: CategoriaPropia[] }) {
   const [valores, setValores] = useState<ValoresGasto>({
     categoria: "alquiler",
     nota: "",
@@ -56,7 +57,7 @@ export function RegistrarGastoForm() {
         </div>
       )}
 
-      <CamposGasto valores={valores} onChange={setValores} />
+      <CamposGasto valores={valores} onChange={setValores} propias={propias} />
 
       <button
         type="button"

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ClipboardList,
   DollarSign,
+  FileText,
   LayoutDashboard,
   PiggyBank,
   PlusCircle,
@@ -20,6 +21,7 @@ const RAIZ = "/admin/finanzas";
 
 const PESTANAS = [
   { id: "resumen", ruta: RAIZ, etiqueta: "Resumen", icono: LayoutDashboard },
+  { id: "informe", ruta: `${RAIZ}/informe`, etiqueta: "Informe", icono: FileText },
   { id: "pagos", ruta: `${RAIZ}/pagos`, etiqueta: "Estado de pagos", icono: ClipboardList },
   { id: "ingresos", ruta: `${RAIZ}/ingresos`, etiqueta: "Ingresos extra", icono: ReceiptText },
   { id: "gastos", ruta: `${RAIZ}/gastos`, etiqueta: "Gastos", icono: TrendingDown },
@@ -46,8 +48,8 @@ export function BarraFinanzas() {
   const mesParam = useSearchParams().get("mes");
   const activaRef = useRef<HTMLAnchorElement>(null);
 
-  // En Registrar y en Dólares no hay mes que elegir: lo de dólares es un acumulado.
-  const enRegistrar = pathname.startsWith(`${RAIZ}/registrar`) || pathname.startsWith(`${RAIZ}/dolares`);
+  // Sin mes que elegir: Registrar, Dólares (es un acumulado) e Informe (están todos los meses).
+  const sinMes = ["registrar", "dolares", "informe"].some((p) => pathname.startsWith(`${RAIZ}/${p}`));
   const activa = PESTANAS.find((p) => (p.ruta === RAIZ ? pathname === RAIZ : pathname.startsWith(p.ruta)));
   const { anio, mes } = parsearMes(mesParam ?? undefined);
   const hoy = hoyArgentina();
@@ -93,7 +95,7 @@ export function BarraFinanzas() {
         })}
       </nav>
 
-      {!enRegistrar && (
+      {!sinMes && (
         <div className="flex items-center justify-between gap-4 lg:justify-start">
           <Link href={`${rutaMes}?mes=${mesAdyacente(anio, mes, -1)}`} aria-label="Mes anterior" className={claseFlecha}>
             <ChevronLeft className="h-4 w-4" />
@@ -114,7 +116,7 @@ export function BarraFinanzas() {
           )}
         </div>
       )}
-      {!enRegistrar && !esMesActual && (
+      {!sinMes && !esMesActual && (
         <Link
           href={rutaMesActual}
           className="-mt-2 self-center text-xs font-bold uppercase tracking-wide text-blue-light underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light lg:hidden"

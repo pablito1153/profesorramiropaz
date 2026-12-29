@@ -1,5 +1,5 @@
 import { PieChart } from "lucide-react";
-import { etiquetaCategoriaGasto, type CategoriaGasto } from "@/lib/finanzas-gastos";
+import { etiquetaCategoriaGasto, type CategoriaGasto, type CategoriaPropia } from "@/lib/finanzas-gastos";
 import { formatearPesos } from "@/lib/formato";
 
 /**
@@ -7,7 +7,13 @@ import { formatearPesos } from "@/lib/formato";
  * menos), con su monto y el porcentaje del total. Barras CSS puras, el mismo
  * recurso que los gráficos del Resumen: no hay librería de gráficos.
  */
-export function GraficoGastos({ gastos }: { gastos: { categoria: CategoriaGasto; monto: number }[] }) {
+export function GraficoGastos({
+  gastos,
+  propias,
+}: {
+  gastos: { categoria: CategoriaGasto; monto: number }[];
+  propias: CategoriaPropia[];
+}) {
   const porCategoria = new Map<CategoriaGasto, number>();
   for (const g of gastos) porCategoria.set(g.categoria, (porCategoria.get(g.categoria) ?? 0) + g.monto);
   const filas = [...porCategoria].map(([categoria, monto]) => ({ categoria, monto })).sort((a, b) => b.monto - a.monto);
@@ -27,14 +33,14 @@ export function GraficoGastos({ gastos }: { gastos: { categoria: CategoriaGasto;
           return (
             <li key={f.categoria} className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="truncate text-body">{etiquetaCategoriaGasto(f.categoria)}</span>
+                <span className="truncate text-body">{etiquetaCategoriaGasto(f.categoria, propias)}</span>
                 <span className="shrink-0 tabular-nums text-ink">
                   <strong>{formatearPesos(f.monto)}</strong> <span className="text-xs text-muted">· {porcentaje}%</span>
                 </span>
               </div>
               <div
                 role="img"
-                aria-label={`${etiquetaCategoriaGasto(f.categoria)}: ${porcentaje}% del total gastado`}
+                aria-label={`${etiquetaCategoriaGasto(f.categoria, propias)}: ${porcentaje}% del total gastado`}
                 className="h-2.5 w-full overflow-hidden rounded-full bg-surface-high"
               >
                 <div

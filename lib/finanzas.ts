@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./supabase/admin";
 import { fechaISO, hoyArgentina, MESES } from "./fecha";
-import { esCategoriaGasto, NOTA_GASTO_MAX, type CategoriaGasto } from "./finanzas-gastos";
+import { esCategoriaFija, esCategoriaGasto, NOTA_GASTO_MAX, type CategoriaGasto, type CategoriaPropia } from "./finanzas-gastos";
+import { armarInformes, type InformeMes } from "./finanzas-informe";
 import { esModalidad, type Modalidad } from "./finanzas-modalidad";
 import { pesosDeCompra, type CompraUsdDatos } from "./finanzas-dolares";
 
@@ -170,10 +171,13 @@ export type GastoDatos = {
   fecha: string;
 };
 
-/** Valida los campos crudos de un gasto (alta o edición). */
-export function validarGasto(crudo: { categoria: string; nota: string; monto: string; fecha: string }): Resultado<GastoDatos> {
+/** Valida los campos crudos de un gasto (alta o edición). `propias`: las categorías que creó el admin. */
+export function validarGasto(
+  crudo: { categoria: string; nota: string; monto: string; fecha: string },
+  propias: CategoriaPropia[] = [],
+): Resultado<GastoDatos> {
   const categoria = crudo.categoria.trim();
-  if (!esCategoriaGasto(categoria)) return { ok: false, error: "Elegí una categoría." };
+  if (!esCategoriaGasto(categoria, propias)) return { ok: false, error: "Elegí una categoría." };
 
   const fecha = crudo.fecha.trim();
   if (!esFechaISO(fecha)) return { ok: false, error: "Elegí la fecha." };
@@ -308,22 +312,34 @@ export type PuntoFinanciero = {
   gastadoTotal: number;
 };
 
-/** Agrupa lo cobrado y lo gastado por mes calendario (cuotas por `fechaPago`, ingresos y gastos por `fecha`), para los gráficos. */
-export function calcularHistorialFinanciero(
+/** Lo que entró y salió en cada mes calendario (cuotas por `fechaPago`, ingresos y gastos por `fecha`). Lo de cuotas por período queda en 0. */
+export function calcularMovimientosPorMes(
   cobros: CobroCalculo[],
   ingresos: (IngresoExtraCalculo & { fecha: string })[],
   gastos: (GastoCalculo & { fecha: string })[],
   claves: string[],
-): PuntoFinanciero[] {
-  return claves.map((clave) => {
-    const numeros = calcularResumen({
+): { clave: string; numeros: ResumenNumeros }[] {
+  return claves.map((clave) => ({
+    clave,
+    numeros: calcularResumen({
       cuotasDelMes: [],
       cobrosDelMes: cobros.filter((c) => claveMesFinanzas(c.fechaPago) === clave),
       ingresosDelMes: ingresos.filter((i) => claveMesFinanzas(i.fecha) === clave),
       gastosDelMes: gastos.filter((g) => claveMesFinanzas(g.fecha) === clave),
       pendientesAnteriores: [],
       alumnosActivos: 0,
-    });
+    }),
+  }));
+}
+
+/** Lo cobrado y lo gastado por mes, para los gráficos. */
+export function calcularHistorialFinanciero(
+  cobros: CobroCalculo[],
+  ingresos: (IngresoExtraCalculo & { fecha: string })[],
+  gastos: (GastoCalculo & { fecha: string })[],
+  claves: string[],
+): PuntoFinanciero[] {
+  return calcularMovimientosPorMes(cobros, ingresos, gastos, claves).map(({ clave, numeros }) => {
     const [, mes] = clave.split("-").map(Number);
     return {
       mes: MESES[mes - 1].slice(0, 3),
@@ -1068,14 +1084,20 @@ export type Gasto = GastoDatos & { id: string };
 
 type GastoRow = {
   id: string;
-  categoria: CategoriaGasto;
+  categoria: string;
+  categoria_id: string | null;
   nota: string | null;
   monto: number;
   fecha: string;
 };
 
 function mapearGasto(row: GastoRow): Gasto {
-  return { id: row.id, categoria: row.categoria, nota: row.nota, monto: row.monto, fecha: row.fecha };
+  return { id: row.id, categoria: row.categoria_id ?? row.categoria, nota: row.nota, monto: row.monto, fecha: row.fecha };
+}
+
+/** Cómo se guarda: las fijas por su código; las propias como 'propia' más su id. */
+function columnasCategoria(categoria: CategoriaGasto): { categoria: string; categoria_id: string | null } {
+  return esCategoriaFija(categoria) ? { categoria, categoria_id: null } : { categoria: "propia", categoria_id: categoria };
 }
 
 /** Registra un gasto. Cada envío es una fila nueva. */
@@ -1086,7 +1108,7 @@ export async function registrarGasto(
   if (!cliente) return { error: SIN_SUPABASE };
   const { error } = await cliente.from("finanzas_gastos").insert({
     admin_id: params.adminId,
-    categoria: params.categoria,
+    ...columnasCategoria(params.categoria),
     nota: params.nota,
     monto: params.monto,
     fecha: params.fecha,
@@ -1102,7 +1124,7 @@ export async function actualizarGasto(
   if (!cliente) return { error: SIN_SUPABASE };
   const { data, error } = await cliente
     .from("finanzas_gastos")
-    .update({ categoria: params.categoria, nota: params.nota, monto: params.monto, fecha: params.fecha })
+    .update({ ...columnasCategoria(params.categoria), nota: params.nota, monto: params.monto, fecha: params.fecha })
     .eq("id", params.id)
     .eq("admin_id", params.adminId)
     .select("id");
@@ -1137,7 +1159,7 @@ export async function listarGastosEntre(
   if (!cliente) return { ok: false, error: SIN_SUPABASE };
   const { data, error } = await cliente
     .from("finanzas_gastos")
-    .select("id, categoria, nota, monto, fecha")
+    .select("id, categoria, categoria_id, nota, monto, fecha")
     .eq("admin_id", adminId)
     .gte("fecha", desde)
     .lt("fecha", hasta)
@@ -1187,14 +1209,14 @@ export async function obtenerResumenFinanciero(
   return { ok: true, data: { ...numeros, anio, mes } };
 }
 
-/** Lo cobrado y lo gastado por un admin en los últimos `meses` meses (incluido el actual), para los gráficos. */
-export async function obtenerHistorialFinanciero(
+type Movimientos = { cobros: CobroCalculo[]; ingresos: IngresoExtra[]; gastos: Gasto[] };
+
+/** Todo lo que entró y salió entre el primer y el último mes de `claves` ("YYYY-MM"). */
+async function obtenerMovimientos(
   adminId: string,
-  meses: number = 6,
-  cliente: ClienteFinanzas | null = supabaseAdmin,
-  hoy: Date = hoyArgentina(),
-): Promise<Resultado<PuntoFinanciero[]>> {
-  const claves = ultimosMesesClaves(hoy, meses);
+  claves: string[],
+  cliente: ClienteFinanzas | null,
+): Promise<Resultado<Movimientos>> {
   const [anioDesde, mesDesde] = claves[0].split("-").map(Number);
   const [anioHasta, mesHasta] = claves[claves.length - 1].split("-").map(Number);
   const desde = rangoMes(anioDesde, mesDesde).desde;
@@ -1208,7 +1230,35 @@ export async function obtenerHistorialFinanciero(
   if (!cobros.ok) return cobros;
   if (!ingresos.ok) return ingresos;
   if (!gastos.ok) return gastos;
-  return { ok: true, data: calcularHistorialFinanciero(cobros.data, ingresos.data, gastos.data, claves) };
+  return { ok: true, data: { cobros: cobros.data, ingresos: ingresos.data, gastos: gastos.data } };
+}
+
+/** Lo cobrado y lo gastado por un admin en los últimos `meses` meses (incluido el actual), para los gráficos. */
+export async function obtenerHistorialFinanciero(
+  adminId: string,
+  meses: number = 6,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+  hoy: Date = hoyArgentina(),
+): Promise<Resultado<PuntoFinanciero[]>> {
+  const claves = ultimosMesesClaves(hoy, meses);
+  const mov = await obtenerMovimientos(adminId, claves, cliente);
+  if (!mov.ok) return mov;
+  return { ok: true, data: calcularHistorialFinanciero(mov.data.cobros, mov.data.ingresos, mov.data.gastos, claves) };
+}
+
+/** El informe de cada uno de los últimos `meses` meses, del más nuevo al más viejo. */
+export async function obtenerInformes(
+  adminId: string,
+  propias: CategoriaPropia[],
+  meses: number = 12,
+  cliente: ClienteFinanzas | null = supabaseAdmin,
+  hoy: Date = hoyArgentina(),
+): Promise<Resultado<InformeMes[]>> {
+  const claves = ultimosMesesClaves(hoy, meses);
+  const mov = await obtenerMovimientos(adminId, claves, cliente);
+  if (!mov.ok) return mov;
+  const porMes = calcularMovimientosPorMes(mov.data.cobros, mov.data.ingresos, mov.data.gastos, claves);
+  return { ok: true, data: armarInformes(porMes, claves[claves.length - 1], propias) };
 }
 
 // ---------------------------------------------------------------------------

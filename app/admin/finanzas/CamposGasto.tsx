@@ -1,6 +1,7 @@
 "use client";
 
-import { CATEGORIAS_GASTO, NOTA_GASTO_MAX, type CategoriaGasto } from "@/lib/finanzas-gastos";
+import { NOTA_GASTO_MAX, type CategoriaGasto, type CategoriaPropia } from "@/lib/finanzas-gastos";
+import { SelectorCategoria } from "./SelectorCategoria";
 
 export type ValoresGasto = {
   categoria: CategoriaGasto;
@@ -25,9 +26,11 @@ export function valoresGastoAFormData(v: ValoresGasto): FormData {
 export function CamposGasto({
   valores,
   onChange,
+  propias,
 }: {
   valores: ValoresGasto;
   onChange: (valores: ValoresGasto) => void;
+  propias: CategoriaPropia[];
 }) {
   const set = (cambios: Partial<ValoresGasto>) => onChange({ ...valores, ...cambios });
   const notaObligatoria = valores.categoria === "otros";
@@ -36,17 +39,12 @@ export function CamposGasto({
     <>
       <label className="flex flex-col gap-1">
         <span className="text-xs text-muted">Categoría</span>
-        <select
-          value={valores.categoria}
-          onChange={(e) => set({ categoria: e.target.value as CategoriaGasto })}
+        <SelectorCategoria
+          valor={valores.categoria}
+          onChange={(categoria) => set({ categoria })}
+          propias={propias}
           className={claseCampo}
-        >
-          {CATEGORIAS_GASTO.map((c) => (
-            <option key={c.codigo} value={c.codigo}>
-              {c.etiqueta}
-            </option>
-          ))}
-        </select>
+        />
       </label>
 
       <label className="flex flex-col gap-1">
