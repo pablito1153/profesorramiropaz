@@ -13,6 +13,7 @@ function alumno(parcial: Partial<Alumno> = {}): Alumno {
     cantidadSemanas: 4,
     esPrueba: false,
     esControl: false,
+    soloAntropometria: false,
     ...parcial,
   };
 }
@@ -20,6 +21,14 @@ function alumno(parcial: Partial<Alumno> = {}): Alumno {
 const TODOS_LOS_FILTROS = FILTROS.map((f) => f.valor);
 
 describe("pasaElFiltro", () => {
+  it("un paciente de antropometría sólo aparece en su filtro, y nadie más en ese", () => {
+    for (const activo of [true, false]) {
+      const paciente = alumno({ soloAntropometria: true, activo, estadoPeriodo: "sin-periodo" });
+      expect(TODOS_LOS_FILTROS.filter((f) => pasaElFiltro(paciente, f))).toEqual(["antropometria"]);
+    }
+    expect(pasaElFiltro(alumno(), "antropometria")).toBe(false);
+  });
+
   it("trata al alumno de control como uno real: aparece en todos los filtros de las cuentas dadas de alta", () => {
     const control = alumno({ esControl: true, email: "" });
     expect(pasaElFiltro(control, "todos")).toBe(true);

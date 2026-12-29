@@ -13,6 +13,8 @@ export type Alumno = {
   esPrueba: boolean;
   /** Sin acceso a la app (lib/alumnos-control.ts): `email` llega vacío. Cuenta como alumno real en todos los filtros. */
   esControl: boolean;
+  /** Paciente de antropometría con acceso a la app, sin plan: vive sólo en su filtro. */
+  soloAntropometria: boolean;
 };
 
 /** La confirmación de borrar un alumno, igual desde la lista que desde la ficha. */
@@ -38,7 +40,7 @@ export const ESTADO_INFO: Record<EstadoPeriodo, { label: string; className: stri
  * lo que la pantalla mostraba antes de tener filtros) y `"baja"` es su
  * complemento; los otros tres filtran por período dentro de las dadas de alta.
  */
-export type Filtro = "todos" | "proximo" | "vencido" | "sin-periodo" | "baja" | "prueba";
+export type Filtro = "todos" | "proximo" | "vencido" | "sin-periodo" | "baja" | "antropometria" | "prueba";
 
 export const FILTROS: { valor: Filtro; label: string }[] = [
   { valor: "todos", label: "Todos" },
@@ -46,6 +48,7 @@ export const FILTROS: { valor: Filtro; label: string }[] = [
   { valor: "vencido", label: "Vencidos" },
   { valor: "sin-periodo", label: "Sin período" },
   { valor: "baja", label: "Dados de baja" },
+  { valor: "antropometria", label: "Antropometría" },
   { valor: "prueba", label: "Alumnos de prueba" },
 ];
 
@@ -56,6 +59,11 @@ export function pasaElFiltro(alumno: Alumno, filtro: Filtro): boolean {
   // a quién renovarle — y ahí confundirlas con alumnos reales cuesta caro.
   if (alumno.esPrueba) return filtro === "prueba";
   if (filtro === "prueba") return false;
+
+  // Los pacientes de antropometría no pagan cuota ni tienen rutina: tampoco se
+  // mezclan. Dejan de estar acá solos cuando se les asigna un período.
+  if (alumno.soloAntropometria) return filtro === "antropometria";
+  if (filtro === "antropometria") return false;
 
   if (filtro === "baja") return !alumno.activo;
   if (!alumno.activo) return false;

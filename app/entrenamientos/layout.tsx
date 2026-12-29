@@ -59,6 +59,7 @@ export default async function EntrenamientosLayout({ children }: { children: Rea
       <div className="flex w-full flex-1 flex-col lg:flex-row">
         <NavEntrenamientos
           alumno={{ nombre: alumno.nombre, email: alumno.email, fotoUrl: fotos.alumno }}
+          sinEntrenamiento={alumno.soloAntropometria}
           mensajePeriodo={alumno.mensajePeriodo}
           // Sin ver = hay nota y no coincide con la última que el alumno cerró.
           // Se calcula acá, en el server, para que el nav no tenga que decidirlo

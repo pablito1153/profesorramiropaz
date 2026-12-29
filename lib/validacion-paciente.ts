@@ -7,6 +7,10 @@ export const ERROR_CELULAR = "Revisá el celular: 10 números con la caracterís
 const ERROR_MONTO = "El monto tiene que ser un número entero mayor a 0.";
 const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+export function esMail(email: string): boolean {
+  return MAIL_RE.test(email) && email.length <= 200;
+}
+
 function texto(valor: unknown): string {
   return typeof valor === "string" ? valor.trim() : "";
 }
@@ -21,7 +25,7 @@ export function validarDatosPaciente(
   if (!telefono) return { ok: false, error: ERROR_CELULAR };
 
   const email = texto(entrada.email).toLowerCase();
-  if (email && (!MAIL_RE.test(email) || email.length > 200)) {
+  if (email && !esMail(email)) {
     return { ok: false, error: "Revisá el mail (o dejalo vacío)." };
   }
 

@@ -184,7 +184,7 @@ const RAMI = "admin-rami";
 const PABLO = "admin-pablo";
 
 function alumno(id: string, extra: Fila = {}): Fila {
-  return { id, nombre: `Alumno ${id}`, activo: true, es_prueba: false, periodo_inicio: null, owner_admin_id: RAMI, ...extra };
+  return { id, nombre: `Alumno ${id}`, activo: true, es_prueba: false, solo_antropometria: false, periodo_inicio: null, owner_admin_id: RAMI, ...extra };
 }
 
 function cuota(extra: Fila): Fila {
@@ -734,13 +734,14 @@ describe("obtenerResumenFinanciero", () => {
     expect(resumen.ok).toBe(false);
   });
 
-  it("cuenta alumnos activos del admin, sin cuentas de prueba", async () => {
+  it("cuenta alumnos activos del admin, sin cuentas de prueba ni pacientes de antropometría", async () => {
     const { cliente } = crearClienteFalso({
       alumnos: [
         alumno("a1"),
         alumno("a2", { activo: false }),
         alumno("a3", { es_prueba: true }),
         alumno("a4", { owner_admin_id: PABLO }),
+        alumno("a5", { solo_antropometria: true }),
       ],
     });
     const resumen = await obtenerResumenFinanciero(RAMI, 2026, 9, cliente);

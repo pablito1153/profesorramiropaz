@@ -11,6 +11,8 @@ export type Alumno = {
   nombre: string;
   email: string;
   activo: boolean;
+  /** Paciente de antropometría sin plan de entrenamiento: entra directo a su Historial. */
+  soloAntropometria: boolean;
   periodoInicio: string | null;
   periodoFin: string | null;
   /** Meta de entrenamientos por semana que carga el profe; null si todavía no la cargó. */
@@ -41,7 +43,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
   const { data } = await supabase
     .from("alumnos")
     .select(
-      "id, nombre, email, activo, es_control, periodo_inicio, periodo_fin, entrenamientos_por_semana, mensaje_periodo, mensaje_periodo_visto, novedades_vistas",
+      "id, nombre, email, activo, es_control, solo_antropometria, periodo_inicio, periodo_fin, entrenamientos_por_semana, mensaje_periodo, mensaje_periodo_visto, novedades_vistas",
     )
     .eq("id", user.id)
     .maybeSingle();
@@ -52,6 +54,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
       nombre: user.email ?? "Alumno",
       email: user.email ?? "",
       activo: true,
+      soloAntropometria: false,
       periodoInicio: null,
       periodoFin: null,
       entrenamientosPorSemana: null,
@@ -70,6 +73,7 @@ export async function getAlumnoActual(): Promise<Alumno | null> {
     // por si alguna vez llegara a tener sesión, acá cuenta como dado de baja
     // (los layouts del alumno no dejan pasar a quien no está activo).
     activo: data.activo && !data.es_control,
+    soloAntropometria: data.solo_antropometria,
     periodoInicio: data.periodo_inicio,
     periodoFin: data.periodo_fin,
     entrenamientosPorSemana: data.entrenamientos_por_semana,
@@ -88,7 +92,8 @@ export async function crearAlumno(
   nombre: string,
   email: string,
   responsableId: string,
-): Promise<{ password: string }> {
+  opciones: { soloAntropometria?: boolean } = {},
+): Promise<{ id: string; password: string }> {
   if (!supabaseAdmin) {
     throw new Error(
       "Falta SUPABASE_SERVICE_ROLE_KEY en .env.local. Ver SUPABASE_SETUP.md, sección 3.",
@@ -111,7 +116,14 @@ export async function crearAlumno(
     .from("alumnos")
     // Nace con las novedades vigentes ya vistas: para quien recién llega, la app
     // entera es nueva, no una actualización (ver lib/novedades.ts).
-    .insert({ id: data.user.id, nombre, email, owner_admin_id: responsableId, novedades_vistas: VERSION_NOVEDADES });
+    .insert({
+      id: data.user.id,
+      nombre,
+      email,
+      owner_admin_id: responsableId,
+      novedades_vistas: VERSION_NOVEDADES,
+      solo_antropometria: opciones.soloAntropometria ?? false,
+    });
   if (errorPerfil) {
     // El usuario de Auth ya se creó pero el perfil falló: deshacer para no dejar cuentas huérfanas.
     await supabaseAdmin.auth.admin.deleteUser(data.user.id);
@@ -122,7 +134,7 @@ export async function crearAlumno(
   // reenviar el acceso desde la ficha.
   await guardarAccesoTemporal(data.user.id, password);
 
-  return { password };
+  return { id: data.user.id, password };
 }
 
 /**

@@ -94,10 +94,12 @@ function plantillaBienvenida({
   nombre,
   email,
   password,
+  soloAntropometria = false,
 }: {
   nombre: string;
   email: string;
   password: string;
+  soloAntropometria?: boolean;
 }): string {
   const texto = `font-family:${FUENTE_TEXTO};font-size:14px;line-height:1.5;color:#cbd1da;`;
   const botonVideo = `display:block;text-align:center;background:#1a2434;border:1px solid #2a3546;border-radius:12px;padding:11px 8px;font-family:${FUENTE_TEXTO};font-size:14px;font-weight:800;color:#f2f5fb;text-decoration:none;`;
@@ -138,7 +140,7 @@ function plantillaBienvenida({
       </tr></table>
       <p style="margin:8px 0 0;font-family:${FUENTE_TEXTO};font-size:14px;line-height:1.4;color:#cbd1da;">Profesor Ramiro Paz</p>
       <h1 class="titulo" style="margin:20px 0 0;font-family:${FUENTE_TITULO};font-weight:400;font-size:56px;line-height:0.92;letter-spacing:0;color:#f2f5fb;">YA TENÉS ACCESO<br>A LA APP DE<br><span style="color:#ed646e;">RAMIRO&nbsp;PAZ ENTRENAMIENTOS.</span></h1>
-      <p style="margin:18px 0 0;font-family:${FUENTE_TEXTO};font-size:16px;line-height:1.55;color:#cbd1da;">Tu rutina, tus comidas y tu progreso en un solo lugar. Este es tu pase para entrar.</p>
+      <p style="margin:18px 0 0;font-family:${FUENTE_TEXTO};font-size:16px;line-height:1.55;color:#cbd1da;">${soloAntropometria ? "Los resultados de tu antropometría, siempre a mano." : "Tu rutina, tus comidas y tu progreso en un solo lugar."} Este es tu pase para entrar.</p>
     </td></tr>
 
     <tr><td class="px" style="padding:26px 32px 0;">
@@ -233,10 +235,13 @@ export async function enviarCredencialesAlumno({
   nombre,
   email,
   password,
+  soloAntropometria,
 }: {
   nombre: string;
   email: string;
   password: string;
+  /** Paciente de antropometría: el mail no le habla de rutina. */
+  soloAntropometria?: boolean;
 }): Promise<void> {
   if (!resend) throw new Error("Falta configurar RESEND_API_KEY.");
 
@@ -244,7 +249,7 @@ export async function enviarCredencialesAlumno({
     from: `Profesor Ramiro Paz <${remitente}>`,
     to: email,
     subject: "Ya tenés acceso a la app de Ramiro Paz Entrenamientos",
-    html: plantillaBienvenida({ nombre, email, password }),
+    html: plantillaBienvenida({ nombre, email, password, soloAntropometria }),
   });
 
   if (error) throw new Error(error.message);

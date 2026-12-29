@@ -18,6 +18,8 @@ export type ClienteAntropometria = {
   email: string | null;
   telefono: string;
   dni: string | null;
+  /** Su cuenta de la app (fila de `alumnos`), null si no tiene. Solo se completa en listarClientesAntropometria. */
+  alumnoId?: string | null;
   /** Fecha/hora del turno más reciente de este cliente (pasado o futuro). Solo se completa en listarClientesAntropometria. */
   ultimoTurno?: { fecha: string; hora: string } | null;
 };
@@ -327,7 +329,7 @@ export async function listarClientesAntropometria(client: SupabaseClient | null)
   if (!client) return [];
 
   const [{ data: clientes, error: errorClientes }, { data: turnos, error: errorTurnos }] = await Promise.all([
-    client.from(CLIENTES_TABLA).select("id, nombre, email, telefono, dni").order("nombre", { ascending: true }),
+    client.from(CLIENTES_TABLA).select("id, nombre, email, telefono, dni, alumno_id").order("nombre", { ascending: true }),
     client
       .from(TABLA)
       .select("cliente_id, fecha, hora")
@@ -347,7 +349,7 @@ export async function listarClientesAntropometria(client: SupabaseClient | null)
     ultimoPorCliente.set(t.cliente_id, { fecha: t.fecha, hora: horaCorta(t.hora) });
   }
 
-  return (clientes ?? []).map((c) => ({ ...c, ultimoTurno: ultimoPorCliente.get(c.id) ?? null }));
+  return (clientes ?? []).map(({ alumno_id, ...c }) => ({ ...c, alumnoId: alumno_id, ultimoTurno: ultimoPorCliente.get(c.id) ?? null }));
 }
 
 // ---------------------------------------------------------------------------

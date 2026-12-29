@@ -37,6 +37,9 @@ import {
   urlDescargaResultadoAntropometria,
 } from "@/lib/antropometria";
 
+import { darAccesoPaciente, type ResultadoAccesoPaciente } from "@/lib/acceso-paciente";
+import { enviarCredencialesAlumno } from "@/lib/resend";
+
 const SIN_CONFIGURAR = "La agenda todavía no está configurada.";
 const NO_AUTORIZADO = "No autorizado.";
 const YA_PASO = "Ese turno ya pasó: no se puede cambiar.";
@@ -267,6 +270,29 @@ export async function actualizarClienteAction(id: string, datos: Record<string, 
     const r = await actualizarClienteAntropometria(supabaseAdmin, id, validacion.datos);
     return "error" in r ? fallo(r.error) : { ok: true };
   });
+}
+
+/** Le crea la cuenta de la app a un paciente (o lo vincula a la que ya tiene, si `confirmado`). */
+export async function darAccesoPacienteAction(
+  clienteId: string,
+  email: string,
+  confirmado: boolean,
+): Promise<ResultadoAccesoPaciente> {
+  const admin = await getAdminActual();
+  if (!admin) return { ok: false, error: NO_AUTORIZADO };
+  if (!supabaseAdmin) return { ok: false, error: SIN_CONFIGURAR };
+  const r = await darAccesoPaciente(supabaseAdmin, { clienteId, email, adminId: admin.id, confirmado });
+  if (r.ok) {
+    if (r.nueva) {
+      // Si el mail falla el acceso igual sirve: la clave queda a la vista para pasarla por WhatsApp.
+      await enviarCredencialesAlumno({ nombre: r.nombre, email: r.email, password: r.password, soloAntropometria: true }).catch(
+        (err) => console.error("[acceso paciente] mail:", err instanceof Error ? err.message : err),
+      );
+    }
+    revalidatePath(RUTA);
+    revalidatePath("/admin/entrenamientos/alumnos");
+  }
+  return r;
 }
 
 export async function listarResultadosAntropometriaClienteAction(clienteId: string) {

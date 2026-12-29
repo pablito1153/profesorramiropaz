@@ -16,14 +16,43 @@ export type ResultadoAntropometriaConsultable = ResultadoAntropometria & {
 export const BUCKET_ANTROPOMETRIA = "antropometria-resultados";
 const BUCKET = BUCKET_ANTROPOMETRIA;
 
+/**
+ * Un paciente con cuenta en la app son dos filas vinculadas
+ * (antropometria_clientes.alumno_id) y sus PDFs pueden estar a nombre de
+ * cualquiera de las dos, según desde dónde los subió el profe. Estos filtros
+ * los juntan. Los ids salen de la base, nunca del navegador. Si el vínculo no
+ * se puede leer, quedan los propios.
+ */
+export function filtroResultados(alumnoId: string | null, clienteId: string | null): string {
+  return [alumnoId && `alumno_id.eq.${alumnoId}`, clienteId && `cliente_id.eq.${clienteId}`].filter(Boolean).join(",");
+}
+
+async function filtroDeAlumno(alumnoId: string): Promise<string> {
+  const { data } = await supabaseAdmin!
+    .from("antropometria_clientes")
+    .select("id, alumno_id")
+    .eq("alumno_id", alumnoId)
+    .maybeSingle();
+  return filtroResultados(data?.alumno_id ?? null, data?.id ?? null);
+}
+
+async function filtroDeCliente(clienteId: string): Promise<string> {
+  const { data } = await supabaseAdmin!
+    .from("antropometria_clientes")
+    .select("id, alumno_id")
+    .eq("id", clienteId)
+    .maybeSingle();
+  return filtroResultados(data?.alumno_id ?? null, data?.id ?? null);
+}
+
 export async function listarResultadosAntropometria(alumnoId: string): Promise<ResultadoAntropometria[]> {
   if (!supabaseAdmin) return [];
 
-  const { data } = await supabaseAdmin
-    .from("antropometria_resultados")
-    .select("id, nombre_archivo, creado_en, enviado_en")
-    .eq("alumno_id", alumnoId)
-    .order("creado_en", { ascending: false });
+  const filtro = await filtroDeAlumno(alumnoId);
+  const consulta = supabaseAdmin.from("antropometria_resultados").select("id, nombre_archivo, creado_en, enviado_en");
+  const { data } = await (filtro ? consulta.or(filtro) : consulta.eq("alumno_id", alumnoId)).order("creado_en", {
+    ascending: false,
+  });
 
   return (data ?? []).map((r) => ({
     id: r.id,
@@ -39,10 +68,11 @@ export async function obtenerUltimoResultadoAntropometria(
 ): Promise<ResultadoAntropometriaConsultable | null> {
   if (!supabaseAdmin) return null;
 
-  const { data: resultado } = await supabaseAdmin
+  const filtro = await filtroDeAlumno(alumnoId);
+  const consulta = supabaseAdmin
     .from("antropometria_resultados")
-    .select("id, nombre_archivo, creado_en, enviado_en, storage_path")
-    .eq("alumno_id", alumnoId)
+    .select("id, nombre_archivo, creado_en, enviado_en, storage_path");
+  const { data: resultado } = await (filtro ? consulta.or(filtro) : consulta.eq("alumno_id", alumnoId))
     .order("creado_en", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -112,10 +142,12 @@ export async function eliminarResultadoAntropometria(id: string): Promise<{ ok: 
 export async function listarResultadosAntropometriaCliente(clienteId: string): Promise<ResultadoAntropometria[]> {
   if (!supabaseAdmin) return [];
 
+  const filtro = await filtroDeCliente(clienteId);
+  if (!filtro) return [];
   const { data } = await supabaseAdmin
     .from("antropometria_resultados")
     .select("id, nombre_archivo, creado_en, enviado_en")
-    .eq("cliente_id", clienteId)
+    .or(filtro)
     .order("creado_en", { ascending: false });
 
   return (data ?? []).map((r) => ({

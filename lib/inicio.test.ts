@@ -47,6 +47,15 @@ describe("seccionesInicio", () => {
     ]);
   });
 
+  it("un paciente de antropometría arranca por su Historial y no ve Entrenamiento", () => {
+    const estado = resolverEstadoInicio({
+      haySesion: true,
+      alumno: { nombre: "Ana", activo: true, soloAntropometria: true },
+      admin: null,
+    });
+    expect(seccionesInicio(estado).map((s) => s.clave)).toEqual(["historial", "nutricion"]);
+  });
+
   it("sin sesión, bloqueadas y llevan al login que vuelve a la sección", () => {
     const secciones = seccionesInicio({ tipo: "invitado" });
     expect(secciones.every((s) => s.bloqueada)).toBe(true);

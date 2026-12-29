@@ -193,7 +193,7 @@ export async function crearAlumnoAction(
 export type AccionState = { ok: true; aviso?: string } | { ok: false; error: string } | undefined;
 
 export type AccesoAlumnoState =
-  | { ok: true; nombre: string; email: string; password: string | null }
+  | { ok: true; nombre: string; email: string; password: string | null; soloAntropometria: boolean }
   | { ok: false; error: string };
 
 /**
@@ -207,7 +207,7 @@ export async function obtenerAccesoAlumnoAction(alumnoId: string): Promise<Acces
   if (alumno.esControl) return { ok: false, error: "Es un alumno de control: no tiene acceso a la app." };
   const acceso = await obtenerAccesoTemporal(alumnoId);
   if (!acceso.ok) return { ok: false, error: acceso.error };
-  return { ok: true, nombre: alumno.nombre, email: alumno.email, password: acceso.password };
+  return { ok: true, nombre: alumno.nombre, email: alumno.email, password: acceso.password, soloAntropometria: alumno.soloAntropometria };
 }
 
 /** Vuelve a mandar el mail de bienvenida con la clave temporal vigente. */
@@ -216,7 +216,12 @@ export async function reenviarAccesoPorMailAction(alumnoId: string): Promise<Acc
   if (!acceso.ok) return acceso;
   if (!acceso.password) return { ok: false, error: "El alumno ya cambió la clave: no hay acceso para reenviar." };
   try {
-    await enviarCredencialesAlumno({ nombre: acceso.nombre, email: acceso.email, password: acceso.password });
+    await enviarCredencialesAlumno({
+      nombre: acceso.nombre,
+      email: acceso.email,
+      password: acceso.password,
+      soloAntropometria: acceso.soloAntropometria,
+    });
   } catch {
     return { ok: false, error: "No se pudo mandar el mail. Probá de nuevo o pasáselo por WhatsApp." };
   }
@@ -331,6 +336,8 @@ export async function actualizarPeriodoAction(_state: AccionState, formData: For
       cantidad_semanas: cantidadSemanas,
       entrenamientos_por_semana: entrenamientosPorSemana,
       mensaje_periodo: mensaje || null,
+      // Un paciente de antropometría que arranca un período ya es un alumno más.
+      ...(inicio ? { solo_antropometria: false } : {}),
     })
     .eq("id", alumnoId);
 

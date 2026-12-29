@@ -87,8 +87,8 @@ export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
     { count: turnosDisponiblesProximos },
     { data: sesionEjercicios },
   ] = await Promise.all([
-    supabaseAdmin.from("alumnos").select("*", { count: "exact", head: true }).eq("es_prueba", false),
-    supabaseAdmin.from("alumnos").select("id, created_at, es_prueba"),
+    supabaseAdmin.from("alumnos").select("*", { count: "exact", head: true }).eq("es_prueba", false).eq("solo_antropometria", false),
+    supabaseAdmin.from("alumnos").select("id, created_at, es_prueba, solo_antropometria"),
     supabaseAdmin
       .from("sesiones")
       .select("alumno_id, created_at, alumnos(nombre)")
@@ -115,8 +115,8 @@ export async function obtenerEstadisticas(): Promise<Estadisticas | null> {
   const sesionesRecientesReales = ((sesionesRecientes ?? []) as { alumno_id: string }[]).filter((s) => esReal(s.alumno_id));
 
   const alumnosActivos = new Set(sesionesRecientesReales.map((s) => s.alumno_id)).size;
-  const alumnosNuevosEsteMes = ((alumnos ?? []) as { created_at: string; es_prueba: boolean }[]).filter(
-    (a) => !a.es_prueba && a.created_at >= inicioMesISO,
+  const alumnosNuevosEsteMes = ((alumnos ?? []) as { created_at: string; es_prueba: boolean; solo_antropometria: boolean }[]).filter(
+    (a) => !a.es_prueba && !a.solo_antropometria && a.created_at >= inicioMesISO,
   ).length;
 
   const antropometriasPorMes = contarPorMes(

@@ -35,6 +35,7 @@ export default async function NutricionLayout({ children }: { children: React.Re
       <div className="flex w-full flex-1 flex-col lg:flex-row">
         <NavEntrenamientos
           alumno={{ nombre: alumno.nombre, email: alumno.email, fotoUrl: fotos.alumno }}
+          sinEntrenamiento={alumno.soloAntropometria}
           mensajePeriodo={alumno.mensajePeriodo}
           mensajeSinVer={false}
           novedadesSinVer={novedadesPendientes(alumno.novedadesVistas)}

@@ -8,6 +8,7 @@ import { AntropometriaResultados } from "@/components/admin/AntropometriaResulta
 import type { ResultadoAntropometria } from "@/lib/antropometria";
 import { fechaLegible, type ClienteAntropometria } from "@/lib/turnos";
 import { CamposPaciente, type DatosPacienteForm } from "./HojaAnotarPaciente";
+import { BotonAccesoPaciente, HojaAccesoPaciente } from "./AccesoPaciente";
 import { formatearCelular } from "./FilaTurno";
 import { BOTON_PRIMARIO, TituloHoja } from "./piezas";
 import {
@@ -37,7 +38,7 @@ export function ClientesAntropometria({
   const [busqueda, setBusqueda] = useState("");
   const [expandidoId, setExpandidoId] = useState<string | null>(null);
   const [editando, setEditando] = useState<ClienteAntropometria | null>(null);
-
+  const [dandoAcceso, setDandoAcceso] = useState<ClienteAntropometria | null>(null);
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -59,7 +60,7 @@ export function ClientesAntropometria({
         Pacientes
       </h2>
       <p className="text-sm text-body">
-        Todos los que anotaste alguna vez. Tocá uno para corregir sus datos o subirle y mandarle los resultados.
+        Todos los que anotaste alguna vez. Tocá uno para corregir sus datos, subirle los resultados o darle acceso a la app.
       </p>
 
       {clientes.length > 0 && (
@@ -92,6 +93,7 @@ export function ClientesAntropometria({
               expandido={expandidoId === c.id}
               onToggle={() => setExpandidoId(expandidoId === c.id ? null : c.id)}
               onEditar={() => setEditando(c)}
+              onDarAcceso={() => setDandoAcceso(c)}
               confirm={confirm}
             />
           ))}
@@ -109,6 +111,11 @@ export function ClientesAntropometria({
           />
         )}
       </HojaInferior>
+
+      <HojaInferior abierto={dandoAcceso !== null} etiqueta="Acceso a la app" onCerrar={() => setDandoAcceso(null)}>
+        {/* No se cierra sola al crearlo: ahí queda la clave para compartir. */}
+        {dandoAcceso && <HojaAccesoPaciente cliente={dandoAcceso} onCreado={onCambio} />}
+      </HojaInferior>
     </section>
   );
 }
@@ -118,12 +125,14 @@ function FilaCliente({
   expandido,
   onToggle,
   onEditar,
+  onDarAcceso,
   confirm,
 }: {
   cliente: ClienteAntropometria;
   expandido: boolean;
   onToggle: () => void;
   onEditar: () => void;
+  onDarAcceso: () => void;
   confirm: ReturnType<typeof useConfirm>["confirm"];
 }) {
   const [resultados, setResultados] = useState<ResultadoAntropometria[] | null>(null);
@@ -167,14 +176,17 @@ function FilaCliente({
           </div>
         ) : (
           <div className="flex flex-col gap-4 border-t border-surface pt-3">
-            <button
-              type="button"
-              onClick={onEditar}
-              className="inline-flex items-center gap-1.5 self-start rounded-full border border-blue-light/60 px-3 py-1.5 text-xs font-bold text-blue-light transition-colors hover:bg-blue hover:text-ink"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              Editar datos
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={onEditar}
+                className="inline-flex items-center gap-1.5 rounded-full border border-blue-light/60 px-3 py-1.5 text-xs font-bold text-blue-light transition-colors hover:bg-blue hover:text-ink"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Editar datos
+              </button>
+              <BotonAccesoPaciente cliente={cliente} onAbrir={onDarAcceso} />
+            </div>
             <AntropometriaResultados
               resultados={resultados}
               confirm={confirm}

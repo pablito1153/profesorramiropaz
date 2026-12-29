@@ -72,11 +72,15 @@ async function leerEstado(): Promise<LecturaInicio> {
   if (!user) return invitado;
 
   const [{ data: alumno }, { data: admin }] = await Promise.all([
-    supabase.from("alumnos").select("nombre, activo").eq("id", user.id).maybeSingle(),
+    supabase.from("alumnos").select("nombre, activo, solo_antropometria").eq("id", user.id).maybeSingle(),
     supabase.from("admins").select("nombre").eq("id", user.id).maybeSingle(),
   ]);
 
-  const estado = resolverEstadoInicio({ haySesion: true, alumno, admin });
+  const estado = resolverEstadoInicio({
+    haySesion: true,
+    alumno: alumno && { nombre: alumno.nombre, activo: alumno.activo, soloAntropometria: alumno.solo_antropometria },
+    admin,
+  });
   if (estado.tipo !== "alumno") return { estado, alumnoId: null, conversacion: null };
 
   // Si no se puede consultar, simplemente no hay tarjeta: el Inicio no se cae por eso.

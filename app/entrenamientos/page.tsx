@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Lock, LogOut } from "lucide-react";
 import { getAlumnoActual } from "@/lib/alumnos";
 import { fechaISO, hoyArgentina } from "@/lib/fecha";
@@ -38,6 +39,9 @@ export default async function EntrenamientosPage({
       </main>
     );
   }
+
+  // Paciente de antropometría: no tiene rutina, lo suyo está en Historial.
+  if (alumno?.soloAntropometria) redirect("/entrenamientos/historial");
 
   const plan = await getPlanAlumno(alumno);
   const ejerciciosDelPlan = plan.semanas.flatMap((s) =>
