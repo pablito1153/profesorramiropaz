@@ -166,7 +166,6 @@ export function planDemo(hoy: string): PlanAlumno {
           id,
           numeroDia: i + 1,
           nombre,
-          mensajePrevio: i === 1 ? "Hoy va tren superior. Si el press sale cómodo, sumá un kilo en la última serie." : null,
           bloques,
           sesion: hecho ? sesionDe(bloques, mover(lunes, semana === 1 ? i * 2 - 7 : 0)) : null,
         };
@@ -258,33 +257,33 @@ export const CATALOGOS_DEMO: CatalogosNutricion = {
     { ...cat("mantenimiento", "Mantenimiento", 3), descripcion: "Equilibrio para todos los días." },
     { ...cat("suplementacion", "Suplementación", 4), descripcion: "Qué es cada suplemento." },
   ],
-  categorias: [cat("desayuno", "Desayuno", 1), cat("almuerzo", "Almuerzo", 2), cat("merienda", "Merienda", 3), cat("cena", "Cena", 4)],
+  categorias: [cat("desayuno", "Desayuno", 1), cat("almuerzo", "Almuerzo", 2), cat("merienda", "Merienda", 3), cat("cena", "Cena", 4), cat("colacion", "Colación", 5)],
   etiquetas: [cat("rapida", "Rápida", 1)],
 };
 
-const RECETAS: [string, string, string, number][] = [
-  ["Yogur con frutas y avena", "desayuno", "Yogur, banana, avena", 2],
-  ["Tostadas con huevo", "desayuno", "Pan integral, huevo, tomate", 1],
-  ["Pollo con arroz y verduras", "almuerzo", "Pollo, arroz, zanahoria", 1],
-  ["Ensalada de lentejas", "almuerzo", "Lentejas, tomate, huevo", 0],
-  ["Licuado de banana", "merienda", "Leche, banana, avena", 1],
-  ["Tortilla de verduras", "cena", "Huevo, espinaca, cebolla", 0],
-  ["Pescado con puré de calabaza", "cena", "Merluza, calabaza, limón", 2],
+/** Nombre, comidas, ingredientes y una foto de las que ya usa la app. */
+const RECETAS: [string, string[], string, string][] = [
+  ["Bowl de frutas", ["desayuno", "merienda", "colacion"], "Banana, frutillas, arándanos", "/bowl/quieto.webp"],
+  ["Licuado de cacao", ["desayuno", "merienda", "colacion"], "Leche, banana, cacao", "/demo/licuado.webp"],
+  ["Ensalada con pollo, palta y quinoa", ["almuerzo", "cena"], "Pollo, palta, quinoa", "/demo/ensalada.webp"],
+  ["Carne con arroz y verduras", ["almuerzo", "cena"], "Carne, arroz, brócoli", "/demo/carne.webp"],
+  ["Pasta con pollo y brócoli", ["almuerzo", "cena"], "Fideos, pollo, brócoli", "/demo/pasta.webp"],
 ];
 
-export const RECETAS_DEMO: RecetaNutricion[] = RECETAS.map(([nombre, categoria, ingredientes, objetivo], i) => ({
+export const RECETAS_DEMO: RecetaNutricion[] = RECETAS.map(([nombre, comidas, ingredientes, foto], i) => ({
   id: `receta-${i}`,
   slug: `ejemplo-${i}`,
   nombre,
   descripcion: "Receta de ejemplo para la versión de prueba.",
   imagenPath: null,
-  imagenUrl: null,
+  imagenUrl: foto,
   videoUrl: null,
   estado: "publicada",
   creadoEn: "2026-12-01T12:00:00Z",
   actualizadoEn: "2026-12-01T12:00:00Z",
-  objetivos: [CATALOGOS_DEMO.objetivos[objetivo]],
-  categorias: CATALOGOS_DEMO.categorias.filter((c) => c.slug === categoria),
+  // Todas van con cualquier objetivo menos Suplementación: así cualquier IMC muestra recetas.
+  objetivos: CATALOGOS_DEMO.objetivos.slice(0, 3),
+  categorias: CATALOGOS_DEMO.categorias.filter((c) => comidas.includes(c.slug)),
   etiquetas: CATALOGOS_DEMO.etiquetas,
   ingredientes: ingredientes.split(", ").map((ingrediente, orden) => ({ id: `${i}-${orden}`, nombre: ingrediente, orden, cantidad: 100, unidad: "g" })),
   pasos: [{ id: `paso-${i}`, descripcion: "Mezclá todo y serví.", orden: 1 }],
@@ -297,7 +296,7 @@ export function agendaDemo(hoy: string): { clave: string; comidas: ComidaAgenda[
     .filter((fecha) => fecha <= hoy)
     .flatMap((fecha, dia) =>
       CATALOGOS_DEMO.categorias.slice(0, fecha === hoy ? 2 : 4).map((categoria): ComidaAgenda => {
-        const opciones = RECETAS_DEMO.filter((r) => r.categorias[0].id === categoria.id);
+        const opciones = RECETAS_DEMO.filter((r) => r.categorias.some((c) => c.id === categoria.id));
         return {
           id: `${fecha}-${categoria.id}`,
           fecha,

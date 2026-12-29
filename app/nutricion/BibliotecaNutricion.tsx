@@ -79,7 +79,7 @@ export function BibliotecaNutricion({
       ) : (
         <section className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="font-display text-3xl uppercase leading-none text-ink lg:text-4xl">¿Por dónde querés empezar?</h2>
+            <h2 className="font-display text-3xl uppercase leading-none text-ink lg:text-4xl">Elegí por objetivo</h2>
             <button
               type="button"
               onClick={() => setInfoAbierto(true)}

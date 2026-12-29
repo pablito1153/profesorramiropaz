@@ -2,8 +2,7 @@
 
 import { useId, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { ArrowRight, ChevronDown, GlassWater, Info, Scale } from "lucide-react";
-import Link from "next/link";
+import { ChevronDown, GlassWater, Info, Scale } from "lucide-react";
 import { useAnimacionDespliegue } from "@/hooks/useAnimacionDespliegue";
 import { SuccessToast } from "@/components/SuccessToast";
 import { BarraImc } from "@/components/nutricion/BarraImc";
@@ -15,39 +14,39 @@ import {
   clasificarImc,
   formatearDecimal,
   mlAguaRecomendados,
-  OBJETIVO_SUGERIDO_POR_CATEGORIA,
 } from "@/lib/imc";
 import { fechaCortaConAnio } from "@/lib/fecha";
 import type { MedicionImc } from "@/lib/nutricion-imc";
-import type { ObjetivoNutricion } from "@/lib/nutricion";
 
 /**
  * Card de seguimiento de IMC de la pestaña "Contenido" de Nutrición.
  * `medicionInicial` llega del Server Component de la página (última
  * medición del alumno, o null si todavía no cargó ninguna); a partir de ahí
  * la card se actualiza sola con lo que devuelve el formulario, sin refresh.
- * `objetivos` es el catálogo completo (los mismos 4 de siempre) — sirve para
- * armar el link "Te recomendamos" según la categoría del resultado.
+ * Con `alMedir` avisa de la medición nueva, para que la página acomode las
+ * recetas que recomienda.
  */
 export function ModuloImc({
   medicionInicial,
-  objetivos,
+  alMedir,
 }: {
   medicionInicial: MedicionImc | null;
-  objetivos: ObjetivoNutricion[];
+  alMedir?: (medicion: MedicionImc) => void;
 }) {
   const [medicion, setMedicion] = useState(medicionInicial);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [historialAbierto, setHistorialAbierto] = useState(false);
   const [infoAbierto, setInfoAbierto] = useState(false);
   const [toast, setToast] = useState(false);
-  // Arranca abierto; el alumno lo puede plegar para ganar lugar en la pantalla.
-  const [abierto, setAbierto] = useState(true);
+  // Con el IMC ya cargado arranca plegado y se lee en el encabezado: el lugar es de las recetas.
+  const [abierto, setAbierto] = useState(medicionInicial === null);
   const contenidoId = useId();
   const contenidoRef = useAnimacionDespliegue(abierto);
+  const resumen = medicion && clasificarImc(calcularImc(medicion.pesoKg, medicion.alturaCm));
 
   function alGuardar(nueva: MedicionImc) {
     setMedicion(nueva);
+    alMedir?.(nueva);
     setToast(true);
   }
 
@@ -64,7 +63,9 @@ export function ModuloImc({
           >
             <span>
               <span className="block font-display text-3xl leading-none text-ink">Tu IMC</span>
-              <span className="mt-1.5 block text-sm text-muted">Índice de masa corporal</span>
+              <span className="mt-1.5 block text-base text-body">
+                {resumen && !abierto ? `${formatearDecimal(resumen.imc)} · ${resumen.etiqueta}` : "Índice de masa corporal"}
+              </span>
             </span>
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-high/80 text-muted transition-colors group-hover:text-ink">
               <ChevronDown className={`h-5 w-5 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`} />
@@ -85,7 +86,6 @@ export function ModuloImc({
         {medicion ? (
           <ResultadoImc
             medicion={medicion}
-            objetivos={objetivos}
             onActualizar={() => setFormularioAbierto(true)}
             onVerHistorial={() => setHistorialAbierto(true)}
           />
@@ -95,7 +95,7 @@ export function ModuloImc({
               <Scale className="h-5 w-5" />
             </span>
             <p className="max-w-xs text-sm text-body">
-              Registrá tus datos para conocer tu IMC y comenzar a llevar un seguimiento.
+              Cargá tu peso y tu altura: calculamos tu IMC y te mostramos recetas que van con él.
             </p>
             <button
               type="button"
@@ -133,19 +133,14 @@ export function ModuloImc({
 
 function ResultadoImc({
   medicion,
-  objetivos,
   onActualizar,
   onVerHistorial,
 }: {
   medicion: MedicionImc;
-  objetivos: ObjetivoNutricion[];
   onActualizar: () => void;
   onVerHistorial: () => void;
 }) {
   const clasificacion = clasificarImc(calcularImc(medicion.pesoKg, medicion.alturaCm));
-  const objetivoSugerido = objetivos.find(
-    (o) => o.slug === OBJETIVO_SUGERIDO_POR_CATEGORIA[clasificacion.categoria],
-  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -177,20 +172,6 @@ function ResultadoImc({
           <span className="mt-0.5 block text-xs text-muted">Es una cantidad orientativa (35 ml por kg de peso).</span>
         </p>
       </div>
-
-      {objetivoSugerido && (
-        <Link
-          prefetch={false}
-          href={`/nutricion/objetivos/${objetivoSugerido.slug}`}
-          className="group flex items-center justify-between gap-3 rounded-full bg-ambar-light px-6 py-3 text-night outline-none transition-transform active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink"
-        >
-          <span className="text-sm">
-            <span className="block text-sm font-medium">Podés explorar</span>
-            <span className="text-base font-bold">Recetas para {objetivoSugerido.nombre.toLowerCase()}</span>
-          </span>
-          <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-0.5" />
-        </Link>
-      )}
 
       <p className="text-sm text-muted">
         Última medición: {fechaCortaConAnio(medicion.fecha)} · {formatearDecimal(medicion.pesoKg)} kg ·{" "}

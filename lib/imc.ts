@@ -35,8 +35,8 @@ type DefinicionCategoria = {
 // de la app. Con cuerpo pero sin
 // saturar, para que no griten en la chapa oscura.
 // El "sobrepeso" (#d99a2b) además está copiado como `--color-ambar-light` en
-// el área del alumno de app/globals.css, que lo usa de acento en el CTA "Podés explorar" de la card
-// de IMC. Si cambia acá, cambiarlo allá.
+// el área del alumno de app/globals.css, que lo usa de acento.
+// Si cambia acá, cambiarlo allá.
 const CATEGORIAS: DefinicionCategoria[] = [
   {
     hasta: LIMITE_BAJO_PESO,

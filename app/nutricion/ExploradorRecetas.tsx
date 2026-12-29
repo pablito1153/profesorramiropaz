@@ -5,6 +5,7 @@ import { Search, Utensils } from "lucide-react";
 import type { CategoriaNutricion, RecetaNutricion } from "@/lib/nutricion";
 import { introDeRecetas } from "@/lib/intro-recetas";
 import { normalizarTexto } from "@/lib/texto";
+import { ChipFiltro, comidaEnPlural } from "@/components/nutricion/ChipFiltro";
 import { RecetaCard } from "@/components/nutricion/RecetaCard";
 import { SugerirReceta } from "./SugerirReceta";
 
@@ -55,11 +56,11 @@ export function ExploradorRecetas({
       )}
 
       <div className="scroll-verde -mx-4 flex gap-2 overflow-x-auto px-4 pb-2" role="group" aria-label="Categorías">
-        <Chip activo={categoria === TODAS} onClick={() => setCategoria(TODAS)}>Todas</Chip>
+        <ChipFiltro activo={categoria === TODAS} onClick={() => setCategoria(TODAS)}>Todas</ChipFiltro>
         {categorias.map((item) => (
-          <Chip key={item.id} activo={categoria === item.id} onClick={() => setCategoria(item.id)}>
-            {item.nombre === "Colación" ? "Colaciones" : `${item.nombre}s`}
-          </Chip>
+          <ChipFiltro key={item.id} activo={categoria === item.id} onClick={() => setCategoria(item.id)}>
+            {comidaEnPlural(item.nombre)}
+          </ChipFiltro>
         ))}
       </div>
 
@@ -97,22 +98,5 @@ export function ExploradorRecetas({
 
       <SugerirReceta />
     </div>
-  );
-}
-
-function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={activo}
-      className={`shrink-0 rounded-full border px-4 py-2 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-verde-light ${
-        activo
-          ? "border-verde bg-verde text-ink"
-          : "border-surface-high bg-surface text-body hover:border-verde-light hover:text-ink"
-      }`}
-    >
-      {children}
-    </button>
   );
 }
