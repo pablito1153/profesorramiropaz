@@ -604,16 +604,17 @@ h3 {
   /*
    * Fotos/videos de ejemplo: zoom + brillo sutil al pasar el mouse (solo
    * desktop) para avisar que son clickeables sin agregar un borde que
-   * compita con la miniatura.
+   * compita con la miniatura. Se agranda la imagen y no el marco: si crece el
+   * marco, se sale de la tira y aparecen las barras de scroll.
    */
-  .hover-media {
+  .hover-media > img {
     transition:
       transform 0.2s ease,
       filter 0.2s ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .hover-media:hover {
+    .hover-media:hover > img {
       transform: scale(1.04);
       filter: brightness(1.1);
     }

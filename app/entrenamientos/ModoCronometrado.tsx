@@ -487,7 +487,7 @@ function ListaEjercicios({ ejercicios, destacada = false }: { ejercicios: Ejerci
           </span>
           <span className="flex min-w-0 flex-col">
             <span className={`font-extrabold leading-tight text-ink ${destacada ? "text-xl" : "text-base"}`}>{e.nombre}</span>
-            {e.observaciones && <span className="text-sm text-emerald-400">{e.observaciones}</span>}
+            {e.observaciones && <span className="text-sm text-ink/80">{e.observaciones}</span>}
           </span>
         </li>
       ))}

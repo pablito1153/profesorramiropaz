@@ -1,8 +1,9 @@
-import { History, MessageSquareQuote, Target } from "lucide-react";
+import { History, Target } from "lucide-react";
 import type { EjercicioPlanificado, UltimoRegistroEjercicio } from "@/lib/rutinas";
 import { fechaCorta } from "@/lib/fecha";
 import { formatearObjetivo } from "@/lib/repeticiones";
 import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
+import { DichoPorProfe } from "@/components/ritmo/DichoPorProfe";
 
 /**
  * Presentación de UN ejercicio: nombre, observaciones del profe y los chips de
@@ -10,7 +11,8 @@ import { AvisoDelProfe } from "@/components/conversacion/AvisoDelProfe";
  * (`RegistrarEntrenamiento`) y cada pestaña de un grupo alternado
  * (`SelectorEjercicioGrupo`), que antes repetían este mismo bloque a mano.
  *
- * Colores de siempre: amarillo para el objetivo y verde para lo que dice el profe.
+ * Amarillo sólo para el objetivo. Lo que dice el profe va en blanco y con su cara:
+ * el verde queda para lo que ya está hecho.
  */
 export function EncabezadoEjercicio({
   ejercicio,
@@ -49,10 +51,7 @@ export function EncabezadoEjercicio({
       </div>
 
       {ejercicio.observaciones && (
-        <p className="flex items-start gap-2.5 text-base leading-snug text-emerald-400">
-          <MessageSquareQuote className="mt-0.5 h-5 w-5 shrink-0" />
-          <span>{ejercicio.observaciones}</span>
-        </p>
+        <DichoPorProfe texto={ejercicio.observaciones} />
       )}
 
       <AvisoDelProfe rutinaEjercicioId={ejercicio.id} ejercicioId={ejercicio.ejercicioId} ultimoPeso={ultimoPeso} />

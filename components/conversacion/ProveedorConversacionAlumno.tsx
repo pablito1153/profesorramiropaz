@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { consultarConversacion, contarSinLeerDelProfe, suscribirConversacion } from "@/lib/conversaciones-datos";
 import { tieneSinLeer, type Conversacion } from "@/lib/conversaciones";
-import { SIN_FOTOS, type FotosConversacion } from "@/lib/fotos-perfil";
+import { caraDelProfe, SIN_FOTOS, type CaraAdmin, type FotosConversacion } from "@/lib/fotos-perfil";
 import type { AnclaChat } from "./Chat";
 import type { Escuchar, ManejadoresConversacion } from "./useConversacion";
 import { ModalConversacion } from "./ModalConversacion";
@@ -19,6 +19,8 @@ type Contexto = {
   sinLeer: boolean;
   /** Cuántos mensajes del profe hay sin leer: el globito del sobre. Al menos 1 cuando `sinLeer`. */
   cantidadSinLeer: number;
+  /** La foto y el nombre del profe que lleva al alumno. */
+  caraProfe: CaraAdmin | null;
   abierta: boolean;
   abrir: (ancla?: AnclaChat) => void;
   cerrar: () => void;
@@ -32,6 +34,7 @@ const VACIO: Contexto = {
   conversacion: null,
   sinLeer: false,
   cantidadSinLeer: 0,
+  caraProfe: null,
   abierta: false,
   abrir: () => {},
   cerrar: () => {},
@@ -161,9 +164,11 @@ export function ProveedorConversacionAlumno({
   // Mientras llega el conteo (o si falla), la cabecera ya sabe que hay al menos uno.
   const cantidadSinLeer = sinLeer ? Math.max(contados, 1) : 0;
 
+  const caraProfe = caraDelProfe(fotos, null);
+
   const valor = useMemo<Contexto>(
-    () => ({ disponible: true, alumnoId, conversacion, sinLeer, cantidadSinLeer, abierta, abrir, cerrar, escuchar }),
-    [alumnoId, conversacion, sinLeer, cantidadSinLeer, abierta, abrir, cerrar, escuchar],
+    () => ({ disponible: true, alumnoId, conversacion, sinLeer, cantidadSinLeer, caraProfe, abierta, abrir, cerrar, escuchar }),
+    [alumnoId, conversacion, sinLeer, cantidadSinLeer, caraProfe, abierta, abrir, cerrar, escuchar],
   );
 
   return (
