@@ -75,7 +75,7 @@ export function HojaAccesoPaciente({ cliente, onCreado }: { cliente: ClienteAntr
     >
       <TituloHoja
         titulo={`Acceso para ${cliente.nombre}`}
-        detalle="Va a entrar a la app y ver sus antropometrías, las que ya subiste y las próximas."
+        detalle="Pasa a ser un alumno más: va a ver su entrenamiento, nutrición y todas sus antropometrías. Después asignale el período desde su ficha."
       />
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-bold text-ink">Mail</span>

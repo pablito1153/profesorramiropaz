@@ -27,24 +27,6 @@ export default async function HistorialPage() {
 
   const hoyISO = fechaISO(hoyArgentina());
 
-  // Paciente de antropometría: sin rutina, los récords y el calendario quedarían vacíos.
-  if (alumno.soloAntropometria) {
-    const [ultimaAntropometria, ultimoImc, fotosProgreso, compartidas] = await Promise.all([
-      obtenerUltimoResultadoAntropometria(alumno.id),
-      obtenerUltimaMedicionImc(),
-      listarFotosProgreso(alumno.id),
-      fotosProgresoCompartidas(alumno.id),
-    ]);
-    return (
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 py-8 sm:py-12 lg:max-w-2xl">
-        <EncabezadoHistorial bajada="Tu antropometría y cómo viene cambiando tu cuerpo." />
-        <UltimaAntropometria resultado={ultimaAntropometria} />
-        <UltimoImc medicion={ultimoImc} />
-        <FotosProgreso fotosIniciales={fotosProgreso} compartidasInicial={compartidas} hoy={hoyISO} />
-      </main>
-    );
-  }
-
   // Rutinas y actividades extra de todo el historial, una lectura cada una:
   // de ahí salen "Esta semana", el calendario (se navega hasta el primer
   // registro) y las últimas actividades. Leer las actividades anota antes los
@@ -66,7 +48,13 @@ export default async function HistorialPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 py-8 sm:py-12 lg:max-w-2xl">
-      <EncabezadoHistorial bajada="Tu actividad, tus récords y cómo viene cambiando tu cuerpo." />
+      <header className="flex flex-col gap-2 items-center text-center lg:items-start lg:text-left">
+        <h1 className="flex items-center justify-center gap-2 font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl lg:justify-start">
+          <History className="h-8 w-8 text-celeste-light" />
+          Historial
+        </h1>
+        <p className="text-body">Tu actividad, tus récords y cómo viene cambiando tu cuerpo.</p>
+      </header>
 
       <EstaSemana resumen={resumen} fijas={fijas} hoyISO={hoyISO} />
       <ActividadHistorial sesiones={sesiones} actividades={actividades} hoyISO={hoyISO} />
@@ -76,17 +64,5 @@ export default async function HistorialPage() {
       <UltimaAntropometria resultado={ultimaAntropometria} />
       <PeriodosAnteriores periodos={periodos} />
     </main>
-  );
-}
-
-function EncabezadoHistorial({ bajada }: { bajada: string }) {
-  return (
-    <header className="flex flex-col gap-2 items-center text-center lg:items-start lg:text-left">
-      <h1 className="flex items-center justify-center gap-2 font-display text-4xl uppercase leading-[0.95] tracking-tight text-ink sm:text-5xl lg:justify-start">
-        <History className="h-8 w-8 text-celeste-light" />
-        Historial
-      </h1>
-      <p className="text-body">{bajada}</p>
-    </header>
   );
 }

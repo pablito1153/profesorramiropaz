@@ -5,7 +5,7 @@
 
 export type EstadoInicio =
   | { tipo: "invitado" }
-  | { tipo: "alumno"; nombre: string; soloAntropometria?: boolean }
+  | { tipo: "alumno"; nombre: string }
   | { tipo: "baja"; nombre: string }
   | { tipo: "admin"; nombre: string };
 
@@ -31,13 +31,13 @@ const RUTAS: { clave: ClaveSeccion; ruta: string }[] = [
  */
 export function resolverEstadoInicio(datos: {
   haySesion: boolean;
-  alumno: { nombre: string; activo: boolean; soloAntropometria?: boolean } | null;
+  alumno: { nombre: string; activo: boolean } | null;
   admin: { nombre: string } | null;
 }): EstadoInicio {
   if (!datos.haySesion) return { tipo: "invitado" };
   if (datos.alumno) {
     return datos.alumno.activo
-      ? { tipo: "alumno", nombre: datos.alumno.nombre, ...(datos.alumno.soloAntropometria && { soloAntropometria: true }) }
+      ? { tipo: "alumno", nombre: datos.alumno.nombre }
       : { tipo: "baja", nombre: datos.alumno.nombre };
   }
   if (datos.admin) return { tipo: "admin", nombre: datos.admin.nombre };
@@ -47,15 +47,8 @@ export function resolverEstadoInicio(datos: {
 /**
  * Sin sesión, cada sección bloqueada lleva al login, que después vuelve a esa
  * sección. Dado de baja no lleva a ningún lado: el login lo rechazaría igual.
- * Un paciente de antropometría no tiene rutina: arranca por su Historial.
  */
 export function seccionesInicio(estado: EstadoInicio): SeccionInicio[] {
-  if (estado.tipo === "alumno" && estado.soloAntropometria) {
-    return [...RUTAS]
-      .reverse()
-      .filter((r) => r.clave !== "entrenamiento")
-      .map(({ clave, ruta }) => ({ clave, bloqueada: false, href: ruta }));
-  }
   return RUTAS.map(({ clave, ruta }) => {
     if (estado.tipo === "alumno") return { clave, bloqueada: false, href: ruta };
     if (estado.tipo === "baja") return { clave, bloqueada: true, href: null };

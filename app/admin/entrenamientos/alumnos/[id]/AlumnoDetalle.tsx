@@ -280,11 +280,6 @@ export function AlumnoDetalle({
             >
               {estado.label}
             </span>
-            {alumno.soloAntropometria && (
-              <span className="rounded-full bg-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                Antropometría
-              </span>
-            )}
             {!alumno.activo && (
               <span className="rounded-full bg-surface-high px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
                 Dado de baja

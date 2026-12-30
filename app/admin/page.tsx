@@ -36,8 +36,8 @@ export default async function AdminInicio() {
     contarMensajesNuevos().catch(() => null),
   ]);
 
-  // Mismo criterio que los filtros de Alumnos: cuentas dadas de alta y sin las de prueba ni los pacientes de antropometría.
-  const reales = (alumnos ?? []).filter((a) => a.activo && !a.esPrueba && !a.soloAntropometria);
+  // Mismo criterio que los filtros de Alumnos: cuentas dadas de alta y sin las de prueba.
+  const reales = (alumnos ?? []).filter((a) => a.activo && !a.esPrueba);
   const porVencimiento = (a: { periodoFin: string | null }, b: { periodoFin: string | null }) =>
     (a.periodoFin ?? "").localeCompare(b.periodoFin ?? "");
   const vencenPronto = reales.filter((a) => a.estadoPeriodo === "proximo").sort(porVencimiento);

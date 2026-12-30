@@ -16,8 +16,9 @@ export type ResultadoAccesoPaciente =
 const NO_SE_PUDO = "No se pudo crear el acceso. Probá de nuevo.";
 
 /**
- * Le da acceso a la app a un paciente de antropometría, con el mail como dato
- * de entrada (igual que el alta de un alumno). Si el mail ya es de un alumno no
+ * Un paciente de antropometría que empieza a entrenar: se le crea una cuenta de
+ * alumno como cualquier otra, con el mail como único dato, y queda vinculada
+ * para que vea sus antropometrías. Si el mail ya es de un alumno no
  * se vincula sin `confirmado`: esa cuenta pasaría a ver los PDFs del paciente,
  * y un mail mal escrito se los mostraría a otra persona.
  */
@@ -53,7 +54,7 @@ export async function darAccesoPaciente(
 
   let cuenta: { id: string; password: string };
   try {
-    cuenta = await crear(paciente.nombre, email, p.adminId, { soloAntropometria: true });
+    cuenta = await crear(paciente.nombre, email, p.adminId);
   } catch (err) {
     console.error("[acceso paciente] crear:", err instanceof Error ? err.message : err);
     return { ok: false, error: "No se pudo crear la cuenta. Fijate que ese mail no se use ya en otra." };

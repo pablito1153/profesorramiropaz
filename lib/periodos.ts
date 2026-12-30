@@ -167,8 +167,6 @@ export async function crearNuevoPeriodo(
       cantidad_semanas: cantidadSemanas,
       // El mensaje era del período que se acaba de cerrar (y quedó guardado con él).
       mensaje_periodo: null,
-      // Un paciente de antropometría que arranca un período ya es un alumno más.
-      solo_antropometria: false,
     })
     .eq("id", alumnoId);
   if (errorAlumno) return { error: "No se pudo guardar el período nuevo." };

@@ -51,8 +51,6 @@ export type AlumnoResumen = {
    * vacío, porque el guardado es de relleno y nunca se muestra.
    */
   esControl: boolean;
-  /** Paciente de antropometría con acceso a la app, sin plan: no cuenta como alumno hasta que se le asigna un período. */
-  soloAntropometria: boolean;
   /** Última vez que el alumno abrió la app (la anota proxy.ts); null si todavía no se registró ninguna. */
   ultimaConexion: string | null;
   /**
@@ -582,7 +580,7 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
   if (!supabaseAdmin) return [];
   const data = avisar("listarAlumnos", await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, es_control, solo_antropometria, owner_admin_id, ultima_conexion")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, es_control, owner_admin_id, ultima_conexion")
     .order("nombre"));
   return (data ?? []).map((a) => ({
     id: a.id,
@@ -597,7 +595,6 @@ export async function listarAlumnos(): Promise<AlumnoResumen[]> {
     mensajePeriodo: a.mensaje_periodo,
     esPrueba: a.es_prueba,
     esControl: a.es_control,
-    soloAntropometria: a.solo_antropometria,
     ultimaConexion: a.ultima_conexion,
     responsableId: a.owner_admin_id,
   }));
@@ -648,7 +645,7 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
   if (!supabaseAdmin) return null;
   const data = avisar("obtenerAlumnoPorId", await supabaseAdmin
     .from("alumnos")
-    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, es_control, solo_antropometria, owner_admin_id, ultima_conexion")
+    .select("id, nombre, email, activo, periodo_inicio, periodo_fin, entrenamientos_por_semana, cantidad_semanas, mensaje_periodo, es_prueba, es_control, owner_admin_id, ultima_conexion")
     .eq("id", id)
     .maybeSingle());
   if (!data) return null;
@@ -665,7 +662,6 @@ export async function obtenerAlumnoPorId(id: string): Promise<AlumnoResumen | nu
     mensajePeriodo: data.mensaje_periodo,
     esPrueba: data.es_prueba,
     esControl: data.es_control,
-    soloAntropometria: data.solo_antropometria,
     ultimaConexion: data.ultima_conexion,
     responsableId: data.owner_admin_id,
   };

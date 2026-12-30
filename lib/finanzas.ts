@@ -557,7 +557,7 @@ async function ultimaModalidadAlumno(alumnoId: string, cliente: ClienteFinanzas)
   return valor && esModalidad(valor) ? valor : null;
 }
 
-/** Alumnos activos (sin cuentas de prueba ni pacientes de antropometría) de los que ese admin es dueño. */
+/** Alumnos activos (sin cuentas de prueba) de los que ese admin es dueño. */
 export async function contarAlumnosActivos(
   adminId: string,
   cliente: ClienteFinanzas | null = supabaseAdmin,
@@ -568,8 +568,7 @@ export async function contarAlumnosActivos(
     .select("id", { count: "exact", head: true })
     .eq("owner_admin_id", adminId)
     .eq("activo", true)
-    .eq("es_prueba", false)
-    .eq("solo_antropometria", false);
+    .eq("es_prueba", false);
   if (error) return falla("contarAlumnosActivos", error);
   return { ok: true, data: count ?? 0 };
 }

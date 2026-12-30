@@ -60,7 +60,7 @@ export function ClientesAntropometria({
         Pacientes
       </h2>
       <p className="text-sm text-body">
-        Todos los que anotaste alguna vez. Tocá uno para corregir sus datos, subirle los resultados o darle acceso a la app.
+        Todos los que anotaste alguna vez. Tocá uno para corregir sus datos, subirle los resultados o, si va a entrenar con vos, darle acceso a la app.
       </p>
 
       {clientes.length > 0 && (

@@ -174,7 +174,6 @@ export function NavEntrenamientos({
   mensajeSinVer,
   novedadesSinVer,
   verde = false,
-  sinEntrenamiento = false,
 }: {
   alumno: { nombre: string; email: string; fotoUrl?: string | null };
   mensajePeriodo: string | null;
@@ -183,8 +182,6 @@ export function NavEntrenamientos({
   novedadesSinVer: boolean;
   /** Tema verde exclusivo del montaje en `/nutricion` — ver `app/nutricion/layout.tsx`. */
   verde?: boolean;
-  /** Paciente de antropometría: no tiene rutina, así que "Entrenamiento" no aparece. */
-  sinEntrenamiento?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -279,7 +276,6 @@ export function NavEntrenamientos({
           hayMensaje={Boolean(mensajePeriodo)}
           mensajeNuevo={mensajeNuevo}
           mostrarNavPrincipal
-          sinEntrenamiento={sinEntrenamiento}
           onAbrirModal={abrirModal}
           onNavegar={() => {}}
           tema={tema}
@@ -294,7 +290,6 @@ export function NavEntrenamientos({
           hayMensaje={Boolean(mensajePeriodo)}
           mensajeNuevo={mensajeNuevo}
           mostrarNavPrincipal={false}
-          sinEntrenamiento={sinEntrenamiento}
           onAbrirModal={abrirModal}
           onNavegar={() => setMobileAbierto(false)}
           tema={tema}
@@ -304,7 +299,6 @@ export function NavEntrenamientos({
       <NavegacionInferior
         pathname={pathname}
         verde={verde}
-        sinEntrenamiento={sinEntrenamiento}
         menuAbierto={mobileAbierto}
         onAbrirMenu={() => setMobileAbierto(true)}
       />
@@ -337,7 +331,6 @@ function ContenidoNav({
   hayMensaje,
   mensajeNuevo,
   mostrarNavPrincipal,
-  sinEntrenamiento,
   onAbrirModal,
   onNavegar,
   tema,
@@ -347,7 +340,6 @@ function ContenidoNav({
   hayMensaje: boolean;
   mensajeNuevo: boolean;
   mostrarNavPrincipal: boolean;
-  sinEntrenamiento: boolean;
   onAbrirModal: (cual: ModalAbierto) => void;
   onNavegar: () => void;
   tema: ClaveTema;
@@ -389,7 +381,6 @@ function ContenidoNav({
           hayMensaje={hayMensaje}
           mensajeNuevo={mensajeNuevo}
           mostrarNavPrincipal={mostrarNavPrincipal}
-          sinEntrenamiento={sinEntrenamiento}
           onAbrirModal={onAbrirModal}
           onNavegar={onNavegar}
           tema={tema}
@@ -415,7 +406,6 @@ function ItemsNav({
   hayMensaje,
   mensajeNuevo,
   mostrarNavPrincipal,
-  sinEntrenamiento,
   onAbrirModal,
   onNavegar,
   tema,
@@ -426,7 +416,6 @@ function ItemsNav({
   mensajeNuevo: boolean;
   /** Entrenamiento/Historial/Nutrición: en mobile ya están en el dock inferior, no se repiten acá. */
   mostrarNavPrincipal: boolean;
-  sinEntrenamiento: boolean;
   onAbrirModal: (cual: ModalAbierto) => void;
   onNavegar: () => void;
   tema: ClaveTema;
@@ -492,18 +481,16 @@ function ItemsNav({
               </ContenidoItem>
             </button>
           )}
-          {!sinEntrenamiento && (
-            <Link
-              href="/entrenamientos"
-              onClick={onNavegar}
-              aria-current={pathname === "/entrenamientos" ? "page" : undefined}
-              className={ITEM_CLASE(pathname === "/entrenamientos", tema)}
-            >
-              <ContenidoItem icono={Dumbbell} activo={pathname === "/entrenamientos"} tema={tema}>
-                Entrenamiento
-              </ContenidoItem>
-            </Link>
-          )}
+          <Link
+            href="/entrenamientos"
+            onClick={onNavegar}
+            aria-current={pathname === "/entrenamientos" ? "page" : undefined}
+            className={ITEM_CLASE(pathname === "/entrenamientos", tema)}
+          >
+            <ContenidoItem icono={Dumbbell} activo={pathname === "/entrenamientos"} tema={tema}>
+              Entrenamiento
+            </ContenidoItem>
+          </Link>
           <Link
             href="/entrenamientos/historial"
             onClick={onNavegar}
@@ -550,13 +537,11 @@ function ItemsNav({
 function NavegacionInferior({
   pathname,
   verde,
-  sinEntrenamiento,
   menuAbierto,
   onAbrirMenu,
 }: {
   pathname: string;
   verde: boolean;
-  sinEntrenamiento: boolean;
   menuAbierto: boolean;
   onAbrirMenu: () => void;
 }) {
@@ -586,7 +571,7 @@ function NavegacionInferior({
       activo: pathname === "/entrenamientos/historial",
       celeste: true,
     },
-  ].filter((item) => !sinEntrenamiento || item.href !== "/entrenamientos");
+  ];
 
   const variante = glassButtonVariants({ size: "sm" });
 

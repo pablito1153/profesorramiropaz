@@ -43,13 +43,13 @@ const pedido = { clienteId: "p1", email: " Ana@Mail.com ", adminId: "rami", conf
 const crear = () => vi.fn(async () => ({ id: "nueva", password: "clave123" }));
 
 describe("darAccesoPaciente", () => {
-  it("crea la cuenta como paciente de antropometría y la vincula", async () => {
+  it("crea una cuenta de alumno común y la vincula al paciente", async () => {
     const { cliente, paciente } = base();
     const alta = crear();
     expect(await darAccesoPaciente(cliente, pedido, alta)).toEqual({
       ok: true, nueva: true, nombre: "Ana Paz", email: "ana@mail.com", password: "clave123",
     });
-    expect(alta).toHaveBeenCalledWith("Ana Paz", "ana@mail.com", "rami", { soloAntropometria: true });
+    expect(alta).toHaveBeenCalledWith("Ana Paz", "ana@mail.com", "rami");
     expect(paciente).toMatchObject({ alumno_id: "nueva", email: "ana@mail.com" });
   });
 

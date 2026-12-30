@@ -272,7 +272,7 @@ export async function actualizarClienteAction(id: string, datos: Record<string, 
   });
 }
 
-/** Le crea la cuenta de la app a un paciente (o lo vincula a la que ya tiene, si `confirmado`). */
+/** Convierte a un paciente en alumno: le crea la cuenta de la app (o lo vincula a la que ya tiene, si `confirmado`). */
 export async function darAccesoPacienteAction(
   clienteId: string,
   email: string,
@@ -285,7 +285,7 @@ export async function darAccesoPacienteAction(
   if (r.ok) {
     if (r.nueva) {
       // Si el mail falla el acceso igual sirve: la clave queda a la vista para pasarla por WhatsApp.
-      await enviarCredencialesAlumno({ nombre: r.nombre, email: r.email, password: r.password, soloAntropometria: true }).catch(
+      await enviarCredencialesAlumno({ nombre: r.nombre, email: r.email, password: r.password }).catch(
         (err) => console.error("[acceso paciente] mail:", err instanceof Error ? err.message : err),
       );
     }
