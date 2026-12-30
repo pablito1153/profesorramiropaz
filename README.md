@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Profesor Ramiro Paz
 
-## Getting Started
+Plataforma web para un profesor de entrenamiento: rutinas, nutrición, turnos, comunicación con los alumnos y finanzas. Se usa desde el celular y se puede instalar como aplicación.
 
-First, run the development server:
+**Sitio online:** https://proframipaz.vercel.app (requiere cuenta)
+
+## Funcionalidades
+
+**Alumno**
+- Rutina por semana y día, con registro de series, peso, esfuerzo y descansos.
+- Biseries, drop sets y bloques AMRAP y EMOM con cronómetro.
+- Historial de entrenamientos y fotos de progreso.
+- Recetas, objetivos, suplementación, agenda nutricional e IMC.
+- Conversación con el profesor, con audios y videos de técnica.
+
+**Profesor**
+- Editor de rutinas, plantillas y base de ejercicios.
+- Exportación de rutinas a PDF.
+- Agenda de turnos de antropometría.
+- Finanzas: cuotas, ingresos, gastos, ahorros e informes.
+- Notificaciones, estadísticas y recetas sugeridas por los alumnos.
+
+## Decisiones técnicas
+
+- **Seguridad en la base:** Row Level Security en Supabase. La clave de servicio se usa solo del lado del servidor.
+- **Videos comprimidos en el celular** con WebCodecs antes de subirlos, y `MediaRecorder` como alternativa.
+- **Migraciones ensayadas:** los tests SQL corren en un Postgres en memoria (PGlite), sin tocar la base real.
+- **Lógica separada de la interfaz:** las reglas viven en `lib/`, con más de 90 archivos de test.
+
+## Tecnologías
+
+Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth y Storage) · Framer Motion · React PDF · Resend · Vitest · Vercel
+
+## Estructura
+
+| Carpeta | Qué contiene |
+| --- | --- |
+| `app/` | Rutas del alumno, del panel y de la API |
+| `components/` | Componentes por área |
+| `lib/` | Reglas de negocio y acceso a datos |
+| `supabase/` | Migraciones y tests SQL |
+| `docs/` | Diseño y planes de cada funcionalidad |
+
+## Correrlo localmente
+
+Requiere un proyecto propio de Supabase.
 
 ```bash
+npm install
+cp .env.local.example .env.local   # completar los valores
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+```bash
+npm test                           # tests unitarios
+npm run test:sql -- --sin-datos    # tests de migraciones, solo con el esquema
+npm run lint
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Derechos
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+El código se publica como muestra de trabajo. La marca, los textos y las imágenes no se pueden reutilizar sin permiso.
